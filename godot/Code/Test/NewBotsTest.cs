@@ -244,15 +244,13 @@ public partial class AutoTest
 		inventory.Select( lure, force: true );
 		await Wait( 0.5f );
 		Stand();
-		var bait = Crab( spot + ahead * 7f, 2000f );
-		await Wait( 0.8f );
-		Stand();
-		await Wait( 0.1f );
-		AimAt( bait.GlobalPosition + Vector3.Up * 1.2f );
+		AimAt( spot + ahead * 7f + Vector3.Up * 1.5f );
 		await Wait( 0.15f );   // the camera turns to the aim on the next frame
 		lure.TestFire();
 		for ( var i = 0; i < 60 && lure.ActiveLure is not { Planted: true }; i++ ) await Wait( 0.05f );
 		var planted = lure.ActiveLure;
+		// A crab beside wherever it landed, for its zaps.
+		var bait = Crab( (planted?.GlobalPosition ?? spot + ahead * 7f) + side * 1.2f, 2000f );
 		await Wait( 1.2f );
 		var decoyed = planted is not null && me.WorldPosition.DistanceTo( planted.GlobalPosition ) < 0.01f;
 		GD.Print( $"[autotest] hookbot: lure planted {planted is not null} {(planted is null ? 0f : planted.GlobalPosition.DistanceTo( spot )):0.0} m out, enemies aim at it {decoyed}, zaps {HookFx.Zaps}, bait crab {bait.Health.Current:0}" );

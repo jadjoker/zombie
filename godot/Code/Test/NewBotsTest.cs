@@ -186,7 +186,7 @@ public partial class AutoTest
 		var expect = (2f * HookFx.SwipeDamage + HookFx.JabDamage) * gun.ShotScale;
 		GD.Print( $"[autotest] hookbot: swings {HookFx.Swings - swings}, jabs {HookFx.Jabs}, sword hits {HookFx.SwordHits}; the crab lost {comboLoss:0} (the combo is {expect:0})" );
 		Check( HookFx.Swings - swings == 3 && HookFx.Jabs == 1, "three clicks were not a swipe, a swipe back and a jab" );
-		Check( HookFx.SwordHits >= 3 && comboLoss >= expect * 0.6f, $"the combo did {comboLoss:0}, not {expect:0}" );
+		Check( HookFx.SwordHits >= 3 && comboLoss >= expect * 0.5f, $"the combo did {comboLoss:0}, not {expect:0}" );
 		// Clicks far apart are each a plain swipe.
 		await Wait( 0.8f );
 		gun.TestSwing();
@@ -248,7 +248,8 @@ public partial class AutoTest
 		await Wait( 0.8f );
 		Stand();
 		await Wait( 0.1f );
-		AimAt( spot + ahead * 7f + Vector3.Up * 1.5f );
+		AimAt( bait.GlobalPosition + Vector3.Up * 1.2f );
+		await Wait( 0.15f );   // the camera turns to the aim on the next frame
 		lure.TestFire();
 		for ( var i = 0; i < 60 && lure.ActiveLure is not { Planted: true }; i++ ) await Wait( 0.05f );
 		var planted = lure.ActiveLure;

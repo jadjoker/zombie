@@ -574,6 +574,15 @@ def build():
     n = int(SR * 1.8)
     growl = warble(1.8, 70, 52, 11, 0.2) + 0.6 * warble(1.8, 140, 104, 13, 0.18) + 0.5 * sweep_lp(noise(1.8), 1200, 300)
     s["hermit_roar"] = reverb(drive(growl * env(n, 0.08, 1.4, 0.5), 2.6), room=0.9, wet=0.5)
+    # Hook-Bot's harpoon shotgun and cutlass (kept last): the break-open, the shells kicked out, a shell pushed in, the
+    # action snapped shut, the line's reel ratchet, the blade's swish and the jab.
+    s["break_open"] = reverb(mix((click(1800, 0.05, 0.03), 0, 1.0), (click(900, 0.06, 0.05), 0.04, 0.7), (spectral(noise(0.15), lo=500, hi=3500) * bell(int(SR * 0.15), 0.3), 0.02, 0.4)), room=0.2, wet=0.2)
+    s["shell_eject"] = reverb(mix((click(4200, 0.03, 0.02), 0, 0.6), (click(3600, 0.03, 0.02), 0.05, 0.5), (whoosh(0.15, 1500, 4000, 0.25), 0, 0.5), (click(5200, 0.02, 0.04), 0.28, 0.35), (click(4800, 0.02, 0.04), 0.33, 0.3)), room=0.3, wet=0.25)
+    s["shell_insert"] = reverb(mix((spectral(noise(0.08), lo=700, hi=3000) * bell(int(SR * 0.08), 0.6), 0, 0.5), (thump(0.06, 420, 220, 0.03), 0.06, 0.7), (click(2600, 0.03, 0.02), 0.07, 0.6), (thump(0.06, 400, 210, 0.03), 0.16, 0.6), (click(2500, 0.03, 0.02), 0.17, 0.55)), room=0.2, wet=0.2)
+    s["break_close"] = reverb(mix((thump(0.12, 260, 90, 0.06), 0, 1.0), (click(2200, 0.05, 0.04), 0, 0.9), (click(1200, 0.06, 0.05), 0.012, 0.6)), room=0.25, wet=0.25)
+    s["harpoon_reel"] = reverb(mix(*[(click(2400 + 300 * (i % 3), 0.025, 0.015), i * 0.045, 0.55 + 0.1 * (i % 2)) for i in range(16)], (tone(0.75, 160, 260, "saw") * 0.12 * bell(int(SR * 0.75), 0.5), 0, 1.0)), room=0.2, wet=0.2)
+    s["sword_swish"] = mix((whoosh(0.28, 600, 3200, 0.7, 0.35), 0, 1.0), (spectral(noise(0.2), lo=3000, hi=9000) * bell(int(SR * 0.2), 0.45) * 0.3, 0.04, 1.0))
+    s["sword_jab"] = mix((whoosh(0.18, 1200, 3800, 0.7, 0.3), 0, 1.0), (click(3200, 0.03, 0.02), 0.12, 0.4))
     return s
 
 

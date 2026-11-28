@@ -163,38 +163,7 @@ public partial class ShieldArm : SkeletonModifier3D
 		var target = toSkeleton * (shield.GlobalTransform * Grip);
 		var pole = (toSkeleton.Basis * (vm.GlobalBasis * new Vector3( -1f, -1.2f, 0.3f ))).Normalized();
 
-		var gU = skeleton.GetBoneGlobalPose( upper );
-		var gL = skeleton.GetBoneGlobalPose( lower );
-		var gH = skeleton.GetBoneGlobalPose( hand );
-		var shoulder = gU.Origin;
-		var a = shoulder.DistanceTo( gL.Origin );
-		var b = gL.Origin.DistanceTo( gH.Origin );
-		if ( a < 1e-4f || b < 1e-4f ) return;
-
-		// Where the elbow goes: the triangle of the two bones and the reach, bent toward the pole.
-		var reach = target - shoulder;
-		var d = Math.Clamp( reach.Length(), MathF.Abs( a - b ) + 1e-3f, (a + b) * 0.999f );
-		var dir = reach.Normalized();
-		var cos = Math.Clamp( (a * a + d * d - b * b) / (2f * a * d), -1f, 1f );
-		var side = (pole - dir * pole.Dot( dir )).Normalized();
-		if ( side == Vector3.Zero ) side = pole;
-		var elbow = shoulder + dir * a * cos + side * a * MathF.Sqrt( 1f - cos * cos );
-		var wrist = shoulder + dir * d;
-
-		// Swing each bone onto its new line, keeping its own twist.
-		var q1 = Arc( gL.Origin - shoulder, elbow - shoulder );
-		var lowerBasis = new Basis( q1 ) * gL.Basis;
-		var handFromElbow = new Basis( q1 ) * (gH.Origin - gL.Origin);
-		var q2 = Arc( handFromElbow, wrist - elbow );
-		var upperG = new Transform3D( new Basis( q1 ) * gU.Basis, shoulder );
-		var lowerG = new Transform3D( new Basis( q2 ) * lowerBasis, elbow );
-		var handG = new Transform3D( new Basis( q2 * q1 ) * gH.Basis, wrist );
-
-		var parent = skeleton.GetBoneParent( upper );
-		var parentG = parent >= 0 ? skeleton.GetBoneGlobalPose( parent ) : Transform3D.Identity;
-		skeleton.SetBonePoseRotation( upper, Local( parentG, upperG ) );
-		skeleton.SetBonePoseRotation( lower, Local( upperG, lowerG ) );
-		skeleton.SetBonePoseRotation( hand, Local( lowerG, handG ) );
+		if ( !ReachTo( skeleton, upper, lower, hand, target, pole, out var wrist, out var elbow ) ) return;
 
 		// Shield up: the arm, hand and strap leave the view entirely.
 		var hide = (float)shield.GetMeta( "raise", 0f ) > HideArmAt;
@@ -220,6 +189,49 @@ public partial class ShieldArm : SkeletonModifier3D
 			if ( length > 1e-4f )
 				link.GlobalTransform = new Transform3D( new Basis( Arc( Vector3.Up, span ) ) * Basis.FromScale( new Vector3( 1f, length, 1f ) ), ringAt + span * 0.5f );
 		}
+	}
+
+	/// <summary>
+	/// A two-bone reach (shoulder, elbow, wrist; skeleton space): bends the upper arm, forearm and hand so the wrist lands on
+	/// `target` (or as near as the arm reaches) with the elbow toward `pole`, each bone keeping its own twist. Gives the
+	/// wrist and elbow it ended at.
+	/// </summary>
+	public static bool ReachTo( Skeleton3D skeleton, int upper, int lower, int hand, Vector3 target, Vector3 pole, out Vector3 wrist, out Vector3 elbow )
+	{
+		wrist = elbow = Vector3.Zero;
+		var gU = skeleton.GetBoneGlobalPose( upper );
+		var gL = skeleton.GetBoneGlobalPose( lower );
+		var gH = skeleton.GetBoneGlobalPose( hand );
+		var shoulder = gU.Origin;
+		var a = shoulder.DistanceTo( gL.Origin );
+		var b = gL.Origin.DistanceTo( gH.Origin );
+		if ( a < 1e-4f || b < 1e-4f ) return false;
+
+		// Where the elbow goes: the triangle of the two bones and the reach, bent toward the pole.
+		var reach = target - shoulder;
+		var d = Math.Clamp( reach.Length(), MathF.Abs( a - b ) + 1e-3f, (a + b) * 0.999f );
+		var dir = reach.Normalized();
+		var cos = Math.Clamp( (a * a + d * d - b * b) / (2f * a * d), -1f, 1f );
+		var side = (pole - dir * pole.Dot( dir )).Normalized();
+		if ( side == Vector3.Zero ) side = pole;
+		elbow = shoulder + dir * a * cos + side * a * MathF.Sqrt( 1f - cos * cos );
+		wrist = shoulder + dir * d;
+
+		// Swing each bone onto its new line, keeping its own twist.
+		var q1 = Arc( gL.Origin - shoulder, elbow - shoulder );
+		var lowerBasis = new Basis( q1 ) * gL.Basis;
+		var handFromElbow = new Basis( q1 ) * (gH.Origin - gL.Origin);
+		var q2 = Arc( handFromElbow, wrist - elbow );
+		var upperG = new Transform3D( new Basis( q1 ) * gU.Basis, shoulder );
+		var lowerG = new Transform3D( new Basis( q2 ) * lowerBasis, elbow );
+		var handG = new Transform3D( new Basis( q2 * q1 ) * gH.Basis, wrist );
+
+		var parent = skeleton.GetBoneParent( upper );
+		var parentG = parent >= 0 ? skeleton.GetBoneGlobalPose( parent ) : Transform3D.Identity;
+		skeleton.SetBonePoseRotation( upper, Local( parentG, upperG ) );
+		skeleton.SetBonePoseRotation( lower, Local( upperG, lowerG ) );
+		skeleton.SetBonePoseRotation( hand, Local( lowerG, handG ) );
+		return true;
 	}
 
 	internal static Quaternion Local( Transform3D parent, Transform3D child ) => (parent.Basis.Orthonormalized().Inverse() * child.Basis.Orthonormalized()).GetRotationQuaternion();

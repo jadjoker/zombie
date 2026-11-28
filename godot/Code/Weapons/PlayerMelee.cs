@@ -65,16 +65,17 @@ public partial class PlayerMelee : Node
 		axe?.Play( leftSwing );
 	}
 
-	/// <summary> A strike from another weapon (the Trident-Bot's spear): its own reach, width and damage, hits marked on it. </summary>
-	public void StrikeWith( float reach, float radius, float damage, PlayerWeapon weapon )
+	/// <summary> A strike from another weapon (the Trident-Bot's spear, the Hook-Bot's cutlass): its own reach, width, damage and fan, hits marked on it. </summary>
+	public void StrikeWith( float reach, float radius, float damage, PlayerWeapon weapon, float arcDegrees = -1f )
 	{
-		var (oldReach, oldRadius, oldDamage) = (Reach, Radius, Damage);
+		var (oldReach, oldRadius, oldDamage, oldArc) = (Reach, Radius, Damage, ArcDegrees);
 		(Reach, Radius, Damage) = (reach, radius, damage);
+		if ( arcDegrees >= 0f ) ArcDegrees = arcDegrees;
 		hitThisSwing.Clear();
 		strikeWeapon = weapon;
 		Strike();
 		strikeWeapon = null;
-		(Reach, Radius, Damage) = (oldReach, oldRadius, oldDamage);
+		(Reach, Radius, Damage, ArcDegrees) = (oldReach, oldRadius, oldDamage, oldArc);
 	}
 
 	PlayerWeapon strikeWeapon;

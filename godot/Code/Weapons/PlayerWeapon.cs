@@ -117,7 +117,8 @@ public partial class PlayerWeapon : Node
 	PlayerPerks Perks => PlayerPerks.Of( controller );
 	/// <summary> Reload time and rate of fire with the player's pickups counted in. </summary>
 	/// <summary> The rifle's tree (Fire Rate, Faster Reload, Overclock) is the only one that speeds these up. </summary>
-	public float CurrentReloadTime => ReloadTime * (ModelName == "rifle" ? Perks?.ReloadScale ?? 1f : 1f) * (Seeds ? CoralFx.SeedReloadScale( Skill( SkillId.QuickSeed ) ) : 1f);
+	public float CurrentReloadTime => ReloadTime * (ModelName == "rifle" ? Perks?.ReloadScale ?? 1f : 1f) * (Seeds ? CoralFx.SeedReloadScale( Skill( SkillId.QuickSeed ) ) : 1f)
+		* (HarpoonGun ? 1f - HookFx.QuickBreakPer * Skill( SkillId.DeepQuiver ) : 1f);
 	public float CurrentFireRate => FireRate * (ModelName == "rifle" ? (Perks?.FireRateScale ?? 1f) * (overclockLeft > 0 ? 1f + SkillFx.OverclockRate : 1f) : 1f)
 		* (Plunger ? 1f + PlungerFx.RapidPer * Skill( SkillId.RapidPlunge ) : 1f);
 	public float ReloadProgress => !IsReloading ? 0f : ShellReload ? (float)Ammo / MagazineSize : 1f - MathX.Clamp( reloadFinished / MathF.Max( 0.01f, CurrentReloadTime ), 0f, 1f );
@@ -225,7 +226,7 @@ public partial class PlayerWeapon : Node
 		ViewModel = null;
 		// (Its bubbles pop when the robot is swapped: WeaponInventory.Replace. Not here, where a level being torn down
 		// would be handed new pieces.)
-		if ( Grabber ) DropGrab();
+		if ( HarpoonGun ) DropHarpoon();
 	}
 
 	void OnEnabled()
@@ -241,7 +242,7 @@ public partial class PlayerWeapon : Node
 		CancelReload();
 		Sucking = false;
 		ReleaseCaught();
-		DropGrab();
+		DropHarpoon();
 		Blowing = false;
 		charging = false;
 		suckSound?.Stop();
@@ -307,10 +308,10 @@ public partial class PlayerWeapon : Node
 			return;
 		}
 
-		if ( Grabber )
+		if ( HarpoonGun )
 		{
-			// The Grab Reel: hold to carry, right click throws (HookBot.cs); no aiming, no reloading.
-			UpdateGrab( dt, !(DevFlags.Placing || melee || LocalBlocked) );
+			// The Hook-Bot's harpoon shotgun and cutlass (HookHarpoon.cs): right click fires, left click swings; no aiming.
+			UpdateHarpoonGun( dt, !(DevFlags.Placing || melee || LocalBlocked) );
 			return;
 		}
 
@@ -325,7 +326,7 @@ public partial class PlayerWeapon : Node
 			return;
 		}
 
-		if ( !Bubbles && !Lure && !Seeds && !Plunger && !Toilet && !Grabber ) UpdateAiming( dt );   // the Bubble Cannon's right click pops its bubbles, the lure's bursts it, the seeds' grows a wall
+		if ( !Bubbles && !Lure && !Seeds && !Plunger && !Toilet ) UpdateAiming( dt );   // the Bubble Cannon's right click pops its bubbles, the lure's bursts it, the seeds' grows a wall
 
 		if ( controller.In.JustPressed( "reload" ) ) StartReload();
 		if ( ShellReload && IsReloading && controller.In.JustPressed( "attack1" ) && Ammo > 0 ) CancelReload();
@@ -465,9 +466,9 @@ public partial class PlayerWeapon : Node
 	void ShowLoaded()
 	{
 		if ( Bubbles && ViewModel is not null ) { ShowBubbleLoaded(); return; }
-		if ( !(Projectile || Grabber || Lure || Plunger || Toilet || JellyGun || Pinball) || ViewModel is null ) return;
+		if ( !(Projectile || Lure || Plunger || Toilet || JellyGun || Pinball) || ViewModel is null ) return;
 		if ( loaded is null || !IsInstanceValid( loaded ) ) loaded = ViewModel.FindChild( "Loaded", true, false ) as Node3D;
-		if ( loaded is not null ) loaded.Visible = Grabber ? Held is null && BeamTarget is null : Ammo > 0 && TimeSinceShot > 0.35f;
+		if ( loaded is not null ) loaded.Visible = Ammo > 0 && TimeSinceShot > 0.35f;
 	}
 
 	void UpdateAiming( float dt )
@@ -568,7 +569,7 @@ public partial class PlayerWeapon : Node
 			if ( WaterFeel.IsOn() ) WaterBubble.Trail( trailStart, tr.Hit ? tr.HitPosition : start + direction * MathF.Min( Range, 900f * U.In ) );
 		}
 
-		if ( !Bubbles && !Projectile && !Grabber && !Lure && !Seeds && !Plunger && !Toilet ) EndShotSkills( start, forward, trailStart );
+		if ( !Bubbles && !Projectile && !Lure && !Seeds && !Plunger && !Toilet ) EndShotSkills( start, forward, trailStart );
 		juice?.Shake( ShakePerShot );
 		juice?.KickFov( FovKickPerShot );
 
@@ -628,6 +629,7 @@ public partial class PlayerWeapon : Node
 	{
 		if ( IsReloading || Ammo >= MagazineSize || Reserve <= 0 ) return;
 		IsReloading = true;
+		if ( HarpoonGun ) { reloadFinished = CurrentReloadTime; BeginBreakReload(); return; }   // the break-open plays its own sounds
 		Sfx.Play2D( "mag_out" );
 		if ( ShellReload )
 		{
@@ -670,7 +672,7 @@ public partial class PlayerWeapon : Node
 	void FinishReload()
 	{
 		IsReloading = false;
-		Sfx.Play2D( "mag_in" );
+		if ( !HarpoonGun ) Sfx.Play2D( "mag_in" );
 		var taken = Math.Min( MagazineSize - Ammo, Reserve );
 		Ammo += taken;
 		Reserve -= taken;

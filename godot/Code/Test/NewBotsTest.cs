@@ -63,9 +63,9 @@ public partial class AutoTest
 		var skills = PlayerSkills.Of( player );
 		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
 		var jet = player.GetNode<Jetpack>( "Jetpack" );
-		var harpoon = inventory.Weapons.FirstOrDefault( w => w.Grabber );
+		var harpoon = inventory.Weapons.FirstOrDefault( w => w.HarpoonGun );
 		var lure = inventory.Weapons.FirstOrDefault( w => w.Lure );
-		Check( harpoon is not null && lure is not null, "Hook-Bot has no grab reel or lantern lure" );
+		Check( harpoon is not null && lure is not null, "Hook-Bot has no harpoon shotgun or lantern lure" );
 		Check( RobotClass.All.Length == 8 && me.Health.MaxHealth == RobotClass.HookBot.BaseHealth, $"Hook-Bot's health is {me.Health.MaxHealth}, not {RobotClass.HookBot.BaseHealth}" );
 		if ( harpoon is null || lure is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
 		// The picker fits every robot on screen.
@@ -85,116 +85,160 @@ public partial class AutoTest
 		JunkCrab Crab( Vector3 at, float hp ) { var c = JunkCrab.Spawn( GetTree().CurrentScene, Nav.Closest( player, at ), hp ); crabs.Add( c ); return c; }
 		void ClearCrabs() { foreach ( var c in crabs ) if ( IsInstanceValid( c ) ) c.QueueFree(); crabs.Clear(); }
 
-		// ---- The Grab Reel: lift a light crab, slam it into the floor, throw it into another, let go of one ----
-		var grab = harpoon;
-		inventory.Select( grab, force: true );
+		// ---- The harpoon shotgun: 2 in, 36 spare; a harpoon reels a light crab in, one out at a time ----
+		var gun = harpoon;
+		inventory.Select( gun, force: true );
 		await Wait( 0.5f );
+		Check( gun.MagazineSize == 2 && gun.Ammo == 2 && gun.Reserve == 36, $"the harpoon shotgun holds {gun.Ammo}/{gun.Reserve} ({gun.MagazineSize} a load), not 2/36" );
 		player.GlobalPosition = spot + Vector3.Up * 0.1f;
 		await BotPortrait( "hookbot_portrait" );
 		Stand();
-		var crab = Crab( spot + ahead * 7f, 400f );
+		if ( shots is not null ) await Shot( "harpoon_idle" );
+		var crab = Crab( spot + ahead * 9f, 400f );
 		await Wait( 0.8f );
 		Stand();
-		await Wait( 0.1f );
 		AimAt( crab.GlobalPosition + Vector3.Up * 0.35f );
 		await Wait( 0.2f );
 		AimAt( crab.GlobalPosition + Vector3.Up * 0.35f );
 		await Wait( 0.1f );
-		var floorY = crab.GlobalPosition.Y;
 		var before = crab.Health.Current;
-		grab.ForceGrab = true;
-		await Wait( 0.15f );
-		AimAt( player.Camera.GlobalPosition + ahead * 6f + Vector3.Up * 1.5f );   // lift it up in front
+		var startGap = (crab.GlobalPosition - player.GlobalPosition).Flat().Length();
+		gun.TestHarpoon();
+		for ( var i = 0; i < 40 && HookFx.Reels == 0; i++ ) await Wait( 0.03f );
+		Check( HookFx.Harpoons == 1 && gun.Ammo == 1, $"right click fired {HookFx.Harpoons} harpoons, leaving {gun.Ammo}" );
+		Check( HookFx.Reels == 1 && crab.Grabbed, "the harpoon did not hook the light crab" );
+		// One out at a time: another click does nothing while the line is out.
+		gun.TestHarpoon();
+		await Wait( 0.12f );
+		if ( shots is not null ) await Shot( "harpoon_reel" );
+		Check( HookFx.Harpoons == 1, "a second harpoon went out while the first was on its line" );
+		for ( var i = 0; i < 80 && HookFx.Reeled == 0; i++ ) await Wait( 0.05f );
+		var endGap = IsInstanceValid( crab ) ? (crab.GlobalPosition - player.GlobalPosition).Flat().Length() : 0f;
+		GD.Print( $"[autotest] hookbot: harpoons {HookFx.Harpoons}, hits {HookFx.HarpoonHits}, reels {HookFx.Reels}, reeled in {HookFx.Reeled}; the crab {startGap:0.0} m -> {endGap:0.0} m, {before:0} -> {(IsInstanceValid( crab ) ? crab.Health.Current : 0f):0} hp" );
+		Check( HookFx.Reeled == 1 && endGap < 3.8f, $"the crab was not reeled in (it ended {endGap:0.0} m away)" );
+		Check( !IsInstanceValid( crab ) || crab.IsDead || before - crab.Health.Current >= gun.Damage * 0.9f, "the harpoon did not hurt the crab it hooked" );
+		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
 		await Wait( 0.6f );
-		var lifted = crab.GlobalPosition.Y - floorY;
-		GD.Print( $"[autotest] hookbot: grabs {HookFx.Grabs}, held {grab.Held is not null}, lifted {lifted:0.0} m, {(crab.GlobalPosition - player.GlobalPosition).Length():0.0} m from the player" );
-		Check( HookFx.Grabs == 1 && grab.Held?.Victim == crab && crab.Grabbed, "the grab reel did not take hold of a light crab" );
-		Check( lifted > 0.8f, $"the held crab only rose {lifted:0.00} m" );
-		if ( shots is not null ) await Shot( "grab_held" );
-		// Swing it down into the sand.
-		AimAt( player.Camera.GlobalPosition + ahead * 3f - Vector3.Up * 3f );
-		await Wait( 0.5f );
-		var slamLoss = before - crab.Health.Current;
-		GD.Print( $"[autotest] hookbot: slams {HookFx.GrabSlams}, the crab lost {slamLoss:0} of {before:0}" );
-		Check( HookFx.GrabSlams >= 1 && slamLoss > 20f, "swinging the held crab into the floor did not slam it" );
-		Check( !crab.IsDead, "a 400 health crab died to one slam" );
-		// Throw it at another crab.
-		var pin = Crab( spot + ahead * 11f, 400f );
-		await Wait( 0.8f );
-		Stand();
-		AimAt( pin.GlobalPosition + Vector3.Up * 0.4f );
-		await Wait( 0.35f );
-		var pinBefore = pin.Health.Current;
-		var charges = grab.Ammo;
-		grab.TestThrow();
-		await Wait( 0.1f );
-		grab.ForceGrab = false;
-		for ( var i = 0; i < 60 && HookFx.Landings == 0; i++ ) await Wait( 0.05f );
-		await Wait( 0.2f );
-		GD.Print( $"[autotest] hookbot: throws {HookFx.Throws}, bowled {HookFx.Bowled}, landings {HookFx.Landings}; charges {charges} -> {grab.Ammo}; the crab hit lost {pinBefore - pin.Health.Current:0}; the thrown one {(IsInstanceValid( crab ) && !crab.IsDead ? $"{crab.Health.Current:0} hp, {crab.GlobalPosition.Y - floorY:0.00} m off the floor" : "dead")}" );
-		Check( HookFx.Throws == 1 && grab.Ammo == charges - 1, "right click did not throw the held crab for a charge" );
-		Check( HookFx.Bowled >= 1 && pin.Health.Current < pinBefore, "the thrown crab did not bowl into the other" );
-		Check( HookFx.Landings >= 1 && (!IsInstanceValid( crab ) || crab.IsDead || (!crab.Grabbed && MathF.Abs( crab.GlobalPosition.Y - floorY ) < 1f)), "the thrown crab did not land back on the floor" );
-		ClearCrabs();
-		// Let go of one: it is flung, not thrown.
-		var loose = Crab( spot + ahead * 6f, 400f );
-		await Wait( 0.8f );
-		Stand();
-		AimAt( loose.GlobalPosition + Vector3.Up * 0.35f );
-		await Wait( 0.1f );
-		grab.ForceGrab = true;
-		await Wait( 0.4f );
-		grab.ForceGrab = false;
-		await Wait( 0.1f );
-		for ( var i = 0; i < 60 && loose.Grabbed; i++ ) await Wait( 0.05f );
-		Check( HookFx.Flings == 1 && !loose.Grabbed, "letting go did not fling the crab and set it down" );
+		Check( gun.ActiveHarpoon is null && HookFx.Returns >= 1, "the harpoon never came back to the gun" );
+		Check( !IsInstanceValid( crab ) || crab.IsDead || (!crab.Grabbed && MathF.Abs( crab.GlobalPosition.Y - spot.Y ) < 1.2f), "the reeled crab was not set down on the floor" );
 		ClearCrabs();
 
-		// A heavy one can't be lifted: the beam locks on and hurts it.
+		// A heavy one isn't reeled: the harpoon goes in, and comes back.
 		var heavy = Crab( spot + ahead * 8f, 3000f );
 		await Wait( 0.8f );
 		Stand();
-		await Wait( 0.1f );
 		AimAt( heavy.GlobalPosition + Vector3.Up * 0.35f );
 		await Wait( 0.2f );
 		AimAt( heavy.GlobalPosition + Vector3.Up * 0.35f );
 		await Wait( 0.1f );
 		var heavyAt = heavy.GlobalPosition;
-		grab.ForceGrab = true;
-		await Wait( 1.5f );
-		grab.ForceGrab = false;
-		GD.Print( $"[autotest] hookbot: beams {HookFx.Beams}, beam damage {HookFx.BeamDamage:0}; the heavy crab moved {(heavy.GlobalPosition - heavyAt).Flat().Length():0.00} m, health {heavy.Health.Current:0}" );
-		Check( HookFx.Beams == 1 && !heavy.Grabbed && (heavy.GlobalPosition - heavyAt).Flat().Length() < 0.5f, "a heavy crab was lifted" );
-		Check( heavy.Health.Current < 3000f - 40f, "the beam did not hurt the heavy crab" );
+		gun.TestHarpoon();
+		await Wait( 1.4f );
+		GD.Print( $"[autotest] hookbot: lodged {HookFx.Lodged}; the heavy crab moved {(heavy.GlobalPosition - heavyAt).Flat().Length():0.00} m, health {heavy.Health.Current:0}; ammo {gun.Ammo}/{gun.Reserve}, reloading {gun.IsReloading}" );
+		Check( HookFx.Lodged == 1 && !heavy.Grabbed && (heavy.GlobalPosition - heavyAt).Flat().Length() < 0.5f, "a heavy crab was reeled" );
+		Check( heavy.Health.Current < 3000f - 40f, "the harpoon did not hurt the heavy crab" );
 		ClearCrabs();
 
-		// ---- Skills: Deep Quiver, Depth Charge ----
+		// Both barrels spent: it breaks open and reloads by itself.
+		for ( var i = 0; i < 40 && !gun.IsReloading; i++ ) await Wait( 0.05f );
+		Check( gun.IsReloading && HookFx.Reloads >= 1, "the empty harpoon shotgun did not start reloading" );
+		var vmBarrels = gun.ViewModel?.FindChild( "Barrels", true, false ) as Node3D;
+		var opened = 0f;
+		for ( var i = 0; i < 80 && gun.IsReloading; i++ )
+		{
+			await Wait( 0.025f );
+			opened = MathF.Max( opened, MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 0f ) );
+			if ( shots is not null && i % 3 == 0 && i <= 30 ) { Engine.TimeScale = 0.001; for ( var f = 0; f < 3; f++ ) await ToSignal( RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw ); await Shot( $"harpoon_reload_{i:00}" ); Engine.TimeScale = 1.0; }
+		}
+		await Wait( 0.1f );
+		GD.Print( $"[autotest] hookbot: reloaded {gun.Ammo}/{gun.Reserve}, the barrels opened {opened:0} degrees, shut now {MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 0f ):0}" );
+		Check( gun.Ammo == 2 && gun.Reserve == 34, $"the reload left {gun.Ammo}/{gun.Reserve}, not 2/34" );
+		Check( opened > 30f && MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 99f ) < 1f, "the barrels did not break open and shut again" );
+
+		// ---- The cutlass: a click is a swipe; clicks in a row swipe, swipe back, jab ----
+		var dummy = Crab( spot + ahead * 2.4f, 3000f );
+		await Wait( 0.8f );
+		Stand();
+		AimAt( dummy.GlobalPosition + Vector3.Up * 0.35f );
+		await Wait( 0.2f );
+		AimAt( dummy.GlobalPosition + Vector3.Up * 0.35f );
+		var swings = HookFx.Swings;
+		var dummyBefore = dummy.Health.Current;
+		// With pictures, the swings run in slow motion (the test window draws only a few frames a second).
+		if ( shots is not null ) Engine.TimeScale = 0.08;
+		for ( var k = 0; k < 3; k++ )
+		{
+			gun.TestSwing();
+			var mid = k == 2 ? HookFx.JabHit : HookFx.SwipeHit;
+			for ( var i = 0; i < 400 && !(gun.SwingStep == k && gun.SwingClock >= mid); i++ ) await Wait( 0.001f );
+			if ( shots is not null )
+			{
+				Engine.TimeScale = 0.001;
+				for ( var f = 0; f < 2; f++ ) await ToSignal( RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw );
+				await Shot( $"cutlass_{(k == 2 ? "jab" : k == 0 ? "swipe" : "swipe_back")}" );
+				Engine.TimeScale = 0.08;
+			}
+		}
+		Engine.TimeScale = 1.0;
+		for ( var i = 0; i < 100 && gun.Swinging; i++ ) await Wait( 0.02f );
+		await Wait( 0.1f );
+		var comboLoss = dummyBefore - dummy.Health.Current;
+		var expect = (2f * HookFx.SwipeDamage + HookFx.JabDamage) * gun.ShotScale;
+		GD.Print( $"[autotest] hookbot: swings {HookFx.Swings - swings}, jabs {HookFx.Jabs}, sword hits {HookFx.SwordHits}; the crab lost {comboLoss:0} (the combo is {expect:0})" );
+		Check( HookFx.Swings - swings == 3 && HookFx.Jabs == 1, "three clicks were not a swipe, a swipe back and a jab" );
+		Check( HookFx.SwordHits >= 3 && comboLoss >= expect * 0.6f, $"the combo did {comboLoss:0}, not {expect:0}" );
+		// Clicks far apart are each a plain swipe.
+		await Wait( 0.8f );
+		gun.TestSwing();
+		await Wait( 0.9f );
+		gun.TestSwing();
+		await Wait( 0.9f );
+		Check( gun.SwingStep == -1 && HookFx.Jabs == 1, "slow clicks went on into the jab" );
+		if ( shots is not null )
+		{
+			// The cutlass in third person, mid swipe, and the gun broken open.
+			player.ThirdPerson = true;
+			await Wait( 0.9f );
+			var side3p = new Angles( 0f, player.EyeAngles.Yaw, 0f ).Forward;
+			var body3p = player.GlobalPosition + Vector3.Up * 1f;
+			var cam3p = body3p + side3p * 2f - side3p.Cross( Vector3.Up ) * 1.4f + Vector3.Up * 0.4f;
+			player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (body3p - cam3p).Normalized(), Vector3.Up ), cam3p );
+			Engine.TimeScale = 0.08;
+			gun.TestSwing();
+			for ( var i = 0; i < 400 && !(gun.SwingStep == 0 && gun.SwingClock >= HookFx.SwipeHit); i++ ) await Wait( 0.001f );
+			Engine.TimeScale = 0.001;
+			for ( var f = 0; f < 2; f++ ) await ToSignal( RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw );
+			await Shot( "cutlass_3p" );
+			foreach ( var cut in GetTree().Root.FindChildren( "World Cutlass", "Node3D", true, false ).OfType<Node3D>() ) GD.Print( $"[autotest] hookbot: third person cutlass shown {cut.IsVisibleInTree()} {cut.Visible}, {cut.GlobalPosition.DistanceTo( player.GlobalPosition + Vector3.Up ):0.00} m from the chest" );
+			Engine.TimeScale = 1.0;
+			player.CameraOverride = null;
+			player.ThirdPerson = false;
+			await Wait( 0.6f );
+		}
+		ClearCrabs();
+
+		// ---- Skills: Quick Break, Depth Charge ----
 		skills.Set( SkillId.DeepQuiver, 3 );
 		skills.Set( SkillId.DepthCharge, 3 );
 		await Wait( 0.3f );
-		Check( grab.MagazineSize == 6, $"Deep Quiver 3 gave {grab.MagazineSize} throw charges, not 6" );
-		var bomb = Crab( spot + ahead * 6f, 400f );
-		var target = Crab( spot + ahead * 12f, 2000f );
-		var nextTo = Crab( spot + ahead * 12f + side * 1.6f, 2000f );
+		Check( MathF.Abs( gun.CurrentReloadTime - gun.ReloadTime * 0.7f ) < 0.01f, $"Quick Break 3 left the reload at {gun.CurrentReloadTime:0.00} s" );
+		var target = Crab( spot + ahead * 10f, 3000f );
+		var nextTo = Crab( spot + ahead * 10f + side * 1.6f, 2000f );
 		await Wait( 0.8f );
 		Stand();
-		AimAt( bomb.GlobalPosition + Vector3.Up * 0.35f );
+		AimAt( target.GlobalPosition + Vector3.Up * 0.35f );
+		await Wait( 0.2f );
+		AimAt( target.GlobalPosition + Vector3.Up * 0.35f );
 		await Wait( 0.1f );
-		grab.InfiniteAmmo = true;
-		grab.ForceGrab = true;
-		await Wait( 0.5f );
-		AimAt( target.GlobalPosition + Vector3.Up * 0.4f );
-		await Wait( 0.3f );
+		for ( var i = 0; i < 60 && gun.IsReloading; i++ ) await Wait( 0.05f );
 		var nextBefore = nextTo.Health.Current;
-		grab.TestThrow();
-		await Wait( 0.1f );
-		grab.ForceGrab = false;
-		for ( var i = 0; i < 60 && HookFx.DepthCharges == 0; i++ ) await Wait( 0.05f );
+		gun.TestHarpoon();
+		for ( var i = 0; i < 40 && HookFx.DepthCharges == 0; i++ ) await Wait( 0.03f );
 		await Wait( 0.2f );
 		GD.Print( $"[autotest] hookbot: depth charges {HookFx.DepthCharges}; the crab beside the target lost {nextBefore - nextTo.Health.Current:0}" );
-		Check( HookFx.DepthCharges == 1 && nextTo.Health.Current < nextBefore, "Depth Charge did not burst where the thrown crab hit" );
-		grab.InfiniteAmmo = false;
+		Check( HookFx.DepthCharges == 1 && nextTo.Health.Current < nextBefore, "Depth Charge did not burst where the harpoon hit" );
 		ClearCrabs();
+		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
 
 		// ---- The lure: the decoy, its zaps, the burst, Abyssal Bloom ----
 		inventory.Select( lure, force: true );

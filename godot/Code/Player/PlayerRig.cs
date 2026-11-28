@@ -240,6 +240,7 @@ public partial class PlayerRig : Node
 		if ( !show )
 		{
 			foreach ( var (_, gun) in worldGuns ) gun.Root.Visible = false;
+			if ( worldCutlass is not null && IsInstanceValid( worldCutlass ) ) worldCutlass.Visible = false;
 			return;
 		}
 		ApplySkin();
@@ -718,7 +719,7 @@ public partial class PlayerRig : Node
 			var gun = WorldGun( weapon );
 			var on = gunShown && weapon == held;
 			gun.Root.Visible = on;
-			if ( !on ) continue;
+			if ( !on ) { if ( weapon.HarpoonGun && worldCutlass is not null ) worldCutlass.Visible = false; continue; }
 			var aimS = SAng( aimPitch * 0.85f, aimYawChar, 0f );
 			var pivot = spinePos + spineRot * new Vector3( 4f, -2f, 10f );    // upper chest, a touch right
 			var handAt = pivot + aimS * new Vector3( 10f, -4.5f, -7f );
@@ -752,7 +753,8 @@ public partial class PlayerRig : Node
 				gripL = Char( BoneWorld( gun.Skeleton, "hand_L" ) );
 			}
 			if ( weapon.Flippers || weapon.Pinball ) PinballParts( weapon, gun.Root );
-			var anim = weapon.IsReloading ? "reload" : "idle";
+			if ( weapon.HarpoonGun ) HarpoonParts( weapon, gun.Root, pivot, aimS, ref gripL );
+			var anim = weapon.IsReloading && !weapon.HarpoonGun ? "reload" : "idle";
 			if ( gun.Player.HasAnimation( anim ) && gun.Player.CurrentAnimation != anim ) gun.Player.Play( anim );
 		}
 

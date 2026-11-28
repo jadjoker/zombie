@@ -3,17 +3,23 @@ using Godot;
 /// <summary> The Hook-Bot's numbers (what one skill point does, and the base kit). </summary>
 public static class HookFx
 {
-	// The Grab Reel: hold to grab and carry a light enemy, swing it into things, let go to fling it, right click to throw.
-	public const float GrabRange = 18f, AimWidth = 0.9f, HoldDistance = 4.2f, HoldMin = 2.6f, HoldMax = 6f;
-	public const float Follow = 16f, CarryCap = 28f;          // how hard the held enemy chases the hold point (1/s), its top speed (m/s)
+	// The harpoon shotgun (slot 1, user's design): a sawn-off double barrel. Right click fires one harpoon on a line (one
+	// out at a time); it reels a light enemy in to you, stunned; a heavy one takes the hit and the harpoon comes back. 2 in
+	// the barrels, 36 spare, a break-open reload.
+	public const float HarpoonRange = 22f, HarpoonSpeed = 55f, ReturnSpeed = 45f, LodgeTime = 0.45f, HeadRadius = 0.09f;
+	public const float ReelSpeed = 15f, ReelStop = 2.3f, ReelStun = 1.1f;
+	public const float Follow = 16f, CarryCap = 28f;          // how hard the reeled enemy chases the line's end (1/s), its top speed (m/s)
 	public const float ImpactSpeed = 6f, ImpactRef = 14f;     // m/s it was really moving: below this nothing is hurt; at ImpactRef a blow does the gun's damage
-	public const float ImpactMax = 2f, ImpactEvery = 0.3f;    // the most a blow can be worth (x damage); a held enemy's slams this far apart
-	public const float ThrowSpeed = 24f, FlingCap = 22f, Gravity = 7f, Drag = 0.35f, FlightMax = 4f;
+	public const float ImpactMax = 2f, ImpactEvery = 0.3f;    // the most a blow can be worth (x damage); slams this far apart
+	public const float Gravity = 7f, Drag = 0.35f, FlightMax = 4f;
 	public const float BowlRadius = 1.1f, BowlShare = 0.6f, BowlSelf = 0.5f, LandStun = 0.6f;
-	public const float BeamDps = 0.9f, BeamTick = 0.25f;     // heavy enemies: x damage a second while the beam is on them
-	public const float ChargeRegen = 1.6f;                   // seconds per throw charge back
+	// The cutlass in the left hand (left click): a swipe; keep clicking for swipe, swipe back, jab.
+	public const float SwipeDamage = 55f, JabDamage = 110f;
+	public const float SwipeReach = 150f * U.In, JabReach = 200f * U.In, SwipeRadius = 18f * U.In, JabRadius = 12f * U.In;
+	public const float SwipeArc = 50f, JabArc = 8f;
+	public const float SwipeTime = 0.34f, JabTime = 0.44f, SwipeHit = 0.13f, JabHit = 0.17f, ComboWindow = 0.5f;
 	// Catch of the Day.
-	public const float HeavyHandsPer = 0.12f, LongArmPer = 2f, StrongArmPer = 0.12f, CrusherPer = 6f, BowlingPer = 0.2f;
+	public const float HeavyHandsPer = 0.12f, LongArmPer = 2f, StrongArmPer = 0.15f, CrusherPer = 6f, BowlingPer = 0.2f, QuickBreakPer = 0.1f;
 	public static float DepthDamage( int n ) => 80f + 50f * n;
 	public const float DepthRadius = 3.5f;
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
@@ -27,36 +33,16 @@ public static class HookFx
 	public static float LeviathanDamage( int n ) => 100f + 60f * n;
 
 	/// <summary> Tests: how often each thing happened. </summary>
-	public static int Grabs, GrabSlams, Bowled, Flings, Throws, Landings, Beams, DepthCharges, Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals;
-	public static float BeamDamage;
+	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, DepthCharges;
+	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals;
 }
 
-/// <summary>
-/// The Hook-Bot's guns. The Grab Reel (slot 1, user's design after a physics gun): hold left click on a light enemy
-/// (`Creature.Pullable`) to lift and carry it on a beam; swing the view and it slams into the ground, walls and other
-/// enemies (damage by speed); let go and it flies on with the swing; right click while holding throws it hard (a
-/// throw charge each, they come back over time). A heavy enemy can't be lifted: the beam locks on and hurts it while
-/// held. The Lantern Lure (slot 2) lobs a glowing angler lantern: once it lands every enemy goes for it instead of the
-/// player (it is `PlayerSurvivor.Decoy`), it zaps what comes near, and it bursts when its glow runs out or on right click.
-/// </summary>
+/// <summary> Shared Hook-Bot bits of the weapon: the lure's throw and the numbers its skills change. </summary>
 public partial class PlayerWeapon
 {
-	public bool Grabber, Lure;
+	public bool Lure;
 	LanternLure lure;
-	GrabbedBody held;
-	Creature beamOn;
-	MeshInstance3D beam;
-	float beamTick, chargeBack;
-	bool grabbing;
-	/// <summary> The enemy on the Grab Reel's beam (lifted), or null. </summary>
-	public GrabbedBody Held => held is not null && IsInstanceValid( held ) && held.IsHeld ? held : null;
-	/// <summary> The heavy enemy the beam is locked on (not lifted), or null. </summary>
-	public Creature BeamTarget => beamOn is not null && IsInstanceValid( beamOn ) && !beamOn.IsDead ? beamOn : null;
 	public LanternLure ActiveLure => lure is not null && IsInstanceValid( lure ) ? lure : null;
-	/// <summary> Tests: hold the trigger down (as if left click were held) and press right click (a throw). </summary>
-	public bool ForceGrab;
-	bool forceThrow;
-	public void TestThrow() => forceThrow = true;
 	/// <summary>
 	/// What the damage upgrades multiply a skill effect by (zaps, jaws, shatters, turrets): half what they do for the
 	/// shot itself, so the big area effects don't wipe whole late waves once the gun is fully upgraded.
@@ -64,17 +50,8 @@ public partial class PlayerWeapon
 	public float UpgradeScale => 1f + 0.5f * DamagePerLevel * DamageLevel;
 	/// <summary> The shot's own upgrade multiplier. </summary>
 	public float ShotScale => 1f + DamagePerLevel * DamageLevel;
-	/// <summary> A blow from the Grab Reel (a slam, a bowl, a landing) at `speed` m/s: the gun's damage at ImpactRef, more with Heavy Hands. </summary>
+	/// <summary> A blow from a reeled enemy (a slam, a bowl) at `speed` m/s: the harpoon's damage at ImpactRef, more with Heavy Hands. </summary>
 	public float ImpactDamage( float speed ) => CurrentDamage * MathX.Clamp( speed / HookFx.ImpactRef, 0f, HookFx.ImpactMax ) * (1f + HookFx.HeavyHandsPer * Skill( SkillId.HeavyHands ));
-	public float GrabReach => HookFx.GrabRange + HookFx.LongArmPer * Skill( SkillId.LongArm );
-
-	public static PlayerWeapon GrabReel( int slot = 1 ) => new()
-	{
-		Name = "GrabReel", DisplayName = "Grab Reel", Slot = slot, ModelName = "grabber", Grabber = true,
-		Damage = 60f /* a blow at ImpactRef */, FireRate = 4f, Range = HookFx.GrabRange, SpreadDegrees = 0f, Recoil = 0f,
-		MagazineSize = 3 /* throw charges */, StartingReserve = 0, ReloadTime = 1f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.3f, FovKickPerShot = 2f, ShootSound = "ink_throw",
-	};
 
 	public static PlayerWeapon LanternLure( int slot = 2 ) => new()
 	{
@@ -93,136 +70,6 @@ public partial class PlayerWeapon
 		return (controller.Camera?.GlobalPosition ?? controller.EyeTransform.Origin) - basis.Z * 0.5f - basis.Y * 0.2f + basis.X * 0.15f;
 	}
 
-	static StandardMaterial3D beamMaterial;
-	static StandardMaterial3D BeamMaterial => beamMaterial ??= new StandardMaterial3D
-	{
-		AlbedoColor = new Color( 0.45f, 1f, 0.55f, 0.75f ), EmissionEnabled = true, Emission = new Color( 0.35f, 1f, 0.5f ), EmissionEnergyMultiplier = 2.5f,
-		ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-	};
-
-	/// <summary> The Grab Reel each frame: grab on a press, carry while held, fling on letting go, throw on right click. </summary>
-	void UpdateGrab( float dt, bool free )
-	{
-		// Throw charges come back one at a time.
-		if ( Ammo < MagazineSize ) { chargeBack += dt; if ( chargeBack >= HookFx.ChargeRegen ) { chargeBack = 0f; Ammo++; } }
-		else chargeBack = 0f;
-
-		var down = free && (controller.In.Pressed( "attack1" ) || ForceGrab);
-		var throwNow = free && (controller.In.JustPressed( "attack2" ) || forceThrow);
-		forceThrow = false;
-		var eye = controller.Camera?.GlobalPosition ?? controller.EyeTransform.Origin;
-		var forward = -(controller.Camera?.GlobalBasis ?? controller.EyeTransform.Basis).Z;
-
-		if ( down && !grabbing ) { grabbing = true; TryGrab( eye, forward ); }
-		if ( !down && grabbing ) { grabbing = false; LetGo( false, forward ); }
-
-		if ( Held is { } h )
-		{
-			if ( throwNow )
-			{
-				if ( Ammo > 0 ) { if ( !InfiniteAmmo ) Ammo--; LetGo( true, forward ); }   // still held down: no grab until it is let go
-				else Sfx.Play2D( "dry_fire", 0.6f );
-			}
-			else h.HoldAt( eye + forward * h.Distance, dt );
-		}
-		else if ( held is not null ) { held = null; }
-
-		if ( BeamTarget is { } heavy )
-		{
-			if ( !down || heavy.GlobalPosition.DistanceTo( eye ) > GrabReach * 1.25f ) beamOn = null;
-			else
-			{
-				beamTick -= dt;
-				if ( beamTick <= 0f )
-				{
-					beamTick = HookFx.BeamTick;
-					var hurt = CurrentDamage * HookFx.BeamDps * HookFx.BeamTick * (1f + HookFx.HeavyHandsPer * Skill( SkillId.HeavyHands ));
-					HookFx.BeamDamage += hurt;
-					SkillFx.HitPart( heavy, hurt, LinePoint(), controller );
-					MarkHit();
-				}
-			}
-		}
-		else beamOn = null;
-
-		// The beam: from the muzzle to whatever it holds.
-		var end = Held is { } carried ? carried.Centre : BeamTarget is { } locked ? SkillFx.NearestPart( locked, LinePoint() ) : (Vector3?)null;
-		if ( end is { } to )
-		{
-			if ( beam is null || !IsInstanceValid( beam ) ) beam = GunKit.Line( controller.GetTree().CurrentScene, BeamMaterial, 0.035f );
-			GunKit.Lay( beam, LinePoint(), to );
-		}
-		else if ( beam is not null && IsInstanceValid( beam ) ) beam.Visible = false;
-	}
-
-	void TryGrab( Vector3 eye, Vector3 forward )
-	{
-		var exclude = new Godot.Collections.Array<Rid> { controller.GetRid() };
-		var tr = Trace.Ray( controller, eye, eye + forward * GrabReach, Layers.World | Layers.Creature, exclude );
-		var c = tr.Hit ? (Shootables.Find( tr.Node ) as CreaturePart)?.Creature as Creature : null;
-		if ( c is null && GoreBall.NearestToLine( eye, forward, GrabReach, HookFx.AimWidth ) is { } near )
-			c = NearestCreature( near );
-		if ( c is null || !c.IsEnemy || c.IsDead || c.Grabbed ) { Sfx.Play2D( "dry_fire", 0.4f, 1.4f ); return; }
-		// Online, a joiner's copy of the host's creature only shows the beam: the host's copy is the one lifted and thrown.
-		if ( c.Pullable && !c.Puppet )
-		{
-			HookFx.Grabs++;
-			held = GrabbedBody.Grab( this, controller, c, MathX.Clamp( c.GlobalPosition.DistanceTo( eye ), HookFx.HoldMin, HookFx.HoldMax ) );
-			Sfx.Play2D( "beam_fire", 0.45f, 1.6f, Sfx.GunBus );
-			Controls.Rumble( 0.2f );
-		}
-		else
-		{
-			HookFx.Beams++;
-			beamOn = c;
-			beamTick = 0f;
-			Sfx.Play2D( "beam_fire", 0.45f, 0.8f, Sfx.GunBus );
-		}
-	}
-
-	static Creature NearestCreature( Vector3 at )
-	{
-		Creature best = null;
-		var bestD = 2.5f;
-		foreach ( var c in Creature.Everyone )
-		{
-			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead ) continue;
-			var d = SkillFx.NearestPart( c, at ).DistanceTo( at );
-			if ( d < bestD ) { bestD = d; best = c; }
-		}
-		return best;
-	}
-
-	void LetGo( bool thrown, Vector3 forward )
-	{
-		beamOn = null;
-		if ( Held is not { } h ) return;
-		held = null;
-		if ( thrown )
-		{
-			HookFx.Throws++;
-			var speed = HookFx.ThrowSpeed * (1f + HookFx.StrongArmPer * Skill( SkillId.StrongArm ));
-			h.Release( forward * speed + h.Moved * 0.3f, true );
-			Sfx.Play2D( ShootSound, 0.7f, 0.8f, Sfx.GunBus );
-			juice?.Shake( ShakePerShot );
-			juice?.KickFov( FovKickPerShot );
-		}
-		else
-		{
-			HookFx.Flings++;
-			h.Release( h.Moved.LimitLength( HookFx.FlingCap ), false );
-		}
-	}
-
-	/// <summary> Put away or dropped: whatever is held falls. </summary>
-	void DropGrab()
-	{
-		grabbing = false;
-		beamOn = null;
-		if ( Held is { } h ) { held = null; h.Release( h.Moved.LimitLength( HookFx.FlingCap ), false ); }
-		if ( beam is not null && IsInstanceValid( beam ) ) beam.Visible = false;
-	}
-
 	void ThrowLure( Vector3 start, Vector3 forward )
 	{
 		ActiveLure?.Burst();
@@ -235,10 +82,9 @@ public partial class PlayerWeapon
 }
 
 /// <summary>
-/// An enemy on the Grab Reel: while held it chases the point in front of the player (its brain off, `Creature.Grabbed`),
-/// slamming into the world and bowling other enemies over when it moves fast; let go, it flies on (gravity, drag,
-/// tumbling), bounces off walls, and lands, hurt by how hard it hit. Crusher hurts it while held; a thrown one with
-/// Depth Charge bursts where it first hits.
+/// An enemy on the harpoon's line: while reeled it chases the line's end in toward the player (its brain off,
+/// `Creature.Grabbed`), slamming into the world and bowling other enemies over when it moves fast; at the end of the
+/// reel it is let go in front of the player and drops, dazed (`StunOnLand`). Crusher hurts it while it is on the line.
 /// </summary>
 public partial class GrabbedBody : Node3D
 {
@@ -253,7 +99,8 @@ public partial class GrabbedBody : Node3D
 	public Vector3 Moved => moved;
 	public float Distance;
 	public bool IsHeld { get; private set; } = true;
-	bool thrown, charged;
+	/// <summary> How long it is dazed when it comes down. </summary>
+	public float StunOnLand = HookFx.LandStun;
 	float flying, sinceSlam = 9f, crushTick;
 	readonly Dictionary<Creature, double> bowled = new();
 
@@ -265,7 +112,7 @@ public partial class GrabbedBody : Node3D
 		var g = new GrabbedBody { Name = "Grabbed", weapon = weapon, owner = owner, Victim = victim, Distance = distance };
 		victim.Grabbed = true;
 		g.restBasis = victim.GlobalBasis;
-		// The middle of its parts (where the beam takes it), as the bubble trap does.
+		// The middle of its parts (where the line takes it), as the bubble trap does.
 		var sum = Vector3.Zero;
 		var n = 0;
 		foreach ( var p in CreaturePart.All ) if ( IsInstanceValid( p ) && p.Creature == victim ) { sum += p.GlobalPosition; n++; }
@@ -279,18 +126,18 @@ public partial class GrabbedBody : Node3D
 		if ( Victim is not null && IsInstanceValid( Victim ) && Victim.Grabbed ) { Victim.Grabbed = false; Victim.Pull( Vector3.Zero ); }
 	}
 
-	/// <summary> Held: chases `point` (eased, capped), slams into the world, bowls through other enemies. </summary>
+	/// <summary> On the line: chases `point` (eased, capped), slams into the world, bowls through other enemies. </summary>
 	public void HoldAt( Vector3 point, float dt )
 	{
 		if ( !Alive() ) return;
-		Distance = MathX.Approach( Distance, HookFx.HoldDistance, dt * 3f );
 		var from = Centre;
-		var want = (point - from) * HookFx.Follow;
-		Velocity = want.LimitLength( HookFx.CarryCap );
-		Move( from, Velocity * dt, true );
+		// Eased toward the point the same at any frame rate (a slow frame never overshoots it), capped.
+		var step = ((point - from) * (1f - MathF.Exp( -HookFx.Follow * dt ))).LimitLength( HookFx.CarryCap * dt );
+		Velocity = step / MathF.Max( dt, 1e-4f );
+		Move( from, step, true );
 		if ( !Alive() ) return;
 		moved = (Centre - from) / MathF.Max( dt, 1e-4f );
-		// Crusher: the beam squeezes it.
+		// Crusher: the barbs dig in while it is reeled.
 		var crush = Skill( SkillId.Crusher );
 		if ( crush > 0 && (crushTick -= dt) <= 0f )
 		{
@@ -301,12 +148,10 @@ public partial class GrabbedBody : Node3D
 		Victim.GlobalBasis = new Basis( Vector3.Up, MathF.Sin( (float)Clock.Now * 9f ) * 0.15f ) * restBasis;
 	}
 
-	/// <summary> Let go: it flies on with `velocity` (a throw is faster, and is what Depth Charge goes off on). </summary>
-	public void Release( Vector3 velocity, bool isThrow )
+	/// <summary> Let go: it flies on with `velocity` and comes down. </summary>
+	public void Release( Vector3 velocity )
 	{
 		IsHeld = false;
-		thrown = isThrow;
-		charged = isThrow && Skill( SkillId.DepthCharge ) > 0;
 		Velocity = velocity;
 		spin = Rng.OnSphere() * MathX.Clamp( velocity.Length() * 0.6f, 2f, 12f );
 		flying = 0f;
@@ -329,12 +174,12 @@ public partial class GrabbedBody : Node3D
 		flying += dt;
 		Velocity += Vector3.Down * HookFx.Gravity * dt;
 		Velocity *= MathF.Exp( -HookFx.Drag * dt );
-		Victim.GlobalBasis = (new Basis( spin.SafeNormal() == Vector3.Zero ? Vector3.Up : spin.SafeNormal(), spin.Length() * flying ) * restBasis).Orthonormalized();
+		Victim.GlobalBasis = (new Basis( spin.SafeNormal() == Vector3.Zero ? Vector3.Up : spin.SafeNormal(), spin.Length() * flying * 0.3f ) * restBasis).Orthonormalized();
 		Move( Centre, Velocity * dt, false );
-		if ( IsInstanceValid( this ) && !IsQueuedForDeletion() && flying > HookFx.FlightMax ) Land( 0f, null );
+		if ( IsInstanceValid( this ) && !IsQueuedForDeletion() && flying > HookFx.FlightMax ) Land( 0f );
 	}
 
-	/// <summary> Moves the enemy along `step`, stopping at the world: a fast hit is a slam (held) or an impact (flying). </summary>
+	/// <summary> Moves the enemy along `step`, stopping at the world: a fast hit is a slam. </summary>
 	void Move( Vector3 from, Vector3 step, bool holding )
 	{
 		// Held, a blow is only as hard as it was really moving (shoving it into the floor does nothing); flying, its speed.
@@ -348,13 +193,15 @@ public partial class GrabbedBody : Node3D
 		if ( holding )
 		{
 			if ( speed >= HookFx.ImpactSpeed && sinceSlam >= HookFx.ImpactEvery ) Slam( tr.HitPosition, tr.Normal, speed );
+			// It slides along what it met (over a bump in the sand, round a rock) instead of sticking there.
+			var slide = step - tr.Normal * step.Dot( tr.Normal );
+			if ( Alive() && slide.LengthSquared() > 1e-6f && !Trace.Ray( Victim, Centre, Centre + slide, Layers.World, new Godot.Collections.Array<Rid> { owner.GetRid() } ).Hit ) Victim.GlobalPosition += slide;
 			Velocity = Vector3.Zero;
 			return;
 		}
-		// Flying: the first hard hit hurts (and sets Depth Charge off); off a wall it bounces, on the floor it lands.
 		if ( speed >= HookFx.ImpactSpeed ) Slam( tr.HitPosition, tr.Normal, speed );
 		if ( !Alive() ) return;
-		if ( tr.Normal.Y > 0.55f || speed < 3f ) { Land( speed, tr.HitPosition ); return; }
+		if ( tr.Normal.Y > 0.55f || speed < 3f ) { Land( speed ); return; }
 		Velocity = Velocity.Bounce( tr.Normal ) * 0.35f;
 	}
 
@@ -370,16 +217,6 @@ public partial class GrabbedBody : Node3D
 		Controls.Rumble( MathX.Clamp( speed / 40f, 0.15f, 0.5f ) );
 		weapon.MarkHit();
 		if ( Victim.IsDead ) weapon.MarkKill();
-		if ( charged ) DepthCharge( at );
-	}
-
-	/// <summary> Depth Charge: a thrown enemy bursts where it first hits. </summary>
-	void DepthCharge( Vector3 at )
-	{
-		charged = false;
-		HookFx.DepthCharges++;
-		PlayerPerks.HurtCreatures( at, HookFx.DepthRadius, HookFx.DepthDamage( Skill( SkillId.DepthCharge ) ) * weapon.UpgradeScale, owner );
-		BlueBlast.Spawn( GetTree().CurrentScene, at, HookFx.DepthRadius );
 	}
 
 	/// <summary> Other enemies in its way are bowled over (once each a flight; every half second while held). </summary>
@@ -400,12 +237,11 @@ public partial class GrabbedBody : Node3D
 			if ( !c.IsDead ) c.Stun( HookFx.LandStun );
 			PlayerPerks.Hurt( Victim, weapon.ImpactDamage( speed ) * HookFx.BowlSelf, at, at, owner );
 			Sfx.Play( "stab_squish_1", at, 0.7f, Rng.Float( 0.8f, 1f ) );
-			if ( charged ) DepthCharge( at );
 			if ( !Alive() ) return;
 		}
 	}
 
-	void Land( float speed, Vector3? at )
+	void Land( float speed )
 	{
 		HookFx.Landings++;
 		if ( Alive() ) { SeaStir.SiltRing( Centre with { Y = SeaStir.GroundBelow( Centre ) }, 0.4f + MathF.Min( 0.8f, speed * 0.06f ) ); SeaStir.Push( Centre, 4f, 0.5f ); }
@@ -419,7 +255,7 @@ public partial class GrabbedBody : Node3D
 			Victim.GlobalBasis = flat == Vector3.Zero ? restBasis : Shapes.LookAt( flat );
 			Victim.Grabbed = false;
 			Victim.Pull( Vector3.Zero );
-			Victim.Stun( HookFx.LandStun );
+			Victim.Stun( StunOnLand );
 		}
 		QueueFree();
 	}
@@ -715,41 +551,6 @@ public static class HookModels
 {
 	public static readonly Vector3 LureMuzzle = new( 22f, 0f, 5f );
 	static readonly Color Navy = new( 0.08f, 0.12f, 0.22f ), Orange = new( 0.95f, 0.5f, 0.16f ), Rope = new( 0.86f, 0.74f, 0.5f ), Brass = new( 0.8f, 0.64f, 0.3f );
-
-	public static readonly Vector3 GrabMuzzle = new( 31f, 0f, 3.2f );
-
-	/// <summary> The Grab Reel: the harpoon gun's stock and reel, a short navy barrel, three orange prongs and a green glow orb between them. </summary>
-	public static void GrabGun( Node3D gun )
-	{
-		var navy = GunKit.Paint( Navy, 0.5f );
-		var orange = GunKit.Paint( Orange, 0.45f );
-		var brass = GunKit.Paint( Brass, 0.3f, 0.7f );
-		var rope = GunKit.Paint( Rope, 0.85f );
-		var wood = GunKit.Paint( new Color( 0.45f, 0.28f, 0.15f ), 0.7f );
-		var glow = GunKit.Paint( new Color( 0.45f, 1f, 0.55f ), 0.2f, 0f, 4f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), wood, 18f );
-		GunKit.Box( gun, new Vector3( 2.4f, 0f, -2.1f ), new Vector3( 4.2f, 0.6f, 0.5f ), brass );
-		GunKit.AlongX( gun, new Vector3( 11f, 0f, 3.2f ), 2.1f, 18f, navy, 1.5f, 18 );
-		foreach ( var x in new[] { 4f, 12f, 19f } ) GunKit.AlongX( gun, new Vector3( x, 0f, 3.2f ), 2.25f, 1.2f, orange, -1f, 18 );
-		GunKit.Box( gun, new Vector3( 4f, 0f, 0.6f ), new Vector3( 9f, 2.2f, 2.2f ), navy );
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 3f, BottomRadius = 3f, Height = 1.6f, RadialSegments = 20 }, brass, new Vector3( 6f, -3.2f, 2.2f ), null, "Reel" );
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 2.5f, BottomRadius = 2.5f, Height = 1.7f, RadialSegments = 20 }, rope, new Vector3( 6f, -3.2f, 2.2f ), null, "Rope Coil" );
-		// Three prongs round the mouth, bent in at the tips.
-		for ( var i = 0; i < 3; i++ )
-		{
-			var a = i * MathF.Tau / 3f + 0.5f;
-			var ring = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) );
-			var root = new Vector3( 20f, 0f, 3.2f ) + ring * 1.9f;
-			var bend = new Vector3( 27f, 0f, 3.2f ) + ring * 2.6f;
-			var tip = new Vector3( 31f, 0f, 3.2f ) + ring * 1.3f;
-			GunKit.Rod( gun, root, bend, 0.35f, orange );
-			GunKit.Spike( gun, bend, tip, 0.35f, orange, 6 );
-		}
-		var loaded = new Node3D { Name = "Loaded" };
-		gun.AddChild( loaded );
-		GunKit.Part( loaded, new SphereMesh { Radius = 1.3f, Height = 2.6f, RadialSegments = 16, Rings = 8 }, glow, new Vector3( 27f, 0f, 3.2f ), null, "Orb" );
-		GunKit.AlongX( gun, new Vector3( -3.5f, 0f, 2.4f ), 1.1f, 4f, wood, 1.4f, 12 );
-	}
 
 	public static void LureLauncher( Node3D gun )
 	{

@@ -338,14 +338,21 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Weak spots for Headhunter are `Creature.WeakSpot`. Icons: `python Tools/godot/make_skill_icons.py`. Dev menu: Player,
   Skill trees. Test: `--skills` (with `--shots` in a window: the tree page and the black hole).
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (150 health, `Paint`
-  "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): the Grab Reel (user's design after a physics gun; model
-  `HookModels.GrabGun`) holds left click to lift a `Pullable` enemy on a green beam (`GrabbedBody`, `Creature.Grabbed`:
-  brain off, moved freely like `Bubbled`, `Creature.Carried`); swinging the view slams it into the world and bowls
-  other enemies over, damage by how fast it really moved (`ImpactDamage`, `ImpactRef`, capped at `ImpactMax`, so
-  pressing it into the floor does nothing); letting go flings it, right click throws it (a throw charge from the
-  magazine, back every `ChargeRegen` s); it flies, tumbles, bounces off walls and lands stunned. Heavy enemies can't be
-  lifted: the beam locks on for `BeamDps`. Catch of the Day: Heavy Hands, Long Arm, Strong Arm, Crusher, Bowling, Deep
-  Quiver (throw charges), Depth Charge (a thrown enemy bursts where it hits); the
+  "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the harpoon shotgun and cutlass (user's design, replaced
+  the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
+  (`HarpoonModel`, built in code on the Blaster's rig), 2 in the barrels and 36 spare. Right click fires one harpoon on a
+  line (`HarpoonLine`, one out at a time): a `Pullable` enemy it hits is reeled in (`GrabbedBody` on the line toward the
+  chest at `ReelSpeed`, slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
+  heavy one, a puppet or the world it lodges in a moment, then it comes back. Empty, it breaks open and reloads by itself
+  (`HarpoonModel.PoseView`: tipped about the breech, the barrels hinge open at `Barrels`, spent shells kicked out, the
+  sword lowered while the left hand pushes two shells in, snapped shut; sounds `break_open`, `shell_eject`,
+  `shell_insert`, `break_close`). Left click swings the cutlass in the left hand (`SwordArm` bends the arm to the view's
+  "Sword Target", hides the rig's open hand and puts the cutlass and a closed `Hook Fist` where the wrist got to): one
+  click is a swipe, clicks in a row are swipe, swipe back, jab (`SwingPose` keys, `ComboWindow`; `PlayerMelee.StrikeWith`
+  with its own fan, `sword_swish`, `sword_jab`); a click mid reload stops the reload if a harpoon is in. In third person
+  `PlayerRigHarpoon.cs` holds the cutlass in the left hand on the same swings. Catch of the Day: Heavy Hands (harpoon and
+  cutlass damage), Long Line (range), Strong Arm (reel speed), Barbed Hooks (`Crusher`: a hooked enemy hurts on the line),
+  Bowling, Quick Break (`DeepQuiver`: reload time), Depth Charge (the harpoon bursts on what it hits). The
   Lantern Lure lobs a `LanternLure` that is the player's decoy while it glows (`PlayerSurvivor.Decoy` is a `DecoyBase`,
   shared with Phase Shift), zaps what is near and bursts (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
   (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Coral-Bot (200 health, `Paint`

@@ -104,7 +104,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   draws the red health bars and the stacking damage numbers. The trident shooter (slot 3, `TridentModel.cs`,
   `TridentBolt.cs`) is the Blaster's rig with its gun stripped and a built-in-code gun on the gun bone; its station and
   the three level stations stand by the arrival pad in area 2 (`AreaTwo.PlaceStations`). A pull starts the charge and letting go fires; damage rises with the hold from `ChargeMinDamage` (75) to
-  `Damage` (250) at a full 1 s charge (`PlayerWeapon.ChargeTime`, `ShotDamage`), which is also faster and magical. Every trident goes through the first enemy it hits, then heat seeks the next closest `TridentBolt.SeekNext` (2, plus one per Trident Pierce point) within `SeekRange` (20 m, +2 m per Trident Reach point) at `SeekSpeed` (0.45 of Speed; only enemies stop it while seeking) and goes through them. It steers at the nearest of the target's hit shapes (`AimAt`; aiming at the middle sent it circling open water beside a Rocky Shark). Test: `--tridentseek`. Its sounds (`trident_pierce`,
+  `Damage` (250) at a full 1 s charge (`PlayerWeapon.ChargeTime`, `ShotDamage`), which is also faster and magical. Every trident goes through the first enemy it hits, then heat seeks the next closest `TridentBolt.SeekNext` (2, plus one per Trident Pierce point) within `SeekRange` (20 m, +2 m per Trident Reach point) at `SeekSpeed` (0.45 of Speed; only enemies stop it while seeking) and goes through them, each taking `PierceFalloff` (12%, user's ask) less than the one before. It steers at the nearest of the target's hit shapes (`AimAt`; aiming at the middle sent it circling open water beside a Rocky Shark). Test: `--tridentseek`. Its sounds (`trident_pierce`,
   `trident_flesh`, `trident_charge`, `bubble_pop`) come from `Tools/godot/make_sounds.py`; trail bubbles pop (`TridentBolt.Pop`). `ShipWreck.Kudzu` grows alien
   vines over the hull, deck and deckhouse.
 - Robot classes (`Player/RobotClass.cs`): each robot has its own weapons and mouse 4 move; both swing the axe.
@@ -120,7 +120,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   was dropped, user's choice); in third person the spear's thrust and the surge stab the weapon out along the aim (`PlayerRig.AlongAim`); its surge thrusts the weapon in hand, spear or shooter, forward with a violet glow on its head, `TridentSurge.cs`, `PlayerWeapon.SurgePose`): the trident shooter (slot 1) and the spear
   (slot 2, `PlayerWeapon.Spear`, `SpearModel.cs`): a one-handed thrust (`SpearGrip` bends the right wrist so the fist closes round the shaft; `ThrustCurve`: cock, lunge, overshoot, camera
   jolt) at twice the axe's reach, and the energy shield in the left hand (`ShieldArm`, a `SkeletonModifier3D` that
-  bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (65%) of each hit. Healing in
+  bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (45%, user's ask) of each hit. Healing in
   third person brings bristlenose plecos with hearts (`HealPlecos.cs`). Vac-Bot's `Paint` is "Vac": green and purple
   camo (`PlayerRig.Camo`, wrapped noise blotches as an object-space triplanar texture) and yellow shoulders. With the
   shield up `ShieldArm` shrinks the left arm away and hides the strap, so no hand shows in first person. Test: `--tridentbot`.
@@ -131,7 +131,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   light enemies, splashes heavy ones for triple. A `Pullable` enemy is caught in a `BubbleTrap`: `Creature.Bubbled`
   turns its brain off (`Creature.Frozen` gates every creature's Think), it floats up (`RiseHeight`, `MegaRise`),
   struggles (film bulges, it twists), bubbles push apart. A bubble fired into a trapped enemy inflates it (`Inflate`:
-  higher, longer). It pops after `HoldTime`, on a hit of `PopOnHit`+ (bleed ticks don't count), on right click
+  higher, longer). It pops after `HoldTime` (3 s, user's ask), on a hit of `PopOnHit`+ (bleed ticks don't count), on right click
   (`PopAll`), or in a chain from a pop near it (`ChainDelay`, each link `ChainBonus` harder); the pop splashes within
   `PopRadius` and throws film shards and a fading ring (`BubbleFilm.Shards`, the film shader's `fade` instance
   uniform); the enemy drops and takes `LandDamage` scaled by the height, shoving what is near. In-flight bubble
@@ -141,7 +141,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Test: `--classes` (with `--shots`: the picker, a bubbled crab, a Mega Bubble, a pop, the gun).
 - The Gore Vac (slot 4, slot 1 for Vac-Bot, `Weapons/GoreVac.cs` as a `PlayerWeapon` partial with `Vacuum` set, model `GoreVacModel.cs` on
   the Blaster's rig like the trident) is all pushes and pulls. Controls (user's choice): right click sucks, left click
-  shoots (hold it to charge the huge shot), reload blows. The suction has no range limit (`VacRange`; the pull weakens
+  shoots (hold it to charge the huge shot), reload blows. The suction reaches `VacRange` (25 m, user's ask; the pull weakens
   to half by `FalloffReach`) and shows as a `SuctionCone`: a spiral-shader water cone from the nozzle with silt specks
   whirling in (the old flying white blobs were dropped as broken-looking). It takes gibs (`GoreSystem.Gibs`) and goo
   puddles (`GoreSystem.Slurp`) into the tank (Ammo, 0 to 100; ammo stations do not fill it); drags enemies by
@@ -494,8 +494,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   rifle reload -10% and fire rate +8% a point, explosive round `ThrownClip` (heat seeking; blast `ClipRadius` 7.5 m, +1.5 m a point after the first), electric bullets
   `LightningArc` (25%, +5% a point), the shield through `Health.Absorb` (25, +10), movement +0.3 m/s and +10% stamina,
   Trident Pierce (+1 seek), Reach (+2 m), Swarm (at most 3: 1 point 30% of one small half-damage trident; 2 points 50%
-  of one, 30% of two; 3 points 70%, 50%, 30%; `TridentBolt.Splinter`), Shield Bulwark (+3% blocked, 65% up to 80%),
-  the Biden Blast on the `blast` action (one a wave per point, up to 3): G (RB on a pad, which fires it instead of the
+  of one, 30% of two; 3 points 70%, 50%, 30%; `TridentBolt.Splinter`), Shield Bulwark (+5% blocked, 45% up to 70%),
+  the Biden Blast on the `blast` action (one a wave per point, up to 3; `BlastBase` 200 plus 25% per damage upgrade on the best weapon, user's ask): G (RB on a pad, which fires it instead of the
   axe only while it is ready). `PlayerPerks.Give` still works (dev menu, tests). Icons: `python
   Tools/godot/make_pickup_icons.py`. Dev menu: Player, Pickups. Test: `--pickups`.
 - Quality of life batch: `Creatures/Blinker.cs` blinks eyes on creatures with no lids of their own (Bloober, Rocky Shark,

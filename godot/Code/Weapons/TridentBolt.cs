@@ -34,6 +34,8 @@ public partial class TridentBolt : Node3D
 	public const float ChargedSpeed = 1.8f;   // times Speed
 	/// <summary> After the first enemy it hits, a trident seeks this many more (the next closest each time) and goes through them. </summary>
 	public const int SeekNext = 2;
+	/// <summary> Each enemy a trident goes through takes this much less than the one before (user's ask). </summary>
+	public const float PierceFalloff = 0.12f;
 	/// <summary> Seeking after the first hit flies at this share of Speed (user's choice: 45% of Speed, so the chain can be seen). </summary>
 	public const float SeekSpeed = 0.45f;
 	/// <summary> Metres from the last hit to the next enemy it will go for (user's choice: 20, so it starts weak), plus 1 per Trident Reach. </summary>
@@ -264,6 +266,7 @@ public partial class TridentBolt : Node3D
 			var next = !small && hits <= SeekNext + (PlayerPerks.Of( shooter )?.ExtraPierce ?? 0) ? NextTarget( tr.HitPosition ) : null;
 			if ( !small && hits == 1 ) MainNext = next;
 			if ( !small && hits == 1 && owner is Creature first ) Splinter( tr.HitPosition, first, next );
+			damage *= 1f - PierceFalloff;
 			if ( next is not null )
 			{
 				// Through it and on to the next closest enemy: none of this creature's parts stop it again; a burst of bubbles out the far side.

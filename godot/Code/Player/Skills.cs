@@ -162,7 +162,7 @@ public static class Skills
 			S( SkillId.ThickPlating, ram, 2, 0, "Thick Plating", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
 			S( SkillId.HeavyHitter, ram, 2, 1, "Heavy Hitter", "heavyhitter", Red, n => $"+{Pct( SkillFx.RamDamagePer * n )} surge damage" ),
 			S( SkillId.QuickCharge, ram, 2, 1, "Quick Charge", "quickcharge", Sky, n => $"+{Pct( SkillFx.RechargePer * n )} surge power recharge" ),
-			S( SkillId.BidenBlast, ram, 2, 2, "Biden Blast", "blast", new Color( 0.16f, 0.35f, 0.9f ), n => $"{n} blue blast{(n == 1 ? "" : "s")} a wave on {Controls.Label( "blast" )}: {PlayerPerks.BlastDamage:0} to every enemy within {PlayerPerks.BlastRadius:0} m", max: 3, perk: PerkKind.Blast ),
+			S( SkillId.BidenBlast, ram, 2, 2, "Biden Blast", "blast", new Color( 0.16f, 0.35f, 0.9f ), n => $"{n} blue blast{(n == 1 ? "" : "s")} a wave on {Controls.Label( "blast" )}: {PlayerPerks.BlastBase:0} (+{PlayerPerks.BlastPerUpgrade:P0} a damage upgrade) to every enemy within {PlayerPerks.BlastRadius:0} m", max: 3, perk: PerkKind.Blast ),
 			S( SkillId.Lumberjack, ram, 2, 2, "Lumberjack", "lumberjack", Green, n => $"+{Pct( SkillFx.AxePer * n )} axe damage, and each axe hit heals {SkillFx.AxeHealPer * n:0}" ),
 			S( SkillId.Unstoppable, ram, 2, 3, "Unstoppable", "unstoppable", Red, n => $"The surge doesn't slow ramming through enemies, and each kill in it gives back {SkillFx.UnstoppableRefund( n ):0} power", max: 3 ),
 			// ---- Trident-Bot: trident shooter ----

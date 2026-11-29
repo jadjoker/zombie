@@ -16,7 +16,7 @@ public enum PerkKind { Reload, FireRate, Explosive, Electric, Chest, Shield, Mov
 /// - Biden Blast: one a wave a point (up to three), G (RB on a pad): 500 to every creature within 8 m.
 /// - Trident Pierce: a trident seeks one more enemy. Trident Reach: it looks 2 m further for the next one.
 /// - Trident Swarm (at most 3): small half-damage tridents off the first hit (TridentBolt.Splinter).
-/// - Shield Bulwark (at most 5): the raised energy shield takes 3% more of each hit (65% up to 80%).
+/// - Shield Bulwark (at most 5): the raised energy shield takes 5% more of each hit (45% up to 70%).
 /// A new run clears them. Lives on the player (a child of the PlayerController named PlayerPerks).
 /// </summary>
 public partial class PlayerPerks : Node
@@ -61,7 +61,18 @@ public partial class PlayerPerks : Node
 	/// <summary> A share of each hit turned away until `GuardUntil` (Goo-Bot's Soft Landing). </summary>
 	public double GuardUntil;
 	public float Guard;
-	public const float BlastDamage = 500f, BlastRadius = 8f;
+	/// <summary> The Biden Blast: `BlastBase` at no damage upgrades, `BlastPerUpgrade` of that more per upgrade bought (the best weapon's), user's ask. </summary>
+	public const float BlastBase = 200f, BlastPerUpgrade = 0.25f, BlastRadius = 8f;
+	public float BlastDamage
+	{
+		get
+		{
+			var level = 0;
+			if ( controller?.GetNodeOrNull<WeaponInventory>( "WeaponInventory" ) is { } inventory )
+				foreach ( var w in inventory.Weapons ) if ( IsInstanceValid( w ) ) level = Math.Max( level, w.DamageLevel );
+			return BlastBase * (1f + BlastPerUpgrade * level);
+		}
+	}
 
 	readonly int[] counts = new int[Enum.GetValues<PerkKind>().Length];
 
@@ -76,7 +87,7 @@ public partial class PlayerPerks : Node
 	public const int MaxSwarm = 3;
 	/// <summary> Shield Bulwark stacks this many times at most (1% more blocked each). </summary>
 	public const int MaxBulwark = 5;
-	public const float BulwarkPerStack = 0.03f;
+	public const float BulwarkPerStack = 0.05f;
 	/// <summary> The most of a kind one player can hold (most have no limit). </summary>
 	public static int Cap( PerkKind kind ) => kind switch { PerkKind.Swarm => MaxSwarm, PerkKind.Bulwark => MaxBulwark, PerkKind.Blast => MaxBlastsPerWave, _ => int.MaxValue };
 	/// <summary> The share of a hit the raised energy shield takes: `PlayerWeapon.BlockShare` plus 1% per Shield Bulwark. </summary>
@@ -213,7 +224,7 @@ public partial class PlayerPerks : Node
 		if ( damage.Attacker is not PlayerAfflictions && Skills.Rank( controller, SkillId.Calcify ) is var calcify && calcify > 0
 			&& controller.GetNodeOrNull<Jetpack>( "Jetpack" ) is { StillFor: >= CoralFx.CalcifyAfter } )
 			damage.Damage *= 1f - CoralFx.CalcifyPer * calcify;
-		// The Trident-Bot's energy shield, raised: it takes 65% of the hit (more with Shield Bulwark) before anything else.
+		// The Trident-Bot's energy shield, raised: it takes 45% of the hit (more with Shield Bulwark) before anything else.
 		if ( damage.Attacker is not PlayerAfflictions && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )
 		{
 			spear.NoteBlocked( damage );
@@ -256,7 +267,7 @@ public partial class PlayerPerks : Node
 		if ( survivor.IsAlive && BlastReady && controller.In.JustPressed( "blast" ) && (controller.IsRemote || (!DevMenu.IsOpen && !PlayerWeapon.MouseFree && !DockHouse.WeaponsHeld)) ) LetOffBlast();
 	}
 
-	/// <summary> The Biden Blast: a blue ring out from the player, 500 to every creature within 8 m. Once a wave. </summary>
+	/// <summary> The Biden Blast: a blue ring out from the player, `BlastDamage` to every creature within 8 m. Once a wave. </summary>
 	public void LetOffBlast()
 	{
 		var wave = WaveDirector.Current?.Wave ?? 0;

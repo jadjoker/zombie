@@ -441,7 +441,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   host runs for another player's robot on its enemies (the reel, human pinballs) count inside `NetCreatures.OwnerRuns`.
   Pickups are rolled on each machine, so only the local robot takes them; another robot's copy never uses stations or
   switches weapons on this machine's keys. A host creature that holds a robot (Scripted) and lets it go far away (the
-  Leviathan's spit) moves the owner there (`NetPlayer.Held`); the host doesn't snap a held or just-released robot to
+  Leviathan's spit) moves the owner there (`NetPlayer.Held`), and the let-go carries the speed it was let go at (the spit's fling; an
+  impulse sent apart was dropped while the joiner was still held); the host doesn't snap a held or just-released robot to
   its owner's packets. Bulb mimics are picked by key, so the layout matches. Bite venom and radiation the host gives
   another robot go to its owner (`Net.SendAffliction`). Prompts, rumble and 2D sounds for a held or hit robot are only
   for its owner (`CameraJuice.Shake` rumbles only the local robot). `--nettest` also checks the Leviathan's swallow
@@ -466,7 +467,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   green and more) and a `Theme` (most of its fish that kind, one MultiMesh per kind): plain (back to belly shading, bars on
   some colours), undead (rotted hide, a gash with bare ribs, a milky glowing eye, a brain bulging out of the skull that
   throbs and pops up, `BrainShader`; dead ones lose it as a `Fish Brain` gib) or alien (glowing spots, a lure, back spikes,
-  extra glowing eyes, neon fins, green blood). The fish are drawn at `FishSwarm.Small` (0.5) of the decorative schools, with hit capsules a little bigger than them. A swarm is 40 to 60 fish in a tight shoal that circles the player as one knot (`Pack` spaces them so none overlap, with room for the wag and bob; the ring keeps the spacing by arc length); `RagdollShare` of the dead become ragdolls, the rest tear into gore scraps (`GibKit.Chips`). The brain is one lump (folds and the middle groove are drawn by `BrainShader`; `alive` 0 for the loose one). Joiners get the theme and seed. Dev menu: Enemies, Spawn an enemy, Fish swarm. Test: `--fish` (with `--shots`, each kind close up).
+  extra glowing eyes, neon fins, green blood). The fish are drawn at `FishSwarm.Small` (0.5) of the decorative schools, with hit capsules a little bigger than them. A swarm is 40 to 60 fish in a tight shoal that circles the player as one knot (`Pack` spaces them so none overlap, with room for the wag and bob; the ring keeps the spacing by arc length); `RagdollShare` of the dead become ragdolls, the rest tear into gore scraps (`GibKit.Chips`). The brain is one lump (folds and the middle groove are drawn by `BrainShader`; `alive` 0 for the loose one). Joiners get the theme, the seed and the host's max health (`NetCreatures.Build`; `Spawn` alone gives Count x FishHealth, and the joiner's copy lost most of its fish on the first hit). Dev menu: Enemies, Spawn an enemy, Fish swarm. Test: `--fish` (with `--shots`, each kind close up).
 - Robot oil and dismemberment (`Player/RobotOil.cs`, `RobotRagdoll.BreakApart`): hits spray black oil and sparks, hard
   hits splatter oil on the visor, a badly hurt robot leaks oil and sparks; on death the ragdoll loses 2 to 4 limbs (the
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.

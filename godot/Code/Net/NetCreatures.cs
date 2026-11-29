@@ -114,7 +114,8 @@ public static class NetCreatures
 			"Poseidon" => Poseidon.Spawn( scene, position, maxHealth ),
 			"DaveyJones" => DaveyJones.Spawn( scene, position, maxHealth ),
 			"HomingMissile" => HomingMissile.Launch( scene, position, Vector3.Forward, null ),
-			"FishSwarm" => FishSwarm.Spawn( scene, position, new Color( L( 0, 1f ), L( 1, 0.8f ), L( 2, 0.2f ) ), (int)L( 3, 14f ), 0f, 0f, 0f, Math.Max( 1, (int)L( 5, 1f ) ), (FishLooks.Kind)(int)L( 4, 0f ) ),
+			// The host's max health, not Count x FishHealth: a wave swarm has less, and the joiner's copy thinned out on its first hit.
+			"FishSwarm" => Set( FishSwarm.Spawn( scene, position, new Color( L( 0, 1f ), L( 1, 0.8f ), L( 2, 0.2f ) ), (int)L( 3, 14f ), 0f, 0f, 0f, Math.Max( 1, (int)L( 5, 1f ) ), (FishLooks.Kind)(int)L( 4, 0f ) ), x => x.Health?.ResetTo( maxHealth ) ),
 			_ => null,
 		};
 		if ( c is null ) { GD.PushWarning( $"[net] can't build a {kind} here yet" ); return; }

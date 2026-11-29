@@ -478,12 +478,13 @@ public partial class Net : Node
 		local.Velocity += impulse;
 	}
 
-	public void SendHeld( long peer, Vector3 at, bool held ) { if ( Connected ) RpcId( peer, MethodName.HeldAt, at, held ); }
+	/// <summary> A host creature holds this robot at `at` (or let go; `velocity`: how fast it let go, a spit's fling). </summary>
+	public void SendHeld( long peer, Vector3 at, bool held, Vector3 velocity = default ) { if ( Connected ) RpcId( peer, MethodName.HeldAt, at, held, velocity ); }
 
 	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = 7 )]
-	void HeldAt( Vector3 at, bool held )
+	void HeldAt( Vector3 at, bool held, Vector3 velocity )
 	{
-		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<NetPlayer>( "NetPlayer" )?.Held( at, held );
+		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<NetPlayer>( "NetPlayer" )?.Held( at, held, velocity );
 	}
 
 	// ---- A player's skills and upgrades (NetPlayer) ----

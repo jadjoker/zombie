@@ -446,7 +446,15 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   another robot go to its owner (`Net.SendAffliction`). Prompts, rumble and 2D sounds for a held or hit robot are only
   for its owner (`CameraJuice.Shake` rumbles only the local robot). `--nettest` also checks the Leviathan's swallow
   and spit and the venom.
-  Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both).
+  Peer ids in snapshots go through `NetCreatures.WritePeer`/`ReadPeer` (two 16 bit halves: a float rounds ids past 2^24,
+  so Davey's sunk joiner never saw its prompt). A creature that leaves the tree dead sends `Net.SendCreatureDied` (bosses
+  free themselves on death, so no snapshot carried it); hits for a copy built that frame wait for its Setup
+  (`NetCreatures.Later`). Davey's locker return is the host's call alone.
+  Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both). `--netrobots`
+  (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, flipper and roll on the
+  host's crabs (600 hp: 1000+ is too heavy to reel), the Warden hearing it, Davey's sink. `--netsoak` (bug hunting, not
+  in CI): `--host --players 3` and two joiners, all with `--waves`, crude bots fight every boss (`--only <name>` for one);
+  checks no puppet outlives its creature and every boss dies on the joiners.
 - Fish swarms (`Creatures/FishSwarm.cs`, user's ask): a regular wave enemy (`EnemyKind.FishSwarm`, `WaveDirector.FishChance`
   of each wave from `FishFromWave` 2, at most `MaxFish` 3 alive, health `FishBaseHealth` + `FishHealthPerWave`); none are
   set about the map. One swarm is one creature (one health bar); its fish die as its health falls (`Thin`, the nearest

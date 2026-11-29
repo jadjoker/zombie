@@ -124,7 +124,7 @@ public partial class Gib : RigidBody3D
 		if ( IsFading ) return;
 		IsFading = true;
 		fadeStarted = 0f;
-		scaleBeforeFade = piece?.Scale ?? Vector3.One;
+		scaleBeforeFade = piece is not null && IsInstanceValid( piece ) ? piece.Scale : Vector3.One;
 	}
 
 	/// <summary> Shot or struck: shoved, splashes goo, and bursts when its health runs out. </summary>
@@ -155,6 +155,8 @@ public partial class Gib : RigidBody3D
 	public override void _Process( double delta )
 	{
 		using var perf = Perf.Time( "Gib process" );
+		// Its piece freed from under it (a part something else still owned): nothing left to show.
+		if ( piece is not null && !IsInstanceValid( piece ) ) { QueueFree(); return; }
 		if ( !IsFading && age > lifetime ) BeginFade();
 		if ( IsFading && piece is not null )
 		{

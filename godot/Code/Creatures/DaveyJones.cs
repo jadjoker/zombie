@@ -832,14 +832,15 @@ void fragment() {
 			Gib.Attach( hat, gore, 0.5f / U.In, 60f, 3f, Vector3.Up * 2f + lastShotDirection.Flat() * 2f, GooColor ).AngularVelocity = Rng.InSphere( 3f );
 			hat = null;
 		}
-		// Taken back up 6 seconds after he dies in the locker.
-		if ( InLocker )
+		// Taken back up 6 seconds after he dies in the locker (online the host says when: a joiner's copy doing it too
+		// faded everyone out and back a second time).
+		if ( InLocker && !Net.IsClient )
 		{
 			var tree = GetTree();
 			tree.CreateTimer( 6.0 ).Timeout += () =>
 			{
 				Net.Instance?.SendLocker( false );   // online, everyone comes back up
-				if ( tree.CurrentScene is { } scene ) ScreenFade.Run( scene, 0.45f, 0.35f, 0.6f, DaveyLocker.Leave );
+				if ( tree.CurrentScene is { } scene && DaveyLocker.Active ) ScreenFade.Run( scene, 0.45f, 0.35f, 0.6f, DaveyLocker.Leave );
 			};
 		}
 	}

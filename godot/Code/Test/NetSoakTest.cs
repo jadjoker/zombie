@@ -41,8 +41,10 @@ public partial class AutoTest
 				("Kraken", at => Kraken.Spawn( scene, at, 3500f )),
 				("MC-51", at => MC61.Spawn( scene, at + Vector3.Up * 3f, 2500f )),
 			};
+			var only = Arg( "--only" );
 			foreach ( var (name, make) in bosses )
 			{
+				if ( only is not null && !name.StartsWith( only, StringComparison.OrdinalIgnoreCase ) ) continue;
 				var at = Nav.Closest( player, home + new Vector3( Rng.Float( -1f, 1f ), 0f, Rng.Float( -1f, 1f ) ).SafeNormal() * 14f );
 				var boss = make( at );
 				var t = 0f;
@@ -52,6 +54,7 @@ public partial class AutoTest
 				if ( !died ) boss.Health.Kill();
 				await Wait( 3f );
 				// Back by the start: a swallow or a whirlpool may have carried a robot off.
+				for ( var w = 0f; w < 10f && DaveyLocker.Active; w += 0.25f ) await Wait( 0.25f );
 				player.GlobalPosition = home + Rng.InSphere( 3f ).Flat() + Vector3.Up * 0.1f;
 			}
 			// The end: everything dies here; the joiners must lose every puppet.
@@ -62,6 +65,7 @@ public partial class AutoTest
 			var alive = Creature.Everyone.Where( c => IsInstanceValid( c ) && !c.IsDead && c.NetId > 0 ).ToList();
 			GD.Print( $"[autotest] netsoak: host still has {alive.Count} ({string.Join( ", ", alive.Select( c => $"{c.GetType().Name} {c.NetId}" ) )})" );
 			await Wait( 4f );
+			Check( !DaveyLocker.Active, "the host is still in Davey's locker at the end" );
 		}
 		else
 		{
@@ -80,11 +84,12 @@ public partial class AutoTest
 						c.Killed += _ => deadBosses.Add( name );   // (many free themselves the frame they die)
 					}
 				quiet = Creature.Everyone.Any( c => IsInstanceValid( c ) && c.Puppet && c.IsEnemy && !c.IsDead ) ? 0f : quiet + 0.25f;
-				if ( bossesSeen.Count >= 9 && quiet > 6f ) break;
+				if ( bossesSeen.Count >= (Arg( "--only" ) is null ? 9 : 1) && quiet > 6f ) break;
 			}
 			var left = Creature.Everyone.Where( c => IsInstanceValid( c ) && c.Puppet && !c.IsDead && c.IsEnemy ).ToList();
 			GD.Print( $"[autotest] netsoak: bosses seen {bossesSeen.Count} ({string.Join( ", ", bossesSeen )}), died here {deadBosses.Count}; puppets still alive {left.Count} ({string.Join( ", ", left.Select( c => $"{c.GetType().Name} {c.NetId}" ) )})" );
-			Check( bossesSeen.Count >= 9, "not every boss showed up on the joiner" );
+			Check( bossesSeen.Count >= (Arg( "--only" ) is null ? 9 : 1), "not every boss showed up on the joiner" );
+			Check( !DaveyLocker.Active, "still in Davey's locker at the end" );
 			Check( deadBosses.Count >= bossesSeen.Count, $"some bosses never died here: {string.Join( ", ", bossesSeen.Except( deadBosses ) )}" );
 			Check( left.Count == 0, "puppets outlived their creatures on the host" );
 		}
@@ -98,6 +103,13 @@ public partial class AutoTest
 	{
 		for ( var i = 0; i < list.Count; i++ ) if ( list[i] == w ) return i;
 		return 0;
+	}
+
+	static string Arg( string name )
+	{
+		var args = OS.GetCmdlineUserArgs();
+		var i = Array.IndexOf( args, name );
+		return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 	}
 
 	static int ArgInt( string name, int fallback )
@@ -117,7 +129,7 @@ public partial class AutoTest
 			await Wait( 0.1f );
 			tick++;
 			if ( player.Scripted ) { if ( tick % 2 == 0 ) { Input.ActionPress( "jump" ); } else Input.ActionRelease( "jump" ); continue; }
-			if ( player.GlobalPosition.Flat().DistanceTo( home.Flat() ) > 30f || player.GlobalPosition.Y < home.Y - 20f ) player.GlobalPosition = home + Vector3.Up * 0.5f;
+			if ( !DaveyLocker.Active && (player.GlobalPosition.Flat().DistanceTo( home.Flat() ) > 30f || player.GlobalPosition.Y < home.Y - 20f) ) player.GlobalPosition = home + Vector3.Up * 0.5f;
 			var eye = player.Camera.GlobalPosition;
 			Creature target = null;
 			var best = 45f;

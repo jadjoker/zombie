@@ -51,6 +51,7 @@ public static class NetWorld
 	public static void Locker( bool enter, int slot )
 	{
 		if ( PlayerSurvivor.Local?.Controller is not { } me || me.GetTree().CurrentScene is not { } scene ) return;
+		if ( AutoTest.Requested ) GD.Print( $"[autotest] locker {(enter ? "down" : "up")} (slot {slot}, room {(DaveyLocker.Active ? "up" : "none")})" );
 		if ( enter )
 		{
 			var back = Ground( me );

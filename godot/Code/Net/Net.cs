@@ -258,6 +258,17 @@ public partial class Net : Node
 		local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Health?.OnDamage( new DamageInfo { Damage = amount, Position = position, Origin = origin } );
 	}
 
+	/// <summary> A bite's venom (0) or a dose of radiation (1) the host's creatures gave another player's robot. </summary>
+	public void SendAffliction( long peer, int kind, float seconds, bool poison ) { if ( Connected ) RpcId( peer, MethodName.Afflict, kind, seconds, poison ); }
+
+	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void Afflict( int kind, float seconds, bool poison )
+	{
+		if ( local is null || !IsInstanceValid( local ) || local.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" ) is not { } a ) return;
+		if ( kind == 0 ) a.Bitten();
+		else a.Irradiate( seconds, poison );
+	}
+
 	// ---- The host's creatures (NetCreatures) ----
 
 	float snapshotTimer, mineTimer;

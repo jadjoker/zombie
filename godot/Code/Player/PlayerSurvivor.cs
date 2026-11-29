@@ -244,9 +244,14 @@ public partial class PlayerAfflictions : Node
 		while ( drips.Count > 24 ) drips.RemoveAt( 0 );
 	}
 
+	/// <summary> Another player's robot here: on the host, what its creatures do to it goes to its owner. </summary>
+	PlayerController Remote => GetParent() as PlayerController is { IsRemote: true } c ? c : null;
+
 	public void Bitten()
 	{
 		if ( Health is null || Health.IsDead ) return;
+		// The host's Bloobers bite every robot; a joiner's venom was never counted on the joiner.
+		if ( Net.IsHost && Remote is { } other ) { Net.Instance?.SendAffliction( other.PeerId, 0, 0f, false ); return; }
 		var now = (float)Clock.Now;
 		recentBites.RemoveAll( t => now - t > VenomWindow );
 		recentBites.Add( now );
@@ -291,6 +296,8 @@ public partial class PlayerAfflictions : Node
 	public void Irradiate( float seconds, bool poison )
 	{
 		if ( Health is null || Health.IsDead ) return;
+		// A bite's dose is rolled on the host: the owner glows and is poisoned too (it shows here as well).
+		if ( Net.IsHost && Remote is { } other ) Net.Instance?.SendAffliction( other.PeerId, 1, seconds, poison );
 		RadiationLeft = MathF.Max( RadiationLeft, seconds );
 		if ( poison ) RadiationPoisonLeft = MathF.Max( RadiationPoisonLeft, seconds );
 		Juice?.Shake( 0.3f );
@@ -374,7 +381,8 @@ public partial class PlayerAfflictions : Node
 		if ( RadiationLeft > 0f ) RadiationLeft = MathF.Max( 0f, RadiationLeft - dt );
 		UpdateGlow();
 		var dps = (VenomLeft > 0f ? VenomDamagePerSecond : 0f) + (BurnLeft > 0f ? BurnDamagePerSecond : 0f) + (RadiationPoisonLeft > 0f ? RadiationDamagePerSecond : 0f);
-		if ( dps > 0f )
+		if ( dps > 0f && GetParent() is PlayerController { IsRemote: true } ) { VenomLeft = MathF.Max( 0f, VenomLeft - dt ); RadiationPoisonLeft = MathF.Max( 0f, RadiationPoisonLeft - dt ); }   // its owner takes the ticks
+		else if ( dps > 0f )
 		{
 			if ( VenomLeft > 0f ) VenomLeft = MathF.Max( 0f, VenomLeft - dt );
 			if ( RadiationPoisonLeft > 0f ) RadiationPoisonLeft = MathF.Max( 0f, RadiationPoisonLeft - dt );

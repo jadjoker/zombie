@@ -317,6 +317,12 @@ public partial class AutoTest
 			DevFlags.FreezeEnemies = false;
 			var scene = GetTree().CurrentScene;
 			var at = other.GlobalPosition;
+			// A bite's venom and radiation on the joiner's robot here reach the joiner.
+			await Wait( 1f );
+			var theirs = other.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" );
+			theirs?.Bitten();
+			theirs?.Bitten();
+			theirs?.Irradiate( 6f, poison: false );
 			player.GlobalPosition = at + new Vector3( 30f, 0f, 30f );
 			var angler = Angler.Spawn( scene, at + new Vector3( 5f, 1.5f, 0f ), 370f );
 			await Wait( 1f );
@@ -415,12 +421,15 @@ public partial class AutoTest
 			int hermitSlams = LighthouseHermit.PuppetSlams, hermitFogs = LighthouseHermit.PuppetFogs;
 			var fogged = 0f;
 			bool HermitShown() => LighthouseHermit.PuppetSlams > hermitSlams && LighthouseHermit.PuppetFogs > hermitFogs && fogged > 0.3f;
-			bool gulped = false, spat = false;
+			bool gulped = false, spat = false, venom = false, glow = false;
+			var mine = player.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" );
 			var surface = player.GlobalPosition.Y;
-			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat); t += 0.05f )
+			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat && venom && glow); t += 0.05f )
 			{
 				await Wait( 0.05f );
 				gulped |= Leviathan.SwallowedLocal;
+				venom |= mine?.Venomed ?? false;
+				glow |= (mine?.RadiationLeft ?? 0f) > 0f;
 				if ( !gulped ) surface = player.GlobalPosition.Y;
 				spat |= gulped && !Leviathan.SwallowedLocal && !player.Scripted && MathF.Abs( player.GlobalPosition.Y - surface ) < 12f;
 				hook |= Angler.All.Any( a => a.Puppet && a.HookShown );
@@ -450,6 +459,7 @@ public partial class AutoTest
 			Check( LighthouseHermit.PuppetSlams > hermitSlams && LighthouseHermit.PuppetFogs > hermitFogs, "the host's Lighthouse Hermit slam and foghorn never showed on the joiner" );
 			Check( fogged > 0.3f, "the host's Lighthouse Hermit fog never closed in on the joiner" );
 			GD.Print( $"[autotest] net: Leviathan: swallowed here {gulped}, spat back out {spat}, at y {player.GlobalPosition.Y:0.0}" );
+			Check( venom && glow, $"the host's bite venom ({venom}) or radiation ({glow}) never reached the joiner" );
 			Check( gulped, "the host's Leviathan never swallowed the joiner" );
 			Check( spat, "the host's Leviathan spat the joiner out but it stayed in the stomach" );
 		}

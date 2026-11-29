@@ -210,8 +210,15 @@ public static class AbyssProps
 
 	// ---- Scenery ----
 
+	/// <summary> The least distance between two treasure chests, or a chest and a chest mimic (user's ask). </summary>
+	public const float ChestGap = 20f;
+	/// <summary> Where the chests and chest mimics went (for tests). </summary>
+	public static readonly List<Vector3> ChestSpots = new();
+
 	static void Scenery( Node3D root, StaticBody3D solid, Random random, bool joiner )
 	{
+		var chestSpots = ChestSpots;
+		chestSpots.Clear();
 		var cells = Abyss.CellCentres.ToList();
 		var boats = 0;
 		for ( var i = 0; i < cells.Count; i++ )
@@ -224,6 +231,10 @@ public static class AbyssProps
 				if ( roll < 0.3 )
 				{
 					if ( Spot( random, c, 0.8f, 3.5f ) is not { } p ) continue;
+					// Chests and chest mimics keep `ChestGap` apart (one was found inside another). Mimics count on joiners
+					// too, so every machine skips the same spots and the layout matches.
+					if ( chestSpots.Any( q => q.DistanceTo( p ) < ChestGap ) ) continue;
+					chestSpots.Add( p );
 					var yaw = YawToWall( p ) + MathF.PI;   // its front away from the wall
 					// A share are mimics (the host's and offline; joiners get the host's octopus).
 					if ( random.NextDouble() < TreasureChest.MimicShare )

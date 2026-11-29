@@ -140,7 +140,7 @@ public partial class Jetpack : Node
 		}
 		else if ( timeSinceThrust > (DockedTo is not null ? 0.1f : RechargeDelay) && !Surging && !Charging && !Burrowed )
 		{
-			var rate = Recharge * (controller.IsOnGround ? GroundRechargeBoost : 1f) * (DockedTo is not null ? DockRechargeBoost : 1f) * (1f + SkillFx.RechargePer * Skill( SkillId.QuickCharge ));
+			var rate = Recharge * (controller.IsOnGround ? GroundRechargeBoost : 1f) * (DockedTo is not null ? DockRechargeBoost : 1f) * (1f + SkillFx.RechargePer * Skill( SkillId.QuickCharge )) * (controller.Robot?.RechargeScale ?? 1f);
 			Power = MathF.Min( MaxPower, Power + rate * dt );
 			if ( Stalled && Power >= MaxPower * RestartAt ) Stalled = false;
 		}

@@ -148,7 +148,7 @@ public partial class PlayerWeapon
 	void StepSword( float dt )
 	{
 		if ( swingStep < 0 ) return;
-		swingClock += dt;
+		swingClock += dt * HookFx.SwordSpeed;
 		var jab = swingStep == 2;
 		if ( !swingStruck && swingClock >= (jab ? HookFx.JabHit : HookFx.SwipeHit) )
 		{

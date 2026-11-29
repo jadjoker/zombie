@@ -12,25 +12,27 @@ using Godot;
 /// </summary>
 public static class Abyss
 {
+	/// <summary> The cavern's size against the first build (user's ask: 15% bigger, the statue kept as it was). </summary>
+	public const float Scale = 1.15f;
 	/// <summary> The flat hub's radius (the statue, the stations, the arrival pad). </summary>
-	public const float HubRadius = 26f;
+	public const float HubRadius = 26f * Scale;
 	/// <summary> The maze's ring boundaries: the hub's wall, two between the rings, the outer wall. </summary>
-	public static readonly float[] Rings = { 26f, 42f, 58f, 74f };
+	public static readonly float[] Rings = { 26f * Scale, 42f * Scale, 58f * Scale, 74f * Scale };
 	/// <summary> Cells round each ring. </summary>
 	public static readonly int[] Sectors = { 8, 12, 16 };
 	/// <summary> The cave mouths (where enemies come in) go back to here. </summary>
-	public const float PocketBack = 84f;
+	public const float PocketBack = 84f * Scale;
 	/// <summary> The roof's height over the middle; it comes down a little toward the edge. </summary>
 	public const float RoofHeight = 27f;
 	/// <summary> The hole in the roof over the statue. </summary>
 	public const float SkylightRadius = 7f;
 	public const float WallThickness = 3.2f;
 	/// <summary> Swimmers stay inside this radius and under this height. </summary>
-	public const float SwimRadius = 82f;
+	public const float SwimRadius = 82f * Scale;
 	public const float SwimCeiling = 20f;
 
 	/// <summary> Half the width kept clear down each main tunnel. </summary>
-	public const float TunnelHalfWidth = 6f;
+	public const float TunnelHalfWidth = 6f * Scale;
 
 	/// <summary> How far a floor plan point is sideways from the nearest main tunnel's middle line. </summary>
 	public static float FromMainTunnel( Vector2 p )
@@ -52,8 +54,8 @@ public static class Abyss
 	public static readonly float[] Mouths = { 11.25f, 56.25f, 101.25f, 146.25f, 191.25f, 236.25f, 281.25f, 326.25f };
 	/// <summary> Where the player arrives and the stations stand (between two main tunnels), and the teleporter out. </summary>
 	public const float ArrivalAngle = 146.25f;
-	public static Vector3 Arrival => Polar( 16f, ArrivalAngle );
-	public static Vector3 TeleporterNear => Polar( 14f, 326.25f );
+	public static Vector3 Arrival => Polar( 16f * Scale, ArrivalAngle );
+	public static Vector3 TeleporterNear => Polar( 14f * Scale, 326.25f );
 
 	public static Node3D Root { get; private set; }
 	/// <summary> The walls as segments on the floor plan (for keeping things out of them). </summary>
@@ -98,7 +100,7 @@ public static class Abyss
 	public static float RoofAt( float x, float z )
 	{
 		var r = MathF.Sqrt( x * x + z * z );
-		return RoofHeight - 3f * Smooth( 30f, 110f, r ) + roofNoise.GetNoise2D( x, z ) * 2.2f;
+		return RoofHeight - 3f * Smooth( 30f * Scale, 110f * Scale, r ) + roofNoise.GetNoise2D( x, z ) * 2.2f;
 	}
 
 	static readonly FastNoiseLite roofNoise = new() { Seed = 303, NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 1f / 18f, FractalType = FastNoiseLite.FractalTypeEnum.Fbm, FractalOctaves = 2 };
@@ -253,7 +255,7 @@ public static class Abyss
 		SpawnSpots.Clear();
 		foreach ( var a in Mouths )
 		{
-			var half = 5.5f;
+			var half = 5.5f;   // degrees: the mouth widens with the radius
 			rock.Wall( Line( Rings[3] - 1f, PocketBack, a - half ), random );
 			rock.Wall( Line( Rings[3] - 1f, PocketBack, a + half ), random );
 			rock.Wall( Arc( PocketBack, a - half - 1f, a + half + 1f ), random );
@@ -265,9 +267,9 @@ public static class Abyss
 
 		// Rock arches over each main tunnel, in the middle and outer rings.
 		foreach ( var a in MainTunnels )
-			foreach ( var r in new[] { 50f, 66f } )
+			foreach ( var r in new[] { 50f * Scale, 66f * Scale } )
 			{
-				var across = MathX.Deg( 7.5f / r );
+				var across = MathX.Deg( 7.5f * Scale / r );
 				var left = Plan( r, a - across );
 				var right = Plan( r, a + across );
 				rock.Pillar( left, 2.6f, 10f, random );
@@ -383,7 +385,7 @@ public static class Abyss
 		var made = 0;
 		for ( var i = 0; i < 260; i++ )
 		{
-			var r = MathF.Sqrt( R( 0.02f, 1f ) ) * 100f;
+			var r = MathF.Sqrt( R( 0.02f, 1f ) ) * 100f * Scale;
 			var a = R( 0f, MathF.Tau );
 			var x = MathF.Cos( a ) * r;
 			var z = MathF.Sin( a ) * r;

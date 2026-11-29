@@ -50,15 +50,15 @@ public partial class WaveDirector : Node3D
 	public float SharkSpawnHeight = 120f;
 
 	public int BossEvery = 5;
-	/// <summary> 2500 on his first visit (user's ask: 500 over the old 2000). The level files set it too (levels/*.json wave_director). </summary>
-	public float BossBaseHealth = 2500f;
-	public float BossHealthPerVisit = 1500f;
+	/// <summary> 2750 on his first visit (2500, then +10% for every boss, user's ask). The level files set it too (levels/*.json wave_director). </summary>
+	public float BossBaseHealth = 2750f;
+	public float BossHealthPerVisit = 1650f;
 	/// <summary> Each time MC-51 comes back he also has this much more health than the last time (playtest 11/12: +20%). </summary>
 	public float BossHealthGrowth = 1.2f;
 	public float BossSpawnHeight = 160f;
-	public float KrakenBaseHealth = 8000f;
+	public float KrakenBaseHealth = 8800f;
 	/// <summary> Its dome (shield) at the first visit, and how much tougher each return is (playtest 11/11; 1.5x a return, user's ask). </summary>
-	public float KrakenDomeHealth = 1500f, KrakenReturnScale = 1.5f;
+	public float KrakenDomeHealth = 1950f, KrakenReturnScale = 1.5f;
 	float KrakenScale => MathF.Pow( KrakenReturnScale, Math.Max( 0, KrakenVisits - 1 ) );
 
 	// ---- The Kraken event (issue #30, stage 5): it turns up on waves of its own choosing ----
@@ -278,12 +278,12 @@ public partial class WaveDirector : Node3D
 	/// <summary> The boss wave the Lighthouse Hermit (user's pick) takes from MC-51: the last on the shore. </summary>
 	public int LighthouseWave = 10;
 	/// <summary> Between MC-51 (2500 on wave 5) and King Raymond (10000 on wave 15). </summary>
-	public float LighthouseHealth = 6000f;
+	public float LighthouseHealth = 6600f;
 
 	/// <summary> The boss wave King Raymond IV (the sting ray king, user's design) takes from MC61: the middle of the wreck site. </summary>
 	public int KingRaymondWave = 15;
 	/// <summary> 10000 (user's choice), a little under Davey (11000). </summary>
-	public float KingRaymondHealth = 10000f;
+	public float KingRaymondHealth = 11000f;
 
 	/// <summary> The boss wave Davey (the alien ghost pirate) takes from MC61: the last on the wreck site. </summary>
 	public int DaveyWave = 20;
@@ -291,23 +291,24 @@ public partial class WaveDirector : Node3D
 	/// His health against the MC-51 he replaces (6500 on wave 20): 11000 on wave 20 (user's choice), a little over a
 	/// first Kraken's 8000. Half of it is fought topside with the wave still coming, half alone in his locker.
 	/// </summary>
-	public float DaveyHealth = 11000f;
+	public float DaveyHealth = 12100f;
 
 	/// <summary> The Abyss's bosses (user's picks): the Blind Warden in the middle (wave 25), the Leviathan last (wave 30). </summary>
+	// Every boss has 10% more health than before (user's ask, Nov 2026): MC-51, the Kraken and each named boss below.
 	public int WardenWave = 25;
-	public float WardenHealth = 15000f;
+	public float WardenHealth = 16500f;
 	public int LeviathanWave = 30;
-	public float LeviathanHealth = 24000f;
+	public float LeviathanHealth = 26400f;
 
 	/// <summary> The Mermaid Queen (user's pick): the middle of Atlantis, the wave MC-51 had between the Leviathan and Poseidon. </summary>
 	public int QueenWave = 35;
 	/// <summary> Between the Leviathan (24000 on wave 30) and Poseidon (37500 on wave 40). </summary>
-	public float QueenHealth = 28000f;
+	public float QueenHealth = 30800f;
 
 	/// <summary> The boss wave Poseidon takes from MC61: the last in Atlantis (Atlantis is waves 31 to 40 since the Abyss came in at 21 to 30). </summary>
 	public int PoseidonWave = 40;
 	/// <summary> 25% more than his first 30000 (user's ask, with the move to wave 40). </summary>
-	public float PoseidonHealth = 37500f;
+	public float PoseidonHealth = 41250f;
 	/// <summary> Seahorses (Poseidon's summons): weak, so a hit or two kills one. </summary>
 	public float SeahorseBaseHealth = 20f;
 	public float SeahorseHealthPerWave = 0.5f;
@@ -391,6 +392,9 @@ public partial class WaveDirector : Node3D
 		},
 		[EnemyKind.Warden] = ( d, at, health ) =>
 		{
+			// In the Abyss the wave brings it into the hub across from the players: out at a cave mouth it was lost in
+			// the dark maze, too far off to hear anyone, and never found them (a dev menu placement stays where it is put).
+			if ( d.forcedSpawn is null && SeaTerrain.Area == SeaTerrain.Caves ) at = BlindWarden.HubEntry( PlayerSurvivor.FindNearestAlive( at )?.RealPosition ?? at );
 			var w = BlindWarden.Spawn( d.GetTree().CurrentScene, at, health );
 			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
 			if ( !toPlayer.IsNearlyZero() ) w.GlobalBasis = Shapes.LookAt( toPlayer );

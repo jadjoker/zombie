@@ -290,8 +290,7 @@ public partial class MermaidQueen : Creature
 	void Done( float extra = 0f )
 	{
 		Begin( Act.Swim );
-		var quick = Ascended ? 0.65f : 1f;
-		nextAttack = (Rng.Float( 2.2f, 3.6f ) + extra) * quick;
+		nextAttack = BossPace.Next();
 	}
 
 	void Begin( Act next )
@@ -417,7 +416,7 @@ public partial class MermaidQueen : Creature
 		var dir = (dashTo - dashFrom).Flat();
 		if ( dir.LengthSquared() > 0.01f ) Face( dir, 6f, dt );
 		velocity = (GlobalPosition - was) / MathF.Max( dt, 1e-4f );
-		if ( a >= length ) { velocity *= 0.2f; Begin( Act.Swim ); nextAttack = MathF.Min( (float)nextAttack, 1.2f ); }
+		if ( a >= length ) { velocity *= 0.2f; Begin( Act.Swim ); nextAttack = MathF.Max( (float)nextAttack, BossPace.Min ); }
 	}
 
 	// ---- Siren Song ----

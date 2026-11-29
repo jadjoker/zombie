@@ -80,6 +80,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--stingray" ) ) { await StingrayTest(); return; }
 		if ( args.Contains( "--kingray" ) ) { await KingRaymondTest(); return; }
 		if ( args.Contains( "--warden" ) ) { await WardenTest(); return; }
+		if ( args.Contains( "--wardenplace" ) ) { await WardenPlaceTest(); return; }
 		if ( args.Contains( "--statue" ) ) { await StatueShots(); return; }
 		if ( args.Contains( "--leviathan" ) ) { await LeviathanTest(); return; }
 		if ( args.Contains( "--queen" ) ) { await QueenTest(); return; }
@@ -649,8 +650,10 @@ public partial class AutoTest : Node
 		await Shot( "mc61_cut" );
 		boss.Health.OnDamage( new DamageInfo { Damage = 99999f, Position = boss.GlobalPosition, Origin = player.GlobalPosition, Attacker = player } );
 		DevFlags.FreezeEnemies = false;
-		await Wait( 0.6f );
+		var bursts = BossBurst.Bursts;
+		await Wait( 0.6f + BossBurst.SwellSeconds );
 		GD.Print( $"[autotest] mc61 dead {boss.IsDead}" );
+		Check( BossBurst.Bursts > bursts, "MC-51 did not burst like the Kraken" );
 		await Shot( "mc61_dead" );
 
 		GD.Print( "[autotest] done" );
@@ -2980,7 +2983,7 @@ public partial class AutoTest : Node
 		}
 		await Wait( 0.3f );
 		GD.Print( $"[autotest] pickups: blast took {Lost():0} off 4 crabs, player health {mid:0} to {survivor.Health.Current:0}, ready again {perks.BlastReady}" );
-		Check( MathF.Abs( Lost() - 4f * PlayerPerks.BlastDamage ) < 1f && !perks.BlastReady && survivor.Health.Current >= mid, "the blast did not do 500 to each creature near, or is not once a wave" );
+		Check( MathF.Abs( Lost() - 4f * perks.BlastDamage ) < 1f && !perks.BlastReady && survivor.Health.Current >= mid, "the blast did not do its damage to each creature near, or is not once a wave" );
 		director.Wave++;
 		Check( perks.BlastReady, "the blast did not come back on the next wave" );
 		// A second pickup gives two blasts a wave; past three it stops adding.
@@ -2998,11 +3001,13 @@ public partial class AutoTest : Node
 		var before = Lost();
 		var shield = perks.Shield;
 		ThrownClip.Seeking = 0;
-		ThrownClip.Throw( scene, home + new Vector3( 0f, 1.4f, -1f ), new Vector3( 0f, 1f, -9f ), perks.ClipBlastDamage, player );
+		ThrownClip.Throw( scene, home + new Vector3( 0f, 1.4f, -1f ), new Vector3( 0f, 1f, -9f ), perks.ClipBlastDamage, player, perks.ClipBlastRadius );
 		await Wait( 1.6f );
 		GD.Print( $"[autotest] pickups: thrown magazine took {Lost() - before:0} off the crabs (100 each it reaches), shield {shield:0} to {perks.Shield:0}" );
 		Check( Lost() - before >= 100f && perks.Shield >= shield && survivor.Health.Current >= mid, "the thrown magazine did not hurt creatures, or hurt the player" );
 		Check( ThrownClip.Seeking > 0, "the thrown magazine did not seek a creature" );
+		var stacks = perks.Count( PerkKind.Explosive );
+		Check( MathF.Abs( perks.ClipBlastRadius - (7.5f + 1.5f * (stacks - 1)) ) < 0.01f, $"the thrown magazine's blast is {perks.ClipBlastRadius:0.0} m with {stacks} points, not 7.5 m +1.5 m a point after the first" );
 
 		// The shock: forced through the chances a few times, it must hit and jump between the crabs.
 		PlayerPerks.Shocks = PlayerPerks.ShockJumps = 0;
@@ -3171,8 +3176,8 @@ public partial class AutoTest : Node
 		survivor.Health.OnDamage( new DamageInfo { Damage = 40f, Attacker = crab, Position = player.GlobalPosition } );
 		var blockedLoss = hp - survivor.Health.Current;
 		GD.Print( $"[autotest] trident bot: a 40 hit behind the shield cost {blockedLoss:0.0}" );
-		Check( MathF.Abs( blockedLoss - 40f * (1f - PlayerWeapon.BlockShare) ) < 0.6f, "the shield does not take 65% of a hit" );
-		// Shield Bulwark: 1% more each, at most 15 (80%).
+		Check( MathF.Abs( blockedLoss - 40f * (1f - PlayerWeapon.BlockShare) ) < 0.6f, "the shield does not take 45% of a hit" );
+		// Shield Bulwark: 5% more each, at most 5 (70%).
 		var bulwarkPerks = PlayerPerks.Of( player );
 		for ( var i = 0; i < 20; i++ ) bulwarkPerks.Give( PerkKind.Bulwark );
 		Check( bulwarkPerks.Count( PerkKind.Bulwark ) == PlayerPerks.MaxBulwark && !PlayerPerks.Drops( PerkKind.Bulwark ), $"Shield Bulwark stacked to {bulwarkPerks.Count( PerkKind.Bulwark )}, not {PlayerPerks.MaxBulwark}, or still drops" );
@@ -3181,7 +3186,7 @@ public partial class AutoTest : Node
 		survivor.Health.OnDamage( new DamageInfo { Damage = 40f, Attacker = crab, Position = player.GlobalPosition } );
 		var bulwarkLoss = hp - survivor.Health.Current;
 		GD.Print( $"[autotest] trident bot: with {PlayerPerks.MaxBulwark} Shield Bulwark a 40 hit behind the shield cost {bulwarkLoss:0.0}" );
-		Check( MathF.Abs( bulwarkLoss - 40f * 0.2f ) < 0.6f, $"with 15 Shield Bulwark the shield took {1f - bulwarkLoss / 40f:P0} of a hit, not 80%" );
+		Check( MathF.Abs( bulwarkLoss - 40f * 0.3f ) < 0.6f, $"with 5 Shield Bulwark the shield took {1f - bulwarkLoss / 40f:P0} of a hit, not 70%" );
 		bulwarkPerks.Clear();
 		await Wait( 0.4f );
 		Check( ShieldArm.LastHidden, "the left hand still shows with the shield up" );
@@ -3484,6 +3489,12 @@ public partial class AutoTest : Node
 			player.CameraOverride = null;
 		}
 		DevFlags.FreezeEnemies = false;
+		// Dead, he swells and bursts like the Kraken.
+		var bursts = BossBurst.Bursts;
+		boss.Health.OnDamage( new DamageInfo { Damage = 99999f, Position = boss.GlobalPosition, Origin = player.GlobalPosition, Attacker = player } );
+		await Wait( BossBurst.SwellSeconds + 1.5f );
+		GD.Print( $"[autotest] mc51 death: bursts {BossBurst.Bursts - bursts}, gone {!IsInstanceValid( boss )}" );
+		Check( BossBurst.Bursts > bursts && !IsInstanceValid( boss ), "MC-51 did not burst like the Kraken when he died" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}
@@ -3924,7 +3935,7 @@ public partial class AutoTest : Node
 		Check( !DaveyJones.InLocker && player.GlobalPosition.DistanceTo( home ) < 6f, "the player was not taken back up after Davey died" );
 		Check( WaveDirector.Current.DaveyWave == 20, "Davey is not the wave 20 boss" );
 		GD.Print( $"[autotest] davey health on wave 20: {WaveDirector.Current.DaveyHealth:0}" );
-		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 11000f ) < 1f, "Davey's wave 20 health is not 11000" );
+		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 12100f ) < 1f, "Davey's wave 20 health is not 12100" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}
@@ -4101,7 +4112,7 @@ public partial class AutoTest : Node
 		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive at Atlantis's arrival pad" );
 		await Wait( 6f );
 		Check( director.Wave == 31 && director.State == WaveState.Fighting, $"wave 31 did not begin in Atlantis (wave {director.Wave}, {director.State})" );
-		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 37500f, "Poseidon is not wave 40's boss with 37500 health" );
+		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 41250f, "Poseidon is not wave 40's boss with 41250 health" );
 		director.SkipWave();
 		director.SpawningPaused = true;
 

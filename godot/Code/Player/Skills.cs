@@ -146,7 +146,7 @@ public static class Skills
 			S( SkillId.FasterReload, ram, 0, 0, "Faster Reload", "reload", Blue, n => $"-{Pct( PlayerPerks.ReloadPerStack * n )} rifle reload time", perk: PerkKind.Reload ),
 			S( SkillId.ElectricBullets, ram, 0, 1, "Electric Bullets", "electric", Violet, n => $"{Pct( PlayerPerks.ShockChance + PlayerPerks.ShockChancePerStack * (n - 1) )} chance a rifle hit shocks for {PlayerPerks.ShockDamage + PlayerPerks.ShockDamagePerStack * (n - 1):0}, jumping to enemies near by", perk: PerkKind.Electric ),
 			S( SkillId.DeepMag, ram, 0, 1, "Deep Mag", "deepmag", Steel, n => $"+{Pct( SkillFx.DeepMagPer * n )} rifle magazine" ),
-			S( SkillId.ExplosiveRound, ram, 0, 2, "Explosive Round", "explosive", Red, n => $"An emptied magazine is thrown, seeks an enemy and blows for {PlayerPerks.ClipDamage + PlayerPerks.ClipDamagePerStack * (n - 1):0}", perk: PerkKind.Explosive ),
+			S( SkillId.ExplosiveRound, ram, 0, 2, "Explosive Round", "explosive", Red, n => $"An emptied magazine is thrown, seeks an enemy and blows for {PlayerPerks.ClipDamage + PlayerPerks.ClipDamagePerStack * (n - 1):0} within {PlayerPerks.ClipRadius + PlayerPerks.ClipRadiusPerStack * (n - 1):0.#} m", perk: PerkKind.Explosive ),
 			S( SkillId.Headhunter, ram, 0, 2, "Headhunter", "headhunter", Gold, n => $"+{Pct( SkillFx.HeadhunterPer * n )} rifle damage to weak spots" ),
 			S( SkillId.Overclock, ram, 0, 3, "Overclock", "overclock", Orange, n => $"After a reload the next {SkillFx.OverclockShots( n )} rifle shots fire {Pct( SkillFx.OverclockRate )} faster and always shock", max: 3 ),
 			// ---- Ram-Bot: shotgun ----
@@ -162,7 +162,7 @@ public static class Skills
 			S( SkillId.ThickPlating, ram, 2, 0, "Thick Plating", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
 			S( SkillId.HeavyHitter, ram, 2, 1, "Heavy Hitter", "heavyhitter", Red, n => $"+{Pct( SkillFx.RamDamagePer * n )} surge damage" ),
 			S( SkillId.QuickCharge, ram, 2, 1, "Quick Charge", "quickcharge", Sky, n => $"+{Pct( SkillFx.RechargePer * n )} surge power recharge" ),
-			S( SkillId.BidenBlast, ram, 2, 2, "Biden Blast", "blast", new Color( 0.16f, 0.35f, 0.9f ), n => $"{n} blue blast{(n == 1 ? "" : "s")} a wave on {Controls.Label( "blast" )}: {PlayerPerks.BlastDamage:0} to every enemy within {PlayerPerks.BlastRadius:0} m", max: 3, perk: PerkKind.Blast ),
+			S( SkillId.BidenBlast, ram, 2, 2, "Biden Blast", "blast", new Color( 0.16f, 0.35f, 0.9f ), n => $"{n} blue blast{(n == 1 ? "" : "s")} a wave on {Controls.Label( "blast" )}: {PlayerPerks.BlastBase:0} (+{PlayerPerks.BlastPerUpgrade:P0} a damage upgrade) to every enemy within {PlayerPerks.BlastRadius:0} m", max: 3, perk: PerkKind.Blast ),
 			S( SkillId.Lumberjack, ram, 2, 2, "Lumberjack", "lumberjack", Green, n => $"+{Pct( SkillFx.AxePer * n )} axe damage, and each axe hit heals {SkillFx.AxeHealPer * n:0}" ),
 			S( SkillId.Unstoppable, ram, 2, 3, "Unstoppable", "unstoppable", Red, n => $"The surge doesn't slow ramming through enemies, and each kill in it gives back {SkillFx.UnstoppableRefund( n ):0} power", max: 3 ),
 			// ---- Trident-Bot: trident shooter ----

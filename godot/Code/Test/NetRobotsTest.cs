@@ -207,6 +207,23 @@ public partial class AutoTest
 			}
 			GD.Print( $"[autotest] netrobots: host warden heard {BlindWarden.Heard - heard}, nearest guess {targeted:0.0} m from the joiner" );
 			Check( targeted < 6f, "the Blind Warden never heard the joiner's shots on the host" );
+			// Its claw clap: the ring stuns (holds) the joiner a moment.
+			if ( IsInstanceValid( warden ) && IsInstanceValid( other ) )
+			{
+				var claps = BlindWarden.Claps;
+				var hitsBefore = Stingray.RingHits;
+				// (It turns on its own between: placed and faced at the joiner again each try, until a ring lands.)
+				for ( var tries = 0; tries < 6 && Stingray.RingHits == hitsBefore; tries++ )
+				{
+					warden.GlobalPosition = Nav.Closest( player, other.GlobalPosition + new Vector3( 4f, 0f, 0f ) );
+					warden.GlobalBasis = Shapes.LookAt( (other.GlobalPosition - warden.GlobalPosition).Flat().SafeNormal() );
+					warden.Force( BlindWarden.Act.Clap );
+					for ( var t = 0f; t < 0.6f; t += 0.05f ) { await Wait( 0.05f ); warden.GlobalBasis = Shapes.LookAt( (other.GlobalPosition - warden.GlobalPosition).Flat().SafeNormal() ); }
+					await Wait( 2f );
+				}
+				Check( Stingray.RingHits > hitsBefore, "the host's Blind Warden clap ring never reached the joiner" );
+				GD.Print( $"[autotest] netrobots: host warden claps {BlindWarden.Claps - claps}, ring hits {Stingray.RingHits}, jumped {Stingray.RingJumps}, joiner {other.GlobalPosition.Y - (Sculpt.GroundAt( other.GlobalPosition ) is var gg && gg != float.MinValue ? gg : 0f):0.00} m up" );
+			}
 			if ( IsInstanceValid( warden ) ) warden.QueueFree();
 			await Wait( 2f );
 			if ( !IsInstanceValid( other ) ) return;
@@ -219,6 +236,36 @@ public partial class AutoTest
 			GD.Print( $"[autotest] netrobots: host Davey sinks done" );
 			if ( IsInstanceValid( davey ) ) davey.QueueFree();
 			await Wait( 2f );
+			// A mimic octopus grabs the joiner: its own melee on its machine must cut it free here.
+			if ( IsInstanceValid( other ) )
+			{
+				var cuts = MimicOctopus.Cuts;
+				var grabs = MimicOctopus.Grabs;
+				var mimic = MimicOctopus.Spawn( scene, Nav.Closest( player, other.GlobalPosition + new Vector3( 2.5f, 0f, 0f ) ), 600f );
+				for ( var t = 0f; t < 15f && MimicOctopus.Cuts == cuts; t += 0.1f ) await Wait( 0.1f );
+				GD.Print( $"[autotest] netrobots: host mimic grabs {MimicOctopus.Grabs - grabs}, cuts {MimicOctopus.Cuts - cuts}" );
+				Check( MimicOctopus.Grabs > grabs, "the host's mimic never grabbed the joiner" );
+				Check( MimicOctopus.Cuts > cuts, "the joiner's melee never cut the host's mimic's arm" );
+				await Wait( 1f );
+				if ( IsInstanceValid( mimic ) ) mimic.QueueFree();
+				await Wait( 2f );
+			}
+			// Poseidon's whirlpool carries the joiner to him for the stab, then lets go.
+			if ( IsInstanceValid( other ) )
+			{
+				var god = Poseidon.Spawn( scene, other.GlobalPosition + new Vector3( 0f, 2f, 10f ), 18000f );
+				await Wait( 2.5f );
+				for ( var tries = 0; tries < 3 && god.Stabs == 0; tries++ )
+				{
+					god.ForceAttack( "whirlpool" );
+					for ( var t = 0f; t < 8f && god.Stabs == 0; t += 0.1f ) await Wait( 0.1f );
+				}
+				GD.Print( $"[autotest] netrobots: host Poseidon stabs {god.Stabs}" );
+				Check( god.Stabs > 0, "the host's Poseidon whirlpool never carried the joiner in for a stab" );
+				await Wait( 2f );
+				if ( IsInstanceValid( god ) ) god.QueueFree();
+				await Wait( 2f );
+			}
 			DevFlags.FreezeEnemies = true;
 		}
 		else
@@ -228,6 +275,8 @@ public partial class AutoTest
 			BlindWarden w = null;
 			for ( var t = 0f; t < 20f && w is null; t += 0.1f ) { await Wait( 0.1f ); w = BlindWarden.All.FirstOrDefault( b => b.Puppet ); }
 			Check( w is not null, "the host's Blind Warden never came" );
+			var stunned = false;
+			void WatchStun() => stunned |= player.Scripted && BlindWarden.All.Any( b => b.Puppet );
 			// Shots into the sand away from it: noise.
 			for ( var i = 0; i < 6; i++ )
 			{
@@ -235,7 +284,9 @@ public partial class AutoTest
 				Input.ActionPress( "attack1" ); await Wait( 0.4f ); Input.ActionRelease( "attack1" );
 				await Wait( 0.6f );
 			}
-			for ( var t = 0f; t < 6f && BlindWarden.All.Any( b => b.Puppet ); t += 0.1f ) await Wait( 0.1f );
+			for ( var t = 0f; t < 20f && BlindWarden.All.Any( b => b.Puppet ); t += 0.05f ) { await Wait( 0.05f ); WatchStun(); }
+			GD.Print( $"[autotest] netrobots: joiner stunned by the warden's clap {stunned}, held now {player.Scripted}" );
+			Check( stunned, "the host's Blind Warden clap never stunned the joiner" );
 			DaveyJones davey = null;
 			for ( var t = 0f; t < 20f && davey is null; t += 0.1f ) { await Wait( 0.1f ); davey = DaveyJones.All.FirstOrDefault( d => d.Puppet ); }
 			Check( davey is not null, "the host's Davey never came" );
@@ -255,6 +306,32 @@ public partial class AutoTest
 			Check( sunk, "the host's Davey never sank the joiner" );
 			Check( freed && !player.Scripted, "the joiner never mashed free of Davey's sink" );
 			for ( var t = 0f; t < 8f && DaveyJones.All.Any( d => d.Puppet ); t += 0.1f ) await Wait( 0.1f );
+			// The mimic: held, swing until free.
+			var held = false;
+			var free = false;
+			for ( var t = 0f; t < 20f && !free; t += 0.1f )
+			{
+				await Wait( 0.1f );
+				if ( MimicOctopus.HoldingLocal is not null ) { held = true; Input.ActionPress( "melee" ); await Wait( 0.08f ); Input.ActionRelease( "melee" ); await Wait( 0.3f ); }
+				else if ( held ) free = !player.Scripted;
+			}
+			GD.Print( $"[autotest] netrobots: joiner mimic held {held}, cut free {free}" );
+			Check( held, "the host's mimic never held the joiner here" );
+			Check( free, "the joiner never got free of the mimic" );
+			// Poseidon: carried in his whirlpool (held), then let go near him, not left held.
+			var carried = false;
+			var start = player.GlobalPosition;
+			for ( var t = 0f; t < 30f; t += 0.1f )
+			{
+				await Wait( 0.1f );
+				carried |= player.Scripted && Poseidon.All.Any( g => g.Puppet );
+				if ( carried && !player.Scripted ) break;
+			}
+			await Wait( 1f );
+			GD.Print( $"[autotest] netrobots: joiner Poseidon carried {carried}, let go {!player.Scripted}, moved {player.GlobalPosition.DistanceTo( start ):0.0} m" );
+			Check( carried, "the host's Poseidon whirlpool never carried the joiner" );
+			Check( !player.Scripted, "the joiner was left held after Poseidon's stab" );
+			for ( var t = 0f; t < 8f && Poseidon.All.Any( g => g.Puppet ); t += 0.1f ) await Wait( 0.1f );
 		}
 	}
 }

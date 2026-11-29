@@ -181,12 +181,13 @@ void fragment() {
 					var then = afterWindUp;
 					afterWindUp = null;
 					SetMode( mode == Mode.WindUp ? Mode.Throw : Mode.Swim );
+					if ( mode == Mode.Swim ) nextAttack = BossPace.Next();
 					then?.Invoke();
 				}
 				break;
 			case Mode.Throw:
 				Hold( prey, dt );
-				if ( inMode >= 0.45f ) SetMode( Mode.Swim );
+				if ( inMode >= 0.45f ) { SetMode( Mode.Swim ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.Vanish:
 				shown = MathX.Lerp( 1f, 0.05f, MathX.Clamp( (float)inMode / 0.8f, 0f, 1f ) );
@@ -201,7 +202,7 @@ void fragment() {
 			case Mode.Appear:
 				shown = MathX.Lerp( 0.05f, 1f, MathX.Clamp( (float)inMode / 0.8f, 0f, 1f ) );
 				RotateY( dt * 9f * (1f - MathX.Clamp( (float)inMode / 0.8f, 0f, 1f )) );
-				if ( inMode >= 0.85f ) { shown = 1f; SetMode( Mode.Swim ); nextAttack = Rng.Float( 1.5f, 3f ); }
+				if ( inMode >= 0.85f ) { shown = 1f; SetMode( Mode.Swim ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.Stab:
 				Stab( dt );
@@ -236,7 +237,7 @@ void fragment() {
 	{
 		afterWindUp = then;
 		SetMode( m );
-		nextAttack = Rng.Float( 3.5f, 6f ) * MathX.Lerp( 0.7f, 1f, HealthFraction );   // quicker as he weakens
+		nextAttack = BossPace.Next();   // set again when the move ends
 	}
 
 	/// <summary> Circles the player at a distance, at his hover height over the floor, facing them. </summary>
@@ -388,7 +389,7 @@ void fragment() {
 			Release();
 			c.Velocity = push * 9f + Vector3.Up * 3f;
 			SetMode( Mode.Swim );
-			nextAttack = Rng.Float( 2.5f, 4f );
+			nextAttack = BossPace.Next();
 		}
 	}
 

@@ -194,6 +194,25 @@ public partial class AutoTest
 		gun.TestSwing();
 		await Wait( 0.9f );
 		Check( gun.SwingStep == -1 && HookFx.Jabs == 1, "slow clicks went on into the jab" );
+		// Third person: the strike goes from the robot along the crosshair (it was traced from the camera, 6.5 m back,
+		// and fell short of the robot itself), and the cutlass is drawn out along the aim.
+		player.ThirdPerson = true;
+		await Wait( 0.5f );
+		AimAt( dummy.GlobalPosition + Vector3.Up * 0.35f );
+		await Wait( 0.2f );
+		var before3p = dummy.Health.Current;
+		gun.TestSwing();
+		for ( var i = 0; i < 400 && !(gun.SwingStep == 0 && gun.SwingClock >= HookFx.SwipeHit + 0.02f); i++ ) await Wait( 0.001f );
+		var cutlass = GetTree().Root.FindChildren( "World Cutlass", "Node3D", true, false ).OfType<Node3D>().FirstOrDefault( c => c.IsVisibleInTree() );
+		var eye3p = player.EyeTransform.Origin;
+		var aimLine = player.EyeAngles.Forward;
+		var off = cutlass is null ? 99f : (cutlass.GlobalPosition - eye3p - aimLine * aimLine.Dot( cutlass.GlobalPosition - eye3p )).Length();
+		for ( var i = 0; i < 100 && gun.Swinging; i++ ) await Wait( 0.02f );
+		GD.Print( $"[autotest] hookbot: third person swipe took {before3p - dummy.Health.Current:0}, cutlass {off:0.00} m off the aim line" );
+		Check( dummy.Health.Current < before3p - 1f, "a third person swipe at a crab 2.4 m ahead missed it" );
+		Check( off < 0.8f, $"the third person cutlass is {off:0.00} m off the aim line mid swipe" );
+		player.ThirdPerson = false;
+		await Wait( 0.5f );
 		if ( shots is not null )
 		{
 			// The cutlass in third person, mid swipe, and the gun broken open.

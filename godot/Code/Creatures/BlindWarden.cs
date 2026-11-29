@@ -25,6 +25,7 @@ public partial class BlindWarden : Creature
 	public float ChargeSpeed = 15f;
 	public float ChargeDamage = 40f;
 	public float HearRange = 34f;        // a gunshot (a stir of radius 9) this far off is heard; bigger stirs further
+	public const float HearRangeMax = 45f;   // (the tests: as far as the wave may bring it from a player)
 	public float RunHearRange = 22f;     // sprinting, the jetpack, dashes
 	public float FeelRange = 5.5f;       // a player walking this close is felt
 	public float ClapRange = 6.5f;
@@ -617,7 +618,7 @@ void fragment() {
 					Claps++;
 					Sfx.Play( "warden_clap", FrontAt, 1f, Rng.Float( 0.9f, 1.05f ) );
 					var at = FrontAt with { Y = Floor( FrontAt ) };
-					ShockRing.Send( GetTree().CurrentScene, at, 14f, ClapRange + 3f, ClapDamage, ClapStun, this );
+					if ( ShockRing.Send( GetTree().CurrentScene, at, 14f, ClapRange + 3f, ClapDamage, ClapStun, this ) is { } ring ) ring.FromCentre = true;
 					SeaStir.Push( at, 8f, 0.8f );
 					SeaStir.SiltRing( at, 1.4f );
 					ShakeNear( at, 14f, 0.5f );
@@ -662,11 +663,27 @@ void fragment() {
 		return false;
 	}
 
+	/// <summary> Where the wave brings it in: the edge of the hub across from the player, clear of the statue and the walls. </summary>
+	public static Vector3 HubEntry( Vector3 player )
+	{
+		var away = -player.Flat();
+		var deg = away.IsNearlyZero() ? Rng.Float( 0f, 360f ) : MathX.Deg( MathF.Atan2( away.Z, away.X ) );
+		for ( var i = 0; i < 12; i++ )
+		{
+			var p = Abyss.Polar( 18f * Abyss.Scale, deg + (i % 2 == 0 ? 1 : -1) * (i / 2) * 20f );
+			if ( Abyss.InWall( p, 3f ) ) continue;
+			return p with { Y = SeaTerrain.HeightAt( p.X, p.Z ) };
+		}
+		return Abyss.Polar( 18f * Abyss.Scale, deg ) with { Y = 0f };
+	}
+
 	Vector3 Wander()
 	{
+		// Out in the maze it drifts back toward the hub (where the players fight), so it is never lost in the caves.
+		var home = SeaTerrain.Area == SeaTerrain.Caves && GlobalPosition.Flat().Length() > Abyss.HubRadius - 4f ? -GlobalPosition.Flat().SafeNormal() : Vector3.Zero;
 		for ( var i = 0; i < 8; i++ )
 		{
-			var p = GlobalPosition + Rng.OnSphere().Flat().SafeNormal() * Rng.Float( 6f, 14f );
+			var p = GlobalPosition + (Rng.OnSphere().Flat().SafeNormal() + home * 1.5f).SafeNormal() * Rng.Float( 6f, 14f );
 			if ( SeaTerrain.Area == SeaTerrain.Caves && Abyss.InWall( p, 3f ) ) continue;
 			return Sculpt.InBounds( p );
 		}
@@ -859,14 +876,19 @@ void fragment() {
 	protected override void OnDied()
 	{
 		RaiseKilled();
-		var centre = GlobalPosition + Vector3.Up * BodyHeight;
-		var recipe = Gibs;
-		GibKit.Burst( recipe, centre, lastShotDirection, 0.6f, 18, 1.2f );
-		GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, -3.5f ), lastShotDirection, 0.5f, 10, 1f );
-		GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, 3f ), lastShotDirection, 0.5f, 10, 1f );
-		AlienBlast.Spawn( GetTree().CurrentScene, centre, 1.4f );
-		Sfx.Play( "warden_scream", centre, 1f, 0.6f );
-		QueueFree();
+		Sfx.Play( "warden_scream", GlobalPosition, 1f, 0.6f );
+		// It swells and bursts like the Kraken (user's ask).
+		var look = new BossBurst.Look { Goo = Blood, Flesh = new[] { BellyColour, new Color( 0.85f, 0.45f, 0.5f ), ShellColour }, Gibs = Gibs, Size = 1.6f };
+		BossBurst.Swell( this, body, () => body.GlobalPosition, look, () =>
+		{
+			var centre = body.GlobalPosition;
+			var recipe = Gibs;
+			GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, -3.5f ), lastShotDirection, 0.5f, 10, 1f );
+			GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, 3f ), lastShotDirection, 0.5f, 10, 1f );
+			AlienBlast.Spawn( GetTree().CurrentScene, centre, 1.4f );
+			BossBurst.Explode( this, centre, GlobalPosition, lastShotDirection, look, "Warden" );
+			QueueFree();
+		} );
 	}
 }
 

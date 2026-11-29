@@ -52,8 +52,14 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Stage 5 is in (`WaveDirector.RollKraken`, `KrakenSpot`): 10% on wave 7, then odds that climb with the rounds
   since it last came (0, 5, 15, 25, 45, 75, 100%), never on an MC61 wave, coming up near the map centre clear of
   the buy stations. Dev menu (World, waves): Kraken next wave, Wave 7; (Enemies, Wave spawning): Kraken waves.
+- Boss pacing (user's ask): every boss but the Blind Warden rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King Raymond's `kingWait` (the zap too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8 a second and running out of time inside costs `FailedEscapeDamage` (10) more.
+- Boss deaths (user's ask: every boss bursts like the Kraken): `Gore/BossBurst.cs`. `BossBurst.Swell` swells and shudders a
+  boss's look for `SwellSeconds` with goo squirting from its seams, then calls back; `BossBurst.Explode` is the burst (lumps,
+  gut ropes, pieces that burst again, goo blast, mist, streaks and a pool, goo rain, shake, visor splatter, slow motion off
+  in tests). Used by MC-51, King Raymond, Davey, the Blind Warden and the Leviathan (its head bursts, the carcass stays);
+  the Kraken, Lighthouse Hermit, Mermaid Queen and Poseidon have their own bursts.
 - Playtest 11/11 (issue #41): the suit malfunction round (`WaveDirector.SuitMalfunctionEvery`, every 4 rounds, you
-  float), the Kraken scales 1.5x per visit (health and dome), upgrades cap at 16 (health keeps healing past it),
+  float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 16 (health keeps healing past it),
   slide is a comic head-first dive (lean, fall, bounce, propellers after the landing; `PlayerRig`, `FoldedSlide` is the old pose) with the gun held on the real aim, dock waves and gulls (`DockHouse.DockAmbience`),
   the gun's own bus (`Sfx.GunBus`) filtered underwater. Test: `--round11` (needs a window).
 - Controller support (issue #33): `Core/Controls.cs` adds a pad binding to every action at start, tracks the device last
@@ -98,11 +104,11 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   draws the red health bars and the stacking damage numbers. The trident shooter (slot 3, `TridentModel.cs`,
   `TridentBolt.cs`) is the Blaster's rig with its gun stripped and a built-in-code gun on the gun bone; its station and
   the three level stations stand by the arrival pad in area 2 (`AreaTwo.PlaceStations`). A pull starts the charge and letting go fires; damage rises with the hold from `ChargeMinDamage` (75) to
-  `Damage` (250) at a full 1 s charge (`PlayerWeapon.ChargeTime`, `ShotDamage`), which is also faster and magical. Every trident goes through the first enemy it hits, then heat seeks the next closest `TridentBolt.SeekNext` (2, plus one per Trident Pierce point) within `SeekRange` (20 m, +2 m per Trident Reach point) at `SeekSpeed` (0.45 of Speed; only enemies stop it while seeking) and goes through them. It steers at the nearest of the target's hit shapes (`AimAt`; aiming at the middle sent it circling open water beside a Rocky Shark). Test: `--tridentseek`. Its sounds (`trident_pierce`,
+  `Damage` (250) at a full 1 s charge (`PlayerWeapon.ChargeTime`, `ShotDamage`), which is also faster and magical. Every trident goes through the first enemy it hits, then heat seeks the next closest `TridentBolt.SeekNext` (2, plus one per Trident Pierce point) within `SeekRange` (20 m, +2 m per Trident Reach point) at `SeekSpeed` (0.45 of Speed; only enemies stop it while seeking) and goes through them, each taking `PierceFalloff` (12%, user's ask) less than the one before. It steers at the nearest of the target's hit shapes (`AimAt`; aiming at the middle sent it circling open water beside a Rocky Shark). Test: `--tridentseek`. Its sounds (`trident_pierce`,
   `trident_flesh`, `trident_charge`, `bubble_pop`) come from `Tools/godot/make_sounds.py`; trail bubbles pop (`TridentBolt.Pop`). `ShipWreck.Kudzu` grows alien
   vines over the hull, deck and deckhouse.
 - Robot classes (`Player/RobotClass.cs`): each robot has its own weapons and mouse 4 move; both swing the axe.
-  Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
+  Ram-Bot and Vac-Bot have 150 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
   (slot 2), and the reverse-thrust blink (`Jetpack.TryBlink`, `RobotClass.Blink`: a tap bursts you the way you move
   for `BlinkCost` power, burning `BlinkGunk` from the tank for `BlinkGunkBoost` more distance and a goo trail; it
   never rams). Picked on the dock at the start of a run (`Game/ClassPicker.cs`, pauses the game; 1 or 2, a click or
@@ -114,7 +120,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   was dropped, user's choice); in third person the spear's thrust and the surge stab the weapon out along the aim (`PlayerRig.AlongAim`); its surge thrusts the weapon in hand, spear or shooter, forward with a violet glow on its head, `TridentSurge.cs`, `PlayerWeapon.SurgePose`): the trident shooter (slot 1) and the spear
   (slot 2, `PlayerWeapon.Spear`, `SpearModel.cs`): a one-handed thrust (`SpearGrip` bends the right wrist so the fist closes round the shaft; `ThrustCurve`: cock, lunge, overshoot, camera
   jolt) at twice the axe's reach, and the energy shield in the left hand (`ShieldArm`, a `SkeletonModifier3D` that
-  bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (65%) of each hit. Healing in
+  bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (45%, user's ask) of each hit. Healing in
   third person brings bristlenose plecos with hearts (`HealPlecos.cs`). Vac-Bot's `Paint` is "Vac": green and purple
   camo (`PlayerRig.Camo`, wrapped noise blotches as an object-space triplanar texture) and yellow shoulders. With the
   shield up `ShieldArm` shrinks the left arm away and hides the strap, so no hand shows in first person. Test: `--tridentbot`.
@@ -125,7 +131,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   light enemies, splashes heavy ones for triple. A `Pullable` enemy is caught in a `BubbleTrap`: `Creature.Bubbled`
   turns its brain off (`Creature.Frozen` gates every creature's Think), it floats up (`RiseHeight`, `MegaRise`),
   struggles (film bulges, it twists), bubbles push apart. A bubble fired into a trapped enemy inflates it (`Inflate`:
-  higher, longer). It pops after `HoldTime`, on a hit of `PopOnHit`+ (bleed ticks don't count), on right click
+  higher, longer). It pops after `HoldTime` (3 s, user's ask), on a hit of `PopOnHit`+ (bleed ticks don't count), on right click
   (`PopAll`), or in a chain from a pop near it (`ChainDelay`, each link `ChainBonus` harder); the pop splashes within
   `PopRadius` and throws film shards and a fading ring (`BubbleFilm.Shards`, the film shader's `fade` instance
   uniform); the enemy drops and takes `LandDamage` scaled by the height, shoving what is near. In-flight bubble
@@ -135,7 +141,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Test: `--classes` (with `--shots`: the picker, a bubbled crab, a Mega Bubble, a pop, the gun).
 - The Gore Vac (slot 4, slot 1 for Vac-Bot, `Weapons/GoreVac.cs` as a `PlayerWeapon` partial with `Vacuum` set, model `GoreVacModel.cs` on
   the Blaster's rig like the trident) is all pushes and pulls. Controls (user's choice): right click sucks, left click
-  shoots (hold it to charge the huge shot), reload blows. The suction has no range limit (`VacRange`; the pull weakens
+  shoots (hold it to charge the huge shot), reload blows. The suction reaches `VacRange` (25 m, user's ask; the pull weakens
   to half by `FalloffReach`) and shows as a `SuctionCone`: a spiral-shader water cone from the nozzle with silt specks
   whirling in (the old flying white blobs were dropped as broken-looking). It takes gibs (`GoreSystem.Gibs`) and goo
   puddles (`GoreSystem.Slurp`) into the tank (Ammo, 0 to 100; ammo stations do not fill it); drags enemies by
@@ -154,7 +160,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Test: `--gorevac` (spawning paused, the level's mines cleared; with `--shots` for pictures).
 - The Abyss, area 3 (waves 21 to 30, user's design): after wave 20 on the wreck site the teleporter leads to
   `AbyssArea.Go` (areas in order through `Areas.Next`; `SeaTerrain.Area` is `Shore`, `Wreck`, `Caves`, `Globe`). A dark
-  cavern (`Abyss.cs`): a flat hub (`HubRadius` 26 m) with the statue, a cave maze in three rings (`Rings`, `Sectors`; a
+  cavern (`Abyss.cs`, all its distances times `Abyss.Scale` 1.15, user's ask: 15% bigger, the statue and props kept): a flat hub (`HubRadius` 30 m) with the statue, a cave maze in three rings (`Rings`, `Sectors`; a
   random spanning tree of openings plus loops, fixed seed) of rock walls built from rough boulders (`RockBuilder`, convex
   colliders on World and Plant, `RockMeta`, so shots stop, the navmesh goes round and swimmers are lifted over), four
   straight main tunnels kept clear (`MainTunnels`, `TunnelHalfWidth`) with rock arches, eight cave mouths at the edge
@@ -167,7 +173,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   The ally spider has a white headlamp at its glow ball (`SeaSpider.Headlamp`); `Areas.BringAllies` brings it through
   teleporters. `AbyssProps.cs`: glowing moss clumps and lamps down the main tunnels (thicker toward the hub), stalagmites,
   treasure chests (`TreasureChest`: walk up, it opens, 400 points and an ammo box; `MimicShare` are mimic octopuses,
-  `MimicOctopus.Disguise.Chest`), diver skeletons in brass helmets, bone piles, anchors, rowboats; glow bulbs drift in
+  `MimicOctopus.Disguise.Chest`; chests and chest mimics keep `AbyssProps.ChestGap` (20 m) apart, user's ask), diver skeletons in brass helmets, bone piles, anchors, rowboats; glow bulbs drift in
   the corridors. No Kraken waves in the caves. Dev menu: World, Waves, Teleport to the Abyss. Test: `--abyss` (with
   `--shots`, a photo tour and a map view).
   Solid as drawn (user's ask: nothing to get inside): each boulder's collider is the hull of every point it is drawn with,
@@ -176,24 +182,21 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   floor (patches on wall tops and in pockets). `AbyssSolidTest.cs` (in `--abyss`): wall holes, walking into walls and
   props (eye clear of the drawn rock), the statue, navmesh in rock, enemies chasing through the maze.
 - The Abyss's bosses (user's picks): the Blind Warden on wave 25 and the Leviathan on wave 30 (`WaveDirector.WardenWave`,
-  `LeviathanWave`, `BossKind`; health `WardenHealth` 15000, `LeviathanHealth` 24000). The Blind Warden
+  `LeviathanWave`, `BossKind`; health `WardenHealth` 16500, `LeviathanHealth` 26400; every boss got +10%, user's ask). The Blind Warden
   (`Creatures/BlindWarden.cs`): a pale blind cave lobster that hunts by sound (`Hear`: `SeaStir` stirs such as shots,
   blasts and landings; sprinting, the jetpack and dashes; anyone within `FeelRange`). It listens with its gill vents open
   (weak spot, triple damage; shut half, shell 0.4). On a noise a ripple marks the spot and it charges there; a charge into
   rock (a wall or the statue) crashes and dazes it with its gills wide. Claw clap (a `ShockRing` that stuns, jump it),
   tail flick (`WardenRubble` thrown at a player behind), echo scream (marks players for `MarkTime`, the HUD says IT HEARS
-  YOU). Maze walls are baked rock meshes, so it crashes into them rather than breaking them. The Leviathan
+  YOU). Maze walls are baked rock meshes, so it crashes into them rather than breaking them. The wave brings it in at the hub's edge across from the players (`BlindWarden.HubEntry`; a cave mouth left it lost in the maze, out of earshot) and its wandering drifts back to the hub; `--wardenplace` checks that and the dev menu's placing. The Leviathan
   (`Creatures/Leviathan.cs`): its body is `Segments` following its head's trail. It aims from above the roof (a mark that
   follows, then locks `LockBefore`) and rams down through the skylight (a shock ring, `FallingStalactite`s on the same
-  seed on every machine, a glowing crack and a light in the roof each ram), rests with eyes and blowholes open, then does
+  seed on every machine, a glowing crack and a light in the roof each ram), rests `RestTime` (2.2 s, user's ask) with eyes and blowholes open, then does
   two of the coil sweep (half buried round the hub at `SweepRadius`, its back under 1 m so you can jump it), the whale
   song (`SongWave` cone: shove, Slow and Ink curses), the swallow (pulled to the mouth, held `Scripted` in a stomach room at
-  `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` of its health shot off, or
+  `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` (9%, user's ask) of its health shot off, or
   `StomachTime`, spits you out) and the brood (barnacles burst into puffers and an angler, `WaveDirector.SpawnAt`), then
-  withdraws and rams again. The alien pass (user's picks): it keeps the whale jaw (a flower mouth was tried and dropped, user's
-  choice), eight black almond alien eyes set flush in the hide (`SkullSurface`; a big pair on top where the pale brows were) that track and blink one at a time (`Eyes`), whiskers
-  with glowing lures on the jaw (`Whiskers`) and sparse green veins in `SkinShader` (`seg` instance uniform; a wave runs down them before an attack,
-  `charge`). The Warden got four face plates that split into jaws on the scream (`facePlates`), sealed scarred alien eyes, a glowing
+  withdraws and rams again. Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). The Warden got four face plates that split into jaws on the scream (`facePlates`), sealed scarred alien eyes, a glowing
   brain under glass in its back with cracks round it (`BrainShader`), and long feelers that glow and swing to a sound (`sense`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the
   `AreaLife` skylight pass is skipped. Sounds `warden_*`, `leviathan_*`, `stomach_gurgle` (`make_sounds.py`). Dev menu:
   Enemies (spawn both; their moves), World, Waves (Blind Warden wave, Leviathan wave). Tests: `--warden`, `--leviathan`
@@ -215,8 +218,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
   (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).
-- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 37500 (+25% with
-  the move from wave 30, user's ask), takes MC61's place that wave) and the seahorse: built in code
+- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 41250 (+25% with
+  the move from wave 30, then +10%, user's asks), takes MC61's place that wave) and the seahorse: built in code
   with `Sculpt` helpers (`Code/Creatures/Poseidon.cs`, `Seahorse.cs`). Poseidon floats and swims (tail wave), vanishes
   and reappears through whirlpools near the player inside the map (`Sculpt.InBounds`), throws tridents with the
   player trident's bubbles, throws a whirlpool that carries the player to him for a stab, and summons seahorses
@@ -235,7 +238,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Test: `--poseidongallery` (body, face, three-quarter, side; `--motion` adds throw, summon and swim frames; needs a window).
   `SmoothKit` lofts and skinned tubes wind clockwise from outside (Godot's front faces); before this fix they were
   inside out and the far wall showed through. The sea glows purple, blue and green (`water.gdshader` `alien_mix`, `veins`).
-- The Mermaid Queen (wave 35 boss, user's pick; `WaveDirector.QueenWave`, `QueenHealth` 28000, `EnemyKind.Queen`, takes MC-51's
+- The Mermaid Queen (wave 35 boss, user's pick; `WaveDirector.QueenWave`, `QueenHealth` 30800, `EnemyKind.Queen`, takes MC-51's
   place in the middle of Atlantis): `Creatures/MermaidQueen.cs` (brain, attacks, hits, burst), `MermaidQueenLook.cs` (the build on
   `SmoothKit` at `Scale` 1.35 m a model unit, near 10 m long), `MermaidQueenMotion.cs` (springs, a pose per attack),
   `MermaidQueenFx.cs` (`QueenPearl`, `QueenWave`, `SirenRing`, the gaze beam, `ScorchMark`), `MermaidQueenNet.cs`. Alien look:
@@ -253,8 +256,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   more pearls and crescents). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
   Test: `--queen` (`--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
   show on the joiner.
-- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 6000, `EnemyKind.Lighthouse`, takes
-  MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 2500, set in `levels/*.json` too, which override the code):
+- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 6600, `EnemyKind.Lighthouse`, takes
+  MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 2750, set in `levels/*.json` too, which override the code):
   `Creatures/LighthouseHermit.cs` (brain, attacks, hits, burst), `LighthouseHermitLook.cs` (built in code: a red and purple crab at
   `CrabScale`, alien eyes on stalks, one huge warty claw, legs that step on their own,
   a soft pink belly tucked inside the foot of a banded brick lighthouse leant back a little (`TowerTilt`, `BellyRest`), barnacles, glowing cracks (`TowerShader`), lit windows, gallery, a glass
@@ -269,7 +272,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `hermit_*`, `lamp_focus`. Dev menu: Enemies (spawn; his moves), World, Waves. Test: `--lighthouse` (`--portrait` stops after
   the pictures); `--nettest` checks his slam and fog on the joiner.
 - Davey ("Davey phone home", `Creatures/DaveyJones.cs`, `EnemyKind.Davey`): the wave 20 boss (`WaveDirector.DaveyWave`,
-  takes MC61's place, the last wave on the wreck site; health `DaveyHealth` 11000), an alien ghost pirate built in code: smooth lofted alien head with black
+  takes MC61's place, the last wave on the wreck site; health `DaveyHealth` 12100), an alien ghost pirate built in code: smooth lofted alien head with black
   almond eyes and a shut mouth, a man's lofted torso, a full beard, a bicorne (`HatMesh`: teal, gold trim, skull and crossbones, red feather), belt and buckle, one skinned curling tail (`SmoothKit.SkinChain`), a cutlass and a hook, all in
   `GhostShader` (translucent, fresnel glow, `fade` for vanishing). Attacks: vanish (gone 2 to 4 s, back behind the
   player, a swipe), cannons (`DaveyCannon`: three rise round the player, fuses lit one after another with
@@ -349,15 +352,16 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `shell_insert`, `break_close`). Left click swings the cutlass in the left hand (`SwordArm` bends the arm to the view's
   "Sword Target", hides the rig's open hand and puts the cutlass and a closed `Hook Fist` where the wrist got to): one
   click is a swipe, clicks in a row are swipe, swipe back, jab (`SwingPose` keys, `ComboWindow`; `PlayerMelee.StrikeWith`
-  with its own fan, `sword_swish`, `sword_jab`); a click mid reload stops the reload if a harpoon is in. In third person
-  `PlayerRigHarpoon.cs` holds the cutlass in the left hand on the same swings. Catch of the Day: Heavy Hands (harpoon and
+  with its own fan, `sword_swish`, `sword_jab`; 65 a swipe, 120 the jab, reach +0.3 m, `SwordSpeed` 1.05); a click mid reload stops the reload if a harpoon is in. In third person
+  `PlayerRigHarpoon.cs` holds the cutlass in the left hand on the same swings, laid along the eye's aim (not the body's).
+  Melee strikes in third person trace from the eye, not the camera (6.5 m behind: they fell short of the robot). Catch of the Day: Heavy Hands (harpoon and
   cutlass damage), Long Line (range), Strong Arm (reel speed), Barbed Hooks (`Crusher`: a hooked enemy hurts on the line),
   Bowling, Quick Break (`DeepQuiver`: reload time), Depth Charge (the harpoon bursts on what it hits). The
   Lantern Lure lobs a `LanternLure` that is the player's decoy while it glows (`PlayerSurvivor.Decoy` is a `DecoyBase`,
   shared with Phase Shift), zaps what is near and bursts (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
   (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Coral-Bot (200 health, `Paint`
   "Coral"; `Weapons/CoralBot.cs`, `CoralFx`): the Spine Gun grows `CoralGrowth` on enemies (slows them, shatters at
-  `ShatterAt`), Reef Seeds plant a `PolypTurret` (left) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and
+  `ShatterAt`), Reef Seeds plant a `PolypTurret` (left, `TurretDamage` 22) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and
   Living Reef's veins; mouse 4 burrows (`RobotClass.Burrow`: untouchable, `PlayerController.EyeDrop`, then an eruption;
   `BurrowCooldown` so it can't be chained). Their guns are built in code on the Blaster's rig with `GunKit`
   (`HookModels`, `CoralModels`). Balance (user's ask: nothing one-shot all game): skill blows go to health through
@@ -370,18 +374,22 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   bounce share `Weapons/BotBall.cs` (a sphere trace a step, bounces off the world, bumpers off enemies, rolls, `Strike`
   lands a hit like a shot). Goo-Bot (replaced Magnet-Bot, user's design; 175 health, `Paint` "Goo": grape purple with
   magenta drips and bubbles, `PlayerRigGoo.cs`: `GooTexture`, a glass goo tank on its back and a goo drop antenna on bone
-  attachments; `Weapons/GooBot.cs`, `GooFx`; the old "magnetbot" id loads it): the Goo Gun (60/240, 10 a shot, so 6
-  shots; blobs home gently and stick, building a `GooBall` on the enemy: lumps on its nearest parts that swell, jiggle,
-  drip and slow it; each blob on a ball hits 10 harder (`BlobDamage`), up to 6; it pops `PopTime` (4 s) after its last
+  attachments; `Weapons/GooBot.cs`, `GooFx`; the old "magnetbot" id loads it): the Goo Gun (32/320, 4 a shot, so 8
+  shots, user's ask; blobs home gently and stick, building a `GooBall` on the enemy: lumps on its nearest parts that swell, jiggle,
+  drip and slow it; each blob on a ball hits 10 harder (`BlobDamage`), up to 6; it pops `PopTime` (2.5 s) after its last
   blob, every blob restarting the clock, at once on the 6th or if the enemy dies, for `PopPerBlob` a blob in
   `PopRadius`), the Jelly Cannon (a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
   times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
-  `Player/JetpackGoo.cs`: bounce up, slam down the way you look at the top, the splat glues and goos the enemies near).
+  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (80%) of the power bar and Goo-Bot's bar refills 15% slower
+  (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (14 m, user's ask; under any roof), then a slam steered all the way at
+  where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
+  is never left in the sand; the splat glues and goos the enemies near). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
+  bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
-  Plunger-Bot (175, "Plunger"; `PlungerBot.cs`, `PlungerFx`): plungers stick (`StuckPlunger`) and pop off at
-  `PopAt` with a SHLORP, right click yanks them back; the Flush Bomb toilet (`FlushBomb`) whirlpools enemies in and
-  geysers them up; mouse 4 slings you off a plunger on a bungee (`Sling`) into a belly flop. Pinball-Bot (150,
+  Plunger-Bot (175, "Plunger"; `PlungerBot.cs`, `PlungerFx`): plungers (38 a hit) stick (`StuckPlunger`) and pop off at
+  `PopAt` (2) with a SHLORP, right click yanks them back; the Flush Bomb toilet (`FlushBomb`) whirlpools enemies in and
+  geysers them up; mouse 4 slings you off a plunger on a bungee (`Sling`) into a belly flop. Pinball-Bot (175, user's ask,
   "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (the shot has the Gore Vac's aim
   assist: `GoreBall.NearestToLine` at launch, then `Pinball.Seek` homes gently until the first enemy hit, only when it would miss); a `Pinball` hitting
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
@@ -483,11 +491,11 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.
 - Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo, then the 0.5% pirate chest, 4000
   points; `PlayerPerks.Drops`). The other old pickups are skills now (above), at per-point numbers in `PlayerPerks`:
-  rifle reload -10% and fire rate +8% a point, explosive round `ThrownClip` (heat seeking), electric bullets
+  rifle reload -10% and fire rate +8% a point, explosive round `ThrownClip` (heat seeking; blast `ClipRadius` 7.5 m, +1.5 m a point after the first), electric bullets
   `LightningArc` (25%, +5% a point), the shield through `Health.Absorb` (25, +10), movement +0.3 m/s and +10% stamina,
   Trident Pierce (+1 seek), Reach (+2 m), Swarm (at most 3: 1 point 30% of one small half-damage trident; 2 points 50%
-  of one, 30% of two; 3 points 70%, 50%, 30%; `TridentBolt.Splinter`), Shield Bulwark (+3% blocked, 65% up to 80%),
-  the Biden Blast on the `blast` action (one a wave per point, up to 3): G (RB on a pad, which fires it instead of the
+  of one, 30% of two; 3 points 70%, 50%, 30%; `TridentBolt.Splinter`), Shield Bulwark (+5% blocked, 45% up to 70%),
+  the Biden Blast on the `blast` action (one a wave per point, up to 3; `BlastBase` 200 plus 25% per damage upgrade on the best weapon, user's ask): G (RB on a pad, which fires it instead of the
   axe only while it is ready). `PlayerPerks.Give` still works (dev menu, tests). Icons: `python
   Tools/godot/make_pickup_icons.py`. Dev menu: Player, Pickups. Test: `--pickups`.
 - Quality of life batch: `Creatures/Blinker.cs` blinks eyes on creatures with no lids of their own (Bloober, Rocky Shark,
@@ -568,7 +576,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   it tilts to the slope and is never let under `MinClear`; walls are felt with a sphere. Sounds `ray_zap`, `ray_charge`. Dev menu:
   Enemies, Spawn an enemy, Sting ray. Test: `--stingray` (checks the lowest clearance over the hills; shots need a window).
 - King Raymond IV (`Creatures/StingrayKing.cs`, `KingRaymond : Stingray`, `EnemyKind.KingRaymond`, user's design): the wave 15 boss
-  (`WaveDirector.KingRaymondWave`, takes MC-51's place; `BossKind` picks each boss wave's boss; health `KingRaymondHealth` 10000), the
+  (`WaveDirector.KingRaymondWave`, takes MC-51's place; `BossKind` picks each boss wave's boss; health `KingRaymondHealth` 11000), the
   sting ray at `KingSize` (3) times with a jewelled gold crown like Poseidon's (part 7, rings when shot, comes off on death). The
   sting ray's code takes `Size` (heights, reaches, walls) and `King`; the king's acts follow the ray's in `Act`. Five attacks, his
   move names on the HUD in gold (`Line`) and "KING RAYMOND" with a carved "IV" on the boss bar (`HudOverlays.RomanNumeral`): the zap

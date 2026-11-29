@@ -93,6 +93,7 @@ public partial class Stingray
 	public TimeSince TimeSinceLine { get; private set; } = 999f;
 	void Say( string line ) { Line = line; TimeSinceLine = 0f; }
 
+	float kingWait = 2f;
 	TimeSince sinceSpecial = 99f, sinceBomb = 99f, sinceBurrow = 99f, sinceShock = 99f, sinceKingFx = 99f, sinceOpenCheck = 99f;
 	// The bomb line (from its first mark, along the ground) and whether it has locked.
 	Vector3 lineFrom, lineDir = Vector3.Forward;
@@ -148,7 +149,9 @@ public partial class Stingray
 		var pos = GlobalPosition;
 		var feet = prey.WorldPosition;
 		var chest = feet + Vector3.Up * 1.1f;
-		if ( free && dist < ZapRange && sinceZap > ZapCooldown && MathF.Abs( chest.Y - pos.Y ) < 2.6f + Size ) { Begin( Act.Zap ); return; }
+		// A rest after every attack, the zap too (user's ask: 4 to 5.5 s between boss attacks).
+		if ( sinceAct < kingWait ) return;
+		if ( free && dist < ZapRange && sinceZap > ZapCooldown && MathF.Abs( chest.Y - pos.Y ) < 2.6f + Size ) { kingWait = BossPace.Next(); Begin( Act.Zap ); return; }
 		if ( sinceSpecial < KingGap ) return;
 		var options = new List<Act>( 4 );
 		if ( dist > DiveMin && dist < DiveMax && sinceDive > DiveCooldown && SkyClear( pos, DiveHeight + 1f ) ) options.Add( Act.Climb );
@@ -158,6 +161,7 @@ public partial class Stingray
 		if ( options.Count == 0 ) return;
 		var pick = options[Rng.Int( 0, options.Count - 1 )];
 		sinceSpecial = 0f;
+		kingWait = BossPace.Next();
 		Begin( pick );
 	}
 
@@ -870,7 +874,8 @@ public partial class ShockRing : Node3D
 
 	Vector3 centre;
 	float radius, speed, reach, damage, stun;
-	bool sand;
+	bool sand, started;
+	public bool FromCentre;
 	Node3D owner;
 	readonly HashSet<PlayerSurvivor> hit = new();
 	ImmediateMesh mesh;
@@ -933,7 +938,10 @@ void fragment() {
 	public override void _Process( double delta )
 	{
 		var dt = MathF.Min( (float)delta, 0.1f );
-		var was = radius;
+		// `FromCentre`: the first frame bursts out from the middle: one standing inside the start radius (right in the
+		// Warden's claws) was never swept and so never hit. (The others' slams hurt the middle themselves.)
+		var was = started || !FromCentre ? radius : 0f;
+		started = true;
 		radius += speed * dt;
 		if ( radius > reach ) { QueueFree(); return; }
 		var fade = MathX.Clamp( (reach - radius) / (reach * 0.25f), 0f, 1f );

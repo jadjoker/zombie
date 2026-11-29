@@ -26,10 +26,19 @@ public partial class PlayerRig
 		// From the eye to the upper chest, where the aim's pivot is.
 		var gripChar = pivot + aimS * (ViewToAim( at ) + new Vector3( -2f, -1f, 9f ));
 		if ( away ) gripChar = pivot + aimS * new Vector3( 4f, 11f, -16f );   // the hand down at the side, the sword sheathed
+		// Out, the cutlass and its swing are laid along the real aim (the eye's), not the body's clamped and damped aim, so the blade
+		// goes through what the crosshair is on, as the strike does (`PlayerMelee` traces from the eye in third person).
+		var eye = controller.EyeAngles.ToBasis();
+		var gripWorld = rigRoot.GlobalTransform * U.Sbox( gripChar );
+		if ( !away )
+		{
+			gripWorld = rigRoot.GlobalTransform * U.Sbox( pivot ) + eye * (at * 0.85f + new Vector3( 0.025f, 0.23f, 0.05f ));
+			gripChar = Char( gripWorld );
+		}
 		gripL = gripChar;
-		Vector3 World( Vector3 dirView ) => (rigRoot.GlobalBasis * U.Sbox( aimS * ViewToAim( dirView ) )).Normalized();
+		Vector3 World( Vector3 dirView ) => !away ? (eye * dirView).Normalized() : (rigRoot.GlobalBasis * U.Sbox( aimS * ViewToAim( dirView ) )).Normalized();
 		var basis = HarpoonModel.SwordBasis( World( rot.Y ), World( -rot.Z ) );
-		worldCutlass.GlobalTransform = new Transform3D( basis, rigRoot.GlobalTransform * U.Sbox( gripChar ) );
+		worldCutlass.GlobalTransform = new Transform3D( basis, gripWorld );
 		worldCutlass.Visible = !away;
 	}
 }

@@ -90,7 +90,10 @@ public partial class PlayerMelee : Node
 	{
 		Swung?.Invoke( controller );
 		var camera = controller.Camera;
-		var start = camera.GlobalPosition;
+		// From the eye, along the aim: in third person the camera sits well behind the robot (CameraOffset, 6.5 m), so a
+		// strike measured from it ended behind the robot's own back. The camera is straight behind the eye, so the
+		// eye's line is the crosshair's.
+		var start = controller.ThirdPerson ? controller.EyeTransform.Origin : camera.GlobalPosition;
 		var basis = camera.GlobalBasis;
 		var anyHit = false;
 		var exclude = new Godot.Collections.Array<Rid> { controller.GetRid() };

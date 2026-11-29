@@ -275,12 +275,12 @@ public partial class AutoTest
 		{
 			player.CameraOverride = _ => view;
 			player.ThirdPerson = true;
-			await Wait( 0.4f );
+			await Wait( BossBurst.SwellSeconds + 0.2f );
 			await Shot( "kingray_death" );
 			player.CameraOverride = null;
 			player.ThirdPerson = false;
 		}
-		await Wait( 0.8f );
+		await Wait( 0.8f + BossBurst.SwellSeconds );
 		GD.Print( $"[autotest] kingray: came apart into {Stingray.DeathPieces - pieces} pieces, kings left {KingRaymond.All.Count}, rings {ShockRing.All.Count}, bombs {RayBomb.All.Count}" );
 		Check( Stingray.DeathPieces - pieces >= 3, "King Raymond did not come apart (crown and all) when he died" );
 		Check( KingRaymond.All.Count == 0 && ShockRing.All.Count == 0 && RayBomb.All.Count == 0, "King Raymond or his attacks were left after he died" );

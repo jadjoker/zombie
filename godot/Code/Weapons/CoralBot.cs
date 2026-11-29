@@ -11,7 +11,7 @@ public static class CoralFx
 	public const float SharpPer = 0.08f, BrittlePer = 0.2f, ToxicPer = 6f, ToxicTime = 3f, RicochetPer = 0.1f, RicochetReach = 6f;
 	public static float BleachBelow( int n ) => 0.15f + 0.1f * n;
 	// Reef Seeds: left click plants a polyp turret, right click grows a wall (a seed each).
-	public const float PlantRange = 16f, TurretLife = 18f, TurretRange = 14f, TurretRate = 2.5f, TurretDamage = 14f;
+	public const float PlantRange = 16f, TurretLife = 18f, TurretRange = 14f, TurretRate = 2.5f, TurretDamage = 22f;
 	public const int MaxTurrets = 2, MaxWalls = 2;
 	public const float WallLife = 12f, WallWidth = 3.2f, WallHeight = 1.9f, WallThick = 0.5f;
 	public const float ToughPer = 3f, QuickSeedPer = 0.12f, BarragePer = 0.15f, HealingPer = 1.5f, HealingReach = 4f;

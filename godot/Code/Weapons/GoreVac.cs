@@ -20,9 +20,9 @@ public partial class PlayerWeapon
 	/// <summary> This is the Gore Vac (fire sucks, aim spits, reload blows). </summary>
 	public bool Vacuum;
 	/// <summary> How far (m: no real limit) and how wide (cosine of the half angle) it sucks. </summary>
-	public const float VacRange = 1000f, VacCone = 0.8f;
+	public const float VacRange = 25f, VacCone = 0.8f;
 	/// <summary> The pull weakens out to this distance (m), then stays at half strength however far away. </summary>
-	public const float FalloffReach = 30f;
+	public const float FalloffReach = 25f;
 	/// <summary> Gunk a small ball costs; the least a big one takes; what the tank starts with. </summary>
 	public const int BallCost = 10, BigBallMin = 30, StartGunk = 25;
 	/// <summary> How wide a small ball's burst is (m). </summary>

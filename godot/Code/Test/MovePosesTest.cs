@@ -82,6 +82,7 @@ public partial class AutoTest
 		// ---- Goo-Bot: the splat jump flies superman and lands in the starfish splat ----
 		a = await PoseArena( RobotClass.GooBot );
 		var splats = GooFx.Splats;
+		jet.TestRefill();
 		jet.TestSplat();
 		await Wait( 0.3f );
 		await SideShot( "pose_splat" );

@@ -465,23 +465,23 @@ void fragment() {
 					body.Rotation = Vector3.Zero;
 					Shootable( true );
 					if ( swipeNext ) { swipeNext = false; SetMode( Mode.Swipe ); }
-					else { SetMode( Mode.Float ); nextAttack = Rng.Float( 1.5f, 3f ); }
+					else { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				}
 				break;
 			case Mode.Swipe:
 				if ( prey is not null ) Face( prey.WorldPosition - GlobalPosition, 6f, dt );
 				if ( !swiped && inMode >= SwipeWindUp ) Swipe( prey );
-				if ( inMode >= SwipeWindUp + 0.6f ) { SetMode( Mode.Float ); nextAttack = Rng.Float( 2f, 3.5f ); }
+				if ( inMode >= SwipeWindUp + 0.6f ) { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.Cannons:
 				Hover( prey, dt );
 				if ( !cannonsOut && inMode >= 0.8f ) { cannonsOut = true; RaiseCannons( prey ); }
-				if ( inMode >= 1.6f ) { SetMode( Mode.Float ); nextAttack = Rng.Float( 4f, 5.5f ); }
+				if ( inMode >= 1.6f ) { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.SinkWindUp:
 				Hover( prey, dt );
 				if ( !slammed && inMode >= 0.9f ) { slammed = true; Slam( prey ); }
-				if ( inMode >= 1.4f ) { SetMode( Mode.Float ); nextAttack = Rng.Float( 3f, 4.5f ); }
+				if ( inMode >= 1.4f ) { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.Grab:
 				Grabbing( dt );
@@ -826,12 +826,19 @@ void fragment() {
 		Sfx.Play( "ghost_vanish", GlobalPosition, 1.2f, 0.6f );
 		Sfx.Play2D( "boss_spawn", 0.7f, 0.5f );
 		gore?.GooBurst( GlobalPosition + Vector3.Up * Size, Vector3.Up, GooColor, 24, 360f, 1.4f );
-		// His hat comes off and drifts down.
-		if ( hat is not null && IsInstanceValid( hat ) )
+		// He swells and bursts like the Kraken (user's ask), in ghostly goo; his hat is blown off and drifts down.
+		var look = new BossBurst.Look { Goo = GooColor, Flesh = new[] { new Color( 0.6f, 0.95f, 0.85f ), new Color( 0.35f, 0.8f, 0.6f ) }, Gibs = GibRecipes.Jelly( new Color( 0.6f, 0.95f, 0.85f ), GooColor, GooColor, false ), Size = 1f, Guts = 2 };
+		BossBurst.Swell( this, body, () => body.GlobalPosition + Vector3.Up * Size, look, () =>
 		{
-			Gib.Attach( hat, gore, 0.5f / U.In, 60f, 3f, Vector3.Up * 2f + lastShotDirection.Flat() * 2f, GooColor ).AngularVelocity = Rng.InSphere( 3f );
-			hat = null;
-		}
+			if ( hat is not null && IsInstanceValid( hat ) )
+			{
+				Gib.Attach( hat, gore, 0.5f / U.In, 60f, 3f, Vector3.Up * 6f + lastShotDirection.Flat() * 3f, GooColor ).AngularVelocity = Rng.InSphere( 6f );
+				hat = null;
+			}
+			BossBurst.Explode( this, body.GlobalPosition + Vector3.Up * Size, GlobalPosition, lastShotDirection, look, "Davey" );
+			AlienBlast.Spawn( GetTree().CurrentScene, body.GlobalPosition + Vector3.Up * Size, 1.4f );
+			QueueFree();
+		} );
 		// Taken back up 6 seconds after he dies in the locker (online the host says when: a joiner's copy doing it too
 		// faded everyone out and back a second time).
 		if ( InLocker && !Net.IsClient )
@@ -845,15 +852,14 @@ void fragment() {
 		}
 	}
 
-	/// <summary> Dead: he spins up and thins out into nothing. </summary>
+	/// <summary> Dead: he spins, glowing brighter, while he swells (BossBurst bursts him and frees him). </summary>
 	void Dying( float dt )
 	{
 		var t = (float)timeSinceDeath;
-		fade = MathX.Clamp( 1f - t / 1.8f, 0f, 1f );
 		body.RotateY( dt * (2f + t * 6f) );
-		GlobalPosition += Vector3.Up * dt * 0.8f;
+		if ( light is not null ) light.LightEnergy = 1.4f + t * 4f;
 		if ( Rng.Float() < 0.3f ) gore?.GooSpray( GlobalPosition + Rng.InSphere( Size ), Vector3.Up, 3, GooColor, 200f );
-		if ( t > 2.2f ) QueueFree();
+		if ( t > 3f ) QueueFree();
 	}
 
 	// ---- Animation ----

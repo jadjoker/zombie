@@ -27,7 +27,7 @@ public partial class MC61 : PartCreature, MC61Marker
 	/// <summary> His spin attack (it used to be rings of cards): this many homing missiles, 15 damage each. </summary>
 	public int MissilesMin = 5, MissilesMax = 8;
 	int missilesThisAttack = 6;
-	public Vector2 AttackGap = new( 4f, 7.5f );   // seconds between attacks (was 3 to 6, and 2 to 4.5 before that)
+	public Vector2 AttackGap = new( BossPace.Min, BossPace.Max );   // seconds between attacks (user's ask; was 4 to 7.5)
 	public float DanceChance = 0.1f;
 	public float DanceTime = 4.5f;
 	public float DanceDamageScale = 1.6f;
@@ -895,7 +895,7 @@ public partial class MC61 : PartCreature, MC61Marker
 		var dt = (float)delta;
 		if ( IsDead )
 		{
-			if ( timeSinceDeath > 1f ) QueueFree();
+			if ( diedLocally && timeSinceDeath > 1f ) QueueFree();   // DieLocal restarts the clock at the burst
 			return;
 		}
 		if ( !DevFlags.FreezeEnemies && !Puppet ) Think( dt );
@@ -1667,7 +1667,17 @@ public partial class MC61 : PartCreature, MC61Marker
 	{
 		timeSinceDeath = 0f;
 		RaiseKilled();
-		DieLocal( lastShotDirection, lastShotPointBlank );
+		foreach ( var b in new[] { beam, beamCore, aimLine } ) if ( IsInstanceValid( b ) ) b.QueueFree();
+		if ( rig is null || !IsInstanceValid( rig ) ) { DieLocal( lastShotDirection, lastShotPointBlank ); return; }
+		// He swells and bursts like the Kraken first (user's ask), in rainbow goo.
+		var look = new BossBurst.Look { Goo = Goo, GooEach = () => Goo, Flesh = new[] { Skin, Glove, new Color( 0.2f, 0.75f, 0.8f ) }, Gibs = Gibs, Size = 1.2f, Guts = 3 };
+		Vector3 Core() => Has( Torso ) ? parts[Torso].Go.GlobalPosition : rig.GlobalPosition;
+		BossBurst.Swell( this, rig, Core, look, () =>
+		{
+			var core = Core();
+			DieLocal( lastShotDirection, lastShotPointBlank );
+			BossBurst.Explode( this, core, GlobalPosition, lastShotDirection, look, "MC-51" );
+		} );
 	}
 
 	/// <summary> The head bursts in rainbow goo, cards everywhere, and the rest of him falls apart. </summary>

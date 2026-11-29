@@ -203,7 +203,7 @@ public partial class BubbleShot : Node3D
 /// </summary>
 public partial class BubbleTrap : Node3D
 {
-	public const float RiseHeight = 2.4f, MegaRise = 3.4f, InflateRise = 1.2f, RiseSpeed = 1.6f, HoldTime = 5f, InflateTime = 2f;
+	public const float RiseHeight = 2.4f, MegaRise = 3.4f, InflateRise = 1.2f, RiseSpeed = 1.6f, HoldTime = 3f, InflateTime = 2f;
 	public const float PopRadius = 3.4f, PopScale = 2.2f, ChainBonus = 0.25f, ChainDelay = 0.1f, LandDamage = 45f, LandRadius = 2f, PopOnHit = 10f;
 	/// <summary> Test counters. </summary>
 	public static int Trapped, Popped, Landed, Inflated, Chained;

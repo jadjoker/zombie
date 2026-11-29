@@ -107,7 +107,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon PinballLauncher( int slot = 1 ) => new()
 	{
 		Name = "PinballLauncher", DisplayName = "Pinball Launcher", Slot = slot, ModelName = "pinball", Pinball = true,
-		Damage = 22f, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
+		Damage = 28f, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
 		MagazineSize = 5, StartingReserve = 60, ReloadTime = 1.8f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1.2f, ShootSound = "flipper",
 	};

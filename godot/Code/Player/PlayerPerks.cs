@@ -16,7 +16,7 @@ public enum PerkKind { Reload, FireRate, Explosive, Electric, Chest, Shield, Mov
 /// - Biden Blast: one a wave a point (up to three), G (RB on a pad): 500 to every creature within 8 m.
 /// - Trident Pierce: a trident seeks one more enemy. Trident Reach: it looks 2 m further for the next one.
 /// - Trident Swarm (at most 3): small half-damage tridents off the first hit (TridentBolt.Splinter).
-/// - Shield Bulwark (at most 5): the raised energy shield takes 3% more of each hit (65% up to 80%).
+/// - Shield Bulwark (at most 5): the raised energy shield takes 5% more of each hit (45% up to 70%).
 /// A new run clears them. Lives on the player (a child of the PlayerController named PlayerPerks).
 /// </summary>
 public partial class PlayerPerks : Node
@@ -39,7 +39,9 @@ public partial class PlayerPerks : Node
 
 	public const float ReloadPerStack = 0.10f;
 	public const float FireRatePerStack = 0.08f;
-	public const float ClipDamage = 100f, ClipDamagePerStack = 50f, ClipRadius = 4.5f;
+	public const float ClipDamage = 100f, ClipDamagePerStack = 50f;
+	/// <summary> The blast's reach: 7.5 m with one point (4.5 m, then +3 m, user's ask), +1.5 m each point after. </summary>
+	public const float ClipRadius = 7.5f, ClipRadiusPerStack = 1.5f;
 	public const float ShockChance = 0.25f, ShockDamage = 20f, ShockDamagePerStack = 10f, ShockJumpChance = 0.7f, ShockJumpRange = 7f;
 	public const int ShockMaxJumps = 8;
 	/// <summary> Each Electric Bullets pickup after the first adds this to the shock chance. </summary>
@@ -59,7 +61,18 @@ public partial class PlayerPerks : Node
 	/// <summary> A share of each hit turned away until `GuardUntil` (Goo-Bot's Soft Landing). </summary>
 	public double GuardUntil;
 	public float Guard;
-	public const float BlastDamage = 500f, BlastRadius = 8f;
+	/// <summary> The Biden Blast: `BlastBase` at no damage upgrades, `BlastPerUpgrade` of that more per upgrade bought (the best weapon's), user's ask. </summary>
+	public const float BlastBase = 200f, BlastPerUpgrade = 0.25f, BlastRadius = 8f;
+	public float BlastDamage
+	{
+		get
+		{
+			var level = 0;
+			if ( controller?.GetNodeOrNull<WeaponInventory>( "WeaponInventory" ) is { } inventory )
+				foreach ( var w in inventory.Weapons ) if ( IsInstanceValid( w ) ) level = Math.Max( level, w.DamageLevel );
+			return BlastBase * (1f + BlastPerUpgrade * level);
+		}
+	}
 
 	readonly int[] counts = new int[Enum.GetValues<PerkKind>().Length];
 
@@ -74,7 +87,7 @@ public partial class PlayerPerks : Node
 	public const int MaxSwarm = 3;
 	/// <summary> Shield Bulwark stacks this many times at most (1% more blocked each). </summary>
 	public const int MaxBulwark = 5;
-	public const float BulwarkPerStack = 0.03f;
+	public const float BulwarkPerStack = 0.05f;
 	/// <summary> The most of a kind one player can hold (most have no limit). </summary>
 	public static int Cap( PerkKind kind ) => kind switch { PerkKind.Swarm => MaxSwarm, PerkKind.Bulwark => MaxBulwark, PerkKind.Blast => MaxBlastsPerWave, _ => int.MaxValue };
 	/// <summary> The share of a hit the raised energy shield takes: `PlayerWeapon.BlockShare` plus 1% per Shield Bulwark. </summary>
@@ -123,6 +136,7 @@ public partial class PlayerPerks : Node
 	// ---- What the stacks come to ----
 	public float ReloadScale => MathF.Max( 0.4f, 1f - ReloadPerStack * Count( PerkKind.Reload ) );
 	public float FireRateScale => 1f + FireRatePerStack * Count( PerkKind.FireRate );
+	public float ClipBlastRadius => ClipRadius + ClipRadiusPerStack * Math.Max( 0, Count( PerkKind.Explosive ) - 1 );
 	public float ClipBlastDamage => Count( PerkKind.Explosive ) == 0 ? 0f : ClipDamage + ClipDamagePerStack * (Count( PerkKind.Explosive ) - 1);
 	public float SpeedBonus => MoveSpeedPerStack * Count( PerkKind.Move ) + SkillFx.SeaLegsPer * Skills.Rank( controller, SkillId.SeaLegs )
 		+ (Clock.Now < SlipUntil ? SlipSpeedPer * Skills.Rank( controller, SkillId.Slipstream ) : 0f)
@@ -210,7 +224,7 @@ public partial class PlayerPerks : Node
 		if ( damage.Attacker is not PlayerAfflictions && Skills.Rank( controller, SkillId.Calcify ) is var calcify && calcify > 0
 			&& controller.GetNodeOrNull<Jetpack>( "Jetpack" ) is { StillFor: >= CoralFx.CalcifyAfter } )
 			damage.Damage *= 1f - CoralFx.CalcifyPer * calcify;
-		// The Trident-Bot's energy shield, raised: it takes 65% of the hit (more with Shield Bulwark) before anything else.
+		// The Trident-Bot's energy shield, raised: it takes 45% of the hit (more with Shield Bulwark) before anything else.
 		if ( damage.Attacker is not PlayerAfflictions && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )
 		{
 			spear.NoteBlocked( damage );
@@ -253,7 +267,7 @@ public partial class PlayerPerks : Node
 		if ( survivor.IsAlive && BlastReady && controller.In.JustPressed( "blast" ) && (controller.IsRemote || (!DevMenu.IsOpen && !PlayerWeapon.MouseFree && !DockHouse.WeaponsHeld)) ) LetOffBlast();
 	}
 
-	/// <summary> The Biden Blast: a blue ring out from the player, 500 to every creature within 8 m. Once a wave. </summary>
+	/// <summary> The Biden Blast: a blue ring out from the player, `BlastDamage` to every creature within 8 m. Once a wave. </summary>
 	public void LetOffBlast()
 	{
 		var wave = WaveDirector.Current?.Wave ?? 0;
@@ -340,7 +354,7 @@ public partial class PlayerPerks : Node
 		ClipsThrown++;
 		var camera = controller.Camera;
 		var forward = -camera.GlobalBasis.Z;
-		ThrownClip.Throw( controller.GetTree().CurrentScene, camera.GlobalPosition + forward * 0.5f - camera.GlobalBasis.Y * 0.15f, forward * 15f + Vector3.Up * 2.5f, ClipBlastDamage, controller );
+		ThrownClip.Throw( controller.GetTree().CurrentScene, camera.GlobalPosition + forward * 0.5f - camera.GlobalBasis.Y * 0.15f, forward * 15f + Vector3.Up * 2.5f, ClipBlastDamage, controller, ClipBlastRadius );
 	}
 }
 
@@ -352,7 +366,7 @@ public partial class PlayerPerks : Node
 public partial class ThrownClip : Node3D
 {
 	Vector3 velocity;
-	float damage;
+	float damage, radius;
 	PlayerController thrower;
 	TimeSince age;
 	Creature target;
@@ -384,9 +398,9 @@ public partial class ThrownClip : Node3D
 
 	static Vector3 Aim( Creature c ) => c.GlobalPosition + Vector3.Up * 0.5f;
 
-	public static void Throw( Node parent, Vector3 from, Vector3 velocity, float damage, PlayerController thrower )
+	public static void Throw( Node parent, Vector3 from, Vector3 velocity, float damage, PlayerController thrower, float radius = PlayerPerks.ClipRadius )
 	{
-		var clip = new ThrownClip { Name = "Thrown Clip", velocity = velocity, damage = damage, thrower = thrower };
+		var clip = new ThrownClip { Name = "Thrown Clip", velocity = velocity, damage = damage, thrower = thrower, radius = radius };
 		parent.AddChild( clip );
 		clip.GlobalPosition = from;
 		clip.age = 0f;
@@ -424,8 +438,8 @@ public partial class ThrownClip : Node3D
 		if ( hit.Hit || age > 4f )
 		{
 			var at = hit.Hit ? hit.HitPosition - velocity.SafeNormal() * 0.1f : to;
-			AlienBlast.Spawn( GetTree().CurrentScene, at, 1.3f );
-			PlayerPerks.HurtCreatures( at, PlayerPerks.ClipRadius, damage, IsInstanceValid( thrower ) ? thrower : null );
+			AlienBlast.Spawn( GetTree().CurrentScene, at, 1.3f * radius / 4.5f );
+			PlayerPerks.HurtCreatures( at, radius, damage, IsInstanceValid( thrower ) ? thrower : null );
 			QueueFree();
 			return;
 		}

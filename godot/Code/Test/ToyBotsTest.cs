@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// --goobot, --plungerbot and --pinballbot: the three physics robots. Goo-Bot: goo blobs stack on a crab (each
 /// harder), a blob restarts the clock, the ball pops and splashes, a 6th blob pops it at once (Big Ball Energy), the
-/// jelly springs from crab to crab (Mother Jelly, Volatile), the splat jump glues a crab (Gooquake). Plunger-Bot: plungers stick and pop at three, the yank drags a crab in, the toilet's whirlpool pulls
+/// jelly springs from crab to crab (Mother Jelly, Volatile), the splat jump glues a crab (Gooquake). Plunger-Bot: plungers stick and pop at two, the yank drags a crab in, the toilet's whirlpool pulls
 /// and its geyser throws (Clogged), the sling flings you and Cannonball lands on a crab. Pinball-Bot: a ball bounces
 /// off a crab (Multiball splits it), the flippers whack a crab and slap a ball back out (Ramp), the roll bowls a line
 /// of crabs over (High Score). Each prints its guns against crabs by wave. With --shots (a window) pictures.
@@ -67,7 +67,7 @@ public partial class AutoTest
 		Check( goo is not null && jelly is not null, "Goo-Bot has no goo gun or jelly cannon" );
 		Check( me.Health.MaxHealth == RobotClass.GooBot.BaseHealth, $"Goo-Bot's health is {me.Health.MaxHealth}" );
 		if ( goo is null || jelly is null ) { Done(); return; }
-		Check( goo.Ammo == 60 && goo.MagazineSize == 60 && goo.Reserve == 240, $"the goo gun holds {goo.Ammo}/{goo.Reserve}, not 60/240" );
+		Check( goo.Ammo == 32 && goo.MagazineSize == 32 && goo.Reserve == 320, $"the goo gun holds {goo.Ammo}/{goo.Reserve}, not 32/320" );
 		inventory.Select( goo, force: true );
 		await Wait( 0.4f );
 		var skills = PlayerSkills.Of( player );
@@ -110,7 +110,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] goobot: blobs {GooFx.Blobs}, hits {GooFx.BlobHits}, ball {ball?.Blobs ?? 0}; damage {string.Join( ", ", hits.Select( h => h.ToString( "0" ) ) )}; ammo {goo.Ammo}" );
 		Check( GooFx.BlobHits == 3 && ball is { Blobs: 3 }, "three blobs did not build a 3 blob goo ball" );
 		Check( hits.Count == 3 && hits[1] > hits[0] && hits[2] > hits[1], "each blob on the ball did not hit harder than the last" );
-		Check( goo.Ammo == 30, $"three shots left {goo.Ammo} of 60 (10 a shot)" );
+		Check( goo.Ammo == 20, $"three shots left {goo.Ammo} of 32 (4 a shot)" );
 		if ( shots is not null ) await Shot( "goo_ball3" );
 		await Wait( ball?.PopTime - 1f ?? 3f );
 		Check( GooFx.Pops == 0, "the ball popped before its time" );
@@ -120,7 +120,7 @@ public partial class AutoTest
 		goo.TestGoo();
 		for ( var k = 0; k < 20 && GooFx.BlobHits < 4; k++ ) await Wait( 0.03f );
 		var left = GooBall.Of( crab )?.Left ?? 0f;
-		Check( left > 3.5f, $"a 4th blob did not restart the clock ({left:0.0} s left)" );
+		Check( left > GooFx.PopTime - 0.5f, $"a 4th blob did not restart the clock ({left:0.0} s left)" );
 		var crabHp = Hp( crab );
 		var sideHp = Hp( side );
 		for ( var k = 0; k < 120 && GooFx.Pops == 0; k++ ) await Wait( 0.05f );
@@ -192,6 +192,7 @@ public partial class AutoTest
 		await Wait( 0.1f );
 		var hp = Hp( near );
 		var from = player.GlobalPosition;
+		jet.TestRefill();
 		jet.TestSplat();
 		await Wait( 0.35f );
 		if ( shots is not null ) await Shot( "splat_air" );
@@ -207,12 +208,98 @@ public partial class AutoTest
 		await Wait( 1.5f );
 		Stand( a );
 		hp = Hp( near );
+		jet.TestRefill();
 		jet.TestSplat();
 		for ( var k = 0; k < 120 && GooFx.Splats == 1; k++ ) await Wait( 0.03f );
 		await Wait( 0.5f );
 		GD.Print( $"[autotest] goobot: quakes {GooFx.Quakes}; the crab lost {hp - Hp( near ):0}" );
 		Check( GooFx.Quakes == 1 && (hp - Hp( near ) > GooFx.QuakeDamage( 2 ) * 0.8f || !IsInstanceValid( near ) || near.IsDead), "Gooquake did not fling and hurt the crab" );
 		Clear( a );
+		skills.Set( SkillId.Gooquake, 0 );
+
+		// ---- The splat jump goes 14 m up, and the slam lands where you look ----
+		await Wait( 1f );
+		Stand( a );
+		await Wait( 0.2f );
+		var spot = a.Spot + a.Ahead * 7f;
+		AimAt( spot );
+		var start = player.GlobalPosition;
+		var splats = GooFx.Splats;
+		jet.TestRefill();
+		jet.TestSplat();
+		// It costs `SplatCost` of the bar: a second one at once is refused (no spamming it).
+		var powerAfter = jet.PowerFraction;
+		await Wait( 0.05f );
+		jet.TestSplat();
+		Check( Math.Abs( powerAfter - (1f - GooFx.SplatCost) ) < 0.03f, $"the splat jump left {powerAfter:P0} of the bar, not {1f - GooFx.SplatCost:P0}" );
+		for ( var k = 0; k < 200 && GooFx.Splats == splats; k++ ) { await Wait( 0.03f ); if ( jet.Splatting ) AimAt( spot ); }
+		var miss = (player.GlobalPosition - spot).Flat().Length();
+		var below = SeaTerrain.HeightAt( player.GlobalPosition.X, player.GlobalPosition.Z ) - player.GlobalPosition.Y;
+		GD.Print( $"[autotest] goobot: the splat jump peaked {jet.SplatPeak:0.0} m up and landed {miss:0.0} m from the spot looked at ({(spot - start).Flat().Length():0.0} m out), feet {-below:0.00} m over the ground" );
+		Check( jet.SplatPeak > GooFx.SplatHeight - 1.5f, $"the splat jump only got {jet.SplatPeak:0.0} m up" );
+		Check( miss < 2.5f, $"the slam landed {miss:0.0} m from where it was aimed" );
+		Check( below < 0.3f, "the slam left the robot in the floor" );
+
+		// ---- A slam into a V of steep slabs (too steep to stand on) still lands at once, not pinned for seconds ----
+		await Wait( 1.5f );
+		Stand( a );
+		var vee = new Node3D { Name = "Test Vee" };
+		GetTree().CurrentScene.AddChild( vee );
+		vee.GlobalPosition = player.GlobalPosition + Vector3.Up * 1.2f;
+		vee.GlobalBasis = Basis.LookingAt( a.Ahead.Flat().Normalized(), Vector3.Up );   // (long along the way the jump drifts)
+		foreach ( var sideways in new[] { -1f, 1f } )
+		{
+			var slab = new StaticBody3D { CollisionLayer = Layers.World, CollisionMask = 0 };
+			slab.AddChild( new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3( 3f, 0.3f, 14f ) } } );
+			vee.AddChild( slab );
+			slab.Position = new Vector3( sideways * 0.8f, 0.9f, 0f );   // (the bottom edges meet: no gap to drop through)
+			slab.Rotation = new Vector3( 0f, 0f, sideways * Mathf.DegToRad( 60f ) );
+		}
+		player.GlobalPosition += Vector3.Up * 3.2f;   // over the V
+		AimAt( player.GlobalPosition + Vector3.Down * 10f + a.Ahead * 0.1f );
+		await Wait( 0.1f );
+		splats = GooFx.Splats;
+		var veeFrom = Clock.Now;
+		jet.TestRefill();
+		jet.TestSplat();
+		var veeMiddle = vee.GlobalPosition + Vector3.Up * 0.3f;
+		for ( var k = 0; k < 250 && GooFx.Splats == splats; k++ ) { await Wait( 0.03f ); if ( jet.Splatting && player.GlobalPosition.Y > veeMiddle.Y + 4f ) AimAt( veeMiddle ); }
+		var veeTook = Clock.Now - veeFrom;
+		GD.Print( $"[autotest] goobot: the slam into the V landed {GooFx.Splats - splats} in {veeTook:0.0} s, splatting {jet.Splatting}, came down on {Jetpack.LastSlamHit}" );
+		Check( Jetpack.LastSlamHit.Contains( "StaticBody" ), "the slam missed the V" );
+		Jetpack.LastSlamHit = "";
+		Check( GooFx.Splats > splats && veeTook < GooFx.RiseMax + GooFx.SlamMax + 0.5f && !jet.Splatting, "the slam into the steep V pinned the robot" );
+		vee.QueueFree();
+
+		// ---- With a fish swarm biting, the splat jump still goes up and lands on the floor ----
+		await Wait( 1.5f );
+		Stand( a );
+		DevFlags.FreezeEnemies = false;   // (the swarm must bite)
+		var swarm = FishSwarm.SpawnHunter( GetTree().CurrentScene, a.Spot + a.Ahead * 3f + Vector3.Up * 1.4f, FishLooks.Colours[0], 50, 400f );
+		var bites = FishSwarm.Bites;
+		for ( var k = 0; k < 100 && FishSwarm.Bites < bites + 3; k++ ) await Wait( 0.05f );
+		AimAt( player.GlobalPosition + a.Ahead * 3f );
+		splats = GooFx.Splats;
+		await Wait( 1.5f );   // (the power back)
+		jet.TestRefill();
+		jet.TestSplat();
+		var lowest = 99f;
+		for ( var k = 0; k < 200 && GooFx.Splats == splats; k++ )
+		{
+			await Wait( 0.03f );
+			var p = player.GlobalPosition;
+			lowest = MathF.Min( lowest, p.Y - SeaTerrain.HeightAt( p.X, p.Z ) );
+		}
+		await Wait( 0.5f );
+		var p2 = player.GlobalPosition;
+		var skid = player.Velocity.Flat().Length();
+		var over = p2.Y - SeaTerrain.HeightAt( p2.X, p2.Z );
+		GD.Print( $"[autotest] goobot: with fish biting ({FishSwarm.Bites - bites} bites) the splat peaked {jet.SplatPeak:0.0} m, landed {GooFx.Splats - splats}, lowest {lowest:0.00} m, after {over:0.00} m over the ground, on ground {player.IsOnGround}, came down on {Jetpack.LastSlamHit}, moving {skid:0.0} m/s" );
+		Check( skid < 3f, $"the robot skidded on at {skid:0.0} m/s after the splat" );
+		Check( jet.SplatPeak > GooFx.SplatHeight - 1.5f, $"with fish biting the splat jump only got {jet.SplatPeak:0.0} m up" );
+		Check( GooFx.Splats > splats && over > -0.3f && lowest > -0.5f, "with fish biting the splat jump left the robot in the floor" );
+		if ( IsInstanceValid( swarm ) ) swarm.QueueFree();
+		DevFlags.FreezeEnemies = true;
 		BalanceLine( goo );
 		BalanceLine( jelly );
 		GD.Print( $"[autotest] balance: a full goo ball is {string.Join( " + ", Enumerable.Range( 1, 6 ).Select( b => goo.BlobDamage( b ).ToString( "0" ) ) )} = {Enumerable.Range( 1, 6 ).Sum( b => goo.BlobDamage( b ) ):0} from its blobs and {GooFx.PopPerBlob * 6:0} from the pop" );
@@ -235,7 +322,7 @@ public partial class AutoTest
 		var skills = PlayerSkills.Of( player );
 		var jet = player.GetNode<Jetpack>( "Jetpack" );
 
-		// ---- Plungers stick, and pop off at three ----
+		// ---- Plungers stick, and pop off at two ----
 		var crab = Crab( a, a.Spot + a.Ahead * 8f, 2000f );
 		await Wait( 0.8f );
 		await Face( a, crab.GlobalPosition + Vector3.Up * 0.4f );
@@ -246,19 +333,15 @@ public partial class AutoTest
 		launcher.TestFire();
 		await Wait( 0.4f );
 		if ( shots is not null ) await Shot( "plunger_stuck" );
-		launcher.TestFire();
-		await Wait( 0.4f );
 		GD.Print( $"[autotest] plungerbot: fired {PlungerFx.Plungers}, stuck {PlungerFx.Stuck} (one after the first: {one}), pops {PlungerFx.Pops}, on it now {StuckPlunger.On( crab )}; the crab lost {hp - Hp( crab ):0}" );
-		Check( one == 1 && PlungerFx.Stuck == 3, "the plungers did not stick to the crab" );
-		Check( PlungerFx.Pops == 1 && StuckPlunger.On( crab ) == 0, "three plungers did not pop off together" );
-		Check( hp - Hp( crab ) > PlungerFx.PopDamage + 60f && hp - Hp( crab ) < 400f, $"three plungers and a pop did {hp - Hp( crab ):0}" );
+		Check( one == 1 && PlungerFx.Stuck == 2, "the plungers did not stick to the crab" );
+		Check( PlungerFx.Pops == 1 && StuckPlunger.On( crab ) == 0, "two plungers did not pop off together" );
+		Check( hp - Hp( crab ) > PlungerFx.PopDamage + 50f && hp - Hp( crab ) < 400f, $"two plungers and a pop did {hp - Hp( crab ):0}" );
 		Clear( a );
 		// The yank drags a crab in.
 		var far = Crab( a, a.Spot + a.Ahead * 9f, 600f );
 		await Wait( 0.8f );
 		await Face( a, far.GlobalPosition + Vector3.Up * 0.4f );
-		launcher.TestFire();
-		await Wait( 0.35f );
 		launcher.TestFire();
 		await Wait( 0.45f );
 		var before = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
@@ -266,7 +349,7 @@ public partial class AutoTest
 		await Wait( 0.2f );
 		var after = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
 		GD.Print( $"[autotest] plungerbot: yanks {PlungerFx.Yanks}; the crab came from {before:0.0} m to {after:0.0} m" );
-		Check( PlungerFx.Yanks == 2 && after < before - 1f, "the yank did not drag the crab in" );
+		Check( PlungerFx.Yanks == 1 && after < before - 1f, "the yank did not drag the crab in" );
 		Clear( a );
 
 		// ---- The Flush Bomb: the whirlpool pulls, the geyser throws; Clogged ----

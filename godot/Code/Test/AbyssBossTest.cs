@@ -213,9 +213,11 @@ public partial class AutoTest
 		await Shot( "warden_marked" );
 
 		// It dies.
+		var bursts = BossBurst.Bursts;
 		w.ReceiveShot( 2, w.Health.MaxHealth * 10f, Vector3.Forward, w.GlobalPosition, w.GlobalPosition, null, false );
-		await Wait( 0.5f );
+		await Wait( BossBurst.SwellSeconds + 0.5f );
 		Check( BlindWarden.All.Count == 0, "the Warden is still there after it died" );
+		Check( BossBurst.Bursts > bursts, "the Warden did not burst like the Kraken" );
 		Done();
 	}
 
@@ -358,7 +360,9 @@ public partial class AutoTest
 
 		// Dead, it lies across the hub.
 		l.ReceiveShot( 1, l.Health.MaxHealth * 10f, Vector3.Forward, l.GlobalPosition, l.GlobalPosition, null, false );
-		await Wait( 4f );
+		var bursts = BossBurst.Bursts;
+		await Wait( 4f + BossBurst.SwellSeconds );
+		Check( BossBurst.Bursts > bursts, "the Leviathan did not burst like the Kraken" );
 		var carcass = GetTree().Root.FindChildren( "Leviathan Body", "", true, false ).OfType<Node3D>().FirstOrDefault();
 		var lying = carcass?.GetChildren().OfType<Node3D>().Where( n => n.Name.ToString().StartsWith( "Segment" ) ).ToList() ?? new();
 		var high = lying.Count > 0 ? lying.Max( n => n.GlobalPosition.Y - floor ) : 99f;

@@ -1,8 +1,9 @@
 using Godot;
 
 /// <summary>
-/// The Goo-Bot's mouse 4: the splat jump. A tap bounces you up as a blob of jelly; at the top you slam down fast the way
-/// you look (straight down unless you look down at something), and the landing is a splat that hurts and glues the enemies near you for a moment and puts a blob of goo on each (their goo balls'
+/// The Goo-Bot's mouse 4: the splat jump. A tap bounces you `GooFx.SplatHeight` up as a blob of jelly; at the top you slam
+/// down fast at where you look (straight down unless you look down at the ground), steering all the way with the view and
+/// the move keys, a ring marking the landing, and the landing is a splat that hurts and glues the enemies near you for a moment and puts a blob of goo on each (their goo balls'
 /// clocks restart). Super Bounce goes higher and wider, Soft Landing turns away part of each hit after it, Puddle
 /// leaves a sticky stinging puddle, and Gooquake sends a jelly ripple through the floor a beat later that flings the
 /// enemies near up.
@@ -11,6 +12,13 @@ public partial class Jetpack
 {
 	bool splatting, slamming;
 	Vector3 slamDir;
+	float splatTop, lastRiseY, stuckFor;
+	double slamAt;
+	MeshInstance3D splatMark;
+	/// <summary> The highest the last splat jump got over where it left the ground (for tests). </summary>
+	public float SplatPeak { get; private set; }
+	/// <summary> What the last slam came down on, if it landed by hitting something (for tests). </summary>
+	public static string LastSlamHit = "";
 	double splatAt = -99, quakeAt = -1;
 	Vector3 quakeFrom;
 	public bool Splatting => splatting;
@@ -18,23 +26,34 @@ public partial class Jetpack
 	public double SplattedAt { get; private set; } = -99;
 
 	public void TestSplat() => TrySplat();
+	/// <summary> Testing aid: a full power bar. </summary>
+	public void TestRefill() => Power = MaxPower;
 
 	float Bounce => 1f + GooFx.BouncePer * Skill( SkillId.SuperBounce );
 
 	void TrySplat()
 	{
 		if ( Surging || splatting ) return;
-		if ( Power < GooFx.SplatCost ) { TimeSinceRefused = 0f; return; }
-		Power -= GooFx.SplatCost;
+		var cost = MaxPower * GooFx.SplatCost;
+		if ( Power < cost ) { TimeSinceRefused = 0f; return; }
+		Power -= cost;
 		timeSinceThrust = 0f;
 		var camera = controller.Camera;
 		var forward = (camera is not null ? -camera.GlobalBasis.Z : controller.EyeAngles.Forward).Flat().SafeNormal();
-		controller.Velocity = forward * GooFx.SplatForward + Vector3.Up * GooFx.SplatUp * MathF.Sqrt( Bounce );
+		var feet = controller.GlobalPosition;
+		// The top: `SplatHeight` up (more with Super Bounce), short of any roof over us.
+		var height = GooFx.SplatHeight * Bounce;
+		var roof = Trace.Ray( controller, feet + Vector3.Up * 1f, feet + Vector3.Up * (height + 3f), Layers.World );
+		if ( roof.Hit ) height = MathF.Max( 1.5f, roof.HitPosition.Y - feet.Y - 2.2f );
+		splatTop = feet.Y + height;
+		lastRiseY = feet.Y;
+		stuckFor = 0f;
+		SplatPeak = 0f;
+		controller.Velocity = forward * GooFx.SplatForward + Vector3.Up * MathF.Sqrt( 2f * GooFx.RiseGravity * height );
 		controller.PreventGrounding( 0.25f );
 		splatting = true;
 		slamming = false;
 		splatAt = Clock.Now;
-		var feet = controller.GlobalPosition;
 		GooFx.Splash( feet + Vector3.Up * 0.2f, 16, 3f, 1.8f );
 		GooPuddle.Lay( controller, GooFx.Ground( controller, feet ), 0.6f, 2f, 0f, 0f );
 		Sfx.Play( "jelly_boing", feet, 1f, 0.75f );
@@ -47,6 +66,9 @@ public partial class Jetpack
 	void SplatLanded()
 	{
 		splatting = slamming = false;
+		HideSplatMark();
+		controller.Velocity = Vector3.Zero;   // a splat sticks: no skidding on with the slam's sideways speed
+		movement?.StopGroundMode();
 		FloppedAt = SplattedAt = Clock.Now;
 		GooFx.Splats++;
 		var at = controller.GlobalPosition;
@@ -102,26 +124,112 @@ public partial class Jetpack
 		Juice?.Shake( 0.5f );
 	}
 
-	/// <summary> Each frame: the splat jump's landing and Gooquake's delay. </summary>
+	/// <summary> Each frame: the splat jump's rise, its steered slam and landing, and Gooquake's delay. </summary>
 	void GooSkills( float dt )
 	{
 		if ( splatting )
 		{
-			if ( (Clock.Now - splatAt) % 0.08 < dt ) GooDroplet.Spawn( controller.GlobalPosition + Vector3.Up * 0.6f, -controller.Velocity * 0.1f, GooFx.Grape, 1.6f, 0.6f );
-			if ( !slamming && Clock.Now - splatAt > 0.2f && controller.Velocity.Y <= 0.5f )
+			var pos = controller.GlobalPosition;
+			SplatPeak = MathF.Max( SplatPeak, pos.Y - (splatTop - GooFx.SplatHeight * Bounce) );
+			if ( (Clock.Now - splatAt) % 0.08 < dt ) GooDroplet.Spawn( pos + Vector3.Up * 0.6f, -controller.Velocity * 0.1f, GooFx.Grape, 1.6f, 0.6f );
+			if ( !slamming )
 			{
-				// The top: slam down the way you look if that is downward enough, else straight down.
-				slamming = true;
-				var look = controller.Camera is { } cam ? -cam.GlobalBasis.Z : controller.EyeAngles.Forward;
-				slamDir = look.Y < -0.35f ? look.Normalized() : (Vector3.Down * 3f + look.Flat() * 0.6f).Normalized();
-				Sfx.Play( "dive_whoosh", controller.GlobalPosition, 0.5f, 1.3f );
-				Juice?.KickFov( 8f );
+				// The rise: the speed that just carries us to the top whatever the water's drag, easing off near it.
+				var left = splatTop - pos.Y;
+				var v = controller.Velocity;
+				controller.Velocity = v with { Y = MathF.Sqrt( 2f * GooFx.RiseGravity * MathF.Max( 0f, left ) ) };
+				// A roof, or something over us: no rise for a moment (the jetpack ticks between physics steps too).
+				if ( pos.Y - lastRiseY > 0.01f ) { stuckFor = 0f; lastRiseY = pos.Y; }
+				else stuckFor += dt;
+				var stalled = Clock.Now - splatAt > 0.3f && stuckFor > 0.15f;
+				if ( left < 0.4f || stalled || Clock.Now - splatAt > GooFx.RiseMax )
+				{
+					// The top: slam down at where you look (straight down unless you look down at the ground).
+					slamming = true;
+					slamAt = Clock.Now;
+					slamDir = SlamWant();
+					Sfx.Play( "dive_whoosh", pos, 0.5f, 1.3f );
+					Juice?.KickFov( 8f );
+				}
 			}
-			// The slam outruns the water's sink cap: held at full speed until it lands.
-			if ( slamming ) controller.Velocity = slamDir * GooFx.SlamSpeed;
-			if ( Clock.Now - splatAt > 0.3f && controller.IsOnGround ) SplatLanded();
-			else if ( Clock.Now - splatAt > 4f ) splatting = slamming = false;
+			if ( slamming )
+			{
+				// Steered all the way down: toward where you look, and nudged by the move keys.
+				var want = SlamWant();
+				var wish = controller.WishVelocity.Flat();
+				if ( wish.LengthSquared() > 0.01f ) want = (want + wish.SafeNormal() * GooFx.SlamNudge).Normalized();
+				slamDir = slamDir.Lerp( want, MathX.Clamp( dt * GooFx.SlamSteer, 0f, 1f ) ).Normalized();
+				if ( slamDir.Y > -0.5f ) slamDir = (slamDir.Flat().SafeNormal() * 0.866f + Vector3.Down * 0.5f).Normalized();
+				// The slam outruns the water's sink cap: held at full speed until it lands.
+				controller.Velocity = slamDir * GooFx.SlamSpeed;
+			}
+			ShowSplatMark();
+			// It lands on whatever it hits on the way down, not only floor flat enough to stand on (a slope, a rock, a
+			// creature's back): it used to wait for "on the ground" and kept driving the robot into it for seconds.
+			var blocked = false;
+			if ( slamming && Clock.Now - slamAt > 0.05 )
+				for ( var i = 0; i < controller.GetSlideCollisionCount(); i++ )
+				{
+					var n = controller.GetSlideCollision( i ).GetNormal();
+					if ( n.Y > 0.25f ) { blocked = true; LastSlamHit = (controller.GetSlideCollision( i ).GetCollider() as Node)?.Name ?? "?"; }
+					else if ( slamDir.Dot( n ) < 0f ) { slamDir = (slamDir - n * slamDir.Dot( n )).SafeNormal(); if ( slamDir.Y > -0.3f ) blocked = true; }   // a wall: slide down it
+				}
+			if ( slamming && Clock.Now - slamAt > GooFx.SlamMax ) blocked = true;
+			if ( (Clock.Now - splatAt > 0.3f && controller.IsOnGround) || blocked ) { SplatLanded(); UnburyFeet(); }
+			else if ( Clock.Now - splatAt > GooFx.RiseMax + 4f ) { splatting = slamming = false; HideSplatMark(); }
 		}
+		else if ( splatMark is not null && splatMark.Visible ) HideSplatMark();
+		if ( Clock.Now - SplattedAt < 0.25 ) movement?.StopGroundMode();   // (the landing's carry may start a beat after the splat)
 		if ( quakeAt > 0 && Clock.Now >= quakeAt ) Quake();
 	}
+
+	/// <summary> Never left in the sand: feet under the sea floor (not far under, where Davey's locker and the stomach are) come up onto it. </summary>
+	void UnburyFeet()
+	{
+		var p = controller.GlobalPosition;
+		var ground = SeaTerrain.HeightAt( p.X, p.Z );
+		if ( p.Y > ground - 0.1f || p.Y < ground - 4f ) return;
+		// Only the sea floor's own skin over us (a ray down through it from just above), not a deck or a roof.
+		var tr = Trace.Ray( controller, p with { Y = ground + 0.6f }, p with { Y = ground - 0.5f }, Layers.World );
+		if ( !tr.Hit || tr.HitPosition.Y < p.Y + 0.1f ) return;
+		controller.GlobalPosition = p with { Y = tr.HitPosition.Y + 0.05f };
+		controller.Velocity = Vector3.Zero;
+	}
+
+	/// <summary> The way the slam wants to go: at the ground where you look if you look down enough, else straight down. </summary>
+	Vector3 SlamWant()
+	{
+		var look = controller.Camera is { } cam ? -cam.GlobalBasis.Z : controller.EyeAngles.Forward;
+		if ( look.Y > -0.25f ) return (Vector3.Down * 3f + look.Flat() * 0.6f).Normalized();
+		var eye = controller.Camera?.GlobalPosition ?? controller.GlobalPosition + Vector3.Up * 1.6f;
+		var tr = Trace.Ray( controller, eye, eye + look * 60f, Layers.World );
+		var aim = tr.Hit ? tr.HitPosition : eye + look * 60f;
+		var dir = (aim - controller.GlobalPosition).SafeNormal();
+		return dir.Y < -0.2f ? dir : look.Normalized();
+	}
+
+	/// <summary> Where the slam lands as things stand: a ring on the ground (only on this robot's own screen). </summary>
+	void ShowSplatMark()
+	{
+		if ( controller.IsRemote ) return;
+		var dir = slamming ? slamDir : SlamWant();
+		var from = controller.GlobalPosition + Vector3.Up * 0.3f;
+		var tr = Trace.Ray( controller, from, from + dir * 80f, Layers.World );
+		var at = tr.Hit ? tr.HitPosition : GooFx.Ground( controller, from + dir * Math.Max( 1f, from.Y - SeaTerrain.HeightAt( from.X, from.Z ) ) );
+		if ( splatMark is null || !IsInstanceValid( splatMark ) )
+		{
+			var m = new StandardMaterial3D { AlbedoColor = GooFx.Magenta with { A = 0.8f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				EmissionEnabled = true, Emission = GooFx.Magenta, EmissionEnergyMultiplier = 3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, DisableFog = true, NoDepthTest = true };
+			m.SetMeta( "no_caustics", true );
+			splatMark = new MeshInstance3D { Name = "Splat Mark", Mesh = new TorusMesh { InnerRadius = 0.88f, OuterRadius = 1f, Rings = 40, RingSegments = 4 }, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+			GetTree().CurrentScene.AddChild( splatMark );
+		}
+		splatMark.Visible = true;
+		var r = GooFx.SplatRadius * Bounce * (1f + 0.06f * MathF.Sin( (float)Clock.Now * 12f ));
+		var up = tr.Hit && tr.Normal.Y > 0.3f ? tr.Normal : Vector3.Up;
+		var side = up.Cross( Vector3.Forward ).LengthSquared() > 0.01f ? up.Cross( Vector3.Forward ).Normalized() : Vector3.Right;
+		splatMark.GlobalTransform = new Transform3D( new Basis( side, up, side.Cross( up ) ) * Basis.FromScale( new Vector3( r, 0.3f, r ) ), at + up * 0.08f );
+	}
+
+	void HideSplatMark() { if ( splatMark is not null && IsInstanceValid( splatMark ) ) splatMark.Visible = false; }
 }

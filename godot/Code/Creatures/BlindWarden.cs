@@ -617,7 +617,7 @@ void fragment() {
 					Claps++;
 					Sfx.Play( "warden_clap", FrontAt, 1f, Rng.Float( 0.9f, 1.05f ) );
 					var at = FrontAt with { Y = Floor( FrontAt ) };
-					ShockRing.Send( GetTree().CurrentScene, at, 14f, ClapRange + 3f, ClapDamage, ClapStun, this );
+					if ( ShockRing.Send( GetTree().CurrentScene, at, 14f, ClapRange + 3f, ClapDamage, ClapStun, this ) is { } ring ) ring.FromCentre = true;
 					SeaStir.Push( at, 8f, 0.8f );
 					SeaStir.SiltRing( at, 1.4f );
 					ShakeNear( at, 14f, 0.5f );

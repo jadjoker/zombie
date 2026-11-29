@@ -870,7 +870,8 @@ public partial class ShockRing : Node3D
 
 	Vector3 centre;
 	float radius, speed, reach, damage, stun;
-	bool sand;
+	bool sand, started;
+	public bool FromCentre;
 	Node3D owner;
 	readonly HashSet<PlayerSurvivor> hit = new();
 	ImmediateMesh mesh;
@@ -933,7 +934,10 @@ void fragment() {
 	public override void _Process( double delta )
 	{
 		var dt = MathF.Min( (float)delta, 0.1f );
-		var was = radius;
+		// `FromCentre`: the first frame bursts out from the middle: one standing inside the start radius (right in the
+		// Warden's claws) was never swept and so never hit. (The others' slams hurt the middle themselves.)
+		var was = started || !FromCentre ? radius : 0f;
+		started = true;
 		radius += speed * dt;
 		if ( radius > reach ) { QueueFree(); return; }
 		var fade = MathX.Clamp( (reach - radius) / (reach * 0.25f), 0f, 1f );

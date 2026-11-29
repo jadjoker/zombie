@@ -207,6 +207,23 @@ public partial class AutoTest
 			}
 			GD.Print( $"[autotest] netrobots: host warden heard {BlindWarden.Heard - heard}, nearest guess {targeted:0.0} m from the joiner" );
 			Check( targeted < 6f, "the Blind Warden never heard the joiner's shots on the host" );
+			// Its claw clap: the ring stuns (holds) the joiner a moment.
+			if ( IsInstanceValid( warden ) && IsInstanceValid( other ) )
+			{
+				var claps = BlindWarden.Claps;
+				var hitsBefore = Stingray.RingHits;
+				// (It turns on its own between: placed and faced at the joiner again each try, until a ring lands.)
+				for ( var tries = 0; tries < 6 && Stingray.RingHits == hitsBefore; tries++ )
+				{
+					warden.GlobalPosition = Nav.Closest( player, other.GlobalPosition + new Vector3( 4f, 0f, 0f ) );
+					warden.GlobalBasis = Shapes.LookAt( (other.GlobalPosition - warden.GlobalPosition).Flat().SafeNormal() );
+					warden.Force( BlindWarden.Act.Clap );
+					for ( var t = 0f; t < 0.6f; t += 0.05f ) { await Wait( 0.05f ); warden.GlobalBasis = Shapes.LookAt( (other.GlobalPosition - warden.GlobalPosition).Flat().SafeNormal() ); }
+					await Wait( 2f );
+				}
+				Check( Stingray.RingHits > hitsBefore, "the host's Blind Warden clap ring never reached the joiner" );
+				GD.Print( $"[autotest] netrobots: host warden claps {BlindWarden.Claps - claps}, ring hits {Stingray.RingHits}, jumped {Stingray.RingJumps}, joiner {other.GlobalPosition.Y - (Sculpt.GroundAt( other.GlobalPosition ) is var gg && gg != float.MinValue ? gg : 0f):0.00} m up" );
+			}
 			if ( IsInstanceValid( warden ) ) warden.QueueFree();
 			await Wait( 2f );
 			if ( !IsInstanceValid( other ) ) return;
@@ -258,6 +275,8 @@ public partial class AutoTest
 			BlindWarden w = null;
 			for ( var t = 0f; t < 20f && w is null; t += 0.1f ) { await Wait( 0.1f ); w = BlindWarden.All.FirstOrDefault( b => b.Puppet ); }
 			Check( w is not null, "the host's Blind Warden never came" );
+			var stunned = false;
+			void WatchStun() => stunned |= player.Scripted && BlindWarden.All.Any( b => b.Puppet );
 			// Shots into the sand away from it: noise.
 			for ( var i = 0; i < 6; i++ )
 			{
@@ -265,7 +284,9 @@ public partial class AutoTest
 				Input.ActionPress( "attack1" ); await Wait( 0.4f ); Input.ActionRelease( "attack1" );
 				await Wait( 0.6f );
 			}
-			for ( var t = 0f; t < 6f && BlindWarden.All.Any( b => b.Puppet ); t += 0.1f ) await Wait( 0.1f );
+			for ( var t = 0f; t < 20f && BlindWarden.All.Any( b => b.Puppet ); t += 0.05f ) { await Wait( 0.05f ); WatchStun(); }
+			GD.Print( $"[autotest] netrobots: joiner stunned by the warden's clap {stunned}, held now {player.Scripted}" );
+			Check( stunned, "the host's Blind Warden clap never stunned the joiner" );
 			DaveyJones davey = null;
 			for ( var t = 0f; t < 20f && davey is null; t += 0.1f ) { await Wait( 0.1f ); davey = DaveyJones.All.FirstOrDefault( d => d.Puppet ); }
 			Check( davey is not null, "the host's Davey never came" );

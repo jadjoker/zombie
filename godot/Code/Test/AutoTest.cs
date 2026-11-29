@@ -47,6 +47,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--flash" ) ) { await FlashTest(); return; }
 		if ( args.Contains( "--waveflow" ) ) { await WaveFlowTest(); return; }
 		if ( args.Contains( "--pause" ) ) { await PauseTest(); return; }
+		if ( args.Contains( "--resize" ) ) { await ResizeTest(); return; }
 		if ( args.Contains( "--sea" ) ) { await SeaTest(); return; }
 		if ( args.Contains( "--rifles" ) ) { await RiflesTest(); return; }
 		if ( args.Contains( "--kraken" ) ) { await KrakenTest(); return; }
@@ -2429,6 +2430,32 @@ public partial class AutoTest : Node
 		Pad( JoyButton.Start, true ); await Wait( 0.1f ); Pad( JoyButton.Start, false ); await Wait( 0.3f );
 		Pad( JoyButton.Start, true ); await Wait( 0.1f ); Pad( JoyButton.Start, false ); await Wait( 0.3f );
 		Check( !PauseMenu.IsOpen, "Start did not resume" );
+
+		// A Steam Deck shows its controller twice (Steam's virtual pad and the real one): every press arrives from both.
+		// Start must open the menu and keep it open, the D-pad must move one weapon, and the menu must fit the screen.
+		void Pad2( JoyButton button, bool down ) { Input.ParseInputEvent( new InputEventJoypadButton { Device = 0, ButtonIndex = button, Pressed = down } ); Input.ParseInputEvent( new InputEventJoypadButton { Device = 1, ButtonIndex = button, Pressed = down } ); }
+		await Wait( 0.3f );
+		var droppedBefore = Controls.MirrorsDropped;
+		Pad2( JoyButton.Start, true ); await Wait( 0.1f ); Pad2( JoyButton.Start, false ); await Wait( 0.4f );
+		GD.Print( $"[autotest] pad: a doubled Start left the pause menu open {PauseMenu.IsOpen}, copies dropped {Controls.MirrorsDropped - droppedBefore}" );
+		Check( PauseMenu.IsOpen, "a doubled pad's Start opened and shut the pause menu" );
+		Check( Controls.MirrorsDropped > droppedBefore, "the doubled pad's copies were not dropped" );
+		menu.ShowPage( false );
+		await Wait( 0.3f );
+		var scroll = menu.FindChild( "MenuScroll", true, false ) as ScrollContainer;
+		var room = GetViewport().GetVisibleRect();
+		var box = scroll?.GetGlobalRect() ?? new Rect2();
+		GD.Print( $"[autotest] pad: the settings list is {box} in a screen of {room.Size}" );
+		Check( scroll is not null && box.Position.Y >= -1f && box.End.Y <= room.Size.Y + 1f, "the pause menu's settings run off the screen" );
+		Pad2( JoyButton.Start, true ); await Wait( 0.1f ); Pad2( JoyButton.Start, false ); await Wait( 0.4f );
+		Check( !PauseMenu.IsOpen, "a doubled pad's Start did not resume" );
+		var before = inventory.Current;
+		Pad2( JoyButton.DpadRight, true ); await Wait( 0.1f ); Pad2( JoyButton.DpadRight, false ); await Wait( 0.3f );
+		var stepped = inventory.Current;
+		Pad( JoyButton.DpadRight, true ); await Wait( 0.1f ); Pad( JoyButton.DpadRight, false ); await Wait( 0.3f );
+		Pad( JoyButton.DpadLeft, true ); await Wait( 0.1f ); Pad( JoyButton.DpadLeft, false ); await Wait( 0.3f );
+		GD.Print( $"[autotest] pad: a doubled D-pad right went from {before?.DisplayName} to {stepped?.DisplayName}; right then left on one pad came back to {inventory.Current?.DisplayName}" );
+		Check( stepped != before && inventory.Current == stepped, "a doubled D-pad press skipped a weapon" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}
@@ -2481,6 +2508,11 @@ public partial class AutoTest : Node
 		Check( still.Slow < 0.9f && still.Pull == Vector2.Zero, "aim assist pulled with no stick or trigger" );
 		var firing = AimAssist.Evaluate( player, player.EyeAngles, 0.016f, false, true, 0f );
 		Check( firing.Pull.Length() > 0f, "aim assist does not help while firing" );
+		var homing = AimAssist.Evaluate( player, player.EyeAngles, 0.016f, true, false, 0f, AimAssist.HomingWeaponShare );
+		GD.Print( $"[autotest] aim: with a gun that steers its own shots the pull is {homing.Pull.Length() * 1000f:0} milli-degrees (full {near.Pull.Length() * 1000f:0}), slow {homing.Slow:0.00}" );
+		Check( homing.Pull.Length() < near.Pull.Length() * 0.6f && homing.Slow > near.Slow, "a homing gun still gets the full aim assist" );
+		var walking = AimAssist.Evaluate( player, player.EyeAngles, 0.016f, false, false, 0f );
+		Check( walking.Pull == Vector2.Zero, "aim assist pulls with the stick still" );
 		AimAtCrab( 30f );
 		await Wait( 0.2f );
 		var far = AimAssist.Evaluate( player, player.EyeAngles, 0.016f, true, false, 0f );
@@ -4256,6 +4288,34 @@ public partial class AutoTest : Node
 
 	static bool restartedOnce;
 
+	/// <summary> --resize (windowed): the window changes size mid-game (a Steam Deck, a monitor, a drag); the HUD and the pause menu fit each. </summary>
+	async Task ResizeTest()
+	{
+		DockHouse.Current?.SkipDive();
+		await Wait( 2f );
+		var menu = GetTree().Root.FindChild( "PauseMenu", true, false ) as PauseMenu;
+		foreach ( var size in new[] { new Vector2I( 1280, 800 ), new Vector2I( 1024, 768 ), new Vector2I( 1600, 900 ), new Vector2I( 2560, 1080 ), new Vector2I( 900, 500 ) } )
+		{
+			DisplayServer.WindowSetSize( size );
+			await Wait( 0.6f );
+			var room = GetViewport().GetVisibleRect();
+			var off = GetTree().Root.FindChild( "Hud", true, false )?.FindChildren( "*", "Control", true, false ).OfType<Control>()
+				.Where( c => c.IsVisibleInTree() && c.Size.X > 4f && !room.Grow( 2f ).Encloses( c.GetGlobalRect() ) ).Select( c => $"{c.Name} {c.GetGlobalRect()}" ).ToList() ?? new();
+			await Shot( $"resize_{size.X}x{size.Y}" );
+			menu.SetOpen( true );
+			menu.ShowPage( false );
+			await Wait( 0.3f );
+			var scroll = menu.FindChild( "MenuScroll", true, false ) as Control;
+			var box = scroll.GetGlobalRect();
+			await Shot( $"resize_{size.X}x{size.Y}_menu" );
+			menu.SetOpen( false );
+			await Wait( 0.3f );
+			GD.Print( $"[autotest] resize: window {DisplayServer.WindowGetSize()}, view {room.Size}, menu list {box}, HUD parts off screen {off.Count} {string.Join( "; ", off.Take( 4 ) )}" );
+			Check( box.Position.Y >= -1f && box.End.Y <= room.Size.Y + 1f, $"the pause menu runs off a {size} window" );
+		}
+		Finish();
+	}
+
 	async Task PauseTest()
 	{
 		if ( restartedOnce )
@@ -4310,7 +4370,7 @@ public partial class AutoTest : Node
 		GameSettings.Fov = fovBefore;
 		GameSettings.Apply();
 
-		var resume = menu.FindChild( "Resume", true, false ) as Button;
+		var resume = menu.FindChild( "MenuScroll", true, false ).FindChild( "Resume", true, false ) as Button;   // the menu page's (the skill trees have one too)
 		Click( resume.GetGlobalRect().GetCenter() );
 		await Wait( 0.6f );
 		GD.Print( $"[autotest] pause: after Resume open {PauseMenu.IsOpen}, tree paused {GetTree().Paused}, clock running {Clock.Now > stopped + 0.3}" );

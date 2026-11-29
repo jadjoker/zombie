@@ -18,6 +18,8 @@ public partial class PauseMenu : CanvasLayer
 	SkillTreePage skillPage;
 	CenterContainer menuPage;
 	Button backArrow;
+	ScrollContainer menuScroll;
+	VBoxContainer menuColumn;
 	static readonly Color Accent = new( "5fffe0" );
 	/// <summary> The skill trees are showing (false: the menu page). </summary>
 	public bool OnSkills => skillPage?.Visible ?? false;
@@ -53,9 +55,14 @@ public partial class PauseMenu : CanvasLayer
 		window.AddChild( backArrow );
 		panel = new PanelContainer { CustomMinimumSize = new Vector2( 560, 0 ) };
 		center.AddChild( panel );
-		var column = new VBoxContainer();
+		// The settings list is taller than a small or 16:10 screen (a Steam Deck): it scrolls, following the pad's focus.
+		menuScroll = new ScrollContainer { Name = "MenuScroll", FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+		panel.AddChild( menuScroll );
+		var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		column.AddThemeConstantOverride( "separation", 14 );
-		panel.AddChild( column );
+		menuScroll.AddChild( column );
+		menuColumn = column;
+		GetViewport().SizeChanged += FitMenu;
 
 		title = UiStyle.Big( column, 52, UiStyle.Gold );
 		title.Text = "PAUSED";
@@ -134,6 +141,7 @@ public partial class PauseMenu : CanvasLayer
 	public override void _ExitTree()
 	{
 		Controls.Changed -= OnSchemeChanged;
+		if ( GetViewport() is { } v ) v.SizeChanged -= FitMenu;
 		UiStyle.Changed -= Restyle;
 		// Never leave the game stopped behind us (a level change while paused).
 		if ( IsOpen ) { IsOpen = false; GetTree().Paused = false; }
@@ -169,6 +177,15 @@ public partial class PauseMenu : CanvasLayer
 		return row;
 	}
 
+	/// <summary> The settings list as tall as it is, or as the screen has room for (then it scrolls). </summary>
+	public void FitMenu()
+	{
+		if ( menuScroll is null || !IsInstanceValid( menuScroll ) ) return;
+		var room = GetViewport().GetVisibleRect().Size;
+		var want = menuColumn.GetCombinedMinimumSize();
+		menuScroll.CustomMinimumSize = new Vector2( want.X + 12f, MathF.Min( want.Y, room.Y - 110f ) );
+	}
+
 	/// <summary> The HUD hides behind the full-screen skill trees (it shows behind the menu page as before). </summary>
 	void ShowHud( bool show )
 	{
@@ -183,12 +200,13 @@ public partial class PauseMenu : CanvasLayer
 		backArrow.Visible = !skills;
 		ShowHud( !skills );
 		if ( skills ) { skillPage.Open(); skillPage.ResumeButton.GrabFocus(); }
-		else resume.GrabFocus();
+		else { FitMenu(); menuScroll.ScrollVertical = 0; resume.GrabFocus(); }
 		Sfx.Play2D( "ui_click", 0.5f );
 	}
 
 	public override void _Input( InputEvent e )
 	{
+		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
 		// A bumper flips between the skill trees and the menu.
 		if ( IsOpen && e is InputEventJoypadButton { Pressed: true } pad && pad.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder )
 		{
@@ -199,9 +217,35 @@ public partial class PauseMenu : CanvasLayer
 		// Esc or the pad's Start pauses and resumes; the pad's B (cancel) also closes it.
 		if ( !(e.IsActionPressed( "pause" ) || ((IsOpen || DevMenu.IsOpen) && e.IsActionPressed( "ui_cancel" ))) ) return;
 		GetViewport().SetInputAsHandled();
+		// One toggle per press, however many copies of it come in (a doubled pad, a key and a pad mapped together).
+		if ( Time.GetTicksMsec() - lastToggle < 200 ) return;
+		lastToggle = Time.GetTicksMsec();
 		// Esc backs out of the dev menu first.
 		if ( DevMenu.IsOpen && !IsOpen ) { (GetTree().Root.FindChild( "DevMenu", true, false ) as DevMenu)?.SetOpen( false ); return; }
 		SetOpen( !IsOpen );
+	}
+
+	ulong lastToggle;
+
+	/// <summary>
+	/// The window lost focus (the Steam button or quick menu on a Deck, alt-tab): playing alone, the game pauses
+	/// rather than carrying on behind the overlay. Back in focus, the mouse is taken again (or freed for the menu).
+	/// </summary>
+	public override void _Notification( int what )
+	{
+		if ( what == NotificationApplicationFocusOut )
+		{
+			if ( !AutoTest.Requested && !IsOpen && !DevMenu.IsOpen && !ClassPicker.IsOpen && !Net.Online && Clock.Real > 3.0 && GetTree().CurrentScene is not null && PlayerSurvivor.Local is not null )
+			{
+				SetOpen( true );
+				ShowPage( false );
+			}
+		}
+		else if ( what == NotificationApplicationFocusIn )
+		{
+			if ( IsOpen ) Input.MouseMode = MenuMouse();
+			else if ( !DevMenu.IsOpen && !ClassPicker.IsOpen && !EmoteWheel.IsOpen && PlayerSurvivor.Local is not null ) Input.MouseMode = Input.MouseModeEnum.Captured;
+		}
 	}
 
 	public void SetOpen( bool open )

@@ -158,6 +158,9 @@ public partial class Controls : Node
 		Input.JoyConnectionChanged += OnJoyChanged;
 		var pads = Input.GetConnectedJoypads();
 		if ( pads.Count > 0 ) padDevice = pads[0];
+		LogPads( "start" );
+		// Every event passes here before any handler, so a press and its release are both seen even when a menu takes it.
+		GetTree().Root.WindowInput += e => IsMirror( e );
 		// A pad plugged in at the start means controller mode (a scripted test does not depend on the hardware here).
 		if ( pads.Count > 0 && !AutoTest.Requested ) { Switch( Scheme.Controller ); EnableGyro(); }
 	}
@@ -166,6 +169,8 @@ public partial class Controls : Node
 
 	void OnJoyChanged( long device, bool connected )
 	{
+		GD.Print( $"[controls] pad {device} \"{Input.GetJoyName( (int)device )}\" {(connected ? "connected" : "gone")}" );
+		if ( !connected ) foreach ( var k in padButtonDown.Keys.Where( k => k.Item1 == device ).ToList() ) padButtonDown.Remove( k );
 		if ( connected ) { padDevice = (int)device; Switch( Scheme.Controller ); EnableGyro(); }
 		else if ( Input.GetConnectedJoypads().Count == 0 ) Switch( Scheme.KeyboardMouse );
 	}
@@ -215,8 +220,49 @@ public partial class Controls : Node
 		tree?.CreateTimer( 1.2, true, false, true ).Connect( SceneTreeTimer.SignalName.Timeout, Callable.From( () => { Input.StopJoyMotionSensorsCalibration( padDevice ); gyroBias = Vector3.Zero; } ) );
 	}
 
+	// ---- doubled pads (Steam Deck) ----
+
+	static (int Device, JoyButton Button, bool Pressed, ulong At) lastPadButton = (-1, JoyButton.Invalid, false, 0);
+	static readonly Dictionary<(int, JoyButton), bool> padButtonDown = new();
+	/// <summary> Tests: button presses dropped as doubles. </summary>
+	public static int MirrorsDropped { get; private set; }
+
+	/// <summary>
+	/// True for a pad button event that is a copy of one just seen. On a Steam Deck (and with Steam Input on any pad)
+	/// the same controller can show up twice, Steam's virtual pad and the real one, so every press arrives twice: Start
+	/// opened the pause menu and the copy shut it again, a D-pad press skipped two weapons, A flipped a toggle twice.
+	/// A copy is the same button and state from another pad within 100 ms, or a second press from one pad with no
+	/// release between. Asking twice about one event gives the same answer. Every _Input handler drops these first.
+	/// </summary>
+	public static bool IsMirror( InputEvent e )
+	{
+		if ( e is not InputEventJoypadButton b ) return false;
+		var now = Time.GetTicksMsec();
+		var key = (b.Device, b.ButtonIndex);
+		if ( b.Device != lastPadButton.Device && b.ButtonIndex == lastPadButton.Button && b.Pressed == lastPadButton.Pressed && now - lastPadButton.At < 100 )
+		{
+			if ( e.GetInstanceId() != lastMirror ) { lastMirror = e.GetInstanceId(); MirrorsDropped++; }
+			return true;
+		}
+		if ( e.GetInstanceId() == lastSeen ) return false;
+		lastSeen = e.GetInstanceId();
+		if ( b.Pressed && padButtonDown.TryGetValue( key, out var down ) && down ) { MirrorsDropped++; return true; }
+		padButtonDown[key] = b.Pressed;
+		lastPadButton = (b.Device, b.ButtonIndex, b.Pressed, now);
+		return false;
+	}
+	static ulong lastSeen, lastMirror;
+
+	/// <summary> The log gets every pad the game can see (a Steam Deck often shows two for one). </summary>
+	static void LogPads( string why )
+	{
+		foreach ( var id in Input.GetConnectedJoypads() )
+			GD.Print( $"[controls] {why}: pad {id} \"{Input.GetJoyName( id )}\" guid {Input.GetJoyGuid( id )}" );
+	}
+
 	public override void _Input( InputEvent e )
 	{
+		if ( IsMirror( e ) ) return;
 		switch ( e )
 		{
 			case InputEventJoypadButton { Pressed: true } b: padDevice = b.Device; padUsedAt = Clock.Real; Switch( Scheme.Controller ); EnableGyro(); break;

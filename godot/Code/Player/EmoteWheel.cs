@@ -49,6 +49,7 @@ public partial class EmoteWheel : Control
 
 	public override void _Input( InputEvent e )
 	{
+		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
 		if ( me is null || !IsInstanceValid( me ) ) return;
 		if ( e.IsActionPressed( "emote" ) && !e.IsEcho() ) { if ( !Blocked || IsOpen ) SetOpen( !IsOpen ); GetViewport().SetInputAsHandled(); return; }
 		if ( !IsOpen ) return;

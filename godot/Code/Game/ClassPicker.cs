@@ -198,6 +198,7 @@ public partial class ClassPicker : CanvasLayer
 
 	public override void _Input( InputEvent e )
 	{
+		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
 		if ( !IsOpen ) return;
 		if ( e is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode >= Key.Key1 && key.PhysicalKeycode < Key.Key1 + RobotClass.All.Length )
 		{

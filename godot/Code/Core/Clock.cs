@@ -24,6 +24,7 @@ public partial class Clock : Node
 		AddChild( new Net() );        // online co-op (host or join); the same node path on every machine
 		GameSettings.Load();
 		GameSettings.Apply();
+		if ( !AutoTest.Requested ) { GameSettings.FitWindow(); GD.Print( $"[display] screen {DisplayServer.ScreenGetSize()}, window {DisplayServer.WindowGetSize()} {DisplayServer.WindowGetMode()}, gamescope {GameSettings.Gamescope}, handheld {GameSettings.Handheld}" ); }
 		Sfx.PreloadAll();   // every sound loads in the background now, not on the frame it is first heard
 		// Tests on an exported build (which cannot take a scene path): -- --scene res://scenes/forest.tscn
 		var args = OS.GetCmdlineUserArgs();

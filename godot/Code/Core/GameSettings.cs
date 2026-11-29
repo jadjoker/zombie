@@ -24,7 +24,7 @@ public static class GameSettings
 	public static float StickSensitivity = 1f;
 	public static bool Vibration = true;
 	/// <summary> How strong the controller's aim assist is, 0 (off) to 1. </summary>
-	public static float AimAssist = 0.7f;
+	public static float AimAssist = 0.5f;
 	/// <summary> Gyro aiming (a pad with motion sensors, e.g. a Steam Controller): 0 off, 1 always, 2 only while aiming. </summary>
 	public static int GyroMode = 1;
 	/// <summary> Gyro look speed: degrees turned per degree the pad turns. </summary>
@@ -67,16 +67,18 @@ public static class GameSettings
 	public static void Load()
 	{
 		if ( AutoTest.Requested ) return;
+		Fullscreen = Handheld;   // the first run, before any settings are saved
 		var file = new ConfigFile();
 		if ( file.Load( Path ) != Error.Ok ) return;
 		Sensitivity = MathX.Clamp( (float)file.GetValue( "controls", "sensitivity", 1f ), MinSensitivity, MaxSensitivity );
 		Volume = MathX.Clamp( (float)file.GetValue( "audio", "volume", 1f ), 0f, 1f );
 		MusicVolume = MathX.Clamp( (float)file.GetValue( "audio", "music", 0.6f ), 0f, 1f );
 		Fov = MathX.Clamp( (float)file.GetValue( "video", "fov", 90f ), MinFov, MaxFov );
-		Fullscreen = (bool)file.GetValue( "video", "fullscreen", false );
+		Fullscreen = (bool)file.GetValue( "video", "fullscreen", Handheld );
 		StickSensitivity = MathX.Clamp( (float)file.GetValue( "controller", "stick_sensitivity", 1f ), MinStick, MaxStick );
 		Vibration = (bool)file.GetValue( "controller", "vibration", true );
-		AimAssist = MathX.Clamp( (float)file.GetValue( "controller", "aim_assist", 0.7f ), 0f, 1f );
+		// A new key: the assist was made gentler and everyone starts again from the new default.
+		AimAssist = MathX.Clamp( (float)file.GetValue( "controller", "aim_assist_v2", 0.5f ), 0f, 1f );
 		GyroMode = Math.Clamp( (int)file.GetValue( "controller", "gyro_mode", 1 ), 0, 2 );
 		GyroSensitivity = MathX.Clamp( (float)file.GetValue( "controller", "gyro_sensitivity", 1.6f ), MinGyro, MaxGyro );
 		GunDistance = MathX.Clamp( (float)file.GetValue( "video", "gun_distance", 0f ), MinGunDistance, MaxGunDistance );
@@ -100,7 +102,7 @@ public static class GameSettings
 		file.SetValue( "video", "fullscreen", Fullscreen );
 		file.SetValue( "controller", "stick_sensitivity", StickSensitivity );
 		file.SetValue( "controller", "vibration", Vibration );
-		file.SetValue( "controller", "aim_assist", AimAssist );
+		file.SetValue( "controller", "aim_assist_v2", AimAssist );
 		file.SetValue( "controller", "gyro_mode", GyroMode );
 		file.SetValue( "controller", "gyro_sensitivity", GyroSensitivity );
 		file.SetValue( "video", "gun_distance", GunDistance );
@@ -111,6 +113,25 @@ public static class GameSettings
 		file.SetValue( "net", "last_join", LastJoin );
 		file.SetValue( "net", "name", PlayerName );
 		file.Save( Path );
+	}
+
+	/// <summary> Running under Steam's gamescope compositor (Steam Deck game mode, Steam Machine, Big Picture on Linux). </summary>
+	public static bool Gamescope => !string.IsNullOrEmpty( OS.GetEnvironment( "GAMESCOPE_WAYLAND_DISPLAY" ) ) || OS.GetEnvironment( "XDG_CURRENT_DESKTOP" ).Contains( "gamescope", StringComparison.OrdinalIgnoreCase );
+	/// <summary> A Steam Deck (or gamescope, or a screen no bigger than one): fullscreen by default. </summary>
+	public static bool Handheld => OS.GetEnvironment( "SteamDeck" ) == "1" || Gamescope || DisplayServer.ScreenGetSize().Y <= 800;
+
+	/// <summary> A window bigger than the screen (1600 x 900 on a 1280 x 800 Deck desktop) is shrunk to fit and centred. </summary>
+	public static void FitWindow()
+	{
+		if ( DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Windowed ) return;
+		var screen = DisplayServer.ScreenGetUsableRect( DisplayServer.WindowGetCurrentScreen() );
+		var size = DisplayServer.WindowGetSize();
+		var room = (Vector2I)((Vector2)screen.Size * 0.92f);
+		if ( size.X <= room.X && size.Y <= room.Y ) return;
+		var scale = MathF.Min( room.X / (float)size.X, room.Y / (float)size.Y );
+		var fitted = new Vector2I( (int)(size.X * scale), (int)(size.Y * scale) );
+		DisplayServer.WindowSetSize( fitted );
+		DisplayServer.WindowSetPosition( screen.Position + (screen.Size - fitted) / 2 );
 	}
 
 	/// <summary> Puts the settings into effect (sound, window, every camera and look speed). </summary>
@@ -124,9 +145,16 @@ public static class GameSettings
 		AudioServer.SetBusMute( music, MusicVolume <= 0.001f );
 		if ( !AutoTest.Requested )
 		{
+			// Under Steam's gamescope (a Steam Deck in game mode) the game is always the whole screen; a window there
+			// only gets resized under it.
+			var full = Fullscreen || Gamescope;
 			var now = DisplayServer.WindowGetMode();
 			var isFull = now is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
-			if ( isFull != Fullscreen ) DisplayServer.WindowSetMode( Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed );
+			if ( isFull != full )
+			{
+				DisplayServer.WindowSetMode( full ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed );
+				if ( !full ) FitWindow();
+			}
 		}
 		foreach ( var player in PlayerSurvivor.All )
 		{

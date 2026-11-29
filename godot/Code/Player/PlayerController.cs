@@ -207,6 +207,7 @@ public partial class PlayerController : CharacterBody3D
 
 	public override void _UnhandledInput( InputEvent e )
 	{
+		if ( Controls.IsMirror( e ) ) return;
 		if ( IsRemote ) return;
 		if ( e is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured )
 			lookDelta += motion.Relative;
@@ -263,7 +264,7 @@ public partial class PlayerController : CharacterBody3D
 			// Aim assist (controller only): looking slows near an enemy and the aim is drawn toward it and follows it.
 			var assist = AimAssist.None;
 			if ( Controls.IsController && held is not null )
-				assist = AimAssist.Evaluate( this, e, dt, stick != Vector2.Zero || gyro != Vector2.Zero || mouseLook, Input.IsActionPressed( "attack1" ), aiming );
+				assist = AimAssist.Evaluate( this, e, dt, stick != Vector2.Zero || gyro != Vector2.Zero || mouseLook, Input.IsActionPressed( "attack1" ), aiming, held.SteersShots ? AimAssist.HomingWeaponShare : 1f );
 			var mouseScale = Controls.IsController ? assist.Slow : 1f;
 			e.Yaw -= lookDelta.X * LookSensitivity * mouseScale;
 			e.Pitch += lookDelta.Y * LookSensitivity * mouseScale;

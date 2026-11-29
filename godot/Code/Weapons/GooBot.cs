@@ -149,7 +149,7 @@ public partial class PlayerWeapon
 	{
 		Name = "GooGun", DisplayName = "Goo Gun", Slot = slot, ModelName = "goo", Goo = true,
 		Damage = 35f /* the first blob on a ball; each one after it 10 more */, FireRate = 3f, Range = 60f, SpreadDegrees = 0.6f, Recoil = 1f,
-		MagazineSize = 24, StartingReserve = 240, ReloadTime = 1.8f, Automatic = true,
+		MagazineSize = 32, StartingReserve = 320, ReloadTime = 1.8f, Automatic = true,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.1f, FovKickPerShot = 0.8f, ShootSound = "goo_shot",
 	};
 

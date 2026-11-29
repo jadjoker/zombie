@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// --goobot, --plungerbot and --pinballbot: the three physics robots. Goo-Bot: goo blobs stack on a crab (each
 /// harder), a blob restarts the clock, the ball pops and splashes, a 6th blob pops it at once (Big Ball Energy), the
-/// jelly springs from crab to crab (Mother Jelly, Volatile), the splat jump glues a crab (Gooquake). Plunger-Bot: plungers stick and pop at three, the yank drags a crab in, the toilet's whirlpool pulls
+/// jelly springs from crab to crab (Mother Jelly, Volatile), the splat jump glues a crab (Gooquake). Plunger-Bot: plungers stick and pop at two, the yank drags a crab in, the toilet's whirlpool pulls
 /// and its geyser throws (Clogged), the sling flings you and Cannonball lands on a crab. Pinball-Bot: a ball bounces
 /// off a crab (Multiball splits it), the flippers whack a crab and slap a ball back out (Ramp), the roll bowls a line
 /// of crabs over (High Score). Each prints its guns against crabs by wave. With --shots (a window) pictures.
@@ -67,7 +67,7 @@ public partial class AutoTest
 		Check( goo is not null && jelly is not null, "Goo-Bot has no goo gun or jelly cannon" );
 		Check( me.Health.MaxHealth == RobotClass.GooBot.BaseHealth, $"Goo-Bot's health is {me.Health.MaxHealth}" );
 		if ( goo is null || jelly is null ) { Done(); return; }
-		Check( goo.Ammo == 24 && goo.MagazineSize == 24 && goo.Reserve == 240, $"the goo gun holds {goo.Ammo}/{goo.Reserve}, not 24/240" );
+		Check( goo.Ammo == 32 && goo.MagazineSize == 32 && goo.Reserve == 320, $"the goo gun holds {goo.Ammo}/{goo.Reserve}, not 32/320" );
 		inventory.Select( goo, force: true );
 		await Wait( 0.4f );
 		var skills = PlayerSkills.Of( player );
@@ -110,7 +110,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] goobot: blobs {GooFx.Blobs}, hits {GooFx.BlobHits}, ball {ball?.Blobs ?? 0}; damage {string.Join( ", ", hits.Select( h => h.ToString( "0" ) ) )}; ammo {goo.Ammo}" );
 		Check( GooFx.BlobHits == 3 && ball is { Blobs: 3 }, "three blobs did not build a 3 blob goo ball" );
 		Check( hits.Count == 3 && hits[1] > hits[0] && hits[2] > hits[1], "each blob on the ball did not hit harder than the last" );
-		Check( goo.Ammo == 12, $"three shots left {goo.Ammo} of 24 (4 a shot)" );
+		Check( goo.Ammo == 20, $"three shots left {goo.Ammo} of 32 (4 a shot)" );
 		if ( shots is not null ) await Shot( "goo_ball3" );
 		await Wait( ball?.PopTime - 1f ?? 3f );
 		Check( GooFx.Pops == 0, "the ball popped before its time" );
@@ -322,7 +322,7 @@ public partial class AutoTest
 		var skills = PlayerSkills.Of( player );
 		var jet = player.GetNode<Jetpack>( "Jetpack" );
 
-		// ---- Plungers stick, and pop off at three ----
+		// ---- Plungers stick, and pop off at two ----
 		var crab = Crab( a, a.Spot + a.Ahead * 8f, 2000f );
 		await Wait( 0.8f );
 		await Face( a, crab.GlobalPosition + Vector3.Up * 0.4f );
@@ -333,12 +333,10 @@ public partial class AutoTest
 		launcher.TestFire();
 		await Wait( 0.4f );
 		if ( shots is not null ) await Shot( "plunger_stuck" );
-		launcher.TestFire();
-		await Wait( 0.4f );
 		GD.Print( $"[autotest] plungerbot: fired {PlungerFx.Plungers}, stuck {PlungerFx.Stuck} (one after the first: {one}), pops {PlungerFx.Pops}, on it now {StuckPlunger.On( crab )}; the crab lost {hp - Hp( crab ):0}" );
-		Check( one == 1 && PlungerFx.Stuck == 3, "the plungers did not stick to the crab" );
-		Check( PlungerFx.Pops == 1 && StuckPlunger.On( crab ) == 0, "three plungers did not pop off together" );
-		Check( hp - Hp( crab ) > PlungerFx.PopDamage + 60f && hp - Hp( crab ) < 400f, $"three plungers and a pop did {hp - Hp( crab ):0}" );
+		Check( one == 1 && PlungerFx.Stuck == 2, "the plungers did not stick to the crab" );
+		Check( PlungerFx.Pops == 1 && StuckPlunger.On( crab ) == 0, "two plungers did not pop off together" );
+		Check( hp - Hp( crab ) > PlungerFx.PopDamage + 50f && hp - Hp( crab ) < 400f, $"two plungers and a pop did {hp - Hp( crab ):0}" );
 		Clear( a );
 		// The yank drags a crab in.
 		var far = Crab( a, a.Spot + a.Ahead * 9f, 600f );

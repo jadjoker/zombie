@@ -39,7 +39,7 @@ public sealed class RobotClass
 	{
 		Id = "rambot", Name = "Ram-Bot", Tagline = "Guns up, head down.",
 		Weapons = "Rifle, Shotgun", Movement = "Charged surge: hold mouse 4, let go to ram through enemies",
-		Tint = new Color( 0.3f, 0.85f, 1f ),
+		Tint = new Color( 0.3f, 0.85f, 1f ), BaseHealth = 150f /* user's ask */,
 		Kit = () => new[] { PlayerWeapon.Rifle(), PlayerWeapon.Shotgun() },
 	};
 
@@ -47,7 +47,7 @@ public sealed class RobotClass
 	{
 		Id = "vacbot", Name = "Vac-Bot", Tagline = "Suck it up. Spit it back.",
 		Weapons = "Gore Vac, Bubble Cannon", Movement = "Reverse-thrust blink: tap mouse 4 to burst the way you move (gunk goes further)",
-		Tint = new Color( 0.55f, 1f, 0.25f ), Blink = true, Paint = "Vac",
+		Tint = new Color( 0.55f, 1f, 0.25f ), Blink = true, Paint = "Vac", BaseHealth = 150f /* user's ask */,
 		Kit = () => new[] { PlayerWeapon.GoreVac( 1 ), PlayerWeapon.BubbleCannon( 2 ) },
 	};
 
@@ -97,7 +97,7 @@ public sealed class RobotClass
 	{
 		Id = "pinballbot", Name = "Pinball-Bot", Tagline = "Tilt the odds.",
 		Weapons = "Pinball Launcher, Flipper Arms", Movement = "Roll: tap mouse 4 to curl into a ball and bowl enemies over",
-		Tint = new Color( 1f, 0.35f, 0.88f ), BaseHealth = 150f, Paint = "Pinball", Roll = true,
+		Tint = new Color( 1f, 0.35f, 0.88f ), BaseHealth = 175f, Paint = "Pinball", Roll = true,
 		Kit = () => new[] { PlayerWeapon.PinballLauncher( 1 ), PlayerWeapon.FlipperArms( 2 ) },
 	};
 

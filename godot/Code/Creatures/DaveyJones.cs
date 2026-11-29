@@ -465,23 +465,23 @@ void fragment() {
 					body.Rotation = Vector3.Zero;
 					Shootable( true );
 					if ( swipeNext ) { swipeNext = false; SetMode( Mode.Swipe ); }
-					else { SetMode( Mode.Float ); nextAttack = Rng.Float( 1.5f, 3f ); }
+					else { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				}
 				break;
 			case Mode.Swipe:
 				if ( prey is not null ) Face( prey.WorldPosition - GlobalPosition, 6f, dt );
 				if ( !swiped && inMode >= SwipeWindUp ) Swipe( prey );
-				if ( inMode >= SwipeWindUp + 0.6f ) { SetMode( Mode.Float ); nextAttack = Rng.Float( 2f, 3.5f ); }
+				if ( inMode >= SwipeWindUp + 0.6f ) { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.Cannons:
 				Hover( prey, dt );
 				if ( !cannonsOut && inMode >= 0.8f ) { cannonsOut = true; RaiseCannons( prey ); }
-				if ( inMode >= 1.6f ) { SetMode( Mode.Float ); nextAttack = Rng.Float( 4f, 5.5f ); }
+				if ( inMode >= 1.6f ) { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.SinkWindUp:
 				Hover( prey, dt );
 				if ( !slammed && inMode >= 0.9f ) { slammed = true; Slam( prey ); }
-				if ( inMode >= 1.4f ) { SetMode( Mode.Float ); nextAttack = Rng.Float( 3f, 4.5f ); }
+				if ( inMode >= 1.4f ) { SetMode( Mode.Float ); nextAttack = BossPace.Next(); }
 				break;
 			case Mode.Grab:
 				Grabbing( dt );

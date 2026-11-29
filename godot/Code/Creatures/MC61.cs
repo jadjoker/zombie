@@ -27,7 +27,7 @@ public partial class MC61 : PartCreature, MC61Marker
 	/// <summary> His spin attack (it used to be rings of cards): this many homing missiles, 15 damage each. </summary>
 	public int MissilesMin = 5, MissilesMax = 8;
 	int missilesThisAttack = 6;
-	public Vector2 AttackGap = new( 4f, 7.5f );   // seconds between attacks (was 3 to 6, and 2 to 4.5 before that)
+	public Vector2 AttackGap = new( BossPace.Min, BossPace.Max );   // seconds between attacks (user's ask; was 4 to 7.5)
 	public float DanceChance = 0.1f;
 	public float DanceTime = 4.5f;
 	public float DanceDamageScale = 1.6f;

@@ -267,8 +267,7 @@ public partial class LighthouseHermit : Creature
 	void Done( float extra = 0f )
 	{
 		Begin( Act.Walk );
-		var quick = (Enraged ? 0.7f : 1f) * (FogBank.Amount( this ) > 0.5f ? 0.65f : 1f);
-		nextAttack = (Rng.Float( 2.4f, 3.8f ) + extra) * quick;
+		nextAttack = BossPace.Next();
 	}
 
 	void Begin( Act next )
@@ -668,7 +667,7 @@ public partial class LighthouseHermit : Creature
 			if ( act == Act.Beam && index == BellyIndex && BellyOpen )
 			{
 				bellyTaken += dealt;
-				if ( bellyTaken >= BellyShare * health.MaxHealth && !IsDead ) { LightsOut++; Say( "THE LIGHT GOES OUT" ); Sfx.Play( "hermit_roar", GlobalPosition, 1.3f, 1.4f ); Begin( Act.Recover ); nextAttack = 3f; }
+				if ( bellyTaken >= BellyShare * health.MaxHealth && !IsDead ) { LightsOut++; Say( "THE LIGHT GOES OUT" ); Sfx.Play( "hermit_roar", GlobalPosition, 1.3f, 1.4f ); Begin( Act.Recover ); nextAttack = BossPace.Next(); }
 			}
 		}
 		var killed = wasAlive && IsDead;

@@ -39,7 +39,9 @@ public partial class Leviathan : Creature
 	public float SuckRange = 22f;
 	public float SuckStrength = 9f;
 	public float StomachTime = 7f;
-	public float AcidPerSecond = 6f;
+	public float AcidPerSecond = 8f;   // user's ask (was 6)
+	/// <summary> Not shooting out in time: the acid's last bite as it spits them out (user's ask). </summary>
+	public float FailedEscapeDamage = 10f;
 	public float StomachEscapeShare = 0.09f;   // (user's ask, was 6%) this much of its health shot off from inside spits you out
 	public float HideMultiplier = 0.5f;
 	public float EyeMultiplier = 3f;
@@ -59,7 +61,7 @@ public partial class Leviathan : Creature
 	static readonly Color GlowBlue = new( 0.35f, 0.8f, 1f );
 	static readonly Color BlowGlow = new( 1f, 0.55f, 0.2f );
 
-	public enum Act { Above, Dive, Rest, Sweep, Song, Swallow, Gulp, Brood, Withdraw }
+	public enum Act { Above, Dive, Rest, Sweep, Song, Swallow, Gulp, Brood, Withdraw, Wait }
 	Act act = Act.Above;
 	TimeSince sinceAct;
 	Vector3 spot, p0, p1, p2, restForward = Vector3.Forward, lastHead;
@@ -75,7 +77,7 @@ public partial class Leviathan : Creature
 	// The body: a trail of where the head has been, newest last.
 	readonly List<Vector3> trail = new();
 	Node3D rig, head, jaw;
-	float charge, chargeVel;
+	float charge, chargeVel, waitFor = 4f;
 	readonly Node3D[] segs = new Node3D[Segments];
 	readonly float[] radius = new float[Segments];
 	readonly List<MeshInstance3D> blowCores = new();
@@ -532,8 +534,9 @@ void fragment() {
 			case Act.Gulp:
 			{
 				GlobalPosition = GlobalPosition.Lerp( GlobalPosition with { Y = Floor + 1.6f }, 1f - MathF.Exp( -2f * dt ) );
-				var out_ = Clock.Now - gulpedAt > StomachTime || gulpStartHealth - health.Current > health.MaxHealth * StomachEscapeShare || swallowed.Count == 0;
-				if ( out_ ) { Spit(); Next(); }
+				var timedOut = Clock.Now - gulpedAt > StomachTime;
+				var out_ = timedOut || gulpStartHealth - health.Current > health.MaxHealth * StomachEscapeShare || swallowed.Count == 0;
+				if ( out_ ) { if ( timedOut && swallowed.Count > 0 ) FailedEscape(); Spit(); Next(); }
 				break;
 			}
 			case Act.Brood:
@@ -543,9 +546,14 @@ void fragment() {
 				if ( a > 2.4f ) Next();
 				break;
 			}
+			case Act.Wait:
+				// A rest between its moves (user's ask: 4 to 5.5 s between boss attacks), drifting low over the floor.
+				Hover( prey, 3f, dt );
+				if ( a > waitFor ) Next();
+				break;
 			case Act.Withdraw:
 			{
-				var k = MathX.Clamp( a / 3.5f, 0f, 1f );
+				var k = MathX.Clamp( a / waitFor, 0f, 1f );
 				GlobalPosition = Bezier( p0, p1, p2, SmoothKit.Ease( k ) );
 				if ( k >= 1f ) Begin( Act.Above );
 				break;
@@ -591,6 +599,8 @@ void fragment() {
 	void Next()
 	{
 		if ( queue.Count == 0 ) { Begin( Act.Withdraw ); return; }
+		// After a move, a rest before the next one (the rest after the ram, its weak spot window, is its own).
+		if ( act is not (Act.Rest or Act.Wait) ) { Begin( Act.Wait ); return; }
 		var next = queue[0];
 		queue.RemoveAt( 0 );
 		Begin( next );
@@ -618,7 +628,9 @@ void fragment() {
 			case Act.Swallow: Say( "SWALLOW" ); Sfx.Play( "leviathan_gulp", GlobalPosition, 1f, 0.7f ); break;
 			case Act.Gulp: Say( "" ); break;   // the HUD says SHOOT YOUR WAY OUT to the one inside
 			case Act.Brood: Say( "BARNACLE BROOD" ); break;
+			case Act.Wait: waitFor = BossPace.Next(); Say( "" ); break;
 			case Act.Withdraw:
+				waitFor = BossPace.Next();
 				p0 = GlobalPosition;
 				p1 = new Vector3( GlobalPosition.X * 0.3f, RoofC - 6f, GlobalPosition.Z * 0.3f );
 				p2 = new Vector3( 0f, RoofC + 16f, 0f );
@@ -818,6 +830,14 @@ void fragment() {
 				if ( Rng.Float() < 0.4f ) Sfx.Play( "stomach_gurgle", c.GlobalPosition, 0.8f, Rng.Float( 0.8f, 1.1f ) );
 			}
 		}
+	}
+
+	/// <summary> Time ran out inside it: the acid burns once more as it spits them out. </summary>
+	void FailedEscape()
+	{
+		foreach ( var p in swallowed )
+			if ( IsInstanceValid( p ) && p.IsAlive && p.Controller is { } c && IsInstanceValid( c ) )
+				p.Health?.OnDamage( new DamageInfo { Damage = FailedEscapeDamage, Attacker = this, Position = c.GlobalPosition, Origin = c.GlobalPosition + Vector3.Down } );
 	}
 
 	/// <summary> Spat out in front of its mouth, flung clear. </summary>

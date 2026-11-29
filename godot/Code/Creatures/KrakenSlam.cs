@@ -29,7 +29,7 @@ public partial class Kraken
 	/// </summary>
 	public float SlamHalfWidth = 1.4f, FanSpacing = 2.6f;
 	/// <summary> How far a tentacle can stretch (times its length), and seconds between attacks. </summary>
-	public float MaxStretch = 2.4f, AttackGapMin = 5f, AttackGapMax = 8f;
+	public float MaxStretch = 2.4f, AttackGapMin = BossPace.Min, AttackGapMax = BossPace.Max;
 
 	/// <summary> For tests: how many players the last slam hit, and how many of those were swatted out of the air. </summary>
 	public int LastSlamHits { get; private set; }

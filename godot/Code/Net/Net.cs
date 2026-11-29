@@ -314,6 +314,18 @@ public partial class Net : Node
 		if ( NetCreatures.Find( id ) is { } c && !c.IsDead ) c.QueueFree();
 	}
 
+	/// <summary>
+	/// A creature died on the host and went at once (many bosses free themselves on death): no snapshot will carry its
+	/// death, and a joiner's copy that weighed the killing hit a little lighter was left alive (or just vanished).
+	/// </summary>
+	public void SendCreatureDied( int id ) { if ( Connected ) Rpc( MethodName.CreatureDied, id ); }
+
+	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
+	void CreatureDied( int id )
+	{
+		if ( NetCreatures.Find( id ) is { IsDead: false } c ) c.SetNetHealth( 0f );
+	}
+
 	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = 5 )]
 	void CreatureSnapshot( float[] data ) => NetCreatures.ApplySnapshot( data );
 

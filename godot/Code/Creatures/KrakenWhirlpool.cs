@@ -132,7 +132,7 @@ public partial class Kraken
 		leash.To = Nav.Closest( this, GlobalPosition + bearing * FightRadius * DropAt ) + Vector3.Up * 0.1f;
 		controller.Scripted = true;
 		controller.Velocity = Vector3.Zero;
-		Sfx.Play2D( "whirlpool", 1f );
+		if ( !controller.IsRemote ) Sfx.Play2D( "whirlpool", 1f ); else Sfx.Play( "whirlpool", controller.GlobalPosition, 1f );
 		controller.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.5f );
 	}
 

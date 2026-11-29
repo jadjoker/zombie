@@ -13,6 +13,8 @@ public abstract partial class Creature : Node3D, ICreature
 
 	public bool IsDead => health?.IsDead ?? false;
 	public Health Health => health ?? GetNodeOrNull<Health>( "Health" );   // the Health Spawn added, before Setup has run
+	/// <summary> Setup has run (it is deferred a frame after the spawn): hits before that have no death hooked up. </summary>
+	public bool IsSetUp => health is not null;
 	/// <summary> Allies are left alone by the things that hunt creatures (the jetpack ram, the ally spider). </summary>
 	public virtual bool IsEnemy => true;
 	/// <summary> What it comes apart into (the chunking pass: <see cref="GibRecipes"/>); null keeps the old round blobs. </summary>

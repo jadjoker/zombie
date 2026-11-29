@@ -709,7 +709,7 @@ public partial class PoseidonVortex : Node3D
 			// Swept up: the whirlpool turns back to Poseidon with the player inside (he moves it from here).
 			if ( d < CatchRadius && MathF.Abs( c.GlobalPosition.Y - GlobalPosition.Y ) < 4f && owner is not null && IsInstanceValid( owner ) && owner.Grab( player, this ) )
 			{
-				Sfx.Play2D( "whirlpool", 1f );
+				if ( !c.IsRemote ) Sfx.Play2D( "whirlpool", 1f ); else Sfx.Play( "whirlpool", c.GlobalPosition, 1f );
 				c.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.6f );
 				life = t + 8f;
 				travelling = false;

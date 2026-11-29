@@ -49,6 +49,7 @@ public static class NetCreatures
 		if ( c.NetId == 0 ) return;
 		byId.Remove( c.NetId );
 		if ( Net.IsHost && !c.IsDead ) Net.Instance?.SendCreatureGone( c.NetId );   // despawned, not killed
+		else if ( Net.IsHost ) Net.Instance?.SendCreatureDied( c.NetId );   // killed (it may have gone the same frame)
 	}
 
 	/// <summary> What a joiner needs to build a copy: kind, place, facing, health, and its look. </summary>
@@ -257,6 +258,7 @@ public static class NetCreatures
 	public static void ApplyShot( int id, int index, float damage, Vector3 direction, Vector3 position, Vector3 origin, long shooterPeer, bool scoreHit )
 	{
 		if ( Find( id ) is not { IsDead: false } c ) return;
+		if ( Later( c, () => ApplyShot( id, index, damage, direction, position, origin, shooterPeer, scoreHit ) ) ) return;
 		var shooter = PlayerOf( shooterPeer )?.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" );
 		Applying = true;
 		try { c.ReceiveShot( index, damage, direction, position, origin, shooter, scoreHit ); }
@@ -266,9 +268,22 @@ public static class NetCreatures
 	public static void ApplyHealthHit( int id, float damage, Vector3 position, Vector3 origin, long attackerPeer )
 	{
 		if ( Find( id ) is not { IsDead: false } c || c.Health is not { } h ) return;
+		if ( Later( c, () => ApplyHealthHit( id, damage, position, origin, attackerPeer ) ) ) return;
 		Applying = true;
 		try { h.OnDamage( new DamageInfo { Damage = damage, Position = position, Origin = origin, Attacker = PlayerOf( attackerPeer )?.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) } ); }
 		finally { Applying = false; }
+	}
+
+	/// <summary>
+	/// A hit for a copy built this very frame (its Setup is deferred): it waits until after Setup. A missile shot down as it
+	/// was launched crashed here (no health yet).
+	/// </summary>
+	static bool Later( Creature c, Action apply )
+	{
+		if ( c.IsSetUp ) return false;
+		// Once: still not set up after that, the hit is dropped (the snapshots carry its health anyway).
+		Callable.From( () => { if ( GodotObject.IsInstanceValid( c ) && c.IsSetUp ) apply(); } ).CallDeferred();
+		return true;
 	}
 
 	// ---- Snapshots ----

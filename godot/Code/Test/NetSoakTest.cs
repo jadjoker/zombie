@@ -9,6 +9,7 @@ using Godot;
 public partial class AutoTest
 {
 	bool soaking;
+	int soakDeaths, soakRespawns;
 
 	async Task NetSoakTest()
 	{
@@ -20,7 +21,7 @@ public partial class AutoTest
 		var others = Net.Peers.Select( Net.RemoteOf ).Where( r => r is not null ).ToList();
 		GD.Print( $"[autotest] netsoak: {(host ? "hosting" : "joined")} as {player.Robot.Name}, {others.Count} others" );
 		Check( others.Count >= want, $"only {others.Count} of {want} other robots showed up" );
-		player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Invulnerable = true;
+		player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Invulnerable = host || !OS.GetCmdlineUserArgs().Contains( "--mortal" );   // (the host lives: the dead come back by it)
 		// --area caves|globe: the host takes everyone there first (the joiners follow its teleport).
 		var area = Arg( "--area" ) switch { "caves" => SeaTerrain.Caves, "globe" => SeaTerrain.Globe, "wreck" => SeaTerrain.Wreck, _ => SeaTerrain.Area };
 		if ( area != SeaTerrain.Area )
@@ -38,7 +39,7 @@ public partial class AutoTest
 		SoakBot( home );
 		if ( host )
 		{
-			await Wait( 6f );
+			await Wait( area != SeaTerrain.Shore ? 15f : 6f );   // (the joiners build the area too, some slower)
 			var scene = GetTree().CurrentScene;
 			var bosses = new (string Name, Func<Vector3, Creature> Make)[]
 			{
@@ -105,6 +106,7 @@ public partial class AutoTest
 			Check( left.Count == 0, "puppets outlived their creatures on the host" );
 		}
 		soaking = false;
+		GD.Print( $"[autotest] netsoak: this robot died {soakDeaths} times, came back {soakRespawns}, at y {player.GlobalPosition.Y:0}" );
 		await Wait( 1f );
 		foreach ( var a in new[] { "attack1", "attack2", "surge", "jump", "forward" } ) Input.ActionRelease( a );
 		Finish();
@@ -135,10 +137,16 @@ public partial class AutoTest
 	{
 		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
 		var tick = 0;
+		var wasDead = false;
 		while ( soaking && IsInstanceValid( player ) )
 		{
 			await Wait( 0.1f );
 			tick++;
+			var deadNow = PlayerSurvivor.LocalDead;
+			if ( deadNow && !wasDead ) soakDeaths++;
+			if ( !deadNow && wasDead ) soakRespawns++;
+			wasDead = deadNow;
+			if ( deadNow ) continue;
 			if ( player.Scripted ) { if ( tick % 2 == 0 ) { Input.ActionPress( "jump" ); } else Input.ActionRelease( "jump" ); continue; }
 			if ( !DaveyLocker.Active && (player.GlobalPosition.Flat().DistanceTo( home.Flat() ) > 30f || player.GlobalPosition.Y < home.Y - 20f) ) player.GlobalPosition = home + Vector3.Up * 0.5f;
 			var eye = player.Camera.GlobalPosition;

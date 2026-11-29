@@ -393,6 +393,12 @@ public partial class Net : Node
 	/// <summary> The host restarts the run: everyone builds the level afresh. </summary>
 	public void SendReload() { if ( Connected && IsHost ) Rpc( MethodName.ReloadLevel ); }
 
+	/// <summary> A joiner pressed jump on the game over: the host starts the next run for everyone (it said to). </summary>
+	public void RequestRestart() { if ( Connected && IsClient ) RpcId( 1, MethodName.RestartRequest ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void RestartRequest() { if ( IsHost ) WaveDirector.Current?.Restart(); }
+
 	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
 	void ReloadLevel()
 	{

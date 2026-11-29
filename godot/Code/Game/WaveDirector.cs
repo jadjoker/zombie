@@ -537,7 +537,13 @@ public partial class WaveDirector : Node3D
 		EnemyVoices.Step();
 		AreaLife.Step( this, (float)delta );
 		// Online, a joiner's director only shows the host's run (ApplyNet); the host's spawns and counts.
-		if ( Net.IsClient ) { alive.RemoveAll( n => !IsInstanceValid( n ) ); return; }
+		if ( Net.IsClient )
+		{
+			alive.RemoveAll( n => !IsInstanceValid( n ) );
+			// The game over says "press jump to try again" on every machine: a joiner's press asks the host.
+			if ( State == WaveState.GameOver && Input.IsActionJustPressed( "jump" ) ) Net.Instance?.RequestRestart();
+			return;
+		}
 		if ( State == WaveState.GameOver && Input.IsActionJustPressed( "jump" ) ) Restart();
 
 		alive.RemoveAll( n => !IsInstanceValid( n ) || (n is ICreature c && c.IsDead) );

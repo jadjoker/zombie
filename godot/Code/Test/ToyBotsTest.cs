@@ -343,15 +343,13 @@ public partial class AutoTest
 		await Wait( 0.8f );
 		await Face( a, far.GlobalPosition + Vector3.Up * 0.4f );
 		launcher.TestFire();
-		await Wait( 0.35f );
-		launcher.TestFire();
 		await Wait( 0.45f );
 		var before = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
 		launcher.Unclog();
 		await Wait( 0.2f );
 		var after = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
 		GD.Print( $"[autotest] plungerbot: yanks {PlungerFx.Yanks}; the crab came from {before:0.0} m to {after:0.0} m" );
-		Check( PlungerFx.Yanks == 2 && after < before - 1f, "the yank did not drag the crab in" );
+		Check( PlungerFx.Yanks == 1 && after < before - 1f, "the yank did not drag the crab in" );
 		Clear( a );
 
 		// ---- The Flush Bomb: the whirlpool pulls, the geyser throws; Clogged ----

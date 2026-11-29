@@ -4,7 +4,7 @@ using Godot;
 public static class PlungerFx
 {
 	// The Plunger Launcher: plungers stick; at `PopAt` on one enemy they all pop off at once (SHLORP); right click yanks them back.
-	public const float Speed = 42f, Drop = 3f, PopAt = 2, PopDamage = 70f, YankDamage = 18f, YankPull = 2.2f, StickTime = 8f;
+	public const float Speed = 42f, Drop = 3f, PopAt = 2, PopDamage = 70f, YankDamage = 18f, YankPull = 4.4f /* one plunger is the most a yank has now (they pop at two) */, StickTime = 8f;
 	public const float SuctionPer = 0.1f, RapidPer = 0.08f, ClingyPer = 0.05f, ShlorpPer = 0.2f, TugPer = 0.4f, TugDamagePer = 8f;
 	public static int NightmareThrows( int n ) => 1 + n;
 	// The Flush Bomb: a toilet that lands, flushes (a whirlpool pulling enemies round and in), then geysers them up.

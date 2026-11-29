@@ -248,6 +248,26 @@ def pluck(freq, seconds=0.6, damp=0.996):
     return out
 
 
+def steel(f, ring=0.15):
+    """A struck piece of steel: a few inharmonic partials."""
+    s_ = ring + 0.05
+    x = tone(s_, f) + 0.6 * tone(s_, f * 2.32) + 0.35 * tone(s_, f * 4.25) + 0.2 * tone(s_, f * 6.8)
+    return x * env(int(SR * s_), 0.0005, ring)
+
+
+def presence(x, amount=0.5, cut=180, top=2200):
+    """Small speakers (laptops, phones, a Steam Deck) hardly play under ~150 Hz, so a boom made only of sub bass
+    vanished on them. This drives the lows into harmonics and adds those back between `cut` and `top` Hz, so the
+    weight is heard as punch (the 'missing fundamental' trick)."""
+    low = spectral(x, hi=cut)
+    m = np.max(np.abs(low))
+    if m <= 0:
+        return x
+    h = spectral(np.tanh(low / m * 3.0), lo=cut, hi=top)
+    # The deepest sub (felt more than heard, and it set the peak the file is normalised to) comes down a little.
+    return x - 0.45 * spectral(x, hi=55) + amount * m * h / max(np.max(np.abs(h)), 1e-9)
+
+
 # ---- the sounds -----------------------------------------------------------------------------------------------
 
 class Sounds(dict):
@@ -293,19 +313,24 @@ def build():
                                  room=0.4, wet=0.2)
     # Melee.
     s["axe_swing"] = whoosh(0.32, 350, 1600, 0.45, 0.5)
-    s["axe_hit"] = mix((thump(0.2, 180, 70, 0.08), 0, 1.0), (spectral(noise(0.1), lo=800, hi=6000) * env(int(SR * 0.1), 0.0005, 0.035), 0, 0.8),
+    # Round 3: the blade biting in (it was a dull thud).
+    s["axe_hit"] = mix((thump(0.2, 180, 70, 0.08), 0, 1.0), (steel(980, 0.07), 0.002, 0.22), (click(2800, 0.03, 0.01), 0, 0.4), (spectral(noise(0.1), lo=800, hi=6000) * env(int(SR * 0.1), 0.0005, 0.035), 0, 0.8),
                        (squelch(0.25, 300, 1100, 0.5), 0.01, 0.5))
     # Player body (a robot survivor: servos, clanks, thrusters; no voice).
     s["jump"] = mix((spectral(noise(0.14), lo=1500, hi=7000) * bell(int(SR * 0.14), 0.2), 0, 0.5), (tone(0.1, 500, 900, "tri") * env(int(SR * 0.1), 0.005, 0.05), 0, 0.25))
-    s["land"] = mix((thump(0.18, 130, 50, 0.07), 0, 1.0), (spectral(noise(0.12), lo=300, hi=2500) * env(int(SR * 0.12), 0.001, 0.05), 0, 0.5),
-                    (click(1600, 0.05, 0.02), 0.01, 0.25))
+    # Sound review round 3: it was nearly all sub bass (silent on small speakers). A thud, a servo clank, sand crunching.
+    grit = spectral(noise(0.16), lo=400, hi=3500) * env(int(SR * 0.16), 0.001, 0.05) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 90 * t(0.16))))
+    s["land"] = mix((thump(0.18, 150, 60, 0.07), 0, 1.0), (grit, 0, 0.6), (steel(820, 0.05), 0.004, 0.18), (click(1600, 0.05, 0.02), 0.01, 0.3))
     s["hurt"] = mix((click(1300, 0.15, 0.06), 0, 1.0), (thump(0.15, 220, 90, 0.06), 0, 0.8),
                     (zap(0.25, 140, 90, 0.8) * 0.5, 0.02, 0.6))
     s["death"] = reverb(mix((click(900, 0.25, 0.12), 0, 1.0), (thump(0.4, 140, 40, 0.25), 0, 1.0),
                             (zap(1.1, 420, 40, 0.5), 0.05, 0.7)), room=0.5, wet=0.3)
     s["dash"] = mix((whoosh(0.28, 600, 2200, 0.25, 0.6), 0, 1.0), (sweep_lp(noise(0.2), 900, 200) * env(int(SR * 0.2), 0.003, 0.1), 0, 0.6))
     s["slide"] = spectral(noise(0.7), lo=400, hi=2600) * bell(int(SR * 0.7), 0.15) * (0.75 + 0.25 * noise(0.7) ** 2)
-    s["jet_thrust"] = mix((sweep_lp(noise(0.5), 1400, 500) * bell(int(SR * 0.5), 0.15), 0, 1.0), (tone(0.5, 70, 55) * bell(int(SR * 0.5), 0.2), 0, 0.5))
+    # Round 3: a jet's roar in the mids and the bubbles it churns, over the old low rumble.
+    s["jet_thrust"] = mix((sweep_lp(noise(0.5), 1400, 500) * bell(int(SR * 0.5), 0.15), 0, 1.0), (tone(0.5, 70, 55) * bell(int(SR * 0.5), 0.2), 0, 0.4),
+                          (bandsweep(noise(0.5), 700, 1300, 0.4) * bell(int(SR * 0.5), 0.2) * 0.5, 0, 1.0),
+                          *[(blub(rng.uniform(250, 420), rng.uniform(700, 1300), rng.uniform(0.03, 0.06)), rng.uniform(0.05, 0.4), 0.18) for _ in range(6)])
     s["surge"] = reverb(mix((whoosh(0.6, 300, 3000, 0.7, 0.6), 0, 1.0), (thump(0.4, 120, 40, 0.2), 0.42, 1.2),
                             (sweep_lp(noise(0.5), 3000, 300) * env(int(SR * 0.5), 0.002, 0.3), 0.42, 0.8)), room=0.4, wet=0.25)
     # Water and the dive.
@@ -445,7 +470,9 @@ def build():
     s["deny"] = reverb(mix((spectral(tone(0.13, 233, shape="tri") + 0.3 * tone(0.13, 233, shape="square"), hi=1800) * env(int(SR * 0.13), 0.004, 0.08, 0.03), 0, 1.0),
                            (spectral(tone(0.2, 175, shape="tri") + 0.3 * tone(0.2, 175, shape="square"), hi=1800) * env(int(SR * 0.2), 0.004, 0.13, 0.04), 0.13, 1.0)), room=0.2, wet=0.15)
     s["ui_click"] = click(3000, 0.025, 0.006)
-    s["low_health"] = mix((thump(0.15, 70, 45, 0.06), 0, 1.0), (thump(0.18, 65, 40, 0.08), 0.22, 0.8))
+    # Round 3: the heartbeat was 45-70 Hz only. Now lub-dub with a chest knock you hear on any speaker.
+    knock = lambda f: mix((thump(0.12, f, f * 0.55, 0.04), 0, 0.6), (spectral(noise(0.05), lo=200, hi=900) * env(int(SR * 0.05), 0.001, 0.015), 0, 0.5))
+    s["low_health"] = mix((thump(0.15, 70, 45, 0.06), 0, 1.0), (knock(150), 0, 0.8), (thump(0.18, 65, 40, 0.08), 0.22, 0.8), (knock(125), 0.22, 0.6))
     # The clang (Eel-Bot's mine borrowed it once), the boing and Pinball-Bot.
     s["magnet_clang"] = reverb(mix((thump(0.3, 160, 60, 0.12), 0, 1.0), (chime((420, 615, 980, 1330), 0.004, 0.6, "tri"), 0, 0.6), (click(5200, 0.03, 0.01), 0, 0.6)), room=0.5, wet=0.3)
     wob = tone(0.55, 180, 90) * (1 + 0.6 * np.sin(2 * np.pi * 14 * t(0.55))) * env(int(SR * 0.55), 0.003, 0.45)
@@ -510,8 +537,9 @@ def build():
         return x
     chit = mix(*[(click(rng.uniform(2600, 4200), 0.025, 0.006), i * 0.034 + rng.uniform(0, 0.008), rng.uniform(0.6, 1.0)) for i in range(11)])
     s["spot_crab"] = reverb(mix((chit, 0, 1.0), (spectral(noise(0.4), lo=1500, hi=5000) * bell(int(SR * 0.4), 0.3) * 0.25, 0, 1.0)), room=0.25, wet=0.2)
-    hiss = spectral(noise(0.7), lo=2500, hi=9000) * env(int(SR * 0.7), 0.06, 0.55, 0.15)
-    s["spot_spider"] = reverb(mix((hiss, 0, 1.0), (chit, 0.02, 0.5)), room=0.3, wet=0.2)
+    # Round 3: it was almost all high hiss. A lower, throatier hiss that chatters, the chitter and a short squeal.
+    hiss = spectral(noise(0.7), lo=1400, hi=6000) * env(int(SR * 0.7), 0.06, 0.55, 0.15) * (0.55 + 0.45 * np.abs(np.sin(2 * np.pi * 17 * t(0.7))))
+    s["spot_spider"] = reverb(mix((hiss, 0, 0.8), (chit, 0.02, 0.8), (warble(0.3, 1700, 2300, 23, 0.04, "sine") * bell(int(SR * 0.3), 0.4) * 0.25, 0.08, 1.0)), room=0.3, wet=0.2)
     gurgle = sweep_lp(warble(0.7, 160, 260, 14, 0.25), 900, 500) * bell(int(SR * 0.7), 0.35)
     s["spot_bloober"] = reverb(mix((gurgle, 0, 1.0), (squelch(0.4, 250, 900, 0.8), 0.1, 0.5), (blub(200, 500, 0.08), 0.35, 0.5)), room=0.4, wet=0.3)
     squeal = sweep_lp(warble(0.55, 700, 1500, 9, 0.06), 4000, 2500) * bell(int(SR * 0.55), 0.6)
@@ -538,7 +566,8 @@ def build():
     n = int(SR * 1.6)
     shriek = warble(1.6, 520, 380, 23, 0.12) + 0.6 * warble(1.6, 1240, 900, 29, 0.1) + 0.3 * spectral(noise(1.6), lo=2000, hi=7000)
     s["warden_scream"] = reverb(drive(sweep_lp(shriek, 6000, 2200) * env(n, 0.05, 1.3, 0.5), 2.2), room=0.85, wet=0.5)
-    s["warden_clap"] = reverb(drive(mix((click(1800, 0.06, 0.03), 0, 1.0), (thump(0.5, 140, 40, 0.3), 0, 1.0), (spectral(noise(0.4), lo=200, hi=2500) * env(int(SR * 0.4), 0.002, 0.3), 0, 0.6)), 2.0), room=0.7, wet=0.4)
+    # Round 3: a lobster claw's clap needs the hard clack of shell on shell, not only the boom.
+    s["warden_clap"] = reverb(drive(mix((click(1800, 0.06, 0.03), 0, 1.0), (click(2600, 0.05, 0.012), 0, 1.0), (click(1300, 0.06, 0.02), 0.006, 0.8), (thump(0.5, 140, 40, 0.3), 0, 1.0), (spectral(noise(0.4), lo=200, hi=2500) * env(int(SR * 0.4), 0.002, 0.3), 0, 0.6)), 2.0), room=0.7, wet=0.4)
     n = int(SR * 1.2)
     s["warden_charge"] = reverb(drive(mix((sweep_lp(noise(1.2), 300, 900) * env(n, 0.1, 1.0, 0.2), 0, 1.0), (warble(1.2, 60, 90, 9, 0.2) * env(n, 0.1, 1.0, 0.2) * 0.5, 0, 1.0)), 2.0), room=0.6, wet=0.35)
     clicks = mix(*[(click(rng.uniform(900, 1600), 0.04, 0.015), i * 0.09 + rng.uniform(0, 0.02), rng.uniform(0.5, 1.0)) for i in range(14)])
@@ -699,11 +728,6 @@ def build():
     n = int(SR * 0.5)
     s["grease_burn"] = mix((sizzle(0.5, 600) * bell(n, 0.4), 0, 1.0), (sweep_lp(noise(0.5), 500, 900) * bell(n, 0.5) * 0.4, 0, 1.0))
     # The sound review, round 2 (user's ask: weapons that borrowed a sound made for something else get their own).
-    def steel(f, ring=0.15):
-        """A struck piece of steel: a few inharmonic partials."""
-        s_ = ring + 0.05
-        x = tone(s_, f) + 0.6 * tone(s_, f * 2.32) + 0.35 * tone(s_, f * 4.25) + 0.2 * tone(s_, f * 6.8)
-        return x * env(int(SR * s_), 0.0005, ring)
     def spool(seconds, rate0, rate1, f=2600, vol0=1.0, vol1=0.2):
         """Line running off a reel: ratchet ticks whose rate and loudness slide."""
         n = int(SR * seconds)
@@ -787,6 +811,13 @@ def build():
     s["vac_suck"] = mix((motor(2.2, 190) * 0.25, 0, 1.0), (spectral(noise(2.2), lo=250, hi=3200) * 0.6, 0, 1.0), (spectral(noise(2.2), lo=40, hi=200) * 0.6, 0, 1.0))
     blubs = mix(*[(blub(rng.uniform(220, 420), rng.uniform(600, 1300), rng.uniform(0.04, 0.09)), rng.uniform(0, 2.1), rng.uniform(0.3, 0.8)) for _ in range(40)], length=2.2)
     s["vac_blow"] = mix((motor(2.2, 160) * 0.2, 0, 1.0), (spectral(noise(2.2), lo=600, hi=5000) * 0.4, 0, 1.0), (blubs, 0, 0.9))
+    # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
+    for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
+                         "warden_clap": 0.8, "spot_shark": 1, "spot_angler": 0.64,
+                         "leviathan_roar": 0.64, "leviathan_moan": 0.56, "hull_groan": 0.56, "land": 0.64,
+                         "low_health": 0.48, "dive_impact": 0.64, "jet_thrust": 0.48,
+                         "eel_thunder": 0.64, "surge": 0.64}.items():
+        s[name] = presence(s[name], amount)
     return s
 
 

@@ -9,6 +9,7 @@ lower on the sea floor), from Kenney's Impact Sounds. The generated ones that ar
 the `Gun` bus, which filters it to sound underwater. Rerun it after
 tweaking a recipe (each sound's randomness is seeded from its name, so editing one leaves the rest as they are). To use a real recording instead, drop a file here with the same name (`.ogg`, `.wav` or `.mp3`;
 remove the generated `.wav` of that name). Missing names are silent.
+Big booms get `presence` in the script (harmonics small speakers can play): check new low sounds on a laptop or phone.
 
 | Name | When |
 | --- | --- |

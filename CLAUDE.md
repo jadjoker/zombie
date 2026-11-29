@@ -195,10 +195,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   song (`SongWave` cone: shove, Slow and Ink curses), the swallow (pulled to the mouth, held `Scripted` in a stomach room at
   `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` of its health shot off, or
   `StomachTime`, spits you out) and the brood (barnacles burst into puffers and an angler, `WaveDirector.SpawnAt`), then
-  withdraws and rams again. The alien pass (user's picks): it keeps the whale jaw (a flower mouth was tried and dropped, user's
-  choice), eight black almond alien eyes set flush in the hide (`SkullSurface`; a big pair on top where the pale brows were) that track and blink one at a time (`Eyes`), whiskers
-  with glowing lures on the jaw (`Whiskers`) and sparse green veins in `SkinShader` (`seg` instance uniform; a wave runs down them before an attack,
-  `charge`). The Warden got four face plates that split into jaws on the scream (`facePlates`), sealed scarred alien eyes, a glowing
+  withdraws and rams again. Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). The Warden got four face plates that split into jaws on the scream (`facePlates`), sealed scarred alien eyes, a glowing
   brain under glass in its back with cracks round it (`BrainShader`), and long feelers that glow and swing to a sound (`sense`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the
   `AreaLife` skylight pass is skipped. Sounds `warden_*`, `leviathan_*`, `stomach_gurgle` (`make_sounds.py`). Dev menu:
   Enemies (spawn both; their moves), World, Waves (Blind Warden wave, Leviathan wave). Tests: `--warden`, `--leviathan`

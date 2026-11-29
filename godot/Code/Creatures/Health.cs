@@ -39,6 +39,9 @@ public partial class Health : Node
 		// Online: the host's creatures take every hit there and send it; a joiner's copy only takes what was sent.
 		if ( GetParent() is Creature creature && NetCreatures.InterceptHealth( creature, ref damage ) ) return;
 		if ( DockHouse.Diving && GetParent() is PlayerController or PlayerSurvivor ) return;   // can't be hurt on the way down
+		// Downed (co-op): nothing more lands; it waits for a teammate or bleeds out.
+		var downable = GetParent() is PlayerController ? GetParent().GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) : null;
+		if ( downable is { Downed: true } ) return;
 		if ( DevFlags.OneShot && GetParent() is not PlayerController ) damage.Damage = MathF.Max( damage.Damage, Current );
 		if ( Absorb is not null ) { damage.Damage = Absorb( damage ); if ( damage.Damage <= 0f ) return; }
 		// Bubble Prison (Vac-Bot's skill): an enemy in a bubble takes more from everything.
@@ -48,6 +51,7 @@ public partial class Health : Node
 		Damaged?.Invoke( damage );
 		if ( Current <= 0f && !IsDead )
 		{
+			if ( downable is not null && downable.TryGoDown() ) return;   // online with a teammate up: down, not dead
 			IsDead = true;
 			Died?.Invoke();
 			if ( GetParent() is Node3D body && body is not PlayerController )

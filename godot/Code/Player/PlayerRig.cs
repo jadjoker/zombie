@@ -198,7 +198,7 @@ public partial class PlayerRig : Node
 	{
 		var dt = (float)delta;
 		if ( !ready ) { ready = Setup(); if ( !ready ) return; }
-		var alive = survivor?.IsAlive ?? true;
+		var alive = !(survivor?.IsDead ?? false);   // (downed is not dead: it lies there, PlayerRigMoves)
 		// Step 8: on death the body goes limp as a real ragdoll (gone again on respawn).
 		if ( !alive && ragdoll is null )
 		{

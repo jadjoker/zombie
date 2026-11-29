@@ -20,9 +20,10 @@ public partial class PlayerSurvivor : Node
 	public CameraJuice Juice => Controller.GetNodeOrNull<CameraJuice>( "CameraJuice" );
 	public PlayerAfflictions Afflictions => Controller.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" );
 	public PlayerWeapon Weapon => Controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current;
-	public bool IsAlive => Health is not null && !Health.IsDead;
+	/// <summary> Up and fighting: not dead and not downed (enemies, pickups and most of the game only see these). </summary>
+	public bool IsAlive => Health is not null && !Health.IsDead && !Downed;
 	/// <summary> Is the player at this screen dead (the HUD, the gun and the camera all change when they are). </summary>
-	public static bool LocalDead => Local is { Health: not null, IsAlive: false };
+	public static bool LocalDead => Local is { Health.IsDead: true };
 	/// <summary> The player at this screen (online, the others' robots are in All too). </summary>
 	public static PlayerSurvivor Local
 	{
@@ -121,6 +122,7 @@ public partial class PlayerSurvivor : Node
 	public void Respawn( Vector3 position, bool fullReset )
 	{
 		if ( NetWorld.ForwardRespawn( this, position, fullReset ) ) return;   // online: another player's robot comes back on its own machine
+		ClearDowned();
 		if ( fullReset ) { RunKills = 0; Points = StartingPoints; Health.ResetTo( startingMaxHealth ); PlayerPerks.Of( Controller )?.Clear(); PlayerSkills.Of( Controller )?.Clear(); }
 		else Health.ResetTo( Health.MaxHealth );
 		Afflictions?.Clear();
@@ -151,6 +153,7 @@ public partial class PlayerSurvivor : Node
 
 	public override void _Process( double delta )
 	{
+		DownedStep( (float)delta );
 		if ( !IsAlive ) return;
 		if ( Health.TimeSinceDamaged > RegenDelay ) Health.Heal( RegenPerSecond * (1f + SkillFx.PlecoPer * Skills.Rank( Controller, SkillId.PlecoPals )) * (float)delta );
 		// A heartbeat when nearly dead.

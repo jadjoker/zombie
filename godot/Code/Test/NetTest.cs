@@ -7,6 +7,8 @@ using Godot;
 /// </summary>
 public partial class AutoTest
 {
+	const float NetFishHealth = 124f, NetFishHit = 20f;
+
 	async Task NetTest()
 	{
 		DockHouse.Current?.SkipDive();
@@ -154,6 +156,7 @@ public partial class AutoTest
 			for ( var t = 0f; t < 14f && me.Health.Current >= hp; t += 0.25f ) await Wait( 0.25f );
 			GD.Print( $"[autotest] net: the joiner's health {hp:0} -> {me.Health.Current:0}" );
 			Check( me.Health.Current < hp, "the host's crab never hurt the joiner" );
+			me.Health.Invulnerable = true;   // safe again: the steps after need the joiner up (a lethal bite now downs it, and nobody here revives it)
 			for ( var t = 0f; t < 14f && WaveDirector.Current.Wave < 3; t += 0.25f ) await Wait( 0.25f );
 			GD.Print( $"[autotest] net: joiner shows wave {WaveDirector.Current.Wave} ({WaveDirector.Current.State})" );
 			Check( WaveDirector.Current.Wave == 3, "the joiner never saw the host's wave 3" );
@@ -393,6 +396,13 @@ public partial class AutoTest
 			await Wait( hermit.HornWindUp + 2f );
 			GD.Print( $"[autotest] net: host hermit slams {LighthouseHermit.Slams}, fogs {LighthouseHermit.Fogs}" );
 			if ( IsInstanceValid( hermit ) ) hermit.QueueFree();
+			// A wave fish swarm by the joiner, hit once: the joiner's copy must have the host's health (it had Count x FishHealth and lost most of its fish on the first hit).
+			var swarm = FishSwarm.SpawnHunter( scene, other.GlobalPosition + new Vector3( 0f, 2.5f, 6f ), FishLooks.Colours[0], 50, NetFishHealth );
+			await Wait( 1.5f );
+			if ( IsInstanceValid( swarm ) ) swarm.ReceiveShot( 0, NetFishHit, Vector3.Forward, swarm.GlobalPosition, swarm.GlobalPosition, null, false );
+			await Wait( 1.5f );
+			if ( IsInstanceValid( swarm ) ) GD.Print( $"[autotest] net: host swarm {swarm.Alive} of {swarm.Count} fish, health {swarm.Health.Current:0} of {swarm.Health.MaxHealth:0}" );
+			if ( IsInstanceValid( swarm ) ) swarm.QueueFree();
 			// The Leviathan swallows the joiner and spits it out: the joiner must come back out of the stomach.
 			player.GlobalPosition = other.GlobalPosition + new Vector3( -40f, 0f, -40f );
 			var leviathan = Leviathan.Spawn( scene, other.GlobalPosition + new Vector3( 8f, 2.4f, 0f ), 24000f );
@@ -425,6 +435,8 @@ public partial class AutoTest
 			var fogged = 0f;
 			bool HermitShown() => LighthouseHermit.PuppetSlams > hermitSlams && LighthouseHermit.PuppetFogs > hermitFogs && fogged > 0.3f;
 			bool gulped = false, spat = false, venom = false, glow = false;
+			float spatAt = -1f, flung = 0f, swarmMax = 0f;
+			int swarmAlive = -1, swarmCount = 0;
 			var mine = player.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" );
 			var surface = player.GlobalPosition.Y;
 			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat && venom && glow); t += 0.05f )
@@ -435,6 +447,14 @@ public partial class AutoTest
 				glow |= (mine?.RadiationLeft ?? 0f) > 0f;
 				if ( !gulped ) surface = player.GlobalPosition.Y;
 				spat |= gulped && !Leviathan.SwallowedLocal && !player.Scripted && MathF.Abs( player.GlobalPosition.Y - surface ) < 12f;
+				if ( spat && spatAt < 0f ) spatAt = t;
+				if ( spatAt >= 0f && t - spatAt < 0.6f ) flung = MathF.Max( flung, player.Velocity.Flat().Length() );
+				if ( FishSwarm.All.FirstOrDefault( f => f.Puppet && IsInstanceValid( f ) && !f.IsDead && f.Health is not null ) is { } fish )
+				{
+					swarmMax = fish.Health.MaxHealth;
+					swarmCount = fish.Count;
+					if ( fish.Health.Current < swarmMax - 1f ) swarmAlive = fish.Alive;
+				}
 				hook |= Angler.All.Any( a => a.Puppet && a.HookShown );
 				beam |= MC61.All.Any( m => m.Puppet && m.BeamShown );
 				slam |= Kraken.All.Any( k => k.Puppet && k.Attacking is Kraken.Attack.Raise or Kraken.Attack.Slam );
@@ -465,6 +485,11 @@ public partial class AutoTest
 			Check( venom && glow, $"the host's bite venom ({venom}) or radiation ({glow}) never reached the joiner" );
 			Check( gulped, "the host's Leviathan never swallowed the joiner" );
 			Check( spat, "the host's Leviathan spat the joiner out but it stayed in the stomach" );
+			GD.Print( $"[autotest] net: spat out at {flung:0.0} m/s" );
+			Check( !spat || flung > 4f, $"the joiner spat out by the Leviathan was not flung clear ({flung:0.0} m/s)" );
+			GD.Print( $"[autotest] net: the host's fish swarm here: max health {swarmMax:0}, {swarmAlive} of {swarmCount} fish after one hit" );
+			Check( MathF.Abs( swarmMax - NetFishHealth ) < 1f, $"the joiner's fish swarm has {swarmMax:0} max health, not the host's {NetFishHealth:0}" );
+			Check( swarmAlive >= swarmCount * 0.6f, $"one hit on the host's swarm killed most of the joiner's fish ({swarmAlive} of {swarmCount} left)" );
 		}
 	}
 

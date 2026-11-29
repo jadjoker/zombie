@@ -21,7 +21,7 @@ public partial class NetPlayer : Node
 	Vector3 lastSetVelocity, pendingImpulse;
 	bool hostHeld;
 	int releaseSends;
-	Vector3 releasedAt;
+	Vector3 releasedAt, releasedVelocity;
 	double settleUntil;
 	float heldTimer, impulseTimer;
 	// Local: held in place by the host's creature (a grab) until this time.
@@ -91,7 +91,7 @@ public partial class NetPlayer : Node
 		var p = controller.GlobalPosition;
 		var v = controller.Velocity;
 		var move = live ? Input.GetVector( "left", "right", "backward", "forward" ) : Vector2.Zero;
-		var flags = (controller.IsOnGround ? 1 : 0) | (controller.IsDucking ? 2 : 0) | (survivor is { IsAlive: true } ? 4 : 0) | (controller.Scripted ? 8 : 0);
+		var flags = (controller.IsOnGround ? 1 : 0) | (controller.IsDucking ? 2 : 0) | (survivor is { IsDead: false } ? 4 : 0) | (controller.Scripted ? 8 : 0) | (survivor is { Downed: true } ? 16 : 0);
 		var state = new float[(int)F.Count];
 		state[(int)F.X] = p.X; state[(int)F.Y] = p.Y; state[(int)F.Z] = p.Z;
 		state[(int)F.VX] = v.X; state[(int)F.VY] = v.Y; state[(int)F.VZ] = v.Z;
@@ -149,8 +149,8 @@ public partial class NetPlayer : Node
 			h.MaxHealth = s[(int)F.MaxHealth];
 			var alive = (flags & 4) != 0;
 			if ( alive && h.IsDead ) { ApplyingState = true; try { survivor.Respawn( position, fullReset: false ); } finally { ApplyingState = false; } }
-			if ( !alive && !h.IsDead ) h.Kill();
-			else if ( alive ) h.Current = s[(int)F.Health];
+			if ( !alive && !h.IsDead ) { survivor.SetDownedRemote( false ); h.Kill(); }
+			else if ( alive ) { h.Current = s[(int)F.Health]; survivor.SetDownedRemote( (flags & 16) != 0 ); }
 		}
 	}
 
@@ -181,7 +181,8 @@ public partial class NetPlayer : Node
 	bool HostSide( float dt )
 	{
 		var shove = controller.Velocity - lastSetVelocity;
-		if ( !controller.Scripted && shove.LengthSquared() > 0.25f ) pendingImpulse += shove;
+		// (Not the frame it was let go: the let-go carries that speed, a spit's fling, see below.)
+		if ( !controller.Scripted && !hostHeld && shove.LengthSquared() > 0.25f ) pendingImpulse += shove;
 		impulseTimer -= dt;
 		if ( impulseTimer <= 0f && pendingImpulse.LengthSquared() > 0.25f )
 		{
@@ -197,11 +198,11 @@ public partial class NetPlayer : Node
 			lastSetVelocity = controller.Velocity;
 			return true;
 		}
-		if ( hostHeld ) { hostHeld = false; releaseSends = 8; releasedAt = controller.GlobalPosition; settleUntil = Clock.Real + 0.5; }
+		if ( hostHeld ) { hostHeld = false; releaseSends = 8; releasedAt = controller.GlobalPosition; releasedVelocity = controller.Velocity; lastSetVelocity = controller.Velocity; heldTimer = 0f; settleUntil = Clock.Real + 0.5; }
 		// The let-go goes several times over the settle: it travels unreliably, and one lost left a spat-out joiner in
 		// the stomach.
 		heldTimer -= dt;
-		if ( releaseSends > 0 && heldTimer <= 0f ) { heldTimer = 0.05f; releaseSends--; Net.Instance.SendHeld( controller.PeerId, releasedAt, false ); }
+		if ( releaseSends > 0 && heldTimer <= 0f ) { heldTimer = 0.05f; releaseSends--; Net.Instance.SendHeld( controller.PeerId, releasedAt, false, releasedVelocity ); }
 		return false;
 	}
 
@@ -225,7 +226,7 @@ public partial class NetPlayer : Node
 	public void AbsorbOwnMotion( Vector3 change ) => lastSetVelocity += change;
 
 	/// <summary> Local: a host creature is holding this robot (or let go). </summary>
-	public void Held( Vector3 at, bool held )
+	public void Held( Vector3 at, bool held, Vector3 velocity = default )
 	{
 		if ( !held && !forced ) return;   // the let-go is sent several times: only the first counts (a later one would snap a flung robot back)
 		forced = held;
@@ -233,9 +234,16 @@ public partial class NetPlayer : Node
 		controller.Scripted = held;
 		// Let go where it is (it may have been taken somewhere else meanwhile, like Davey's locker), unless the host put it
 		// down far away: the Leviathan spits its meals out in front of its mouth, and a joiner was left in its stomach.
+		// The let-go brings the speed it was let go at (the Leviathan's spit flings its meal clear). It went with the let-go,
+		// not as an impulse: one that came first was dropped while still held, and the joiner fell at the mouth.
+		if ( !held && velocity.LengthSquared() > 0.25f )
+		{
+			if ( velocity.Y > 0.5f ) controller.PreventGrounding( 0.15f );
+			controller.Velocity = velocity;
+		}
 		if ( !held && (DaveyLocker.Active || controller.GlobalPosition.DistanceTo( at ) < 4f) ) return;
 		controller.GlobalPosition = at;
-		controller.Velocity = Vector3.Zero;
+		if ( held ) controller.Velocity = Vector3.Zero;
 		controller.ResetPhysicsInterpolation();
 	}
 

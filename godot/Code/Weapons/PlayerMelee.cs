@@ -45,7 +45,7 @@ public partial class PlayerMelee : Node
 	public override void _Process( double delta )
 	{
 		using var remoteSounds = Sfx.Remote( controller );   // online: another player's robot is heard where it is
-		if ( controller.In.JustPressed( "melee" ) && !(PlayerPerks.Of( GetParent() )?.BlastPressed ?? false) && Swing >= Cooldown && (controller.IsRemote || (!PlayerSurvivor.LocalDead && !DevFlags.Placing && !DevFlags.FreeCam && !DockHouse.WeaponsHeld && !DevMenu.IsOpen && !PlayerWeapon.MouseFree)) ) TestSwing();
+		if ( !controller.Downed && controller.In.JustPressed( "melee" ) && !(PlayerPerks.Of( GetParent() )?.BlastPressed ?? false) && Swing >= Cooldown && (controller.IsRemote || (!PlayerSurvivor.LocalDead && !PlayerSurvivor.LocalDowned && !DevFlags.Placing && !DevFlags.FreeCam && !DockHouse.WeaponsHeld && !DevMenu.IsOpen && !PlayerWeapon.MouseFree)) ) TestSwing();
 		if ( !struck && Swing >= WindUp && Swing < Cooldown )
 		{
 			struck = true;

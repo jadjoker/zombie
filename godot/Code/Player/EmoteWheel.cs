@@ -32,7 +32,7 @@ public partial class EmoteWheel : Control
 		return w;
 	}
 
-	bool Blocked => PauseMenu.IsOpen || DevMenu.IsOpen || ClassPicker.IsOpen || PlayerSurvivor.LocalDead;
+	bool Blocked => PauseMenu.IsOpen || DevMenu.IsOpen || ClassPicker.IsOpen || PlayerSurvivor.LocalDead || PlayerSurvivor.LocalDowned;
 
 	public override void _Process( double delta )
 	{

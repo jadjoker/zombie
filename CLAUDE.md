@@ -449,7 +449,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   host runs for another player's robot on its enemies (the reel, human pinballs) count inside `NetCreatures.OwnerRuns`.
   Pickups are rolled on each machine, so only the local robot takes them; another robot's copy never uses stations or
   switches weapons on this machine's keys. A host creature that holds a robot (Scripted) and lets it go far away (the
-  Leviathan's spit) moves the owner there (`NetPlayer.Held`); the host doesn't snap a held or just-released robot to
+  Leviathan's spit) moves the owner there (`NetPlayer.Held`), and the let-go carries the speed it was let go at (the spit's fling; an
+  impulse sent apart was dropped while the joiner was still held); the host doesn't snap a held or just-released robot to
   its owner's packets. Bulb mimics are picked by key, so the layout matches. Bite venom and radiation the host gives
   another robot go to its owner (`Net.SendAffliction`). Prompts, rumble and 2D sounds for a held or hit robot are only
   for its owner (`CameraJuice.Shake` rumbles only the local robot). `--nettest` also checks the Leviathan's swallow
@@ -458,6 +459,16 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   so Davey's sunk joiner never saw its prompt). A creature that leaves the tree dead sends `Net.SendCreatureDied` (bosses
   free themselves on death, so no snapshot carried it); hits for a copy built that frame wait for its Setup
   (`NetCreatures.Later`). Davey's locker return is the host's call alone.
+  Downed and revived (user's ask; `Player/PlayerDowned.cs`): online, a robot whose health runs out while a teammate is
+  still up goes down instead (`Health.OnDamage` asks `PlayerSurvivor.TryGoDown`): on its back (`PlayerRigMoves` downBlend,
+  one arm up), crawling at `PlayerController.CrawlSpeed` with the view near the sand, no gun, melee or emotes; `IsAlive` is
+  false (enemies leave it be, a game over comes when nobody is up) but `IsDead` is not (no ragdoll, no 20 s respawn). Hits
+  don't land. It bleeds out in `BleedOutTime` (30 s; paused while being revived; at once if nobody is up) unless a teammate
+  holds use beside it (`ReviveRange`) for `ReviveTime` (3 s): it gets up with `ReviveShare` (35%) of its health and the
+  reviver gets 100 points. A cleared wave gets the downed up at full health. Not offline, not while held (`Scripted`), not in
+  Davey's locker. Each machine downs and raises its own robot (state flag 16); the reviver's machine runs the hold
+  (`Net.SendReviving`, `SendRevive`). HUD: DOWNED with the bleed-out and the revive bar, HOLD E TO REVIVE, and DOWNED:
+  REVIVE! over teammates (`TeamHud`). Test: `--revive` (host and joiner; CI runs it).
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both). `--netrobots`
   (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, flipper and roll on the
   host's crabs (600 hp: 1000+ is too heavy to reel), the Warden hearing it, Davey's sink. `--netsoak` (bug hunting, not
@@ -474,7 +485,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   green and more) and a `Theme` (most of its fish that kind, one MultiMesh per kind): plain (back to belly shading, bars on
   some colours), undead (rotted hide, a gash with bare ribs, a milky glowing eye, a brain bulging out of the skull that
   throbs and pops up, `BrainShader`; dead ones lose it as a `Fish Brain` gib) or alien (glowing spots, a lure, back spikes,
-  extra glowing eyes, neon fins, green blood). The fish are drawn at `FishSwarm.Small` (0.5) of the decorative schools, with hit capsules a little bigger than them. A swarm is 40 to 60 fish in a tight shoal that circles the player as one knot (`Pack` spaces them so none overlap, with room for the wag and bob; the ring keeps the spacing by arc length); `RagdollShare` of the dead become ragdolls, the rest tear into gore scraps (`GibKit.Chips`). The brain is one lump (folds and the middle groove are drawn by `BrainShader`; `alive` 0 for the loose one). Joiners get the theme and seed. Dev menu: Enemies, Spawn an enemy, Fish swarm. Test: `--fish` (with `--shots`, each kind close up).
+  extra glowing eyes, neon fins, green blood). The fish are drawn at `FishSwarm.Small` (0.5) of the decorative schools, with hit capsules a little bigger than them. A swarm is 40 to 60 fish in a tight shoal that circles the player as one knot (`Pack` spaces them so none overlap, with room for the wag and bob; the ring keeps the spacing by arc length); `RagdollShare` of the dead become ragdolls, the rest tear into gore scraps (`GibKit.Chips`). The brain is one lump (folds and the middle groove are drawn by `BrainShader`; `alive` 0 for the loose one). Joiners get the theme, the seed and the host's max health (`NetCreatures.Build`; `Spawn` alone gives Count x FishHealth, and the joiner's copy lost most of its fish on the first hit). Dev menu: Enemies, Spawn an enemy, Fish swarm. Test: `--fish` (with `--shots`, each kind close up).
 - Robot oil and dismemberment (`Player/RobotOil.cs`, `RobotRagdoll.BreakApart`): hits spray black oil and sparks, hard
   hits splatter oil on the visor, a badly hurt robot leaks oil and sparks; on death the ragdoll loses 2 to 4 limbs (the
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.

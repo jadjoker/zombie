@@ -167,7 +167,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   The ally spider has a white headlamp at its glow ball (`SeaSpider.Headlamp`); `Areas.BringAllies` brings it through
   teleporters. `AbyssProps.cs`: glowing moss clumps and lamps down the main tunnels (thicker toward the hub), stalagmites,
   treasure chests (`TreasureChest`: walk up, it opens, 400 points and an ammo box; `MimicShare` are mimic octopuses,
-  `MimicOctopus.Disguise.Chest`), diver skeletons in brass helmets, bone piles, anchors, rowboats; glow bulbs drift in
+  `MimicOctopus.Disguise.Chest`; chests and chest mimics keep `AbyssProps.ChestGap` (20 m) apart, user's ask), diver skeletons in brass helmets, bone piles, anchors, rowboats; glow bulbs drift in
   the corridors. No Kraken waves in the caves. Dev menu: World, Waves, Teleport to the Abyss. Test: `--abyss` (with
   `--shots`, a photo tour and a map view).
   Solid as drawn (user's ask: nothing to get inside): each boulder's collider is the hull of every point it is drawn with,
@@ -376,7 +376,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   blob, every blob restarting the clock, at once on the 6th or if the enemy dies, for `PopPerBlob` a blob in
   `PopRadius`), the Jelly Cannon (a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
   times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
-  `Player/JetpackGoo.cs`: a rise to `GooFx.SplatHeight` (14 m, user's ask; under any roof), then a slam steered all the way at
+  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (80%) of the power bar and Goo-Bot's bar refills 15% slower
+  (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (14 m, user's ask; under any roof), then a slam steered all the way at
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
   is never left in the sand; the splat glues and goos the enemies near). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).

@@ -192,6 +192,7 @@ public partial class AutoTest
 		await Wait( 0.1f );
 		var hp = Hp( near );
 		var from = player.GlobalPosition;
+		jet.TestRefill();
 		jet.TestSplat();
 		await Wait( 0.35f );
 		if ( shots is not null ) await Shot( "splat_air" );
@@ -207,6 +208,7 @@ public partial class AutoTest
 		await Wait( 1.5f );
 		Stand( a );
 		hp = Hp( near );
+		jet.TestRefill();
 		jet.TestSplat();
 		for ( var k = 0; k < 120 && GooFx.Splats == 1; k++ ) await Wait( 0.03f );
 		await Wait( 0.5f );
@@ -223,7 +225,13 @@ public partial class AutoTest
 		AimAt( spot );
 		var start = player.GlobalPosition;
 		var splats = GooFx.Splats;
+		jet.TestRefill();
 		jet.TestSplat();
+		// It costs `SplatCost` of the bar: a second one at once is refused (no spamming it).
+		var powerAfter = jet.PowerFraction;
+		await Wait( 0.05f );
+		jet.TestSplat();
+		Check( Math.Abs( powerAfter - (1f - GooFx.SplatCost) ) < 0.03f, $"the splat jump left {powerAfter:P0} of the bar, not {1f - GooFx.SplatCost:P0}" );
 		for ( var k = 0; k < 200 && GooFx.Splats == splats; k++ ) { await Wait( 0.03f ); if ( jet.Splatting ) AimAt( spot ); }
 		var miss = (player.GlobalPosition - spot).Flat().Length();
 		var below = SeaTerrain.HeightAt( player.GlobalPosition.X, player.GlobalPosition.Z ) - player.GlobalPosition.Y;
@@ -252,6 +260,7 @@ public partial class AutoTest
 		await Wait( 0.1f );
 		splats = GooFx.Splats;
 		var veeFrom = Clock.Now;
+		jet.TestRefill();
 		jet.TestSplat();
 		var veeMiddle = vee.GlobalPosition + Vector3.Up * 0.3f;
 		for ( var k = 0; k < 250 && GooFx.Splats == splats; k++ ) { await Wait( 0.03f ); if ( jet.Splatting && player.GlobalPosition.Y > veeMiddle.Y + 4f ) AimAt( veeMiddle ); }
@@ -272,6 +281,7 @@ public partial class AutoTest
 		AimAt( player.GlobalPosition + a.Ahead * 3f );
 		splats = GooFx.Splats;
 		await Wait( 1.5f );   // (the power back)
+		jet.TestRefill();
 		jet.TestSplat();
 		var lowest = 99f;
 		for ( var k = 0; k < 200 && GooFx.Splats == splats; k++ )

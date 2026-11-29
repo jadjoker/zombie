@@ -26,14 +26,17 @@ public partial class Jetpack
 	public double SplattedAt { get; private set; } = -99;
 
 	public void TestSplat() => TrySplat();
+	/// <summary> Testing aid: a full power bar. </summary>
+	public void TestRefill() => Power = MaxPower;
 
 	float Bounce => 1f + GooFx.BouncePer * Skill( SkillId.SuperBounce );
 
 	void TrySplat()
 	{
 		if ( Surging || splatting ) return;
-		if ( Power < GooFx.SplatCost ) { TimeSinceRefused = 0f; return; }
-		Power -= GooFx.SplatCost;
+		var cost = MaxPower * GooFx.SplatCost;
+		if ( Power < cost ) { TimeSinceRefused = 0f; return; }
+		Power -= cost;
 		timeSinceThrust = 0f;
 		var camera = controller.Camera;
 		var forward = (camera is not null ? -camera.GlobalBasis.Z : controller.EyeAngles.Forward).Flat().SafeNormal();

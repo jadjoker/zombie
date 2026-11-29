@@ -14,6 +14,8 @@ public sealed class RobotClass
 	public string Id, Name, Tagline, Weapons, Movement, Melee = "Axe";
 	/// <summary> Health at the start of a run (upgrades add to it). </summary>
 	public float BaseHealth = 100f;
+	/// <summary> How fast its power (the mouse 4 bar) refills, as a share of the usual. </summary>
+	public float RechargeScale = 1f;
 	/// <summary> The paint job its body wears (PlayerRig), whatever skin is picked in the dev menu; null keeps that skin. </summary>
 	public string Paint;
 	public Color Tint;
@@ -79,7 +81,7 @@ public sealed class RobotClass
 	{
 		Id = "goobot", Name = "Goo-Bot", Tagline = "Stick around. Then pop.",
 		Weapons = "Goo Gun, Jelly Cannon", Movement = "Splat jump: tap mouse 4 to bounce up as a blob and splat down, gluing the enemies near you",
-		Tint = new Color( 0.7f, 0.3f, 1f ), BaseHealth = 175f, Paint = "Goo", Splat = true,
+		Tint = new Color( 0.7f, 0.3f, 1f ), BaseHealth = 175f, Paint = "Goo", Splat = true, RechargeScale = 0.85f /* 15% slower, user's ask */,
 		Kit = () => new[] { PlayerWeapon.GooGun( 1 ), PlayerWeapon.JellyCannon( 2 ) },
 	};
 

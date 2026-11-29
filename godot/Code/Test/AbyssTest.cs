@@ -128,6 +128,13 @@ public partial class AutoTest
 
 		// The scenery.
 		GD.Print( $"[autotest] abyss: {AbyssProps.Chests} chests, {AbyssProps.Mimics} mimic chests, {AbyssProps.Skeletons} skeletons, {AbyssProps.BonePiles} bone piles, {AbyssProps.Anchors} anchors, {AbyssProps.Boats} boats, {AbyssProps.MossPatches} moss" );
+		// Chests and chest mimics (live ones too) keep their distance.
+		var chestsAt = TreasureChest.All.Where( IsInstanceValid ).Select( t => t.GlobalPosition )
+			.Concat( MimicOctopus.All.Where( m => IsInstanceValid( m ) && m.Look == MimicOctopus.Disguise.Chest ).Select( m => m.GlobalPosition ) ).ToList();
+		var closest = float.MaxValue;
+		for ( var i = 0; i < chestsAt.Count; i++ ) for ( var j = i + 1; j < chestsAt.Count; j++ ) closest = MathF.Min( closest, chestsAt[i].Flat().DistanceTo( chestsAt[j].Flat() ) );
+		GD.Print( $"[autotest] abyss: {chestsAt.Count} chests and chest mimics, the closest two {closest:0.0} m apart" );
+		Check( closest >= AbyssProps.ChestGap - 0.5f, $"two chests (or a chest and a mimic) are only {closest:0.0} m apart" );
 		Check( TreasureChest.All.Count >= 4 && AbyssProps.Skeletons >= 4 && AbyssProps.MossPatches > 200, "too little scenery in the caves" );
 		var bulbs = GetTree().CurrentScene.GetNodeOrNull<AlienFloaters>( "Alien Floaters" );
 		GD.Print( $"[autotest] abyss: {bulbs?.Count ?? 0} glow bulbs, in walls: {string.Join( ", ", bulbs?.Bulbs.Where( b => Abyss.InWall( b.GlobalPosition, -1.4f ) ).Select( b => b.GlobalPosition.ToString() ) ?? Array.Empty<string>() )}" );

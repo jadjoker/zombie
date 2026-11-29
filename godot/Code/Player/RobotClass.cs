@@ -5,7 +5,7 @@ using Godot;
 /// original kit (rifle, shotgun, the charged surge that rams through enemies). Vac-Bot carries the Gore Vac and the
 /// Bubble Cannon and blinks with a reverse-thrust burst instead. Hook-Bot harpoons enemies in to its cutlass, lures them to a lantern and grapples about; Coral-Bot
 /// encrusts them in coral, plants turrets and walls, and burrows. Magnet-Bot balls up scrap and smashes tagged enemies
-/// together; Plunger-Bot sticks plungers on them and flushes them; Pinball-Bot bounces steel balls and flips them. Picked at the dock before the dive (ClassPicker),
+/// together; Eel-Bot charges them up with a chaining beam and cashes it in; Chef-Bot fries them Well Done and mallets them; Pinball-Bot bounces steel balls and flips them. Picked at the dock before the dive (ClassPicker),
 /// or any time in the dev menu; saved with the settings (`game/robot_class`); `--class <name>` forces one.
 /// Buy stations only sell what fits the robot (`Sells`): the trident and Gore Vac stations are for nobody now.
 /// </summary>
@@ -27,12 +27,14 @@ public sealed class RobotClass
 	public bool Burrow;
 	/// <summary> Mouse 4 bounces you up as a blob of jelly to splat down on enemies (Goo-Bot, `JetpackGoo.cs`). </summary>
 	public bool Splat;
-	/// <summary> Mouse 4 flings you off a plunger on a bungee (Plunger-Bot). </summary>
-	public bool Sling;
+	/// <summary> Mouse 4 turns you into a bolt along the aim, through enemies (Eel-Bot, `JetpackDash.cs`). </summary>
+	public bool Ride;
+	/// <summary> Mouse 4 charges along the ground on a serving cart (Chef-Bot, `JetpackDash.cs`). </summary>
+	public bool Truck;
 	/// <summary> Mouse 4 curls you into a ball that bowls enemies over (Pinball-Bot). </summary>
 	public bool Roll;
 	/// <summary> Mouse 4 is a tap move of its own, not the charged surge. </summary>
-	public bool OwnMove => Blink || Grapple || Burrow || Splat || Sling || Roll;
+	public bool OwnMove => Blink || Grapple || Burrow || Splat || Ride || Truck || Roll;
 	public Func<PlayerWeapon[]> Kit;
 
 	public static readonly RobotClass RamBot = new()
@@ -85,12 +87,22 @@ public sealed class RobotClass
 		Kit = () => new[] { PlayerWeapon.GooGun( 1 ), PlayerWeapon.JellyCannon( 2 ) },
 	};
 
-	public static readonly RobotClass PlungerBot = new()
+	public static readonly RobotClass EelBot = new()
 	{
-		Id = "plungerbot", Name = "Plunger-Bot", Tagline = "Unclog the deep.",
-		Weapons = "Plunger Launcher, Flush Bomb", Movement = "Slingshot: tap mouse 4 to fling yourself off a plunger on a bungee (land on them for a belly flop)",
-		Tint = new Color( 0.4f, 0.8f, 1f ), BaseHealth = 175f, Paint = "Plunger", Sling = true,
-		Kit = () => new[] { PlayerWeapon.PlungerLauncher( 1 ), PlayerWeapon.FlushBombs( 2 ) },
+		Id = "eelbot", Name = "Eel-Bot", Tagline = "Charge them up. Cash them in.",
+		Weapons = "Arc Lance, Capacitor Mine", Movement = "Ride the Current: tap mouse 4 to become a bolt and zip along your aim, through every enemy in the way",
+		Melee = "Axe. Arc Lance: hold left click for a chaining beam, right click discharges every enemy you charged",
+		Tint = new Color( 0.45f, 0.85f, 1f ), BaseHealth = 200f, Paint = "Eel", Ride = true,
+		Kit = () => new[] { PlayerWeapon.ArcLance( 1 ), PlayerWeapon.CapacitorMines( 2 ) },
+	};
+
+	public static readonly RobotClass ChefBot = new()
+	{
+		Id = "chefbot", Name = "Chef-Bot", Tagline = "Order up.",
+		Weapons = "Fish Fryer, Meat Tenderiser", Movement = "Food Truck: tap mouse 4 to charge along the ground on a serving cart, bowling enemies over",
+		Melee = "Meat Tenderiser: left click smashes, right click flips them up",
+		Tint = new Color( 1f, 0.62f, 0.15f ), BaseHealth = 225f, Paint = "Chef", Truck = true,
+		Kit = () => new[] { PlayerWeapon.FishFryer( 1 ), PlayerWeapon.MeatTenderiser( 2 ) },
 	};
 
 	public static readonly RobotClass PinballBot = new()
@@ -101,9 +113,9 @@ public sealed class RobotClass
 		Kit = () => new[] { PlayerWeapon.PinballLauncher( 1 ), PlayerWeapon.FlipperArms( 2 ) },
 	};
 
-	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, CoralBot, GooBot, PlungerBot, PinballBot };
+	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, CoralBot, GooBot, PinballBot, EelBot, ChefBot };
 
-	public static RobotClass Find( string id ) => string.Equals( id, "magnetbot", StringComparison.OrdinalIgnoreCase ) ? GooBot : All.FirstOrDefault( c => string.Equals( c.Id, id, StringComparison.OrdinalIgnoreCase ) || string.Equals( c.Name, id, StringComparison.OrdinalIgnoreCase ) ) ?? RamBot;
+	public static RobotClass Find( string id ) => string.Equals( id, "magnetbot", StringComparison.OrdinalIgnoreCase ) ? GooBot : string.Equals( id, "plungerbot", StringComparison.OrdinalIgnoreCase ) ? EelBot : All.FirstOrDefault( c => string.Equals( c.Id, id, StringComparison.OrdinalIgnoreCase ) || string.Equals( c.Name, id, StringComparison.OrdinalIgnoreCase ) ) ?? RamBot;
 
 	/// <summary> The robot being played. </summary>
 	public static RobotClass Current => Find( GameSettings.RobotClass );

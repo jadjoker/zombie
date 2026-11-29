@@ -983,7 +983,8 @@ public static class CharacterSkins
 		"Hook" => new Color( 0.55f, 1f, 0.45f ),   // the lantern's green
 		"Coral" => new Color( 1f, 0.35f, 0.75f ),  // the polyps' pink
 		"Goo" => new Color( 1f, 0.45f, 0.9f ),     // the goo's pink
-		"Plunger" => new Color( 1f, 0.85f, 0.2f ), // a rubber duck's yellow
+		"Eel" => new Color( 0.45f, 0.85f, 1f ),    // electric blue
+		"Chef" => new Color( 1f, 0.55f, 0.15f ),   // the fryer's flame
 		"Pinball" => new Color( 1f, 0.3f, 0.85f ), // neon pink
 		_ => new Color( 0.3f, 1f, 0.9f ),
 	};

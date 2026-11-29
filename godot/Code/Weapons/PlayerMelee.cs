@@ -123,12 +123,13 @@ public partial class PlayerMelee : Node
 			var axe = strikeWeapon is null;
 			var victim = SkillFx.EnemyOf( tr.Node );
 			var firstOnIt = hitThisSwing.Add( shootable.ShotOwner );
-			var tender = strikeWeapon is { HarpoonGun: true } ? HookFx.SwordScale( controller, victim ) : 1f;   // Barbed Hooks: reeled enemies
+			var tender = strikeWeapon is { HarpoonGun: true } ? HookFx.SwordScale( controller, victim ) : strikeWeapon is { Mallet: true } ? ChefCook.Scale( controller, victim ) : 1f;   // Barbed Hooks: reeled enemies; cooked ones take more from the mallet
 			shootable.ReceiveShot( Damage * tender * (axe ? 1f + SkillFx.AxePer * Skills.Rank( controller, SkillId.Lumberjack ) : 1f), tr.Node, direction, tr.HitPosition, start, controller, firstOnIt );
 			if ( firstOnIt && axe && Skills.Rank( controller, SkillId.Lumberjack ) is var lumber && lumber > 0 )
 				controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Health?.Heal( SkillFx.AxeHealPer * lumber );
 			if ( firstOnIt && strikeWeapon is { Spear: true } && victim is not null && Skills.Rank( controller, SkillId.BarbedTip ) is var barbs && barbs > 0 )
 				Affliction.Apply( victim, Affliction.Kind.Bleed, SkillFx.BleedPer * barbs, SkillFx.BleedTime, controller );
+			if ( firstOnIt && strikeWeapon is { Mallet: true } && victim is not null ) strikeWeapon.MalletHit( victim );
 			if ( wasAlive && shootable.IsDead ) Weapon?.MarkKill();
 			return true;
 		}

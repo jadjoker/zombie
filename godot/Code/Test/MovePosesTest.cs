@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// --moveposes: the third person poses for the robots' mouse 4 moves. Coral-Bot's burrow sinks the body into the
 /// sand and the eruption throws the arms up; Hook-Bot's grapple reaches along the line; Goo-Bot's splat jump lands in a
-/// starfish; Plunger-Bot's sling flies head first and lands in a flat belly flop; Pinball-Bot's roll tucks into a low
+/// starfish; Eel-Bot's ride flies head first; Pinball-Bot's roll tucks into a low
 /// ball that turns as it goes. With --shots (a window) a side view of each.
 /// </summary>
 public partial class AutoTest
@@ -95,20 +95,16 @@ public partial class AutoTest
 		Check( spread > 1f, "the splat did not spread the arms like a starfish" );
 		await Wait( 1f );
 
-		// ---- Plunger-Bot: superman on the bungee, then the belly flop ----
-		a = await PoseArena( RobotClass.PlungerBot );
-		var flops = PlungerFx.Flops;
-		jet.TestSling();
-		await Wait( 0.3f );
+		// ---- Eel-Bot: Ride the Current flies superman along the bolt ----
+		a = await PoseArena( RobotClass.EelBot );
+		AimAt( player.GlobalPosition + new Angles( 0f, player.EyeAngles.Yaw, 0f ).Forward * 10f + Vector3.Up * 3f );
+		var rides = EelFx.Rides;
+		jet.TestRide();
+		await Wait( 0.22f );
 		var along = Rig.BodyUp.Dot( player.Velocity.Normalized() );
-		await SideShot( "pose_sling" );
-		for ( var i = 0; i < 100 && PlungerFx.Flops == flops; i++ ) await Wait( 0.02f );
-		await Wait( 0.12f );
-		var flat = MathF.Abs( Rig.BodyUp.Y );
-		await SideShot( "pose_flop" );
-		GD.Print( $"[autotest] moveposes: sling head along the flight {along:0.00}; flop body up {flat:0.00}" );
-		Check( along > 0.6f, "the sling does not fly head first" );
-		Check( PlungerFx.Flops > flops && flat < 0.45f, "the sling did not land in a belly flop" );
+		await SideShot( "pose_ride" );
+		GD.Print( $"[autotest] moveposes: ride head along the flight {along:0.00}" );
+		Check( EelFx.Rides > rides && along > 0.6f, "Ride the Current does not fly head first" );
 		await Wait( 1f );
 
 		// ---- Pinball-Bot: a low ball that turns as it rolls ----

@@ -1198,6 +1198,77 @@ def sweetspot():
     circle(d, 98, 56, 7, fill=W)
     return img
 
+
+# ---- Eel-Bot and Chef-Bot capstones ----
+YELLOW = (255, 225, 70, 255)
+CYAN = (140, 230, 255, 255)
+FLAME = (255, 110, 30, 255)
+
+
+def bolt(d, x, y, s=1.0, fill=YELLOW):
+    poly(d, [(x + 6 * s, y - 30 * s), (x - 14 * s, y + 4 * s), (x - 1 * s, y + 4 * s), (x - 8 * s, y + 30 * s), (x + 14 * s, y - 6 * s), (x + 1 * s, y - 6 * s)], fill)
+
+
+def overload():
+    # An enemy blob bursting with bolts round it.
+    img, d = badge((60, 170, 240))
+    circle(d, 64, 66, 20, fill=W)
+    for k in range(6):
+        a = k * math.pi / 3
+        line(d, [(64 + math.cos(a) * 26, 66 + math.sin(a) * 26), (64 + math.cos(a + 0.25) * 36, 66 + math.sin(a + 0.25) * 36), (64 + math.cos(a) * 46, 66 + math.sin(a) * 46)], 5, YELLOW)
+    return img
+
+
+def thunderhead():
+    # A cloud with a bolt down from it.
+    img, d = badge((70, 90, 160))
+    for cx, cy, r in ((48, 46, 16), (66, 40, 20), (84, 48, 15), (64, 52, 18)):
+        circle(d, cx, cy, r, fill=W)
+    bolt(d, 64, 86, 0.9)
+    return img
+
+
+def stormtrail():
+    # A streak of lightning running along a path behind a bolt.
+    img, d = badge((40, 140, 200))
+    line(d, [(18, 96), (40, 80), (52, 90), (74, 66), (86, 74), (106, 44)], 7, CYAN)
+    bolt(d, 100, 40, 0.6)
+    return img
+
+
+def flambe():
+    # A pan with flames leaping out of it.
+    img, d = badge((220, 70, 40))
+    d.rounded_rectangle((p(24, 80), p(88, 94)), radius=6 * S_, fill=(40, 40, 46, 255))
+    line(d, [(88, 86), (110, 80)], 7, (40, 40, 46, 255))
+    for x, h in ((36, 30), (52, 46), (68, 38), (80, 26)):
+        poly(d, [(x - 9, 80), (x, 80 - h), (x + 9, 80)], FLAME)
+        poly(d, [(x - 4, 80), (x, 80 - h * 0.55), (x + 4, 80)], YELLOW)
+    return img
+
+
+def chefskiss():
+    # A chef's hat over a plate with a heart.
+    img, d = badge((255, 175, 50))
+    for cx in (46, 64, 82):
+        circle(d, cx, 38, 14, fill=W)
+    d.rectangle((p(44, 38), p(84, 60)), fill=W)
+    d.ellipse((p(26, 72), p(102, 100)), fill=W)
+    circle(d, 57, 82, 7, fill=(220, 40, 60, 255))
+    circle(d, 71, 82, 7, fill=(220, 40, 60, 255))
+    poly(d, [(50, 84), (78, 84), (64, 96)], (220, 40, 60, 255))
+    return img
+
+
+def greasetrail():
+    # A cart wheel leaving a burning streak.
+    img, d = badge((120, 70, 40))
+    for x in range(20, 80, 14):
+        poly(d, [(x - 6, 96), (x, 72 + (x % 3) * 4), (x + 6, 96)], FLAME)
+    circle(d, 92, 80, 16, fill=(40, 40, 46, 255))
+    circle(d, 92, 80, 6, fill=W)
+    return img
+
 ICONS = {
     "deepmag": deepmag, "headhunter": headhunter, "overclock": overclock, "wideload": wideload, "pointblank": pointblank,
     "shellshuffle": shellshuffle, "kickback": kickback, "dragon": dragon, "limbripper": limbripper, "fullchoke": fullchoke,
@@ -1223,6 +1294,7 @@ ICONS = {
     "volatile": volatile, "motherjelly": motherjelly, "superbounce": superbounce, "softlanding": softlanding, "gooshell": gooshell,
     "puddle": puddle, "gooquake": gooquake,
     "sweetspot": sweetspot,
+    "overload": overload, "thunderhead": thunderhead, "stormtrail": stormtrail, "flambe": flambe, "chefskiss": chefskiss, "greasetrail": greasetrail,
 }
 
 if __name__ == "__main__":

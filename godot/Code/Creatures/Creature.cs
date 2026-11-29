@@ -80,6 +80,8 @@ public abstract partial class Creature : Node3D, ICreature
 	/// <summary> Stuns it for a while (never shortens one; bosses, too heavy to pull, shrug it off). </summary>
 	public void Stun( float seconds ) { if ( Pullable ) StunnedUntil = Math.Max( StunnedUntil, Clock.Now + seconds ); }
 	public event Action<Creature> Killed;
+	/// <summary> Any creature died (Chef's Kiss listens). </summary>
+	public static event Action<Creature> AnyKilled;
 	/// <summary> A cleaner wrasse's shield round it (soaks hits first; see NetCreatures.Intercept). </summary>
 	public CleanerWard Ward;
 
@@ -242,7 +244,7 @@ public abstract partial class Creature : Node3D, ICreature
 	protected bool Lethal( float dealt ) => health is not null && !health.Invulnerable && !DevFlags.OneShot && dealt >= health.Current;
 
 	bool killedRaised;
-	protected void RaiseKilled() { if ( killedRaised ) return; killedRaised = true; SeaStir.Died( this ); Killed?.Invoke( this ); }
+	protected void RaiseKilled() { if ( killedRaised ) return; killedRaised = true; SeaStir.Died( this ); Killed?.Invoke( this ); AnyKilled?.Invoke( this ); }
 
 	/// <summary> Remembers where the last shot came from (the death uses it to throw the pieces). </summary>
 	protected void NoteShot( Vector3 direction, Vector3 position, Vector3 origin )

@@ -33,8 +33,9 @@ public partial class PlayerWeapon
 		MagazineSize = ModelName == "rifle" ? (int)MathF.Round( baseMagazine * (1f + SkillFx.DeepMagPer * Skill( SkillId.DeepMag )) )
 			: Vacuum ? baseMagazine + SkillFx.BellyPer * Skill( SkillId.BigBelly )
 			: Lure ? baseMagazine + Skill( SkillId.DeepPockets )
-			: Plunger ? baseMagazine + 2 * Skill( SkillId.PlungerPouch )
-			: Toilet ? baseMagazine + Skill( SkillId.DoubleFlush )
+			: Lance ? (int)MathF.Round( baseMagazine * (1f + EelFx.BatteryPer * Skill( SkillId.BigBattery )) )
+			: CapMine ? baseMagazine + Skill( SkillId.SpareCells )
+			: Fryer ? (int)MathF.Round( baseMagazine * (1f + ChefFx.BigTankPer * Skill( SkillId.BigTank )) )
 			: Pinball ? baseMagazine + Skill( SkillId.ExtraBall ) : baseMagazine;
 		if ( Ammo > MagazineSize ) Ammo = MagazineSize;
 		Pellets = ModelName == "shotgun" ? basePellets + Skill( SkillId.WideLoad ) : basePellets;

@@ -308,8 +308,10 @@ public partial class PlayerRig : Node
 		["Coral"] = new[] { new Color( 0.92f, 0.86f, 0.74f ), new Color( 1f, 0.45f, 0.50f ), new Color( 1f, 0.68f, 0.20f ), new Color( 0.18f, 0.58f, 0.58f ) },
 		// The Goo-Bot: glossy grape purple running with magenta goo drips, a dark plum frame, hot pink shoulders, chrome.
 		["Goo"] = new[] { new Color( 0.14f, 0.07f, 0.2f ), new Color( 0.5f, 0.14f, 0.74f ), new Color( 1f, 0.32f, 0.72f ), new Color( 0.84f, 0.84f, 0.9f ) },
-		// The Plunger-Bot: white bathroom tiles, a wooden handle frame, red rubber shoulders, chrome.
-		["Plunger"] = new[] { new Color( 0.62f, 0.42f, 0.22f ), new Color( 0.95f, 0.95f, 0.92f ), new Color( 0.78f, 0.10f, 0.12f ), new Color( 0.82f, 0.84f, 0.88f ) },
+		// The Eel-Bot: a deep navy moray hide with yellow spots and electric blue streaks, a black frame, copper shoulders.
+		["Eel"] = new[] { new Color( 0.05f, 0.06f, 0.09f ), new Color( 0.10f, 0.18f, 0.32f ), new Color( 0.85f, 0.50f, 0.25f ), new Color( 0.55f, 0.85f, 1f ) },
+		// The Chef-Bot: chef's whites with red gingham, a steel frame, red shoulders, chrome.
+		["Chef"] = new[] { new Color( 0.62f, 0.64f, 0.68f ), new Color( 0.96f, 0.96f, 0.93f ), new Color( 0.80f, 0.12f, 0.14f ), new Color( 0.85f, 0.87f, 0.9f ) },
 		// The Pinball-Bot: a purple playfield, a dark cabinet frame, neon yellow shoulders, chrome.
 		["Pinball"] = new[] { new Color( 0.10f, 0.08f, 0.16f ), new Color( 0.36f, 0.14f, 0.72f ), new Color( 1f, 0.86f, 0.12f ), new Color( 0.90f, 0.92f, 0.95f ) },
 		["Hazard"] = new[] { new Color( 0.14f, 0.14f, 0.16f ), new Color( 0.96f, 0.80f, 0.14f ), new Color( 0.12f, 0.12f, 0.14f ), new Color( 0.80f, 0.80f, 0.84f ) },
@@ -405,10 +407,10 @@ public partial class PlayerRig : Node
 		return ImageTexture.CreateFromImage( image );
 	}
 
-	/// <summary> The Plunger-Bot's suit: white bathroom tiles in pale grout, with a blue tile here and there. </summary>
-	public static ImageTexture TileTexture( Color tile, Color grout, Color blue )
+	/// <summary> The Eel-Bot's suit: a navy moray hide with round yellow spots (one or two a cell) and thin electric streaks. </summary>
+	public static ImageTexture EelTexture( Color hide, Color spot, Color streak )
 	{
-		const int size = 256, cells = 8;
+		const int size = 256, cells = 7;
 		var image = Image.CreateEmpty( size, size, false, Image.Format.Rgba8 );
 		for ( var y = 0; y < size; y++ )
 			for ( var x = 0; x < size; x++ )
@@ -417,10 +419,32 @@ public partial class PlayerRig : Node
 				var v = y / (float)size * cells;
 				int cx = (int)u, cy = (int)v;
 				float fu = u - cx, fv = v - cy;
-				var c = Hash( cx, cy, 21 ) < 0.14f ? blue : tile;
-				// A soft shine across each tile.
-				c = c.Lerp( Colors.White, 0.25f * MathF.Max( 0f, 1f - MathF.Abs( fu - fv ) * 3f ) );
-				if ( fu < 0.06f || fv < 0.06f ) c = grout;
+				var c = hide.Lerp( Colors.Black, 0.25f * Hash( cx, cy, 5 ) );
+				var sx = 0.3f + 0.4f * Hash( cx, cy, 9 );
+				var sy = 0.3f + 0.4f * Hash( cx, cy, 13 );
+				var r = 0.12f + 0.1f * Hash( cx, cy, 17 );
+				var d = MathF.Sqrt( (fu - sx) * (fu - sx) + (fv - sy) * (fv - sy) );
+				if ( d < r ) c = spot.Lerp( Colors.White, 0.3f * (1f - d / r) );
+				// A zigzag streak along each row, here and there.
+				var zig = 0.5f + 0.18f * MathF.Sin( fu * MathF.Tau * 2f );
+				if ( Hash( cx, cy, 23 ) < 0.3f && MathF.Abs( fv - zig ) < 0.035f ) c = streak;
+				image.SetPixel( x, y, c );
+			}
+		image.GenerateMipmaps();
+		return ImageTexture.CreateFromImage( image );
+	}
+
+	/// <summary> The Chef-Bot's suit: chef's whites crossed with red gingham bands, like a kitchen cloth. </summary>
+	public static ImageTexture GinghamTexture( Color white, Color red )
+	{
+		const int size = 256, cells = 8;
+		var image = Image.CreateEmpty( size, size, false, Image.Format.Rgba8 );
+		for ( var y = 0; y < size; y++ )
+			for ( var x = 0; x < size; x++ )
+			{
+				var a = (x / (float)size * cells) % 1f < 0.5f;
+				var b = (y / (float)size * cells) % 1f < 0.5f;
+				var c = a && b ? red : a || b ? white.Lerp( red, 0.45f ) : white;
 				image.SetPixel( x, y, c );
 			}
 		image.GenerateMipmaps();
@@ -504,7 +528,8 @@ public partial class PlayerRig : Node
 			: appliedSkin == "Hook" ? BuoyTexture( paint[1], new Color( 0.96f, 0.94f, 0.88f ), paint[0] )
 			: appliedSkin == "Coral" ? PolypTexture( paint[1], new Color( 1f, 0.62f, 0.25f ), new Color( 0.98f, 0.9f, 0.82f ) )
 			: appliedSkin == "Goo" ? GooTexture( paint[1], new Color( 0.92f, 0.3f, 0.78f ), new Color( 1f, 0.75f, 0.95f ) )
-			: appliedSkin == "Plunger" ? TileTexture( paint[1], new Color( 0.55f, 0.75f, 0.85f ), new Color( 0.45f, 0.78f, 0.95f ) )
+			: appliedSkin == "Eel" ? EelTexture( paint[1], new Color( 0.98f, 0.85f, 0.25f ), new Color( 0.55f, 0.9f, 1f ) )
+			: appliedSkin == "Chef" ? GinghamTexture( paint[1], new Color( 0.82f, 0.14f, 0.16f ) )
 			: appliedSkin == "Pinball" ? PlayfieldTexture( paint[1], new Color( 1f, 0.86f, 0.12f ), new Color( 1f, 0.3f, 0.85f ), new Color( 0.2f, 0.9f, 1f ) ) : null;
 		// About three tiles of camo from head to foot, whatever units the model's meshes are in.
 		var extent = meshes.Select( m => m.Mesh.GetAabb().GetLongestAxisSize() ).DefaultIfEmpty( 1f ).Max();
@@ -532,7 +557,7 @@ public partial class PlayerRig : Node
 					m.Uv1Triplanar = true;
 					m.Uv1WorldTriplanar = false;
 					m.Uv1Scale = Vector3.One * 3f / MathF.Max( 0.01f, extent );
-					m.Metallic = appliedSkin is "Hook" or "Coral" or "Plunger" or "Pinball" or "Goo" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
+					m.Metallic = appliedSkin is "Hook" or "Coral" or "Eel" or "Chef" or "Pinball" or "Goo" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
 				}
 				if ( slot == "frame" && frameCamo )
 				{

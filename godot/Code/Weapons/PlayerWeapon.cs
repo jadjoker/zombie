@@ -119,8 +119,7 @@ public partial class PlayerWeapon : Node
 	/// <summary> The rifle's tree (Fire Rate, Faster Reload, Overclock) is the only one that speeds these up. </summary>
 	public float CurrentReloadTime => ReloadTime * (ModelName == "rifle" ? Perks?.ReloadScale ?? 1f : 1f) * (Seeds ? CoralFx.SeedReloadScale( Skill( SkillId.QuickSeed ) ) : 1f)
 		* (HarpoonGun ? 1f - HookFx.QuickBreakPer * Skill( SkillId.DeepQuiver ) : 1f);
-	public float CurrentFireRate => FireRate * (ModelName == "rifle" ? (Perks?.FireRateScale ?? 1f) * (overclockLeft > 0 ? 1f + SkillFx.OverclockRate : 1f) : 1f)
-		* (Plunger ? 1f + PlungerFx.RapidPer * Skill( SkillId.RapidPlunge ) : 1f);
+	public float CurrentFireRate => FireRate * (ModelName == "rifle" ? (Perks?.FireRateScale ?? 1f) * (overclockLeft > 0 ? 1f + SkillFx.OverclockRate : 1f) : 1f);
 	public float ReloadProgress => !IsReloading ? 0f : ShellReload ? (float)Ammo / MagazineSize : 1f - MathX.Clamp( reloadFinished / MathF.Max( 0.01f, CurrentReloadTime ), 0f, 1f );
 
 	public bool HasScope => DisplayName == "Rifle" && RifleModels.Get().Scope && !(controller?.SeenFromOutside ?? false);
@@ -315,6 +314,15 @@ public partial class PlayerWeapon : Node
 			return;
 		}
 
+		if ( Lance || CapMine || Fryer || Mallet )
+		{
+			// The Eel-Bot's and Chef-Bot's kit work their own triggers (EelBot.cs, ChefBot.cs).
+			var free = !(DevFlags.Placing || melee || LocalBlocked);
+			if ( Lance || CapMine ) UpdateEel( dt, free ); else UpdateChef( dt, free );
+			ShowLoaded();
+			return;
+		}
+
 		if ( Goo || JellyGun || Pinball || Flippers )
 		{
 			// The Goo-Bot's and Pinball-Bot's guns work their own triggers (GooBot.cs, PinballBot.cs).
@@ -326,7 +334,7 @@ public partial class PlayerWeapon : Node
 			return;
 		}
 
-		if ( !Bubbles && !Lure && !Seeds && !Plunger && !Toilet ) UpdateAiming( dt );   // the Bubble Cannon's right click pops its bubbles, the lure's bursts it, the seeds' grows a wall
+		if ( !Bubbles && !Lure && !Seeds ) UpdateAiming( dt );   // the Bubble Cannon's right click pops its bubbles, the lure's bursts it, the seeds' grows a wall
 
 		if ( controller.In.JustPressed( "reload" ) ) StartReload();
 		if ( ShellReload && IsReloading && controller.In.JustPressed( "attack1" ) && Ammo > 0 ) CancelReload();
@@ -334,8 +342,6 @@ public partial class PlayerWeapon : Node
 		if ( LocalBlocked ) return;   // not during the dive, nor while clicking the dev menu, nor while Esc has the mouse
 		if ( Bubbles && controller.In.JustPressed( "attack2" ) ) BubbleTrap.PopAll( controller, true );
 		if ( Lure && controller.In.JustPressed( "attack2" ) ) ActiveLure?.Burst();
-		if ( Plunger && controller.In.JustPressed( "attack2" ) ) Unclog();
-		if ( Toilet && controller.In.JustPressed( "attack2" ) ) ActiveBomb?.Flush();
 		if ( Seeds && controller.In.JustPressed( "attack2" ) && !IsReloading && TimeSinceShot >= 0.3f )
 		{
 			if ( Ammo > 0 ) { TimeSinceShot = 0f; Ammo--; PlantSeed( controller.Camera.GlobalPosition, -controller.Camera.GlobalBasis.Z, true ); }
@@ -466,7 +472,7 @@ public partial class PlayerWeapon : Node
 	void ShowLoaded()
 	{
 		if ( Bubbles && ViewModel is not null ) { ShowBubbleLoaded(); return; }
-		if ( !(Projectile || Lure || Plunger || Toilet || JellyGun || Pinball) || ViewModel is null ) return;
+		if ( !(Projectile || Lure || CapMine || JellyGun || Pinball) || ViewModel is null ) return;
 		if ( loaded is null || !IsInstanceValid( loaded ) ) loaded = ViewModel.FindChild( "Loaded", true, false ) as Node3D;
 		if ( loaded is not null ) loaded.Visible = Ammo > 0 && TimeSinceShot > 0.35f;
 	}
@@ -543,8 +549,6 @@ public partial class PlayerWeapon : Node
 		if ( Bubbles ) BlowBubble( controller.SeenFromOutside ? controller.EyeTransform.Origin + forward * 0.6f : trailStart, start, forward, spread, chargedShot );
 		else if ( Lure ) ThrowLure( start, forward );
 		else if ( Seeds ) PlantSeed( start, forward, false );
-		else if ( Plunger ) FirePlunger( start, forward, spread );
-		else if ( Toilet ) ThrowToilet( start, forward );
 		else if ( Projectile )
 		{
 			// The trident flies from the muzzle to whatever is under the crosshair (or as far as it reaches).
@@ -569,7 +573,7 @@ public partial class PlayerWeapon : Node
 			if ( WaterFeel.IsOn() ) WaterBubble.Trail( trailStart, tr.Hit ? tr.HitPosition : start + direction * MathF.Min( Range, 900f * U.In ) );
 		}
 
-		if ( !Bubbles && !Projectile && !Lure && !Seeds && !Plunger && !Toilet ) EndShotSkills( start, forward, trailStart );
+		if ( !Bubbles && !Projectile && !Lure && !Seeds ) EndShotSkills( start, forward, trailStart );
 		juice?.Shake( ShakePerShot );
 		juice?.KickFov( FovKickPerShot );
 

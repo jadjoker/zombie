@@ -616,6 +616,13 @@ public partial class Net : Node
 		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.RevivingSeen( progress );
 	}
 
+	// ---- Chef's Kiss meals: every machine gets the plate, each robot eats its own ----
+
+	public void SendMeal( Vector3 at, float heal ) { if ( Connected ) Rpc( MethodName.MealAt, at, heal ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 2 )]
+	void MealAt( Vector3 at, float heal ) => ChefMeal.Drop( at, heal );
+
 	// ---- Emotes ----
 
 	public void SendEmote( int emote ) { if ( Connected ) Rpc( MethodName.EmoteNow, emote ); }

@@ -1,0 +1,456 @@
+using Godot;
+
+/// <summary> The Chef-Bot's numbers (the base kit and what one skill point does). </summary>
+public static class ChefFx
+{
+	// The Fish Fryer: a short spray of hot oil in a cone; everything in it cooks (Rare, Medium, Well Done).
+	public const float TickTime = 0.1f, FryDamage = 7f, FryReach = 7f, FryCone = 22f, CookPerTick = 5f;
+	public const float CookMax = 100f, RareAt = 30f, MediumAt = 65f, CookHold = 3f, CookDecay = 6f;
+	public static readonly float[] StageBonus = { 0f, 0.10f, 0.20f, 0.35f };
+	public const float HotOilPer = 0.1f, LongSpoutPer = 0.6f, QuickCookPer = 0.15f, BigTankPer = 0.2f, SeasonedPer = 0.05f, GreasePer = 5f, GreaseTime = 3f;
+	public static float FlambeDamage( int n ) => 50f + 35f * n;
+	public const float FlambeRadius = 3.5f, FlambeCook = 40f;
+	// The Meat Tenderiser: left click smashes, right click flips them up with the spatula end.
+	public const float MalletDamage = 100f, MalletReach = 2.8f, MalletRadius = 0.5f, MalletArc = 30f, MalletCooldown = 0.85f, MalletWindUp = 0.18f, MalletStun = 0.5f;
+	public const float FlipDamage = 45f, FlipCooldown = 1.4f, FlipStun = 1.2f, FlipLift = 2.4f;
+	public const float HeavyMalletPer = 0.12f, QuickHandsPer = 0.08f, PancakePer = 0.2f, WideSwingPer = 0.12f, TenderisePer = 10f, ShortOrderPer = 2f;
+	public static float MealHeal( int n ) => 15f + 10f * n;
+	public const float MealLife = 10f, MealReach = 1.6f;
+	// The Food Truck (mouse 4): a charge along the ground on a serving cart.
+	public const float TruckCost = 45f, TruckTime = 1f, TruckSpeed = 15f, TruckDamage = 70f, TruckWidth = 1.5f, TruckShove = 2.5f, TruckStun = 0.6f;
+	public const float DriveThruPer = 0.1f, RushHourPer = 0.12f, RoadRagePer = 15f, TipJarPer = 3f;
+	public static float GreaseTrailTime( int n ) => 2f + n;
+	public static float GreaseTrailDps( int n ) => 15f + 10f * n;
+
+	public static readonly Color Oil = new( 1f, 0.62f, 0.15f ), Flame = new( 1f, 0.38f, 0.08f ), Steel = new( 0.82f, 0.84f, 0.88f ), Apron = new( 0.95f, 0.95f, 0.92f ), Check = new( 0.8f, 0.12f, 0.14f ), Wood = new( 0.62f, 0.42f, 0.22f );
+
+	/// <summary> Tests: how often each thing happened. </summary>
+	public static int Ticks, Fried, WellDone, Flambes, Smashes, Flips, MalletHits, Meals, Eaten, Trucks, TruckHits;
+}
+
+/// <summary>
+/// How cooked each enemy is (Chef-Bot): the fryer and Tenderise raise it to `CookMax`; it holds `CookHold` after the
+/// last heat, then cools. Its stage (Rare, Medium, Well Done) makes the chef's own blows land harder. A Well Done
+/// enemy the chef kills drops a meal with Chef's Kiss (sent to every machine, each robot eats its own).
+/// </summary>
+public partial class ChefCook : Node
+{
+	sealed class Entry { public float Amount; public PlayerController Owner; public double Heated; public bool Flambed; public float Steam; }
+	static readonly Dictionary<Creature, Entry> cooks = new();
+	static ChefCook driver;
+
+	public static float Of( Creature c ) => c is not null && cooks.TryGetValue( c, out var e ) ? e.Amount : 0f;
+	public static int Stage( Creature c ) => Of( c ) is var a && a >= ChefFx.CookMax ? 3 : a >= ChefFx.MediumAt ? 2 : a >= ChefFx.RareAt ? 1 : 0;
+	public static string StageName( int s ) => s switch { 3 => "WELL DONE", 2 => "MEDIUM", 1 => "RARE", _ => "" };
+
+	/// <summary> What the chef's blows on this enemy are multiplied by. </summary>
+	public static float Scale( PlayerController chef, Creature c )
+	{
+		var s = Stage( c );
+		return s == 0 ? 1f : 1f + ChefFx.StageBonus[s] + ChefFx.SeasonedPer * Skills.Rank( chef, SkillId.Seasoned ) * s;
+	}
+
+	public static void Heat( Creature c, float amount, PlayerController owner )
+	{
+		if ( c is null || c.IsDead || amount <= 0f ) return;
+		Ensure( owner );
+		if ( !cooks.TryGetValue( c, out var e ) ) cooks[c] = e = new Entry();
+		var before = Stage( c );
+		e.Amount = MathF.Min( ChefFx.CookMax, e.Amount + amount * (1f + ChefFx.QuickCookPer * Skills.Rank( owner, SkillId.QuickCook )) );
+		e.Owner = owner;
+		e.Heated = Clock.Now;
+		var after = Stage( c );
+		if ( after > before )
+		{
+			PinballPopup.Show( SkillFx.NearestPart( c, c.GlobalPosition + Vector3.Up ) + Vector3.Up * 0.8f, StageName( after ), after == 3 ? ChefFx.Flame : ChefFx.Oil, 0.7f + 0.15f * after );
+			if ( after == 3 ) ChefFx.WellDone++;
+		}
+		if ( after == 3 && !e.Flambed && Skills.Rank( owner, SkillId.Flambe ) is var fl && fl > 0 ) { e.Flambed = true; Callable.From( () => Flambe( c, owner, fl ) ).CallDeferred(); }
+	}
+
+	static void Flambe( Creature c, PlayerController owner, int n )
+	{
+		if ( !GodotObject.IsInstanceValid( c ) || c.IsDead || !GodotObject.IsInstanceValid( owner ) ) return;
+		ChefFx.Flambes++;
+		var at = SkillFx.NearestPart( c, c.GlobalPosition + Vector3.Up * 0.5f );
+		var scale = ChefWeapon( owner )?.UpgradeScale ?? 1f;
+		foreach ( var o in Creature.Everyone.ToList() )
+		{
+			if ( !GodotObject.IsInstanceValid( o ) || !o.IsEnemy || o.IsDead || o.GlobalPosition.DistanceTo( at ) > ChefFx.FlambeRadius && o != c ) continue;
+			SkillFx.HitPart( o, ChefFx.FlambeDamage( n ) * scale * (o == c ? 1f : 0.6f), at, owner );
+			if ( o != c && !o.IsDead ) Heat( o, ChefFx.FlambeCook, owner );
+		}
+		for ( var i = 0; i < 26; i++ ) GooDroplet.Spawn( at, (Rng.OnSphere() + Vector3.Up).SafeNormal() * Rng.Float( 2f, 6f ), i % 2 == 0 ? ChefFx.Flame : ChefFx.Oil, Rng.Float( 0.6f, 1.2f ) );
+		Shockwave.Spawn( (Engine.GetMainLoop() as SceneTree)?.CurrentScene, at, ChefFx.FlambeRadius, ChefFx.Flame );
+		Sfx.Play( "missile_boom", at, 0.6f, 1.5f );
+		PinballPopup.Show( at + Vector3.Up, "FLAMBE!", ChefFx.Flame, 1.1f );
+	}
+
+	public static PlayerWeapon ChefWeapon( PlayerController owner ) => owner is not null && GodotObject.IsInstanceValid( owner ) ? owner.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.Fryer ) : null;
+
+	static void Ensure( PlayerController owner )
+	{
+		if ( driver is not null && GodotObject.IsInstanceValid( driver ) && driver.IsInsideTree() ) return;
+		driver = new ChefCook { Name = "ChefCook" };
+		owner.GetTree().CurrentScene.AddChild( driver );
+	}
+
+	public override void _EnterTree() => Creature.AnyKilled += Died;
+	public override void _ExitTree()
+	{
+		Creature.AnyKilled -= Died;
+		if ( driver == this ) { driver = null; cooks.Clear(); }
+	}
+
+	/// <summary> Chef's Kiss: a Well Done enemy the local chef cooked drops a meal for the team. </summary>
+	static void Died( Creature c )
+	{
+		if ( !cooks.TryGetValue( c, out var e ) ) return;
+		cooks.Remove( c );
+		if ( e.Amount < ChefFx.CookMax || e.Owner is not { IsRemote: false } chef || !GodotObject.IsInstanceValid( chef ) ) return;
+		var kiss = Skills.Rank( chef, SkillId.ChefsKiss );
+		if ( kiss <= 0 ) return;
+		var at = c.GlobalPosition;
+		var floor = Trace.Ray( chef, at + Vector3.Up * 1f, at + Vector3.Down * 20f, Layers.World, new Godot.Collections.Array<Rid> { chef.GetRid() } );
+		if ( floor.Hit ) at = floor.HitPosition;
+		var heal = ChefFx.MealHeal( kiss );
+		ChefMeal.Drop( at, heal );
+		if ( Net.Online ) Net.Instance?.SendMeal( at, heal );
+	}
+
+	public override void _Process( double delta )
+	{
+		var dt = (float)delta;
+		foreach ( var (c, e) in cooks.ToList() )
+		{
+			if ( !GodotObject.IsInstanceValid( c ) ) { cooks.Remove( c ); continue; }
+			if ( c.IsDead ) continue;   // kept for the Killed event (it can come a frame late)
+			if ( Clock.Now - e.Heated > ChefFx.CookHold ) e.Amount -= ChefFx.CookDecay * dt;
+			if ( e.Amount < ChefFx.MediumAt ) e.Flambed = false;
+			if ( e.Amount <= 0f ) { cooks.Remove( c ); continue; }
+			// Steam off a cooking enemy, smoke when well done.
+			e.Steam -= dt * (0.6f + 3f * e.Amount / ChefFx.CookMax);
+			if ( e.Steam <= 0f && WaterFeel.IsOn() )
+			{
+				e.Steam = 1f;
+				WaterBubble.Create( SkillFx.NearestPart( c, c.GlobalPosition + Vector3.Up * 2f ) + Rng.InSphere( 0.3f ), Rng.Float( 0.5f, 1.2f ), 0f, Rng.Float( 0.5f, 1f ) );
+			}
+		}
+	}
+}
+
+/// <summary>
+/// The Chef-Bot's kit. The Fish Fryer (slot 1): hold left click for a short cone of hot oil that hurts and cooks every
+/// enemy in it. The Meat Tenderiser (slot 2): left click brings the mallet down (a hard smash that stuns), right click
+/// flips the enemies in front up with the spatula end. Cooked enemies take more from all three (the truck too).
+/// </summary>
+public partial class PlayerWeapon
+{
+	public bool Fryer, Mallet;
+	float fryTick, malletSwing = 99f, flipSwing = 99f;
+	bool malletStruck = true, flipStruck = true;
+	ChefSpray spray;
+	Node3D malletBody;
+	Transform3D malletRest;
+	/// <summary> The mallet or flip that is striking now (PlayerMelee asks). </summary>
+	public bool Flipping { get; private set; }
+
+	public static PlayerWeapon FishFryer( int slot = 1 ) => new()
+	{
+		Name = "FishFryer", DisplayName = "Fish Fryer", Slot = slot, ModelName = "fryer", Fryer = true,
+		Damage = ChefFx.FryDamage, FireRate = 10f, Range = ChefFx.FryReach, SpreadDegrees = 0f, Recoil = 0f,
+		MagazineSize = 80, StartingReserve = 640, ReloadTime = 2.2f, Automatic = true,
+		MuzzleFlashScale = 0f, ShakePerShot = 0.015f, FovKickPerShot = 0f, ShootSound = "bubbles",
+	};
+
+	public static PlayerWeapon MeatTenderiser( int slot = 2 ) => new()
+	{
+		Name = "MeatTenderiser", DisplayName = "Meat Tenderiser", Slot = slot, ModelName = "mallet", Mallet = true,
+		Damage = ChefFx.MalletDamage, FireRate = 1f / ChefFx.MalletCooldown, Range = ChefFx.MalletReach, MagazineSize = 1, StartingReserve = 0, Automatic = false,
+		MuzzleFlashScale = 0f,
+	};
+
+	public bool Frying { get; private set; }
+	public bool TestFry;
+	float FryReachNow => ChefFx.FryReach + ChefFx.LongSpoutPer * Skill( SkillId.LongSpout );
+
+	void UpdateChef( float dt, bool free )
+	{
+		if ( Fryer ) UpdateFryer( dt, free );
+		else UpdateMallet( dt, free );
+	}
+
+	void UpdateFryer( float dt, bool free )
+	{
+		if ( controller.In.JustPressed( "reload" ) ) StartReload();
+		var held = free && (controller.In.Pressed( "attack1" ) || TestFry) && !IsReloading;
+		if ( held && Ammo <= 0 && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); held = false; }
+		Frying = held;
+		spray ??= ChefSpray.Make( controller );
+		spray.Run( held, SprayFrom(), Aim, FryReachNow, dt );
+		if ( !held ) { fryTick = 0f; return; }
+		fryTick -= dt;
+		if ( fryTick > 0f ) return;
+		fryTick += ChefFx.TickTime;
+		if ( fryTick < 0f ) fryTick = 0f;
+		if ( !InfiniteAmmo ) Ammo--;
+		TimeSinceShot = 0f;
+		ChefFx.Ticks++;
+		if ( ChefFx.Ticks % 5 == 0 ) Sfx.Play2D( "bubbles", 0.45f, Rng.Float( 1.6f, 2f ), Sfx.GunBus );
+		juice?.Shake( ShakePerShot );
+		var eye = Eye;
+		var aim = Aim;
+		var reach = FryReachNow;
+		var cos = MathF.Cos( MathX.Rad( ChefFx.FryCone ) );
+		var damage = CurrentDamage * (1f + ChefFx.HotOilPer * Skill( SkillId.HotOil ));
+		var grease = Skill( SkillId.GreaseFire );
+		var exclude = new Godot.Collections.Array<Rid> { controller.GetRid() };
+		foreach ( var c in Creature.Everyone.ToList() )
+		{
+			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead ) continue;
+			var part = SkillFx.NearestPart( c, eye + aim * reach * 0.5f );
+			var to = part - eye;
+			var d = to.Length();
+			if ( d > reach + 0.5f || d < 0.01f || to.Dot( aim ) / d < cos ) continue;
+			var wall = Trace.Ray( controller, eye, part, Layers.World, exclude );
+			if ( wall.Hit && wall.Distance < d - 0.6f ) continue;
+			ChefFx.Fried++;
+			SkillFx.HitPart( c, damage * ChefCook.Scale( controller, c ), eye, controller );
+			if ( c.IsDead ) { MarkKill(); continue; }
+			MarkHit();
+			ChefCook.Heat( c, ChefFx.CookPerTick, controller );
+			if ( grease > 0 && ChefCook.Stage( c ) == 3 ) Affliction.Apply( c, Affliction.Kind.Burn, ChefFx.GreasePer * grease * UpgradeScale, ChefFx.GreaseTime, controller );
+		}
+	}
+
+	Vector3 SprayFrom()
+	{
+		if ( ViewModel is not null && ViewModel.Visible ) return ViewModel.Muzzle().Origin;
+		if ( controller.SeenFromOutside && controller.GetNodeOrNull<PlayerRig>( "PlayerRig" )?.WorldMuzzle() is { } held ) return held.Origin;
+		return Eye + Aim * 0.5f;
+	}
+
+	float MalletCooldownNow => ChefFx.MalletCooldown * MathF.Max( 0.5f, 1f - ChefFx.QuickHandsPer * Skill( SkillId.QuickHands ) );
+
+	void UpdateMallet( float dt, bool free )
+	{
+		Ammo = MagazineSize;
+		malletSwing += dt;
+		flipSwing += dt;
+		if ( free && controller.In.JustPressed( "attack1" ) && malletSwing >= MalletCooldownNow && flipSwing >= 0.4f ) TestSmash();
+		if ( free && controller.In.JustPressed( "attack2" ) && flipSwing >= ChefFx.FlipCooldown && malletSwing >= 0.4f ) TestFlip();
+		var melee = controller.GetNodeOrNull<PlayerMelee>( "PlayerMelee" );
+		var reach = ChefFx.MalletReach * (1f + ChefFx.WideSwingPer * Skill( SkillId.WideSwing ));
+		if ( !malletStruck && malletSwing >= ChefFx.MalletWindUp )
+		{
+			malletStruck = true;
+			Flipping = false;
+			melee?.StrikeWith( reach, ChefFx.MalletRadius, CurrentDamage * (1f + ChefFx.HeavyMalletPer * Skill( SkillId.HeavyMallet )), this, ChefFx.MalletArc );
+			juice?.Shake( 0.4f );
+			juice?.KickFov( 4f );
+			Controls.Rumble( 0.35f );
+		}
+		if ( !flipStruck && flipSwing >= 0.12f )
+		{
+			flipStruck = true;
+			Flipping = true;
+			melee?.StrikeWith( reach, ChefFx.MalletRadius * 1.3f, ChefFx.FlipDamage * ShotScale, this, ChefFx.MalletArc * 1.2f );
+			Flipping = false;
+			juice?.Shake( 0.2f );
+		}
+		PoseMallet();
+	}
+
+	/// <summary> Testing aids: a smash or a flip as if clicked. </summary>
+	public void TestSmash() { malletSwing = 0f; malletStruck = false; ChefFx.Smashes++; Sfx.Play2D( "axe_swing", 1f, 0.8f ); }
+	public void TestFlip() { flipSwing = 0f; flipStruck = false; ChefFx.Flips++; Sfx.Play2D( "sword_swish", 0.9f, 0.8f ); }
+
+	/// <summary> PlayerMelee: one of the mallet's blows landed on an enemy. </summary>
+	public void MalletHit( Creature c )
+	{
+		if ( c is null || !IsInstanceValid( c ) ) return;
+		ChefFx.MalletHits++;
+		var at = SkillFx.NearestPart( c, controller.GlobalPosition + Vector3.Up );
+		var wellDone = ChefCook.Stage( c ) == 3;
+		if ( Skill( SkillId.ShortOrder ) is var order && order > 0 ) controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Health?.Heal( ChefFx.ShortOrderPer * order * (wellDone ? 1.5f : 1f) );
+		if ( c.IsDead ) return;
+		if ( Skill( SkillId.Tenderise ) is var tender && tender > 0 ) ChefCook.Heat( c, ChefFx.TenderisePer * tender, controller );
+		if ( Flipping )
+		{
+			SkillFx.Shove( c, Vector3.Up * ChefFx.FlipLift + (c.GlobalPosition - controller.GlobalPosition).Flat().SafeNormal() * 0.8f );
+			c.Stun( ChefFx.FlipStun );
+			PinballPopup.Show( at + Vector3.Up * 0.6f, "FLIP!", ChefFx.Oil, 0.8f );
+		}
+		else
+		{
+			c.Stun( ChefFx.MalletStun + ChefFx.PancakePer * Skill( SkillId.Pancake ) );
+			PinballPopup.Show( at + Vector3.Up * 0.6f, wellDone ? "TENDER!" : "SPLAT!", wellDone ? ChefFx.Flame : ChefFx.Apron, 0.8f );
+			Sfx.Play( "land", at, 0.8f, 0.7f );
+		}
+	}
+
+	/// <summary> The mallet in view: raised, brought down hard, back up; the flip a quick upward scoop. </summary>
+	void PoseMallet()
+	{
+		if ( ViewModel is null ) return;
+		if ( malletBody is null || !IsInstanceValid( malletBody ) )
+		{
+			malletBody = ViewModel.FindChild( "Meat Tenderiser", true, false ) as Node3D;
+			if ( malletBody is null ) return;
+			malletRest = malletBody.Transform;
+		}
+		var angle = 0f;
+		var t = malletSwing / ChefFx.MalletCooldown;
+		if ( t < 1f )
+		{
+			var up = ChefFx.MalletWindUp / ChefFx.MalletCooldown;
+			angle = t < up * 0.6f ? MathX.Lerp( 0f, 1.1f, t / (up * 0.6f) ) : t < up ? MathX.Lerp( 1.1f, -0.9f, (t - up * 0.6f) / (up * 0.4f) ) : MathX.Lerp( -0.9f, 0f, (t - up) / (1f - up) );
+		}
+		var f = flipSwing / 0.5f;
+		if ( f < 1f ) angle += MathF.Sin( f * MathF.PI ) * 0.9f;
+		malletBody.Transform = malletRest * new Transform3D( new Basis( new Vector3( 0f, 1f, 0f ), -angle ), Vector3.Zero );
+	}
+}
+
+/// <summary> The fryer's spray: oil droplets flung along the cone, a hot glow at the nozzle while it runs. </summary>
+public partial class ChefSpray : Node3D
+{
+	OmniLight3D light;
+	float drip;
+
+	public static ChefSpray Make( PlayerController owner )
+	{
+		var s = new ChefSpray { Name = "Fryer Spray", TopLevel = true };
+		owner.AddChild( s );
+		s.light = new OmniLight3D { LightColor = ChefFx.Oil, LightEnergy = 0f, OmniRange = 6f, ShadowEnabled = false };
+		s.AddChild( s.light );
+		return s;
+	}
+
+	public void Run( bool on, Vector3 from, Vector3 aim, float reach, float dt )
+	{
+		light.LightEnergy = MathX.Lerp( light.LightEnergy, on ? 2.5f : 0f, 1f - MathF.Exp( -12f * dt ) );
+		light.GlobalPosition = from + aim * 1.5f;
+		if ( !on ) return;
+		drip -= dt;
+		while ( drip <= 0f )
+		{
+			drip += 0.02f;
+			var dir = (aim + Rng.InSphere( MathF.Tan( MathX.Rad( ChefFx.FryCone * 0.8f ) ) )).SafeNormal();
+			GooDroplet.Spawn( from + dir * 0.1f, dir * reach * Rng.Float( 1.3f, 2f ), Rng.Float() < 0.4f ? ChefFx.Flame : ChefFx.Oil, Rng.Float( 0.25f, 0.5f ) );
+		}
+	}
+}
+
+/// <summary>
+/// A meal from Chef's Kiss: a plate with a steaming fish on it, sat where a Well Done enemy fell. Every machine gets one
+/// (Net.SendMeal) and its own robot eats it by walking over it, healing `heal`. Gone after `MealLife`.
+/// </summary>
+public partial class ChefMeal : Node3D
+{
+	public static readonly List<ChefMeal> All = new();
+	float heal, age;
+	bool eaten;
+
+	public static void Drop( Vector3 at, float heal )
+	{
+		var root = (Engine.GetMainLoop() as SceneTree)?.CurrentScene;
+		if ( root is null ) return;
+		ChefFx.Meals++;
+		var m = new ChefMeal { Name = "Chef Meal", heal = heal };
+		root.AddChild( m );
+		m.GlobalPosition = at + Vector3.Up * 0.05f;
+		ChefModels.Meal( m );
+		All.Add( m );
+		Sfx.Play( "heal", at, 0.5f, 1.3f );
+		PinballPopup.Show( at + Vector3.Up * 1.4f, "CHEF'S KISS!", ChefFx.Oil, 0.9f );
+	}
+
+	public override void _ExitTree() => All.Remove( this );
+
+	public override void _Process( double delta )
+	{
+		age += (float)delta;
+		Rotation = new Vector3( 0f, age * 1.5f, 0f );
+		Position += Vector3.Up * MathF.Sin( age * 3f ) * 0.002f;
+		if ( age > ChefFx.MealLife ) { QueueFree(); return; }
+		if ( eaten ) return;
+		if ( PlayerSurvivor.Local is not { IsAlive: true } survivor || !IsInstanceValid( survivor ) ) return;
+		if ( survivor.RealPosition.DistanceTo( GlobalPosition ) > ChefFx.MealReach ) return;
+		eaten = true;
+		ChefFx.Eaten++;
+		survivor.Health?.Heal( heal );
+		Sfx.Play2D( "heal", 0.8f, 1.2f );
+		QueueFree();
+	}
+}
+
+/// <summary> The Chef-Bot's models: the fryer, the mallet (on the Blaster's rig), a meal and the food truck cart. </summary>
+public static class ChefModels
+{
+	public static readonly Vector3 FryerMuzzle = new( 24f, 0f, 3.6f ), MalletMuzzle = new( 20f, 0f, 3f );
+
+	public static void Fryer( Node3D gun )
+	{
+		var steel = GunKit.Paint( ChefFx.Steel, 0.25f, 0.85f );
+		var wood = GunKit.Paint( ChefFx.Wood, 0.7f );
+		var oil = GunKit.Paint( ChefFx.Oil, 0.2f, 0f, 2f );
+		var red = GunKit.Paint( ChefFx.Check, 0.5f );
+		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), wood, 18f );
+		// A steel deep-fat tank with a glass window of hot oil, a gas knob, and a short wide nozzle.
+		GunKit.Box( gun, new Vector3( 5f, 0f, 3.2f ), new Vector3( 10f, 4.2f, 4.6f ), steel );
+		GunKit.Box( gun, new Vector3( 5f, 2.15f, 3.2f ), new Vector3( 6f, 0.2f, 2.4f ), oil );
+		GunKit.Box( gun, new Vector3( 5f, -2.15f, 3.2f ), new Vector3( 6f, 0.2f, 2.4f ), oil );
+		GunKit.AlongX( gun, new Vector3( 1f, 0f, 6f ), 0.8f, 0.8f, red, -1f, 12 );
+		GunKit.AlongX( gun, new Vector3( 14f, 0f, 3.6f ), 1.1f, 8f, steel, 1.1f, 14 );
+		GunKit.AlongX( gun, new Vector3( 19.5f, 0f, 3.6f ), 1.2f, 3f, steel, 2.1f, 16 );
+		GunKit.Ball( gun, new Vector3( 21f, 0f, 3.6f ), 1f, oil );
+		GunKit.AlongX( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, wood, 1.3f, 12 );
+	}
+
+	public static void MalletHead( Node3D gun )
+	{
+		var steel = GunKit.Paint( ChefFx.Steel, 0.3f, 0.85f );
+		var wood = GunKit.Paint( ChefFx.Wood, 0.7f );
+		// A long wooden handle and a heavy steel head with a waffled face; a spatula blade off the back.
+		GunKit.AlongX( gun, new Vector3( 6f, 0f, 0f ), 0.8f, 16f, wood, 0.9f, 12 );
+		GunKit.Box( gun, new Vector3( 15f, 0f, 0f ), new Vector3( 4f, 4.2f, 6.4f ), steel );
+		for ( var y = -1; y <= 1; y++ )
+			for ( var z = -2; z <= 2; z++ )
+				GunKit.Spike( gun, new Vector3( 15f + z * 0.7f, y * 1.2f, 3.2f ), new Vector3( 15f + z * 0.7f, y * 1.2f, 4.2f ), 0.35f, steel, 4 );
+		GunKit.Box( gun, new Vector3( 15f, 0f, -4.6f ), new Vector3( 3.6f, 3.6f, 2.8f ), steel );
+		GunKit.Box( gun, new Vector3( 15f, 0f, -6.6f ), new Vector3( 5.4f, 4.6f, 0.3f ), steel );
+	}
+
+	/// <summary> A white plate with a golden fried fish on it, steam over it. </summary>
+	public static void Meal( Node3D parent )
+	{
+		var plate = GunKit.Paint( ChefFx.Apron, 0.2f );
+		var fish = GunKit.Paint( new Color( 0.95f, 0.65f, 0.25f ), 0.5f, 0f, 0.6f );
+		var green = GunKit.Paint( new Color( 0.3f, 0.75f, 0.3f ), 0.5f );
+		Sculpt.Blob( parent, new Vector3( 0f, 0.04f, 0f ), new Vector3( 0.7f, 0.05f, 0.7f ), plate, null, "Plate" );
+		Sculpt.Blob( parent, new Vector3( 0f, 0.13f, 0f ), new Vector3( 0.42f, 0.13f, 0.2f ), fish, null, "Fish" );
+		Sculpt.Cone( parent, new Vector3( 0.22f, 0.13f, 0f ), new Vector3( 0.38f, 0.13f, 0f ), 0.12f, fish, 6, "Tail" );
+		Sculpt.Blob( parent, new Vector3( -0.15f, 0.1f, 0.22f ), new Vector3( 0.12f, 0.06f, 0.12f ), green, null, "Parsley" );
+		var light = new OmniLight3D { LightColor = ChefFx.Oil, LightEnergy = 1.5f, OmniRange = 3f, ShadowEnabled = false, Position = Vector3.Up * 0.5f };
+		parent.AddChild( light );
+	}
+
+	/// <summary> The serving cart the robot rides on the Food Truck charge: a steel cart with a striped awning. </summary>
+	public static Node3D Cart( Node3D parent )
+	{
+		var n = new Node3D { Name = "Food Truck" };
+		parent.AddChild( n );
+		var steel = GunKit.Paint( ChefFx.Steel, 0.3f, 0.85f );
+		var red = GunKit.Paint( ChefFx.Check, 0.5f );
+		var white = GunKit.Paint( ChefFx.Apron, 0.5f );
+		var tyre = GunKit.Paint( new Color( 0.1f, 0.1f, 0.12f ), 0.8f );
+		Sculpt.Blob( n, new Vector3( 0f, 0.35f, 0f ), new Vector3( 1.3f, 0.35f, 1.7f ), steel, null, "Cart" );
+		for ( var i = 0; i < 4; i++ ) Sculpt.Blob( n, new Vector3( -0.6f + i * 0.4f, 1.6f, -0.5f ), new Vector3( 0.4f, 0.08f, 0.9f ), i % 2 == 0 ? red : white, null, "Awning" );
+		Sculpt.Limb( n, new Vector3( -0.6f, 0.6f, -0.85f ), new Vector3( -0.6f, 1.6f, -0.85f ), 0.03f, 0.03f, steel, "Pole" );
+		Sculpt.Limb( n, new Vector3( 0.6f, 0.6f, -0.85f ), new Vector3( 0.6f, 1.6f, -0.85f ), 0.03f, 0.03f, steel, "Pole" );
+		foreach ( var (x, z) in new[] { (-0.6f, -0.7f), (0.6f, -0.7f), (-0.6f, 0.7f), (0.6f, 0.7f) } )
+			Sculpt.Blob( n, new Vector3( x, 0.15f, z ), new Vector3( 0.12f, 0.3f, 0.3f ), tyre, null, "Wheel" );
+		return n;
+	}
+}

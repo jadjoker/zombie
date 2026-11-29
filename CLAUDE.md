@@ -370,7 +370,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   of each). Their suits have their own patterns (`PlayerRig.BuoyTexture`: Hook-Bot's slanted orange and white life
   buoy bands with navy rope lines; `PolypTexture`: Coral-Bot's pink with orange polyp cups) and eye glow (lantern green,
   polyp pink; `CharacterSkins.GlowOf`).
-- Goo-Bot, Plunger-Bot and Pinball-Bot (robots 6 to 8, the physics robots; three skill trees each). Balls that
+- Goo-Bot and Pinball-Bot (the physics robots; three skill trees each; Plunger-Bot was removed, user's ask). Balls that
   bounce share `Weapons/BotBall.cs` (a sphere trace a step, bounces off the world, bumpers off enemies, rolls, `Strike`
   lands a hit like a shot). Goo-Bot (replaced Magnet-Bot, user's design; 175 health, `Paint` "Goo": grape purple with
   magenta drips and bubbles, `PlayerRigGoo.cs`: `GooTexture`, a glass goo tank on its back and a goo drop antenna on bone
@@ -387,9 +387,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
-  Plunger-Bot (175, "Plunger"; `PlungerBot.cs`, `PlungerFx`): plungers (44 a hit, user's ask) stick (`StuckPlunger`) and pop off at
-  `PopAt` (2) with a SHLORP, right click yanks them back; the Flush Bomb toilet (`FlushBomb`) whirlpools enemies in (`SwirlDps` 25) and
-  geysers them up (`GeyserDamage` 100); mouse 4 slings you off a plunger on a bungee (`Sling`) into a belly flop (`FlopDamage` 75). Pinball-Bot (175, user's ask,
+  Pinball-Bot (175, user's ask,
   "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (34 a hit, user's ask) (the shot has the Gore Vac's aim
   assist: `GoreBall.NearestToLine` at launch, then `Pinball.Seek` homes gently until the first enemy hit, only when it would miss); a `Pinball` hitting
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
@@ -405,15 +403,37 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   own as the trigger is held (a hand pulling it was tried and dropped, user's choice). Mouse 4 is the roll
   (`JetpackToys.RollStep` through `PlayerController.MoveOverride`): third person while it lasts, a glass pinball shell,
   its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); enemies take `RollDamagePer` a m/s, light
-  ones fly off as `HumanPinball`s, heavy ones bounce it off. Guns built with `GunKit` (`GooModels`, `PlungerModels`,
-  `PinballModels`); suits `GooTexture`, `TileTexture`, `PlayfieldTexture`. Balance as for Hook and Coral: skill
-  effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave. The picker shows two rows of four.
-  Sounds `goo_shot`, `goo_stick`, `goo_pop`, `jelly_fire`, `jelly_boing`, `plunger_pop`, `plunger_shlorp`, `boing`, `flush`, `pinball_ding`, `flipper`.
-  Tests: `--goobot`, `--plungerbot`, `--pinballbot`.
+  ones fly off as `HumanPinball`s, heavy ones bounce it off. Guns built with `GunKit` (`GooModels`, `PinballModels`); suits `GooTexture`, `PlayfieldTexture`. Balance as for Hook and Coral: skill
+  effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave. The picker shows two rows of five (`ClassPicker.CardWidth`).
+  Sounds `goo_shot`, `goo_stick`, `goo_pop`, `jelly_fire`, `jelly_boing`, `boing`, `pinball_ding`, `flipper`.
+  Tests: `--goobot`, `--pinballbot`.
+- Eel-Bot and Chef-Bot (robots 8 and 9, user's picks to replace Plunger-Bot; three trees each, numbers set between the
+  strongest and weakest builds on paper; the old "plungerbot" id loads Eel-Bot). Eel-Bot (200 health, `Paint` "Eel": navy
+  moray hide with yellow spots and electric streaks, `EelTexture`; `Weapons/EelBot.cs`, `EelFx`): the Arc Lance (hold left
+  click: a beam, `EelBeam`, on the enemy under or just beside the crosshair, arcing on to `Chains` (2) more within
+  `ChainReach`; 11 a tick, 10 ticks a second, chains at `ChainShare` 60%; a 60 tick battery) builds Charge on each
+  (`EelCharge`: up to 100, held `ChargeHold` then drains, sparks); right click discharges every enemy you charged for
+  charge x `DischargePer` (1.2). The Capacitor Mine (`CapacitorMine`, 2 carried) lands on the floor, zaps the 3 nearest each
+  `PulseTime` for 18 and 15 charge, and blows on right click (or after `MineLife`) for 80 plus each enemy's charge. Mouse 4
+  is Ride the Current (`Player/JetpackDash.cs`): a bolt along the aim (bent onto an enemy just beside it) through enemies,
+  untouchable, 45 and 25 charge each. Capstones: Shock and Awe (a full enemy overloads), Thunderhead (bolts on a mine
+  blast), Storm Trail (`HazardTrail`). Chef-Bot (225 health, `Paint` "Chef": chef's whites with red gingham,
+  `GinghamTexture`; `Weapons/ChefBot.cs`, `ChefFx`): the Fish Fryer (hold: a 7 m, 22 degree cone of hot oil, 7 a tick to
+  every enemy in it) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
+  from the chef's own blows (`ChefCook.Scale`); the Meat Tenderiser (slot 2; `PlayerMelee.StrikeWith`, `MalletHit`): left
+  click smashes (100, stuns), right click flips them up (45). Mouse 4 is the Food Truck: a charge along the ground on a
+  serving cart (`ChefModels.Cart`), 70 to each enemy it bowls aside. Capstones: Flambé (turning Well Done bursts into
+  flame), Chef's Kiss (a Well Done kill by the local chef drops a `ChefMeal`, sent to every machine by `Net.SendMeal`;
+  each robot eats its own by walking over it; `Creature.AnyKilled`), Grease Trail. Online: each machine runs its own
+  charge and cook, damage goes through `SkillFx.HitPart` like the other robots. Guns built with `GunKit` (`EelModels`,
+  `ChefModels`); icons `overload`, `thunderhead`, `stormtrail`, `flambe`, `chefskiss`, `greasetrail`
+  (`make_skill_icons.py`). No new sounds (it borrows `beam_fire`, `ray_zap`, `bubbles`, `dash` and friends). Tests:
+  `--eelbot`, `--chefbot` (each prints its damage a second on paper); `--netrobots` runs the beam, ride, fryer and mallet
+  from the joiner.
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
   the burrow lies face down in the sand digging, the eruption spins out with the arms up, the grapple reaches along
-  the line, the sling and the splat jump fly superman and lands in a
-  starfish belly flop, the roll tucks into a ball that rolls along the ground. The Pinball-Bot's third person guns
+  the line, the Eel-Bot's ride and the splat jump fly superman (the splat lands in a
+  starfish belly flop), the roll tucks into a ball that rolls along the ground. The Pinball-Bot's third person guns
   flip and squash like the ones in view (`PinballParts`). Test: `--moveposes` (shots need a window; it slows time).
 - Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the robot picker (`ClassPicker.OnlineRow`), or
   `-- --host` / `-- --join <address>`. `Net` lives at /root/Clock/Net and carries every message with the sender's peer id.
@@ -470,7 +490,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   (`Net.SendReviving`, `SendRevive`). HUD: DOWNED with the bleed-out and the revive bar, HOLD E TO REVIVE, and DOWNED:
   REVIVE! over teammates (`TeamHud`). Test: `--revive` (host and joiner; CI runs it).
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both). `--netrobots`
-  (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, flipper and roll on the
+  (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, flipper, roll, arc beam, ride, fryer and mallet on the
   host's crabs (600 hp: 1000+ is too heavy to reel), the Warden hearing it, Davey's sink. `--netsoak` (bug hunting, not
   in CI): `--host --players 3` and two joiners, all with `--waves`, crude bots fight every boss (`--only <name>` for one);
   checks no puppet outlives its creature and every boss dies on the joiners.

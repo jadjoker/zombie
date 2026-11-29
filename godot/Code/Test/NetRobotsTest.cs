@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary>
-/// --netrobots: online co-op with the joiner on Hook-Bot, then Pinball-Bot. Run one copy with `--host` and one with
+/// --netrobots: online co-op with the joiner on Hook-Bot, then Pinball-Bot, Eel-Bot and Chef-Bot. Run one copy with `--host` and one with
 /// `--join 127.0.0.1 --class hookbot`. The host puts a crab in front of the joiner's robot for each step; the joiner
 /// presses the real buttons (so they go over the wire), and both check what came of it: the harpoon reels the host's
 /// crab in, the cutlass, lure, grapple kick, pinball, flipper and roll hurt it on the host, and the joiner's puppet
@@ -9,7 +9,7 @@ using Godot;
 /// </summary>
 public partial class AutoTest
 {
-	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "flipper", "roll" };
+	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "flipper", "roll", "arc", "ride", "fryer", "mallet" };
 
 	async Task NetRobotsTest()
 	{
@@ -44,8 +44,12 @@ public partial class AutoTest
 			if ( !IsInstanceValid( other ) ) return;
 			if ( step == "pinball" )
 				for ( var t = 0f; t < 15f && other.Robot != RobotClass.PinballBot; t += 0.25f ) await Wait( 0.25f );
+			if ( step == "arc" )
+				for ( var t = 0f; t < 15f && other.Robot != RobotClass.EelBot; t += 0.25f ) await Wait( 0.25f );
+			if ( step == "fryer" )
+				for ( var t = 0f; t < 15f && other.Robot != RobotClass.ChefBot; t += 0.25f ) await Wait( 0.25f );
 			var forward = new Angles( 0f, other.EyeAngles.Yaw, 0f ).Forward.Flat().SafeNormal();
-			var gap = step switch { "cutlass" or "flipper" => 1.9f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
+			var gap = step switch { "cutlass" or "flipper" or "mallet" => 1.9f, "fryer" => 3.5f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
 			var at = Nav.Closest( player, other.GlobalPosition + forward * gap ) + Vector3.Up * 0.3f;
 			var crab = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Crab, at, other.GlobalPosition ) as Creature;
 			if ( crab is null ) { Check( false, $"{step}: no crab" ); continue; }
@@ -116,6 +120,8 @@ public partial class AutoTest
 		foreach ( var step in RobotSteps )
 		{
 			if ( step == "pinball" ) { RobotClass.Pick( RobotClass.PinballBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
+			if ( step == "arc" ) { RobotClass.Pick( RobotClass.EelBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
+			if ( step == "fryer" ) { RobotClass.Pick( RobotClass.ChefBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
 			Home();
 			// Each step's weapon in hand before the crab comes.
 			var pick = step switch
@@ -124,6 +130,9 @@ public partial class AutoTest
 				"lure" => inventory.Weapons.FirstOrDefault( w => w.Lure ),
 				"pinball" => inventory.Weapons.FirstOrDefault( w => w.Pinball ),
 				"flipper" => inventory.Weapons.FirstOrDefault( w => w.Flippers ),
+				"arc" or "ride" => inventory.Weapons.FirstOrDefault( w => w.Lance ),
+				"fryer" => inventory.Weapons.FirstOrDefault( w => w.Fryer ),
+				"mallet" => inventory.Weapons.FirstOrDefault( w => w.Mallet ),
 				_ => null,
 			};
 			if ( pick is not null ) inventory.Select( pick, force: true );
@@ -159,6 +168,22 @@ public partial class AutoTest
 				case "grapple": await Press( "surge" ); break;
 				case "pinball": await Press( "attack1", 0.7f ); break;
 				case "flipper": await Press( "attack1", 0.3f ); break;
+				case "arc":
+					Input.ActionPress( "attack1" );
+					for ( var t = 0f; t < 1.5f; t += 0.1f ) { Aim( crab ); await Wait( 0.1f ); }
+					Input.ActionRelease( "attack1" );
+					await Wait( 0.1f );
+					await Press( "attack2" );
+					break;
+				case "ride": await Press( "surge" ); break;
+				case "fryer":
+					Input.ActionPress( "attack1" );
+					for ( var t = 0f; t < 1.5f; t += 0.1f ) { Aim( crab ); await Wait( 0.1f ); }
+					Input.ActionRelease( "attack1" );
+					break;
+				case "mallet":
+					for ( var i = 0; i < 2; i++ ) { Aim( crab ); await Press( "attack1" ); await Wait( 1f ); }
+					break;
 				case "roll":
 					await Press( "surge" );
 					Input.ActionPress( "forward" );
@@ -205,7 +230,7 @@ public partial class AutoTest
 				if ( !IsInstanceValid( warden ) || !IsInstanceValid( other ) ) break;
 				if ( BlindWarden.Heard > heard ) targeted = MathF.Min( targeted, warden.Target.DistanceTo( other.GlobalPosition ) );
 			}
-			GD.Print( $"[autotest] netrobots: host warden heard {BlindWarden.Heard - heard}, nearest guess {targeted:0.0} m from the joiner" );
+			GD.Print( $"[autotest] netrobots: host warden heard {BlindWarden.Heard - heard}, nearest guess {targeted:0.0} m from the joiner (its last guess {(IsInstanceValid( warden ) ? warden.Target.DistanceTo( player.GlobalPosition ) : -1f):0.0} m from the host, the joiner's robot {(IsInstanceValid( other ) ? other.Robot.Id : "")})" );
 			Check( targeted < 6f, "the Blind Warden never heard the joiner's shots on the host" );
 			// Its claw clap: the ring stuns (holds) the joiner a moment.
 			if ( IsInstanceValid( warden ) && IsInstanceValid( other ) )
@@ -270,6 +295,7 @@ public partial class AutoTest
 		}
 		else
 		{
+			if ( player.Robot != RobotClass.PinballBot ) { RobotClass.Pick( RobotClass.PinballBot, player ); await Wait( 0.5f ); }   // back to Pinball-Bot for the bosses
 			var launcher = player.GetNode<WeaponInventory>( "WeaponInventory" ).Weapons.FirstOrDefault( w => w.Pinball );
 			if ( launcher is not null ) player.GetNode<WeaponInventory>( "WeaponInventory" ).Select( launcher, force: true );
 			BlindWarden w = null;

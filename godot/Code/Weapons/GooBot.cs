@@ -3,12 +3,12 @@ using Godot;
 /// <summary> The Goo-Bot's numbers (what one skill point does, and the base kit). </summary>
 public static class GooFx
 {
-	// The Goo Gun: each shot spends `AmmoPer` (60 a magazine: 6 shots). Blobs stick and build a goo ball, each blob on a
+	// The Goo Gun: each shot spends `AmmoPer` (24 a magazine: 6 shots). Blobs stick and build a goo ball, each blob on a
 	// ball hitting harder than the last (`BlobStep` more), up to `MaxBlobs`. The ball pops `PopTime` s after its last
 	// blob (each new blob restarts the clock), or at once on the 6th, for `PopPerBlob` a blob within `PopRadius`.
-	public const int AmmoPer = 10, MaxBlobs = 6;
+	public const int AmmoPer = 4, MaxBlobs = 6;
 	public const float BlobSpeed = 34f, BlobGravity = 5f, BlobRadius = 0.12f, BlobHoming = 5f, BlobStep = 10f;
-	public const float PopTime = 4f, PopPerBlob = 60f, PopBase = 2f, PopPerRadius = 0.35f, SlowPerBlob = 0.05f, MaxSlow = 0.6f;
+	public const float PopTime = 2.5f, PopPerBlob = 60f, PopBase = 2f, PopPerRadius = 0.35f, SlowPerBlob = 0.05f, MaxSlow = 0.6f;
 	public static float PopRadius( int blobs ) => PopBase + PopPerRadius * blobs;
 	// The ball's look: the heart is `HeartBase` m round on one blob and `HeartPer` m bigger with each one after.
 	public const float HeartBase = 0.14f, HeartPer = 0.07f;
@@ -135,8 +135,8 @@ void fragment()
 
 /// <summary>
 /// The Goo-Bot's guns. The Goo Gun (slot 1): blobs of goo that stick to an enemy and build a wobbling goo ball on it
-/// (`GooBall`): each blob on the ball hits harder than the last, and the ball pops in a splash 4 s after its last blob
-/// (every blob restarts the clock), or at once on the 6th. Each shot is 10 of the 60 in the magazine. The Jelly Cannon
+/// (`GooBall`): each blob on the ball hits harder than the last, and the ball pops in a splash 2.5 s after its last blob
+/// (every blob restarts the clock), or at once on the 6th. Each shot is 4 of the 24 in the magazine. The Jelly Cannon
 /// (slot 2): a jelly (`Jelly`) that squashes on an enemy and springs off to the next one near by; each jelly hit is a
 /// blob on that enemy's ball too.
 /// </summary>
@@ -149,7 +149,7 @@ public partial class PlayerWeapon
 	{
 		Name = "GooGun", DisplayName = "Goo Gun", Slot = slot, ModelName = "goo", Goo = true,
 		Damage = 35f /* the first blob on a ball; each one after it 10 more */, FireRate = 3f, Range = 60f, SpreadDegrees = 0.6f, Recoil = 1f,
-		MagazineSize = 60, StartingReserve = 240, ReloadTime = 1.8f, Automatic = true,
+		MagazineSize = 24, StartingReserve = 240, ReloadTime = 1.8f, Automatic = true,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.1f, FovKickPerShot = 0.8f, ShootSound = "goo_shot",
 	};
 

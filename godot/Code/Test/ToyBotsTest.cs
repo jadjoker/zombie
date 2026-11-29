@@ -67,7 +67,7 @@ public partial class AutoTest
 		Check( goo is not null && jelly is not null, "Goo-Bot has no goo gun or jelly cannon" );
 		Check( me.Health.MaxHealth == RobotClass.GooBot.BaseHealth, $"Goo-Bot's health is {me.Health.MaxHealth}" );
 		if ( goo is null || jelly is null ) { Done(); return; }
-		Check( goo.Ammo == 60 && goo.MagazineSize == 60 && goo.Reserve == 240, $"the goo gun holds {goo.Ammo}/{goo.Reserve}, not 60/240" );
+		Check( goo.Ammo == 24 && goo.MagazineSize == 24 && goo.Reserve == 240, $"the goo gun holds {goo.Ammo}/{goo.Reserve}, not 24/240" );
 		inventory.Select( goo, force: true );
 		await Wait( 0.4f );
 		var skills = PlayerSkills.Of( player );
@@ -110,7 +110,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] goobot: blobs {GooFx.Blobs}, hits {GooFx.BlobHits}, ball {ball?.Blobs ?? 0}; damage {string.Join( ", ", hits.Select( h => h.ToString( "0" ) ) )}; ammo {goo.Ammo}" );
 		Check( GooFx.BlobHits == 3 && ball is { Blobs: 3 }, "three blobs did not build a 3 blob goo ball" );
 		Check( hits.Count == 3 && hits[1] > hits[0] && hits[2] > hits[1], "each blob on the ball did not hit harder than the last" );
-		Check( goo.Ammo == 30, $"three shots left {goo.Ammo} of 60 (10 a shot)" );
+		Check( goo.Ammo == 12, $"three shots left {goo.Ammo} of 24 (4 a shot)" );
 		if ( shots is not null ) await Shot( "goo_ball3" );
 		await Wait( ball?.PopTime - 1f ?? 3f );
 		Check( GooFx.Pops == 0, "the ball popped before its time" );
@@ -120,7 +120,7 @@ public partial class AutoTest
 		goo.TestGoo();
 		for ( var k = 0; k < 20 && GooFx.BlobHits < 4; k++ ) await Wait( 0.03f );
 		var left = GooBall.Of( crab )?.Left ?? 0f;
-		Check( left > 3.5f, $"a 4th blob did not restart the clock ({left:0.0} s left)" );
+		Check( left > GooFx.PopTime - 0.5f, $"a 4th blob did not restart the clock ({left:0.0} s left)" );
 		var crabHp = Hp( crab );
 		var sideHp = Hp( side );
 		for ( var k = 0; k < 120 && GooFx.Pops == 0; k++ ) await Wait( 0.05f );

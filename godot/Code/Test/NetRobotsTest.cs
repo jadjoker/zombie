@@ -1,0 +1,260 @@
+using Godot;
+
+/// <summary>
+/// --netrobots: online co-op with the joiner on Hook-Bot, then Pinball-Bot. Run one copy with `--host` and one with
+/// `--join 127.0.0.1 --class hookbot`. The host puts a crab in front of the joiner's robot for each step; the joiner
+/// presses the real buttons (so they go over the wire), and both check what came of it: the harpoon reels the host's
+/// crab in, the cutlass, lure, grapple kick, pinball, flipper and roll hurt it on the host, and the joiner's puppet
+/// shows it. Then the bosses go for the joiner (the Blind Warden hears its shots, Davey sinks it).
+/// </summary>
+public partial class AutoTest
+{
+	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "flipper", "roll" };
+
+	async Task NetRobotsTest()
+	{
+		DockHouse.Current?.SkipDive();
+		await WaitForNav();
+		var host = Net.IsHost;
+		GD.Print( $"[autotest] netrobots: {(host ? "hosting" : "joining")}" );
+		PlayerController other = null;
+		for ( var t = 0f; t < 40f && other is null; t += 0.25f )
+		{
+			await Wait( 0.25f );
+			foreach ( var id in Net.Peers ) other = Net.RemoteOf( id ) ?? other;
+		}
+		Check( other is not null, "the other player's robot never showed up" );
+		if ( other is null ) { Finish(); return; }
+		DevFlags.FreezeEnemies = true;
+		player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Invulnerable = true;
+		if ( host ) await RobotsHost( other ); else await RobotsJoin( other );
+		await NetBossesOnRobots( host, other );
+		Finish();
+	}
+
+	// ---- The host: a crab for each step, and what came of it ----
+
+	async Task RobotsHost( PlayerController other )
+	{
+		// Out of the way, so the crabs never go for this robot.
+		await Wait( 4f );
+		player.GlobalPosition = Nav.Closest( player, other.GlobalPosition + new Vector3( 25f, 0f, 25f ) ) + Vector3.Up * 0.1f;
+		foreach ( var step in RobotSteps )
+		{
+			if ( !IsInstanceValid( other ) ) return;
+			if ( step == "pinball" )
+				for ( var t = 0f; t < 15f && other.Robot != RobotClass.PinballBot; t += 0.25f ) await Wait( 0.25f );
+			var forward = new Angles( 0f, other.EyeAngles.Yaw, 0f ).Forward.Flat().SafeNormal();
+			var gap = step switch { "cutlass" or "flipper" => 1.9f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
+			var at = Nav.Closest( player, other.GlobalPosition + forward * gap ) + Vector3.Up * 0.3f;
+			var crab = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Crab, at, other.GlobalPosition ) as Creature;
+			if ( crab is null ) { Check( false, $"{step}: no crab" ); continue; }
+			crab.Health.MaxHealth = crab.Health.Current = 600f;
+			var hp = crab.Health.Current;
+			var startGap = crab.GlobalPosition.DistanceTo( other.GlobalPosition );
+			int reels = HookFx.Reels, launched = PinballFx.Launched;
+			bool grabbed = false, decoy = false;
+			var nearest = startGap;
+			var farthest = startGap;
+			for ( var t = 0f; t < 9f; t += 0.05f )
+			{
+				await Wait( 0.05f );
+				if ( !IsInstanceValid( crab ) || crab.IsDead || !IsInstanceValid( other ) ) break;
+				grabbed |= crab.Grabbed;
+				decoy |= other.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Decoy is LanternLure;
+				var d = crab.GlobalPosition.DistanceTo( other.GlobalPosition );
+				nearest = MathF.Min( nearest, d );
+				farthest = MathF.Max( farthest, d );
+			}
+			var lost = hp - (IsInstanceValid( crab ) && !crab.IsDead ? crab.Health.Current : 0f);
+			GD.Print( $"[autotest] netrobots: host {step}: crab {crab.NetId} lost {lost:0}, gap {startGap:0.0} m, nearest {nearest:0.0}, farthest {farthest:0.0}, grabbed {grabbed}, reels {HookFx.Reels - reels}, launched {PinballFx.Launched - launched}, decoy {decoy}; harpoons {HookFx.Harpoons} hits {HookFx.HarpoonHits} lodged {HookFx.Lodged}, flips {PinballFx.Flips} flip hits {PinballFx.FlipHits}" );
+			switch ( step )
+			{
+				case "harpoon":
+					Check( grabbed && HookFx.Reels > reels, "the joiner's harpoon never hooked the host's crab" );
+					Check( startGap - nearest > 2.5f, "the joiner's harpoon didn't reel the host's crab in" );
+					break;
+				case "lure":
+					Check( decoy, "the joiner's lantern lure was never the decoy on the host" );
+					Check( lost > 1f, "the joiner's lure burst didn't hurt the host's crab" );
+					break;
+				case "flipper":
+					Check( PinballFx.Launched > launched, "the joiner's flipper didn't launch the host's crab" );
+					Check( farthest - startGap > 1.5f, "the joiner's flipper didn't send the host's crab flying" );
+					Check( lost > 1f, "the joiner's flipper didn't hurt the host's crab" );
+					break;
+				default:
+					Check( lost > 1f, $"the joiner's {step} didn't hurt the host's crab" );
+					break;
+			}
+			if ( IsInstanceValid( crab ) ) crab.QueueFree();
+			await Wait( 2f );
+		}
+	}
+
+	// ---- The joiner: wait for each crab, press the buttons ----
+
+	async Task RobotsJoin( PlayerController other )
+	{
+		var (spot, yaw) = OpenLane( 14f );
+		void Home()
+		{
+			player.GlobalPosition = spot + Vector3.Up * 0.1f;
+			player.Velocity = Vector3.Zero;
+			player.EyeAngles = new Angles( 0f, yaw, 0f );
+		}
+		Home();
+		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
+		var lastId = 0;
+		async Task Press( string action, float hold = 0.06f )
+		{
+			Input.ActionPress( action );
+			await Wait( hold );
+			Input.ActionRelease( action );
+		}
+		void Aim( Creature c ) => AimAt( SkillFx.NearestPart( c, c.GlobalPosition + Vector3.Up * 0.5f ) );
+		foreach ( var step in RobotSteps )
+		{
+			if ( step == "pinball" ) { RobotClass.Pick( RobotClass.PinballBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
+			Home();
+			// Each step's weapon in hand before the crab comes.
+			var pick = step switch
+			{
+				"harpoon" or "cutlass" => inventory.Weapons.FirstOrDefault( w => w.HarpoonGun ),
+				"lure" => inventory.Weapons.FirstOrDefault( w => w.Lure ),
+				"pinball" => inventory.Weapons.FirstOrDefault( w => w.Pinball ),
+				"flipper" => inventory.Weapons.FirstOrDefault( w => w.Flippers ),
+				_ => null,
+			};
+			if ( pick is not null ) inventory.Select( pick, force: true );
+			Creature crab = null;
+			for ( var t = 0f; t < 25f && crab is null; t += 0.1f )
+			{
+				await Wait( 0.1f );
+				crab = Creature.Everyone.FirstOrDefault( c => c.Puppet && c is JunkCrab && !c.IsDead && c.NetId > lastId );
+			}
+			Check( crab is not null, $"{step}: the host's crab never came" );
+			if ( crab is null ) return;
+			lastId = crab.NetId;
+			await Wait( 0.6f );   // placed from a few snapshots
+			var hp = crab.Health.Current;
+			var gap = crab.GlobalPosition.DistanceTo( player.GlobalPosition );
+			var nearest = gap;
+			var farthest = gap;
+			Aim( crab );
+			await Wait( 0.15f );
+			Aim( crab );
+			switch ( step )
+			{
+				case "harpoon": await Press( "attack2" ); break;
+				case "cutlass":
+					for ( var i = 0; i < 3; i++ ) { Aim( crab ); await Press( "attack1" ); await Wait( 0.35f ); }
+					break;
+				case "lure":
+					AimAt( crab.GlobalPosition + (player.GlobalPosition - crab.GlobalPosition).Flat().SafeNormal() * 1.5f );
+					await Press( "attack1" );
+					await Wait( 2.5f );
+					await Press( "attack2" );
+					break;
+				case "grapple": await Press( "surge" ); break;
+				case "pinball": await Press( "attack1", 0.7f ); break;
+				case "flipper": await Press( "attack1", 0.3f ); break;
+				case "roll":
+					await Press( "surge" );
+					Input.ActionPress( "forward" );
+					for ( var t = 0f; t < 2.5f; t += 0.1f ) { player.EyeAngles = new Angles( 0f, yaw, 0f ); await Wait( 0.1f ); }
+					Input.ActionRelease( "forward" );
+					if ( player.GetNodeOrNull<Jetpack>( "Jetpack" ) is { Rolling: true } ) await Press( "surge" );
+					break;
+			}
+			for ( var t = 0f; t < 4f && IsInstanceValid( crab ) && !crab.IsDead; t += 0.05f )
+			{
+				await Wait( 0.05f );
+				var d = crab.GlobalPosition.DistanceTo( player.GlobalPosition );
+				nearest = MathF.Min( nearest, d );
+				farthest = MathF.Max( farthest, d );
+			}
+			var lost = hp - (IsInstanceValid( crab ) && !crab.IsDead ? crab.Health.Current : 0f);
+			GD.Print( $"[autotest] netrobots: joiner {step}: puppet {lastId} lost {lost:0}, gap {gap:0.0} m, nearest {nearest:0.0}, farthest {farthest:0.0}" );
+			if ( step == "harpoon" ) Check( gap - nearest > 2.5f, "the host's crab never came in on the joiner's line here" );
+			if ( step == "flipper" ) Check( farthest - gap > 1.5f, "the flipped crab didn't fly on the joiner" );
+			if ( step != "harpoon" && step != "grapple" ) Check( lost > 1f, $"the joiner's {step} hit never showed on its puppet" );
+			// The host frees the crab after its look; wait for that.
+			for ( var t = 0f; t < 12f && IsInstanceValid( crab ) && !crab.IsDead; t += 0.1f ) await Wait( 0.1f );
+		}
+	}
+
+	/// <summary>
+	/// The bosses on the joiner's Pinball-Bot: the Blind Warden hears its shots on the host and charges there; Davey's
+	/// sink holds it and lets it mash free; King Raymond's ring stuns it.
+	/// </summary>
+	async Task NetBossesOnRobots( bool host, PlayerController other )
+	{
+		if ( host )
+		{
+			if ( !IsInstanceValid( other ) ) return;
+			var scene = GetTree().CurrentScene;
+			DevFlags.FreezeEnemies = false;
+			var at = other.GlobalPosition;
+			var warden = BlindWarden.Spawn( scene, Nav.Closest( player, at + new Vector3( 16f, 0f, 0f ) ), 15000f );
+			var heard = BlindWarden.Heard;
+			var targeted = 999f;
+			for ( var t = 0f; t < 12f; t += 0.1f )
+			{
+				await Wait( 0.1f );
+				if ( !IsInstanceValid( warden ) || !IsInstanceValid( other ) ) break;
+				if ( BlindWarden.Heard > heard ) targeted = MathF.Min( targeted, warden.Target.DistanceTo( other.GlobalPosition ) );
+			}
+			GD.Print( $"[autotest] netrobots: host warden heard {BlindWarden.Heard - heard}, nearest guess {targeted:0.0} m from the joiner" );
+			Check( targeted < 6f, "the Blind Warden never heard the joiner's shots on the host" );
+			if ( IsInstanceValid( warden ) ) warden.QueueFree();
+			await Wait( 2f );
+			if ( !IsInstanceValid( other ) ) return;
+			at = other.GlobalPosition;
+			var davey = DaveyJones.Spawn( scene, at + new Vector3( 0f, 1.5f, -3f ), 11000f );
+			davey.OnlyWhenTold = true;
+			await Wait( 2f );
+			davey.ForceAttack( "sink" );
+			await Wait( 9f );
+			GD.Print( $"[autotest] netrobots: host Davey sinks done" );
+			if ( IsInstanceValid( davey ) ) davey.QueueFree();
+			await Wait( 2f );
+			DevFlags.FreezeEnemies = true;
+		}
+		else
+		{
+			var launcher = player.GetNode<WeaponInventory>( "WeaponInventory" ).Weapons.FirstOrDefault( w => w.Pinball );
+			if ( launcher is not null ) player.GetNode<WeaponInventory>( "WeaponInventory" ).Select( launcher, force: true );
+			BlindWarden w = null;
+			for ( var t = 0f; t < 20f && w is null; t += 0.1f ) { await Wait( 0.1f ); w = BlindWarden.All.FirstOrDefault( b => b.Puppet ); }
+			Check( w is not null, "the host's Blind Warden never came" );
+			// Shots into the sand away from it: noise.
+			for ( var i = 0; i < 6; i++ )
+			{
+				player.EyeAngles = new Angles( -40f, player.EyeAngles.Yaw, 0f );
+				Input.ActionPress( "attack1" ); await Wait( 0.4f ); Input.ActionRelease( "attack1" );
+				await Wait( 0.6f );
+			}
+			for ( var t = 0f; t < 6f && BlindWarden.All.Any( b => b.Puppet ); t += 0.1f ) await Wait( 0.1f );
+			DaveyJones davey = null;
+			for ( var t = 0f; t < 20f && davey is null; t += 0.1f ) { await Wait( 0.1f ); davey = DaveyJones.All.FirstOrDefault( d => d.Puppet ); }
+			Check( davey is not null, "the host's Davey never came" );
+			var sunk = false;
+			var freed = false;
+			for ( var t = 0f; t < 12f; t += 0.05f )
+			{
+				await Wait( 0.05f );
+				if ( DaveyJones.Sinking is not null )
+				{
+					sunk = true;
+					Input.ActionPress( "jump" ); await Wait( 0.05f ); Input.ActionRelease( "jump" );
+				}
+				else if ( sunk ) { freed = true; break; }
+			}
+			GD.Print( $"[autotest] netrobots: joiner Davey sink {sunk}, mashed free {freed}, scripted {player.Scripted}" );
+			Check( sunk, "the host's Davey never sank the joiner" );
+			Check( freed && !player.Scripted, "the joiner never mashed free of Davey's sink" );
+			for ( var t = 0f; t < 8f && DaveyJones.All.Any( d => d.Puppet ); t += 0.1f ) await Wait( 0.1f );
+		}
+	}
+}

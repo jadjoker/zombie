@@ -647,7 +647,7 @@ void fragment() {
 		if ( mine ) Controls.Rumble( 0.6f );
 		gore?.GooBurst( buryAt + Vector3.Up * 0.3f, Vector3.Up, GooColor, 8, 180f, 0.7f );
 		BuildMound();
-		if ( AutoTest.Requested ) GD.Print( $"[autotest] davey slams the player in: {MashesNeeded} presses to get out" );
+		if ( AutoTest.Requested ) GD.Print( $"[autotest] davey slams {c.Name} in: {MashesNeeded} presses to get out" );
 	}
 
 	/// <summary> A mound of churned sand round the buried player. </summary>

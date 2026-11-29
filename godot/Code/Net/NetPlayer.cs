@@ -127,7 +127,8 @@ public partial class NetPlayer : Node
 		var position = new Vector3( s[(int)F.X], s[(int)F.Y], s[(int)F.Z] );
 		// Far off: snapped there. Not on the host while one of its creatures holds the robot or has just let go: the
 		// owner's packets still say where it was (a Leviathan's stomach), and one snapped a spat-out joiner back inside.
-		var hostHolds = Net.IsHost && (controller.Scripted || Clock.Real < settleUntil);
+		// (hostHeld: let go this frame, before HostSide has seen it; a packet landing then sent the stomach as the let-go spot.)
+		var hostHolds = Net.IsHost && (controller.Scripted || hostHeld || Clock.Real < settleUntil);
 		if ( !hasState || (!hostHolds && position.DistanceTo( controller.GlobalPosition ) > 8f) ) { controller.GlobalPosition = position; controller.ResetPhysicsInterpolation(); }
 		hasState = true;
 		stateAt = Clock.Real;
@@ -196,9 +197,11 @@ public partial class NetPlayer : Node
 			lastSetVelocity = controller.Velocity;
 			return true;
 		}
-		if ( hostHeld ) { hostHeld = false; releaseSends = 3; releasedAt = controller.GlobalPosition; settleUntil = Clock.Real + 0.5; }
-		// The let-go goes a few frames running: it travels unreliably, and one lost left a spat-out joiner in the stomach.
-		if ( releaseSends > 0 ) { releaseSends--; Net.Instance.SendHeld( controller.PeerId, releasedAt, false ); }
+		if ( hostHeld ) { hostHeld = false; releaseSends = 8; releasedAt = controller.GlobalPosition; settleUntil = Clock.Real + 0.5; }
+		// The let-go goes several times over the settle: it travels unreliably, and one lost left a spat-out joiner in
+		// the stomach.
+		heldTimer -= dt;
+		if ( releaseSends > 0 && heldTimer <= 0f ) { heldTimer = 0.05f; releaseSends--; Net.Instance.SendHeld( controller.PeerId, releasedAt, false ); }
 		return false;
 	}
 
@@ -224,6 +227,7 @@ public partial class NetPlayer : Node
 	/// <summary> Local: a host creature is holding this robot (or let go). </summary>
 	public void Held( Vector3 at, bool held )
 	{
+		if ( !held && !forced ) return;   // the let-go is sent several times: only the first counts (a later one would snap a flung robot back)
 		forced = held;
 		forcedUntil = held ? Clock.Real + 0.4 : 0;
 		controller.Scripted = held;

@@ -135,6 +135,13 @@ public static class NetCreatures
 		return Net.RemoteOf( peer );
 	}
 
+	/// <summary>
+	/// A peer id in a snapshot: ids run up to 2^31 and a float holds whole numbers only to 2^24, so it goes as two
+	/// 16 bit halves (sent as one float, a joiner never matched its own id).
+	/// </summary>
+	public static void WritePeer( List<float> s, long peer ) { s.Add( (peer >> 16) & 0xFFFF ); s.Add( peer & 0xFFFF ); }
+	public static long ReadPeer( ReadOnlySpan<float> s, int at ) => ((long)s[at] << 16) | (long)s[at + 1];
+
 	// ---- Hits ----
 
 	/// <summary>

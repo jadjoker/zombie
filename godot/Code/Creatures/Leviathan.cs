@@ -1081,10 +1081,21 @@ void fragment() {
 		RaiseKilled();
 		ReleaseAll();
 		Sfx.Play( "leviathan_roar", GlobalPosition, 1.6f, 0.7f );
-		GibKit.Burst( Gibs, GlobalPosition, lastShotDirection, 0.8f, 24, 1.3f );
-		AlienBlast.Spawn( GetTree().CurrentScene, GlobalPosition, 2f );
 		foreach ( var part in parts ) if ( IsInstanceValid( part ) ) part.QueueFree();
 		if ( marker is not null && IsInstanceValid( marker ) ) marker.Visible = false;
+		// Its head swells and bursts like the Kraken (user's ask), then the body slumps as a carcass.
+		var look = new BossBurst.Look { Goo = Blood, Flesh = new[] { new Color( 0.8f, 0.32f, 0.38f ), new Color( 0.85f, 0.45f, 0.5f ), SkinColour }, Gibs = Gibs, Size = 2.2f, Guts = 6 };
+		BossBurst.Swell( this, head, () => head.GlobalPosition, look, () =>
+		{
+			GibKit.Burst( Gibs, head.GlobalPosition, lastShotDirection, 0.8f, 24, 1.3f );
+			AlienBlast.Spawn( GetTree().CurrentScene, head.GlobalPosition, 2f );
+			BossBurst.Explode( this, head.GlobalPosition, GlobalPosition, lastShotDirection, look, "Leviathan" );
+			LayCarcass();
+		} );
+	}
+
+	void LayCarcass()
+	{
 		// The body slumps across the hub and stays (in the Abyss's node, so it goes with the area).
 		if ( rig is not null && IsInstanceValid( rig ) )
 		{

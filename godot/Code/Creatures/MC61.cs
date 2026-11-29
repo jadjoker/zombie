@@ -895,7 +895,7 @@ public partial class MC61 : PartCreature, MC61Marker
 		var dt = (float)delta;
 		if ( IsDead )
 		{
-			if ( timeSinceDeath > 1f ) QueueFree();
+			if ( timeSinceDeath > 1f + BossBurst.SwellSeconds ) QueueFree();
 			return;
 		}
 		if ( !DevFlags.FreezeEnemies && !Puppet ) Think( dt );
@@ -1667,7 +1667,17 @@ public partial class MC61 : PartCreature, MC61Marker
 	{
 		timeSinceDeath = 0f;
 		RaiseKilled();
-		DieLocal( lastShotDirection, lastShotPointBlank );
+		foreach ( var b in new[] { beam, beamCore, aimLine } ) if ( IsInstanceValid( b ) ) b.QueueFree();
+		if ( rig is null || !IsInstanceValid( rig ) ) { DieLocal( lastShotDirection, lastShotPointBlank ); return; }
+		// He swells and bursts like the Kraken first (user's ask), in rainbow goo.
+		var look = new BossBurst.Look { Goo = Goo, GooEach = () => Goo, Flesh = new[] { Skin, Glove, new Color( 0.2f, 0.75f, 0.8f ) }, Gibs = Gibs, Size = 1.2f, Guts = 3 };
+		Vector3 Core() => Has( Torso ) ? parts[Torso].Go.GlobalPosition : rig.GlobalPosition;
+		BossBurst.Swell( this, rig, Core, look, () =>
+		{
+			var core = Core();
+			DieLocal( lastShotDirection, lastShotPointBlank );
+			BossBurst.Explode( this, core, GlobalPosition, lastShotDirection, look, "MC-51" );
+		} );
 	}
 
 	/// <summary> The head bursts in rainbow goo, cards everywhere, and the rest of him falls apart. </summary>

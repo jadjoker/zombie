@@ -648,8 +648,10 @@ public partial class AutoTest : Node
 		await Shot( "mc61_cut" );
 		boss.Health.OnDamage( new DamageInfo { Damage = 99999f, Position = boss.GlobalPosition, Origin = player.GlobalPosition, Attacker = player } );
 		DevFlags.FreezeEnemies = false;
-		await Wait( 0.6f );
+		var bursts = BossBurst.Bursts;
+		await Wait( 0.6f + BossBurst.SwellSeconds );
 		GD.Print( $"[autotest] mc61 dead {boss.IsDead}" );
+		Check( BossBurst.Bursts > bursts, "MC-51 did not burst like the Kraken" );
 		await Shot( "mc61_dead" );
 
 		GD.Print( "[autotest] done" );

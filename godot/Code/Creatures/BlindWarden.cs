@@ -876,14 +876,19 @@ void fragment() {
 	protected override void OnDied()
 	{
 		RaiseKilled();
-		var centre = GlobalPosition + Vector3.Up * BodyHeight;
-		var recipe = Gibs;
-		GibKit.Burst( recipe, centre, lastShotDirection, 0.6f, 18, 1.2f );
-		GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, -3.5f ), lastShotDirection, 0.5f, 10, 1f );
-		GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, 3f ), lastShotDirection, 0.5f, 10, 1f );
-		AlienBlast.Spawn( GetTree().CurrentScene, centre, 1.4f );
-		Sfx.Play( "warden_scream", centre, 1f, 0.6f );
-		QueueFree();
+		Sfx.Play( "warden_scream", GlobalPosition, 1f, 0.6f );
+		// It swells and bursts like the Kraken (user's ask).
+		var look = new BossBurst.Look { Goo = Blood, Flesh = new[] { BellyColour, new Color( 0.85f, 0.45f, 0.5f ), ShellColour }, Gibs = Gibs, Size = 1.6f };
+		BossBurst.Swell( this, body, () => body.GlobalPosition, look, () =>
+		{
+			var centre = body.GlobalPosition;
+			var recipe = Gibs;
+			GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, -3.5f ), lastShotDirection, 0.5f, 10, 1f );
+			GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, 3f ), lastShotDirection, 0.5f, 10, 1f );
+			AlienBlast.Spawn( GetTree().CurrentScene, centre, 1.4f );
+			BossBurst.Explode( this, centre, GlobalPosition, lastShotDirection, look, "Warden" );
+			QueueFree();
+		} );
 	}
 }
 

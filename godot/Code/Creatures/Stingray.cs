@@ -497,7 +497,20 @@ public partial class Stingray : Creature
 		RaiseKilled();
 		if ( zapLight is not null ) zapLight.Visible = false;
 		if ( vortex is not null ) vortex.Visible = false;
-		if ( King ) KingDied();
+		if ( King )
+		{
+			KingDied();
+			// The king swells and bursts like the Kraken (user's ask) before he falls apart.
+			var look = new BossBurst.Look { Goo = GooColor, Flesh = new[] { BellyColour, new Color( 0.85f, 0.45f, 0.5f ), SandColour }, Gibs = Gibs, Size = Size * 0.6f, Guts = 4 };
+			BossBurst.Swell( this, body, () => body.GlobalPosition, look, () =>
+			{
+				var core = body.GlobalPosition;
+				FallApart( lastShotDirection );
+				BossBurst.Explode( this, core, GlobalPosition, lastShotDirection, look, "King Raymond" );
+				QueueFree();
+			} );
+			return;
+		}
 		FallApart( lastShotDirection );
 		QueueFree();
 	}

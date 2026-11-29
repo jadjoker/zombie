@@ -8,12 +8,12 @@ public static class PlungerFx
 	public const float SuctionPer = 0.1f, RapidPer = 0.08f, ClingyPer = 0.05f, ShlorpPer = 0.2f, TugPer = 0.4f, TugDamagePer = 8f;
 	public static int NightmareThrows( int n ) => 1 + n;
 	// The Flush Bomb: a toilet that lands, flushes (a whirlpool pulling enemies round and in), then geysers them up.
-	public const float FlushTime = 2.4f, FlushRadius = 5f, PullSpeed = 4f, SwirlSpeed = 5f, SwirlDps = 12f, GeyserRadius = 2.6f, GeyserDamage = 60f;
+	public const float FlushTime = 2.4f, FlushRadius = 5f, PullSpeed = 4f, SwirlSpeed = 5f, SwirlDps = 25f, GeyserRadius = 2.6f, GeyserDamage = 100f;
 	public const float StrongFlushPer = 0.15f, LongFlushPer = 0.5f, WiderBowlPer = 0.12f, GeyserPer = 0.2f, SwirlyPer = 6f;
 	public static float CloggedDamage( int n ) => 100f + 60f * n;
 	public static float CloggedDps( int n ) => 8f * n;
 	// The plunger slingshot (mouse 4).
-	public const float SlingCost = 35f, SlingSpeed = 16f, SlingLift = 6f, FlopRadius = 3f, FlopDamage = 40f;
+	public const float SlingCost = 35f, SlingSpeed = 16f, SlingLift = 6f, FlopRadius = 3f, FlopDamage = 75f;
 	public const float LongBungeePer = 0.15f, ElasticPer = 0.1f, BellyFlopPer = 20f, BounceBackPer = 4f;
 	public static float CannonballRadius( int n ) => 4f + 0.5f * n;
 	public static float CannonballDamage( int n ) => 70f + 45f * n;

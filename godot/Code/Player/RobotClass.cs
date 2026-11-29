@@ -39,7 +39,7 @@ public sealed class RobotClass
 	{
 		Id = "rambot", Name = "Ram-Bot", Tagline = "Guns up, head down.",
 		Weapons = "Rifle, Shotgun", Movement = "Charged surge: hold mouse 4, let go to ram through enemies",
-		Tint = new Color( 0.3f, 0.85f, 1f ), BaseHealth = 150f /* user's ask */,
+		Tint = new Color( 0.3f, 0.85f, 1f ), BaseHealth = 175f /* user's ask */,
 		Kit = () => new[] { PlayerWeapon.Rifle(), PlayerWeapon.Shotgun() },
 	};
 
@@ -47,7 +47,7 @@ public sealed class RobotClass
 	{
 		Id = "vacbot", Name = "Vac-Bot", Tagline = "Suck it up. Spit it back.",
 		Weapons = "Gore Vac, Bubble Cannon", Movement = "Reverse-thrust blink: tap mouse 4 to burst the way you move (gunk goes further)",
-		Tint = new Color( 0.55f, 1f, 0.25f ), Blink = true, Paint = "Vac", BaseHealth = 150f /* user's ask */,
+		Tint = new Color( 0.55f, 1f, 0.25f ), Blink = true, Paint = "Vac", BaseHealth = 175f /* user's ask */,
 		Kit = () => new[] { PlayerWeapon.GoreVac( 1 ), PlayerWeapon.BubbleCannon( 2 ) },
 	};
 
@@ -81,7 +81,7 @@ public sealed class RobotClass
 	{
 		Id = "goobot", Name = "Goo-Bot", Tagline = "Stick around. Then pop.",
 		Weapons = "Goo Gun, Jelly Cannon", Movement = "Splat jump: tap mouse 4 to bounce up as a blob and splat down, gluing the enemies near you",
-		Tint = new Color( 0.7f, 0.3f, 1f ), BaseHealth = 175f, Paint = "Goo", Splat = true, RechargeScale = 0.85f /* 15% slower, user's ask */,
+		Tint = new Color( 0.7f, 0.3f, 1f ), BaseHealth = 175f, Paint = "Goo", Splat = true, RechargeScale = 0.9f /* 10% slower, user's ask */,
 		Kit = () => new[] { PlayerWeapon.GooGun( 1 ), PlayerWeapon.JellyCannon( 2 ) },
 	};
 

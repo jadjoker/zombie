@@ -18,7 +18,8 @@ public partial class CleanerWrasse : Creature
 	/// <summary> How far the link reaches (m): past this it has to swim back. </summary>
 	public const float LinkRange = 8f;
 	/// <summary> Nose to tail (m): about knee height on a robot. </summary>
-	public const float Length = 0.7f;
+	public const float Length = 0.7f * LookScale;
+	public const float LookScale = 1.5f;
 	public float Speed = 4f;
 	public const float DartSpeed = 9f, DartTime = 0.5f, WaryTime = 1.5f, DartEvery = 3.5f;
 	/// <summary> How long a player's aim must stay on it before it bolts (a quick flick shot still lands). </summary>

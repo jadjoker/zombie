@@ -108,7 +108,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `trident_flesh`, `trident_charge`, `bubble_pop`) come from `Tools/godot/make_sounds.py`; trail bubbles pop (`TridentBolt.Pop`). `ShipWreck.Kudzu` grows alien
   vines over the hull, deck and deckhouse.
 - Robot classes (`Player/RobotClass.cs`): each robot has its own weapons and mouse 4 move; both swing the axe.
-  Ram-Bot and Vac-Bot have 150 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
+  Ram-Bot and Vac-Bot have 175 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
   (slot 2), and the reverse-thrust blink (`Jetpack.TryBlink`, `RobotClass.Blink`: a tap bursts you the way you move
   for `BlinkCost` power, burning `BlinkGunk` from the tank for `BlinkGunkBoost` more distance and a goo trail; it
   never rams). Picked on the dock at the start of a run (`Game/ClassPicker.cs`, pauses the game; 1 or 2, a click or
@@ -358,11 +358,11 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   cutlass damage), Long Line (range), Strong Arm (reel speed), Barbed Hooks (`Crusher`: a hooked enemy hurts on the line),
   Bowling, Quick Break (`DeepQuiver`: reload time), Depth Charge (the harpoon bursts on what it hits). The
   Lantern Lure lobs a `LanternLure` that is the player's decoy while it glows (`PlayerSurvivor.Decoy` is a `DecoyBase`,
-  shared with Phase Shift), zaps what is near and bursts (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
+  shared with Phase Shift), zaps what is near (`ZapDamage` 20) and bursts (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
   (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Coral-Bot (200 health, `Paint`
   "Coral"; `Weapons/CoralBot.cs`, `CoralFx`): the Spine Gun grows `CoralGrowth` on enemies (slows them, shatters at
   `ShatterAt`), Reef Seeds plant a `PolypTurret` (left, `TurretDamage` 22) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and
-  Living Reef's veins; mouse 4 burrows (`RobotClass.Burrow`: untouchable, `PlayerController.EyeDrop`, then an eruption;
+  Living Reef's veins; mouse 4 burrows (`RobotClass.Burrow`: untouchable, `PlayerController.EyeDrop`, then an eruption (`EruptDamage` 70 in `EruptRadius` 4.5 m);
   `BurrowCooldown` so it can't be chained). Their guns are built in code on the Blaster's rig with `GunKit`
   (`HookModels`, `CoralModels`). Balance (user's ask: nothing one-shot all game): skill blows go to health through
   `SkillFx.HitPart`, and skill effects scale with half the damage upgrades (`PlayerWeapon.UpgradeScale`). Tests:
@@ -378,24 +378,24 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   shots, user's ask; blobs home gently and stick, building a `GooBall` on the enemy: lumps on its nearest parts that swell, jiggle,
   drip and slow it; each blob on a ball hits 10 harder (`BlobDamage`), up to 6; it pops `PopTime` (2.5 s) after its last
   blob, every blob restarting the clock, at once on the 6th or if the enemy dies, for `PopPerBlob` a blob in
-  `PopRadius`), the Jelly Cannon (a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
+  `PopRadius`), the Jelly Cannon (70 a hit, 48 spare, user's ask; a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
   times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
-  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (80%) of the power bar and Goo-Bot's bar refills 15% slower
+  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (60%) of the power bar and Goo-Bot's bar refills 10% slower
   (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (14 m, user's ask; under any roof), then a slam steered all the way at
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
-  is never left in the sand; the splat glues and goos the enemies near). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
+  is never left in the sand; the splat is a 7 m ball of goo (`SplatRadius`, so it hits enemies off the ground, `GooFx.Burst`) doing `SplatDamage` 85, glues and goos the enemies in it, and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
   Plunger-Bot (175, "Plunger"; `PlungerBot.cs`, `PlungerFx`): plungers (38 a hit) stick (`StuckPlunger`) and pop off at
-  `PopAt` (2) with a SHLORP, right click yanks them back; the Flush Bomb toilet (`FlushBomb`) whirlpools enemies in and
-  geysers them up; mouse 4 slings you off a plunger on a bungee (`Sling`) into a belly flop. Pinball-Bot (175, user's ask,
+  `PopAt` (2) with a SHLORP, right click yanks them back; the Flush Bomb toilet (`FlushBomb`) whirlpools enemies in (`SwirlDps` 25) and
+  geysers them up (`GeyserDamage` 100); mouse 4 slings you off a plunger on a bungee (`Sling`) into a belly flop (`FlopDamage` 75). Pinball-Bot (175, user's ask,
   "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (the shot has the Gore Vac's aim
   assist: `GoreBall.NearestToLine` at launch, then `Pinball.Seek` homes gently until the first enemy hit, only when it would miss); a `Pinball` hitting
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
   (`pinball_hit_1..6`, cut from their recordings), a `PinballPopup` (x2, JACKPOT!), and a kick out at `BumperKick`+
   aimed most of the way (`ChainAim`) at the next enemy (`PinballFx.NextTarget`, `AimPoint`), flattened along the floor.
-  The Flipper Arms are real flippers (user's choice): a click raises that flipper (the flip), holding keeps it up;
+  The Flipper Arms are real flippers (user's choice; 60 a flip at `FlipReach` 3.8 m): a click raises that flipper (the flip), holding keeps it up;
   flips launch light enemies as `HumanPinball`s that bounce off other enemies; a hit out at the tip (`SweetFrom`) is
   PERFECT; a held flipper cradles your balls (`Pinball.Catch`, on the view model's flipper tip) and a flip as one rolls
   off after letting go is a SKILL SHOT. Skills: Rebound (more chain hits), Sweet Spot, Launch Pad (human pinballs),
@@ -485,7 +485,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   green and more) and a `Theme` (most of its fish that kind, one MultiMesh per kind): plain (back to belly shading, bars on
   some colours), undead (rotted hide, a gash with bare ribs, a milky glowing eye, a brain bulging out of the skull that
   throbs and pops up, `BrainShader`; dead ones lose it as a `Fish Brain` gib) or alien (glowing spots, a lure, back spikes,
-  extra glowing eyes, neon fins, green blood). The fish are drawn at `FishSwarm.Small` (0.5) of the decorative schools, with hit capsules a little bigger than them. A swarm is 40 to 60 fish in a tight shoal that circles the player as one knot (`Pack` spaces them so none overlap, with room for the wag and bob; the ring keeps the spacing by arc length); `RagdollShare` of the dead become ragdolls, the rest tear into gore scraps (`GibKit.Chips`). The brain is one lump (folds and the middle groove are drawn by `BrainShader`; `alive` 0 for the loose one). Joiners get the theme, the seed and the host's max health (`NetCreatures.Build`; `Spawn` alone gives Count x FishHealth, and the joiner's copy lost most of its fish on the first hit). Dev menu: Enemies, Spawn an enemy, Fish swarm. Test: `--fish` (with `--shots`, each kind close up).
+  extra glowing eyes, neon fins, green blood). The fish are drawn at `FishSwarm.Small` (0.53, 6% up, user's ask) of the decorative schools, with hit capsules a little bigger than them. A swarm is 40 to 60 fish in a tight shoal that circles the player as one knot (`Pack` spaces them so none overlap, with room for the wag and bob; the ring keeps the spacing by arc length); `RagdollShare` of the dead become ragdolls, the rest tear into gore scraps (`GibKit.Chips`). The brain is one lump (folds and the middle groove are drawn by `BrainShader`; `alive` 0 for the loose one). Joiners get the theme, the seed and the host's max health (`NetCreatures.Build`; `Spawn` alone gives Count x FishHealth, and the joiner's copy lost most of its fish on the first hit). Dev menu: Enemies, Spawn an enemy, Fish swarm. Test: `--fish` (with `--shots`, each kind close up).
 - Robot oil and dismemberment (`Player/RobotOil.cs`, `RobotRagdoll.BreakApart`): hits spray black oil and sparks, hard
   hits splatter oil on the visor, a badly hurt robot leaks oil and sparks; on death the ragdoll loses 2 to 4 limbs (the
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.
@@ -546,12 +546,12 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   friends (theme properties), not inline hex. Test: `--hudshots` (firing, a boss bar, the pause menu; needs a
   window); add `--allthemes` for one shot per theme, switched live.
 - The deep sea angler (`Creatures/Angler.cs`, `EnemyKind.Angler`): from the second stage on (`WaveDirector.AnglerChance` of
-  each wave on the wreck site and in Atlantis, at most `MaxAnglers` (3) alive at once, base health 370). Tall round body (a `SmoothKit` loft) in
+  each wave on the wreck site and in Atlantis, at most `MaxAnglers` (3) alive at once, base health 370, `Speed` 3.39 m/s: 8% faster, user's ask). Tall round body (a `SmoothKit` loft) in
   blue and green scales, about 30% yellow, with purple spots (its own `SkinShader`, after Poseidon's tail), a jutting underbite of huge needle
   teeth on a hinged `Jaw`, two black almond alien eyes on green rims like the other enemies' (the weak spots), and a whole lantern glowing
   green on a jointed stalk off its brow. Attacks: a lantern swing (wind-up, whip; `SwingRange`), a chomp (jaw wide,
   lunge, snap; `ChompRange`; the two take turns), and the hook (`HookThink`: the jaw gapes, a barbed bone claw on a line
-  shoots up to `HookRange` 8 m, pierces the player, reels them in slowly with `Scripted` set, then bites; shooting off
+  shoots up to `HookRange` 8 m, pierces the player, reels them in at `ReelSpeed` (2.27 m/s, 20% up, user's ask) with `Scripted` set, then bites; shooting off
   `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window).
   The angler pass: a deep sea hide (`SkinShader`, user's redesign: navy back to teal flanks and a pale belly, fine
   tone-on-tone scales, dark mottling, purple spots with glowing rims, yellow freckles, slowly pulsing green alien veins,
@@ -597,7 +597,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   down and turned upright; angry head (yellow eyes, slanted brows, a frown, an underbite of teeth on a jaw). Dev menu:
   Enemies, Garden eels. Test: `--eels` (shots need a window).
 - The puffer bomber (`Creatures/PufferBomber.cs`, `PufferLook.cs`, `EnemyKind.Puffer`, user's pick): a wave enemy from
-  `WaveDirector.PufferFromWave` (3), `PufferChance` of each wave, at most `MaxPuffers` (4), weak on purpose (60 + 8 a wave). A
+  `WaveDirector.PufferFromWave` (3), `PufferChance` of each wave, at most `MaxPuffers` (4), weak on purpose (60 + 8 a wave), 8% faster (user's ask). A
   spotted pufferfish with the classic alien eyes; within `ArmRange` it lights its fuse (`FuseTime` 1.6 s: swells to `Swell`,
   spines stand up, its skin goes hot red flashing on each `puffer_tick`, a red ring on the sand at `WarnRadius` = `SpineRange`)
   and creeps on, then bursts (`Burst`, also however it dies): a blast and a ring of `PufferSpine`s that hurt players and other
@@ -614,7 +614,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   naked crab (pink tail, soft) panics, then comes back `NakedSpeed` faster. Pieces are gibs of their stuff (porcelain sinks, the
   carton floats). Online: `Shell` is sent. Test: `--hermit` (shots need a window).
 - The cleaner wrasse (`Creatures/CleanerWrasse.cs`, `CleanerLook.cs`, `CleanerWard.cs`, `EnemyKind.Cleaner`, user's design): a healer
-  from `WaveDirector.CleanerFromWave` (6), `CleanerChance` of each wave, at most `MaxCleaners` (2), weak (50 + 6 a wave). A 0.7 m
+  from `WaveDirector.CleanerFromWave` (6), `CleanerChance` of each wave, at most `MaxCleaners` (2), weak (50 + 6 a wave). A 1.05 m (`LookScale` 1.5, user's ask: easier to see and shoot)
   bluestreak-style fish (pale front, electric blue back, a black stripe widening to the tail with a glowing edge, small classic
   alien eyes). It picks a patient (big and hurt first, one wrasse each, `Treats`: no bosses, wrasses, missiles, fish swarms or
   scenery), hides behind it from the nearest player and links with a green beam (bubbles along it): the patient heals

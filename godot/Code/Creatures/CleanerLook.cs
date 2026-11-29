@@ -93,8 +93,11 @@ void fragment() {
 		skin.SetShaderParameter( "stripe", StripeColour );
 		skin.SetShaderParameter( "edge", EdgeGlow );
 
+		// Drawn `LookScale` up (user's ask: 50% bigger, easier to see and shoot), the hit shapes with it.
+		var size = new Node3D { Name = "Size", Scale = Vector3.One * LookScale };
+		AddChild( size );
 		look = new Node3D { Name = "Look" };
-		AddChild( look );
+		size.AddChild( look );
 		var bodyMesh = SmoothKit.Cached( "cleaner_body", () => SmoothKit.Loft( SmoothKit.Smooth( BodyRings, 4 ), 0f, 1f, 24 ) );
 		// The loft runs along y with z up: turned so the nose points -Z and z points up.
 		var bodyNode = SmoothKit.Put( look, bodyMesh, skin, "Wrasse Body" );

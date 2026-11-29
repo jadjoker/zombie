@@ -24,7 +24,7 @@ public static class HookFx
 	public static float DepthDamage( int n ) => 80f + 50f * n;
 	public const float DepthRadius = 3.5f;
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
-	public const float LureLife = 4f, ZapRadius = 2.6f, ZapDamage = 10f, ZapEvery = 0.5f, BurstRadius = 4f;
+	public const float LureLife = 4f, ZapRadius = 2.6f, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;
 	public const float BrighterPer = 0.12f, LongGlowPer = 0.3f, ShockPer = 4f, ChumPer = 0.2f, BaitHealPer = 4f, BloomRadius = 4.5f;
 	public static float BloomDamage( int n ) => 120f + 60f * n;
 	// The grapple (mouse 4).

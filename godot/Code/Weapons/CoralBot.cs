@@ -22,7 +22,7 @@ public static class CoralFx
 	// Burrow (mouse 4).
 	/// <summary> Seconds after an eruption before the next burrow (it can't be chained into staying untouchable). </summary>
 	public const float BurrowCooldown = 3f;
-	public const float BurrowTime = 1.2f, BurrowCost = 50f, BurrowBoost = 3f, EruptDamage = 60f, EruptRadius = 3.2f, EyeDrop = 1.15f;
+	public const float BurrowTime = 1.2f, BurrowCost = 50f, BurrowBoost = 3f, EruptDamage = 70f, EruptRadius = 4.5f, EyeDrop = 1.15f;
 	public const float DeepDigPer = 0.15f, UpheavalPer = 0.2f, SandstormPer = 0.1f, CalcifyAfter = 1f, CalcifyPer = 0.06f, RegrowthPer = 6f;
 	public static float BarrierTime( int n ) => 3f + 2f * n;
 	public static float BarrierDamage( int n ) => 80f + 40f * n;

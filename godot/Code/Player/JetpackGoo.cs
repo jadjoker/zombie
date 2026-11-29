@@ -74,9 +74,11 @@ public partial class Jetpack
 		var at = controller.GlobalPosition;
 		var radius = GooFx.SplatRadius * Bounce;
 		var gun = GooBall.GunOf( controller );
-		foreach ( var c in GooFx.Near( at + Vector3.Up * 0.5f, radius ) )
+		// A ball of goo, not a ring: enemies swimming over the landing are in it too.
+		var centre = at + Vector3.Up * 0.5f;
+		foreach ( var c in GooFx.Near( centre, radius ) )
 		{
-			var d = (c.GlobalPosition - at).Flat().Length();
+			var d = SkillFx.NearestPart( c, centre ).DistanceTo( centre );
 			SkillFx.HitPart( c, GooFx.SplatDamage * Bounce * (1f - 0.4f * MathX.Clamp( d / radius, 0f, 1f )), at + Vector3.Up, controller );
 			if ( c.IsDead ) continue;
 			SkillFx.Shove( c, (c.GlobalPosition - at).Flat().SafeNormal() * 0.6f );
@@ -85,8 +87,12 @@ public partial class Jetpack
 		}
 		var ground = GooFx.Ground( controller, at );
 		var puddle = Skill( SkillId.Puddle );
-		GooPuddle.Lay( controller, ground, puddle > 0 ? radius * 0.75f : 1.4f, puddle > 0 ? GooFx.PuddleTime( puddle ) : 3f,
+		// A sticky puddle every time: an enemy that comes into it is stuck `SplatStick` (the Puddle skill makes it bigger and stinging).
+		var pool = GooPuddle.Lay( controller, ground, puddle > 0 ? MathF.Max( GooFx.SplatPuddle, radius * 0.6f ) : GooFx.SplatPuddle,
+			puddle > 0 ? MathF.Max( GooFx.SplatPuddleTime, GooFx.PuddleTime( puddle ) ) : GooFx.SplatPuddleTime,
 			puddle > 0 ? GooFx.PuddleSlow + GooFx.PuddleSlowPer * puddle : 0f, puddle > 0 ? GooFx.PuddleDps * puddle : 0f );
+		if ( pool is not null ) pool.Stick = GooFx.SplatStick;
+		GooFx.Burst( GetTree().CurrentScene, centre, radius );
 		var soft = Skill( SkillId.SoftLanding );
 		if ( soft > 0 && PlayerPerks.Of( controller ) is { } perks ) { perks.Guard = GooFx.SoftPer * soft; perks.GuardUntil = Clock.Now + GooFx.SoftTime; }
 		if ( Skill( SkillId.Gooquake ) > 0 ) { quakeAt = Clock.Now + GooFx.QuakeDelay; quakeFrom = ground; }

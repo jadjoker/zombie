@@ -17,7 +17,7 @@ public static class PinballFx
 	// enemy out at the flipper's tip (`SweetFrom` of the reach and on) is PERFECT: harder, and it flies faster. Holding a
 	// flipper up catches your own pinballs on it (a cradle); let go and the ball rolls down it for `CradleWindow`, and a
 	// flip then is a skill shot (`SkillShotBonus`) at the crosshair.
-	public const float FlipReach = 3.4f, FlipCone = 0.2f /* dot */, FlipCooldown = 0.3f, FlipStun = 0.45f, BallFlipSpeed = 32f;
+	public const float FlipReach = 3.8f, FlipCone = 0.2f /* dot */, FlipCooldown = 0.3f, FlipStun = 0.45f, BallFlipSpeed = 32f;
 	public const float SweetFrom = 0.6f, SweetBonus = 1.6f, LaunchSpeed = 12f, PerfectSpeed = 19f, FlightMax = 1.5f, HumanRadius = 1.1f, HumanShare = 0.8f;
 	public const int HumanHits = 3;
 	public const float CradleHold = 3f, CradleWindow = 0.4f, SkillShotBonus = 2f;
@@ -113,7 +113,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon FlipperArms( int slot = 2 ) => new()
 	{
 		Name = "FlipperArms", DisplayName = "Flipper Arms", Slot = slot, ModelName = "flippers", Flippers = true,
-		Damage = 40f, FireRate = 1f / PinballFx.FlipCooldown, Range = PinballFx.FlipReach, SpreadDegrees = 0f, Recoil = 0.6f,
+		Damage = 60f, FireRate = 1f / PinballFx.FlipCooldown, Range = PinballFx.FlipReach, SpreadDegrees = 0f, Recoil = 0.6f,
 		MagazineSize = 1, StartingReserve = 0, ReloadTime = 0.1f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.2f, FovKickPerShot = 1.5f, ShootSound = "flipper",
 	};

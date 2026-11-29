@@ -154,6 +154,7 @@ public partial class DevMenu : CanvasLayer
 
 	public override void _Input( InputEvent e )
 	{
+		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
 		// The bumpers flip between the tabs.
 		if ( !open || e is not InputEventJoypadButton { Pressed: true } pad ) return;
 		var step = pad.ButtonIndex == JoyButton.RightShoulder ? 1 : pad.ButtonIndex == JoyButton.LeftShoulder ? -1 : 0;

@@ -28,6 +28,7 @@ public partial class WeaponInventory : Node
 
 	public override void _UnhandledInput( InputEvent e )
 	{
+		if ( Controls.IsMirror( e ) ) return;
 		// Another player's robot here switches when its owner does (Net.WeaponSlot), never on this machine's keys.
 		if ( weapons.Count < 2 || GetParent() is PlayerController { IsRemote: true } ) return;
 		// The D-pad: left and right.

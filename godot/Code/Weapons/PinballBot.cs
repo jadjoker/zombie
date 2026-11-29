@@ -89,6 +89,8 @@ public static class PinballFx
 public partial class PlayerWeapon
 {
 	public bool Pinball, Flippers;
+	/// <summary> Its shots home in on their own (the pinball, the Gore Vac's balls, bubbles): the pad's aim assist goes easy. </summary>
+	public bool SteersShots => Pinball || Vacuum || Bubbles;
 	float spring;
 	bool pulling;
 	bool leftUp, rightUp;

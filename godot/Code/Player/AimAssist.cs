@@ -12,21 +12,25 @@ using Godot;
 ///    harder on the sights.
 /// It sticks to the enemy it is helping with until that one leaves a wider bubble, so it never jitters between two.
 /// Going onto the sights snaps toward the nearest enemy near the crosshair (`AimSnap`).
+/// Toned down after Steam Deck play found it too strong (weaker pull and slow-down, smaller bubbles, no pull from only
+/// walking), and a gun that already steers its shots gets only `HomingWeaponShare` of it.
 /// </summary>
 public static class AimAssist
 {
 	/// <summary> The most it slows the stick when right on a target (a share of normal speed). </summary>
-	public const float SlowestScale = 0.42f;
+	public const float SlowestScale = 0.55f;
 	/// <summary> The pull toward a target at full strength, degrees a second (on the sights x1.5). </summary>
-	public const float PullDegreesPerSecond = 120f;
+	public const float PullDegreesPerSecond = 70f;
 	/// <summary> The share of a target's motion across the view the aim follows at full strength. </summary>
-	public const float Tracking = 0.9f;
+	public const float Tracking = 0.7f;
 	/// <summary> How far away it works (metres). </summary>
 	public const float Range = 70f;
 	/// <summary> The bubble: the enemy's half width plus this (metres), as an angle between these (degrees). </summary>
-	public const float Pad = 0.55f, MinBubble = 3.5f, MaxBubble = 16f;
+	public const float Pad = 0.55f, MinBubble = 3f, MaxBubble = 10f;
 	/// <summary> Going onto the sights snaps to an enemy this near the crosshair (degrees), over `SnapTime`. </summary>
-	public const float SnapAngle = 14f, SnapTime = 0.16f;
+	public const float SnapAngle = 9f, SnapTime = 0.16f;
+	/// <summary> A gun that steers its own shots (pinball, Gore Vac, bubbles) gets this share of the assist, so the two don't stack. </summary>
+	public const float HomingWeaponShare = 0.35f;
 
 	public struct Result
 	{
@@ -72,11 +76,11 @@ public static class AimAssist
 	static Vector2 AnglesTo( Vector3 d ) => new( MathX.Deg( MathF.Atan2( -d.X, -d.Z ) ), MathX.Deg( -MathF.Asin( MathX.Clamp( d.Y, -1f, 1f ) ) ) );
 
 	/// <summary> What to do this frame. `stickActive` is the right stick off its dead zone; `firing` the trigger held; `aiming` how far onto the sights. </summary>
-	public static Result Evaluate( PlayerController c, Angles eyes, float dt, bool stickActive, bool firing, float aiming )
+	public static Result Evaluate( PlayerController c, Angles eyes, float dt, bool stickActive, bool firing, float aiming, float share = 1f )
 	{
 		LastTarget = null;
 		LastEnemy = null;
-		var strength = MathX.Clamp( GameSettings.AimAssist, 0f, 1f );
+		var strength = MathX.Clamp( GameSettings.AimAssist, 0f, 1f ) * MathX.Clamp( share, 0f, 1f );
 		if ( !Controls.IsController || strength <= 0f || c?.Camera is not { } camera ) { sticky = null; return None; }
 		var from = camera.GlobalPosition;
 		var forward = -camera.GlobalBasis.Z;
@@ -135,9 +139,9 @@ public static class AimAssist
 		if ( engaged && moved.Length() < 20f ) pull += moved * MathF.Min( 1f, Tracking * (0.5f + strength * 0.7f) ) * MathF.Min( 1f, bestCloseness * 5f );
 		// Pull toward the middle while the stick moves or the trigger is down.
 		var delta = new Vector2( Mathf.Wrap( angles.X - eyes.Yaw, -180f, 180f ), angles.Y - eyes.Pitch );
-		if ( stickActive || firing || playerMoving )
+		if ( stickActive || firing )
 		{
-			var rate = PullDegreesPerSecond * strength * MathF.Pow( bestCloseness, 0.5f ) * (aiming > 0.5f ? 1.5f : 1f) * (firing ? 1.2f : stickActive ? 1f : 0.5f);
+			var rate = PullDegreesPerSecond * strength * MathF.Pow( bestCloseness, 0.5f ) * (aiming > 0.5f ? 1.4f : 1f) * (firing ? 1.15f : 1f);
 			var step = MathF.Min( delta.Length(), rate * dt );
 			if ( delta.Length() > 0.0001f ) pull += delta.Normalized() * step;
 		}

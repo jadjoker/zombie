@@ -130,6 +130,7 @@ public partial class GrabbedBody : Node3D
 	public void HoldAt( Vector3 point, float dt )
 	{
 		if ( !Alive() ) return;
+		using var counts = NetCreatures.OwnerRuns( owner );
 		var from = Centre;
 		// Eased toward the point the same at any frame rate (a slow frame never overshoots it), capped.
 		var step = ((point - from) * (1f - MathF.Exp( -HookFx.Follow * dt ))).LimitLength( HookFx.CarryCap * dt );
@@ -170,6 +171,8 @@ public partial class GrabbedBody : Node3D
 	public override void _Process( double delta )
 	{
 		if ( !Alive() || IsHeld ) return;
+		using var counts = NetCreatures.OwnerRuns( owner );
+		using var remoteSounds = Sfx.Remote( owner );
 		var dt = (float)delta;
 		flying += dt;
 		Velocity += Vector3.Down * HookFx.Gravity * dt;

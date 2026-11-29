@@ -629,7 +629,8 @@ public partial class HumanPinball : Node3D
 
 	public static void Launch( PlayerWeapon weapon, PlayerController owner, Creature victim, Vector3 velocity, float damage )
 	{
-		if ( !IsInstanceValid( victim ) || victim.Grabbed ) return;
+		// Online a joiner's copy of an enemy goes where the host's goes: the host's copy of this robot launches that one.
+		if ( !IsInstanceValid( victim ) || victim.Grabbed || victim.Puppet ) return;
 		PinballFx.Launched++;
 		var h = new HumanPinball { Name = "Human Pinball", weapon = weapon, owner = owner, victim = victim, velocity = velocity, damage = damage };
 		victim.Grabbed = true;
@@ -659,6 +660,8 @@ public partial class HumanPinball : Node3D
 	public override void _Process( double delta )
 	{
 		if ( !Alive() ) return;
+		using var counts = NetCreatures.OwnerRuns( owner );
+		using var remoteSounds = Sfx.Remote( owner );
 		var dt = (float)delta;
 		flying += dt;
 		velocity += Vector3.Down * 9f * dt;

@@ -109,6 +109,7 @@ public partial class NetPlayer : Node
 		{
 			loadoutVersion = PlayerSkills.Version;
 			loadoutTimer = 3f;
+			lastSlot = -1;   // the weapon in hand goes again too, for a late joiner (it is only sent on a switch)
 			var ranks = PlayerSkills.Of( controller )?.Ranks ?? Array.Empty<int>();
 			var level = inventory?.Weapons.Count > 0 ? inventory.Weapons.Max( w => w.DamageLevel ) : 0;
 			net.SendLoadout( ranks, level );

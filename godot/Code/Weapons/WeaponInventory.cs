@@ -28,7 +28,8 @@ public partial class WeaponInventory : Node
 
 	public override void _UnhandledInput( InputEvent e )
 	{
-		if ( weapons.Count < 2 ) return;
+		// Another player's robot here switches when its owner does (Net.WeaponSlot), never on this machine's keys.
+		if ( weapons.Count < 2 || GetParent() is PlayerController { IsRemote: true } ) return;
 		// The D-pad: left and right.
 		if ( e.IsActionPressed( "weapon_next" ) ) Cycle( 1 );
 		else if ( e.IsActionPressed( "weapon_prev" ) ) Cycle( -1 );
@@ -111,6 +112,6 @@ public partial class WeaponInventory : Node
 		timeSinceSwitch = 0f;
 		foreach ( var w in weapons ) w.Active = w == weapon;
 		Current = weapon;
-		if ( !force ) Sfx.Play2D( "weapon_switch", 0.7f );
+		if ( !force && GetParent() is not PlayerController { IsRemote: true } ) Sfx.Play2D( "weapon_switch", 0.7f );
 	}
 }

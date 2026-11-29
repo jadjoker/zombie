@@ -31,6 +31,14 @@ public partial class SeaMine : Node3D
 	/// <summary> Tests: how many have gone off on a player, and how many shots have rung off one. </summary>
 	public static int Exploded, Tinks;
 
+	/// <summary> Online: its number, the host's (the host lays every mine and sends them, `NetList`). </summary>
+	public int NetId;
+	/// <summary> A joiner's copy of one of the host's (ones laid here before joining are cleared). </summary>
+	bool fromHost;
+	static int nextNetId = 1;
+	/// <summary> Numbers of mines gone here: never built again from an older list, never set off twice. </summary>
+	static readonly HashSet<int> spent = new();
+
 	Vector3 anchor;
 	float height;
 	Node3D ball;
@@ -51,6 +59,8 @@ public partial class SeaMine : Node3D
 		foreach ( var old in All.ToList() ) { old.GetParent()?.RemoveChild( old ); old.Free(); }
 		generation++;
 		SeaMine.level = level;
+		spent.Clear();
+		if ( Net.IsClient ) return;   // a joiner gets the host's mines (ApplyList)
 		var laid = 0;
 		for ( var k = 0; k < PerArea; k++ ) if ( PlaceRandom( level ) is not null ) laid++;
 		GD.Print( $"[mines] {laid} sea mines laid in area {SeaTerrain.Area}" );
@@ -100,20 +110,87 @@ public partial class SeaMine : Node3D
 			MimicOctopus.Disguised( level, spot, MimicOctopus.Disguise.Mine, MathF.Min( height, LowMax ) );
 			return null;
 		}
-		var mine = new SeaMine { Name = "Sea Mine", anchor = spot, height = height };
-		mine.phases = new Vector3( R( 0f, 6f ), R( 0f, 6f ), R( 0f, 6f ) );
-		mine.rates = new Vector3( R( 0.25f, 0.5f ), R( 0.3f, 0.6f ), R( 0.2f, 0.45f ) );
+		return Build( level, nextNetId++, spot, height );
+	}
+
+	/// <summary> A mine with its number: its sway comes from the number, so every machine draws it the same. </summary>
+	static SeaMine Build( Node3D level, int id, Vector3 spot, float height )
+	{
+		var r = new Random( id * 7919 + 17 );
+		float S( float a, float b ) => a + (float)r.NextDouble() * (b - a);
+		var mine = new SeaMine { Name = "Sea Mine", NetId = id, anchor = spot, height = height };
+		mine.phases = new Vector3( S( 0f, 6f ), S( 0f, 6f ), S( 0f, 6f ) );
+		mine.rates = new Vector3( S( 0.25f, 0.5f ), S( 0.3f, 0.6f ), S( 0.2f, 0.45f ) );
 		// Long chains sway a little wider.
 		var loose = 1f + (height - LowMin) * 0.06f;
-		mine.sway = new Vector3( R( 0.25f, 0.5f ), R( 0.12f, 0.28f ), R( 0.25f, 0.5f ) ) * loose;
+		mine.sway = new Vector3( S( 0.25f, 0.5f ), S( 0.12f, 0.28f ), S( 0.25f, 0.5f ) ) * loose;
 		level.AddChild( mine );
 		mine.GlobalPosition = spot;
 		return mine;
 	}
 
+	// ---- Online: the host's mines on every machine ----
+
+	/// <summary> The host: every mine up (number, floor spot, chain, how far risen), sent now and then (Net). </summary>
+	public static float[] NetList()
+	{
+		var list = new List<float>();
+		foreach ( var m in All )
+		{
+			if ( m.gone || !IsInstanceValid( m ) ) continue;
+			list.Add( m.NetId ); list.Add( m.anchor.X ); list.Add( m.anchor.Y ); list.Add( m.anchor.Z ); list.Add( m.height ); list.Add( m.rising );
+		}
+		return list.ToArray();
+	}
+
+	/// <summary> A joiner: the host's mines in this area. Missing ones are built, ones the host no longer has go. </summary>
+	public static void ApplyList( int area, float[] list )
+	{
+		if ( !Net.IsClient || area != SeaTerrain.Area || level is null || !IsInstanceValid( level ) || !level.IsInsideTree() ) return;
+		foreach ( var m in All.ToList() ) if ( !m.fromHost ) { m.gone = true; m.GetParent()?.RemoveChild( m ); m.QueueFree(); }   // laid here before joining
+		var ids = new HashSet<int>();
+		for ( var i = 0; i + 5 < list.Length; i += 6 )
+		{
+			var id = (int)list[i];
+			ids.Add( id );
+			if ( spent.Contains( id ) || All.Any( m => m.NetId == id ) ) continue;
+			var mine = Build( level, id, new Vector3( list[i + 1], list[i + 2], list[i + 3] ), list[i + 4] );
+			mine.rising = list[i + 5];
+			mine.fromHost = true;
+		}
+		foreach ( var m in All.ToList() ) if ( !m.gone && !ids.Contains( m.NetId ) ) { m.gone = true; m.QueueFree(); }
+	}
+
+	static SeaMine Find( int id ) => All.FirstOrDefault( m => m.NetId == id && !m.gone && IsInstanceValid( m ) );
+
+	/// <summary> Everyone: the host says this mine went off (or was torn away). </summary>
+	public static void GoneNet( int id, bool torn )
+	{
+		if ( Find( id ) is not { } m ) return;
+		if ( torn ) { m.gone = true; spent.Add( id ); m.QueueFree(); }
+		else m.Explode();
+	}
+
+	/// <summary> The host: a joiner's robot set this mine off (or tore it away) on its machine. </summary>
+	public static void TouchedRemote( int id, bool torn )
+	{
+		if ( Find( id ) is not { } m ) return;
+		Net.Instance?.SendMineGone( id, torn );
+		if ( torn ) { m.gone = true; m.QueueRespawn(); m.QueueFree(); }
+		else m.Explode();
+	}
+
+	/// <summary> This machine's robot set it off or tore it away: the host hears, and tells everyone. </summary>
+	void Tell( bool torn )
+	{
+		if ( Net.IsClient ) Net.Instance?.SendMineTouch( NetId, torn );
+		else if ( Net.IsHost ) Net.Instance?.SendMineGone( NetId, torn );
+	}
+
 	/// <summary> This mine is gone (went off, or torn away): another comes up somewhere new a little later. </summary>
 	void QueueRespawn()
 	{
+		if ( Net.IsClient ) return;   // the host lays the new one
 		var gen = generation;
 		GetTree().CreateTimer( R( RespawnMin, RespawnMax ) * RespawnScale, false ).Timeout += () =>
 		{
@@ -216,7 +293,7 @@ public partial class SeaMine : Node3D
 
 	void Pose( float dt )
 	{
-		time += dt;
+		time = (float)Net.SharedNow;   // the host's clock online: it sways the same on every machine
 		var offset = new Vector3( MathF.Sin( time * rates.X + phases.X ) * sway.X, MathF.Sin( time * rates.Y + phases.Y ) * sway.Y, MathF.Sin( time * rates.Z + phases.Z ) * sway.Z );
 		if ( rising < 1f ) rising = MathF.Min( 1f, rising + dt / 2.5f );
 		var up = height * (1f - (1f - rising) * (1f - rising));
@@ -243,24 +320,35 @@ public partial class SeaMine : Node3D
 			poseDt = 0f;
 		}
 		var centre = ball.GlobalPosition;
+		// Only this machine's robot sets it off here (online each machine watches its own, and tells the host).
 		foreach ( var player in PlayerSurvivor.All )
 		{
-			if ( !player.IsAlive ) continue;
+			if ( !player.IsAlive || player.Controller is { IsRemote: true } ) continue;
 			var feet = player.RealPosition;
 			if ( Geometry3D.GetClosestPointToSegment( centre, feet + Vector3.Up * 0.2f, feet + Vector3.Up * 1.7f ).DistanceTo( centre ) > Trigger ) continue;
-			gone = true;
-			Exploded++;
-			QueueRespawn();
-			AlienBlast.Spawn( GetTree().CurrentScene, centre, 1.8f );
-			foreach ( var near in PlayerSurvivor.All )
-			{
-				if ( !near.IsAlive || (near.RealPosition + Vector3.Up * 1f).DistanceTo( centre ) > 3.2f ) continue;
-				near.Health?.OnDamage( new DamageInfo { Damage = Damage, Attacker = this, Position = centre, Origin = centre } );
-				if ( near.Controller is { } c ) c.Velocity += ((c.GlobalPosition - centre).Flat().SafeNormal() + Vector3.Up * 0.5f) * 7f;
-			}
-			QueueFree();
+			Tell( false );
+			Explode();
 			return;
 		}
+	}
+
+	/// <summary> It goes off: the blast, and this machine's robot hurt and thrown if near (each machine hurts its own). </summary>
+	void Explode()
+	{
+		if ( gone ) return;
+		gone = true;
+		spent.Add( NetId );
+		Exploded++;
+		QueueRespawn();
+		var centre = BallPosition;
+		AlienBlast.Spawn( GetTree().CurrentScene, centre, 1.8f );
+		foreach ( var near in PlayerSurvivor.All )
+		{
+			if ( !near.IsAlive || near.Controller is { IsRemote: true } || (near.RealPosition + Vector3.Up * 1f).DistanceTo( centre ) > 3.2f ) continue;
+			near.Health?.OnDamage( new DamageInfo { Damage = Damage, Attacker = this, Position = centre, Origin = centre } );
+			if ( near.Controller is { } c ) c.Velocity += ((c.GlobalPosition - centre).Flat().SafeNormal() + Vector3.Up * 0.5f) * 7f;
+		}
+		QueueFree();
 	}
 
 	/// <summary> Where the ball is (the chain sways it about). </summary>
@@ -285,7 +373,9 @@ public partial class SeaMine : Node3D
 	public Node3D TearLoose()
 	{
 		if ( gone || ball is null ) return null;
+		Tell( true );
 		gone = true;
+		spent.Add( NetId );
 		QueueRespawn();
 		foreach ( var shell in ball.FindChildren( "*", "", true, false ).OfType<SeaMineShell>() ) shell.QueueFree();
 		var loose = ball;

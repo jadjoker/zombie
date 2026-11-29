@@ -42,6 +42,34 @@ public partial class AlienFloaters : Node3D
 		public Vector3? At;
 		/// <summary> Shoved off its drift by a stir (SeaStir), drawn back on a soft spring. </summary>
 		public Vector3 Push, PushVelocity;
+		/// <summary> The same number on every machine (from where it was first put): online bursts are sent by it. </summary>
+		public int Key;
+		public int Regrows;
+	}
+
+	/// <summary> The bulbs in the level now (online, a burst sent from another machine finds its bulb here). </summary>
+	public static AlienFloaters Current { get; private set; }
+	readonly Dictionary<int, Floater> byKey = new();
+	public override void _EnterTree() => Current = this;
+	public override void _ExitTree() { if ( Current == this ) Current = null; }
+
+	// A fixed hash (HashCode is seeded afresh in every process, so it differs between machines).
+	static int Mix( int a, int b ) { unchecked { var h = (uint)a * 0x9E3779B1u ^ (uint)b; h ^= h >> 15; h *= 0x85EBCA77u; h ^= h >> 13; return (int)h; } }
+	static int KeyOf( Vector3 at ) => Mix( Mix( (int)MathF.Round( at.X * 50f ), (int)MathF.Round( at.Y * 50f ) ), (int)MathF.Round( at.Z * 50f ) );
+
+	/// <summary> Gold or not: the same answer on every machine for a bulb's key and how often it grew back. </summary>
+	static bool GoldRoll( int key, int regrows ) => (uint)Mix( Mix( key, regrows ), 9091 ) % GoldEvery == 0;
+
+	/// <summary> Online: another machine burst this bulb (shot it, or a robot set it off there). </summary>
+	/// <summary> Tests: the bulb with the lowest key (the same one on every machine), bursting it, and where it is. </summary>
+	public int TestFirstKey => byKey.Count > 0 ? byKey.Keys.Min() : 0;
+	public void TestBurst( int key ) { if ( byKey.TryGetValue( key, out var f ) ) Burst( f, null ); }
+	public bool TestPopped( int key ) => byKey.TryGetValue( key, out var f ) && f.IsPopped;
+	public Vector3 TestAt( int key ) => byKey.TryGetValue( key, out var f ) ? f.Node.GlobalPosition : Vector3.Zero;
+
+	public static void BurstNet( int key, PlayerController by )
+	{
+		if ( Current is { } floaters && floaters.byKey.TryGetValue( key, out var f ) ) floaters.Burst( f, by, fromNet: true );
 	}
 
 	int seenStir = SeaStir.Seq;
@@ -129,7 +157,11 @@ public partial class AlienFloaters : Node3D
 			Spin = R( -0.4f, 0.4f ), Size = size, Body = body, Bulb = bulb, BulbLook = look,
 		};
 		body.Floater = f;
-		Gild( f, random.Next( GoldEvery ) == 0 );
+		random.Next( GoldEvery );   // (was the gold roll: kept so the layout drawn after it doesn't move)
+		f.Key = KeyOf( school.Home + offset );
+		while ( byKey.ContainsKey( f.Key ) ) f.Key++;
+		byKey[f.Key] = f;
+		Gild( f, GoldRoll( f.Key, 0 ) );
 		all.Add( f );
 	}
 
@@ -169,7 +201,7 @@ public partial class AlienFloaters : Node3D
 		var schools = new Dictionary<School, Vector3>();
 		foreach ( var f in all.ToList() )
 		{
-			if ( remove( f.School.Home ) ) { f.Node.QueueFree(); all.Remove( f ); continue; }
+			if ( remove( f.School.Home ) ) { f.Node.QueueFree(); all.Remove( f ); byKey.Remove( f.Key ); continue; }
 			if ( schools.ContainsKey( f.School ) ) continue;
 			var lift = f.School.Home.Y - SeaTerrain.HeightAt( f.School.Home );
 			schools[f.School] = f.School.Home with { Y = SeaTerrain.HeightAt( f.School.Home ) + lift };
@@ -185,9 +217,11 @@ public partial class AlienFloaters : Node3D
 	/// A bulb bursts: a blast of light that hurts players and enemies close by. Shot, the shooter gets the points and the
 	/// credit for any enemies it hurts; set off by walking up to it, nobody does.
 	/// </summary>
-	void Burst( Floater f, PlayerController shooter )
+	void Burst( Floater f, PlayerController shooter, bool fromNet = false )
 	{
 		if ( f is null || f.IsPopped ) return;
+		// Online every machine bursts it: the others are told (who shot it, so the host can credit the hurt enemies).
+		if ( !fromNet && Net.Connected && shooter is not { IsRemote: true } ) Net.Instance?.SendBulb( f.Key, shooter is not null );
 		f.IsPopped = true;
 		f.Puffing = false;
 		f.SincePopped = 0f;
@@ -200,15 +234,20 @@ public partial class AlienFloaters : Node3D
 		Sfx.Play( "missile_boom", at, 0.45f, Rng.Float( 1.5f, 1.8f ) );
 		foreach ( var p in PlayerSurvivor.All )
 		{
-			if ( !p.IsAlive || (p.RealPosition + Vector3.Up * 1f).DistanceTo( at ) > BlastRadius ) continue;
+			// Each machine hurts its own robot (the others' owners have the same burst).
+			if ( !p.IsAlive || p.Controller is { IsRemote: true } || (p.RealPosition + Vector3.Up * 1f).DistanceTo( at ) > BlastRadius ) continue;
 			// A school going off together hurts once, not once per bulb.
 			if ( lastBlastHit.TryGetValue( p, out var when ) && Clock.Now - when < BlastGrace ) continue;
 			lastBlastHit[p] = Clock.Now;
 			p.Health?.OnDamage( new DamageInfo { Damage = BlastDamage, Attacker = this, Position = at, Origin = at } );
 			if ( p.Controller is { } c ) c.Velocity += ((c.GlobalPosition - at).Flat().SafeNormal() + Vector3.Up * 0.4f) * 4f;
 		}
-		PlayerPerks.HurtCreatures( at, BlastRadius, BlastCreatureDamage, shooter );
+		// The enemies: the host's are hurt once, where the burst started (a joiner's own shot asks the host, Net) or on
+		// the host when the news comes from a joiner.
+		if ( !fromNet ) PlayerPerks.HurtCreatures( at, BlastRadius, BlastCreatureDamage, shooter );
+		else if ( Net.IsHost ) { using var counts = NetCreatures.OwnerRuns( shooter ); PlayerPerks.HurtCreatures( at, BlastRadius, BlastCreatureDamage, shooter ); }
 		if ( shooter is null ) { Puffed++; return; }
+		if ( fromNet ) return;   // the points and any pickup are the shooter's, on their own machine
 		Popped++;
 		shooter.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.RewardPoints( f.Gold ? GoldPoints : BulbPoints );
 		if ( f.Gold )
@@ -266,7 +305,7 @@ public partial class AlienFloaters : Node3D
 
 	public override void _Process( double delta )
 	{
-		var t = (float)Clock.Now;
+		var t = (float)Net.SharedNow;   // the host's clock online, so the bulbs drift the same on every machine
 		frames++;
 		chests.Clear();
 		foreach ( var p in PlayerSurvivor.All )
@@ -312,7 +351,7 @@ public partial class AlienFloaters : Node3D
 				f.Node.Scale = Vector3.One * 0.05f;
 				f.Node.CreateTween().TweenProperty( f.Node, "scale", Vector3.One, 1.2f );
 				f.Body.CollisionLayer = Layers.Creature;
-				Gild( f, Rng.Int( 0, GoldEvery - 1 ) == 0 );
+				Gild( f, GoldRoll( f.Key, ++f.Regrows ) );
 			}
 
 			var s = f.School;

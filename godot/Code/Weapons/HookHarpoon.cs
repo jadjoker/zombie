@@ -190,6 +190,9 @@ public partial class HarpoonLine : Node3D
 	float travelled, lodged, reelTime;
 	Node3D stuckTo;
 	Vector3 stuckLocal;
+	/// <summary> Online, a joiner: stuck in the host's enemy, which the host's copy of this robot reels in. </summary>
+	Creature puppetHooked;
+	float puppetFrom;
 	GrabbedBody reel;
 	MeshInstance3D line;
 	readonly Godot.Collections.Array<Rid> exclude = new();
@@ -233,6 +236,7 @@ public partial class HarpoonLine : Node3D
 			case State.Lodged:
 				lodged += dt;
 				if ( stuckTo is not null && IsInstanceValid( stuckTo ) && stuckTo.IsInsideTree() ) GlobalPosition = stuckTo.GlobalTransform * stuckLocal;
+				if ( puppetHooked is not null ) { FollowPuppet(); break; }
 				if ( lodged >= HookFx.LodgeTime || stuckTo is not null && !IsInstanceValid( stuckTo ) ) Return();
 				break;
 			case State.Returning:
@@ -296,6 +300,12 @@ public partial class HarpoonLine : Node3D
 			}
 			HookFx.Lodged++;
 			Lodge( tr.Node as Node3D, tr.HitPosition );
+			// Online, a joiner: the host reels its enemy in; the line stays in it while it comes.
+			if ( shootable.ShotOwner is Creature p && p.Puppet && p.IsEnemy && !p.IsDead && p.Pullable )
+			{
+				puppetHooked = p;
+				puppetFrom = p.GlobalPosition.DistanceTo( Chest() );
+			}
 			return;
 		}
 		// The world (or a gib, a mine): it sticks in a moment.
@@ -346,6 +356,16 @@ public partial class HarpoonLine : Node3D
 			Sfx.Play2D( "harpoon", 0.35f, 1.6f );
 			Return();
 		}
+	}
+
+	/// <summary> Stuck in a puppet: in until it is reeled close, dies, or shows no sign of coming (the host's copy missed). </summary>
+	void FollowPuppet()
+	{
+		var p = puppetHooked;
+		var gone = !IsInstanceValid( p ) || p.IsDead || stuckTo is null || !IsInstanceValid( stuckTo ) || !stuckTo.IsInsideTree();
+		var d = gone ? 0f : p.GlobalPosition.DistanceTo( Chest() );
+		var coming = d < puppetFrom - 1f;
+		if ( gone || d < HookFx.ReelStop + 1f || lodged > 3f || (lodged > 0.6f && !coming) ) { puppetHooked = null; Return(); }
 	}
 
 	void Return()

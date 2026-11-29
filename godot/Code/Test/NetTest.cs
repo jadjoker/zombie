@@ -100,10 +100,17 @@ public partial class AutoTest
 			var biter = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Crab, Nav.Closest( player, other.GlobalPosition + Vector3.Right * 1.2f ) + Vector3.Up * 0.3f, other.GlobalPosition ) as Creature;
 			GD.Print( $"[autotest] net: a crab ({biter?.NetId}) put by the joiner's robot to bite it" );
 			await Wait( 10f );
+			// A glow bulb: burst here, it bursts on the joiner too.
+			if ( AlienFloaters.Current is { } bulbs && bulbs.TestFirstKey is var key and not 0 )
+			{
+				GD.Print( $"[autotest] net: host bulb {key} at {bulbs.TestAt( key )}" );
+				bulbs.TestBurst( key );
+			}
 			// The run: the joiner sees the host's wave.
 			WaveDirector.Current.JumpToWave( 3 );
 			await Wait( 8f );
 			GD.Print( $"[autotest] net: host is on wave {WaveDirector.Current.Wave}" );
+			GD.Print( $"[autotest] net: host mines {MineSignature()}" );
 		}
 		else
 		{
@@ -150,8 +157,25 @@ public partial class AutoTest
 			for ( var t = 0f; t < 14f && WaveDirector.Current.Wave < 3; t += 0.25f ) await Wait( 0.25f );
 			GD.Print( $"[autotest] net: joiner shows wave {WaveDirector.Current.Wave} ({WaveDirector.Current.State})" );
 			Check( WaveDirector.Current.Wave == 3, "the joiner never saw the host's wave 3" );
+			// The sea mines are the host's (the same ones in the same spots), not laid here at random.
+			var mines = SeaMine.All.Where( m => !m.Gone ).ToList();
+			GD.Print( $"[autotest] net: joiner mines {MineSignature()}" );
+			if ( AlienFloaters.Current is { } bulbs && bulbs.TestFirstKey is var key and not 0 )
+			{
+				GD.Print( $"[autotest] net: joiner bulb {key} at {bulbs.TestAt( key )}, burst {bulbs.TestPopped( key )}" );
+				Check( bulbs.TestPopped( key ), "the bulb the host burst still shows on the joiner" );
+			}
+			Check( mines.Count >= 8 && mines.All( m => m.NetId > 0 ), $"the joiner hasn't got the host's sea mines ({mines.Count})" );
 			await Wait( 2f );
 		}
+	}
+
+	/// <summary> The mines up here, by number and floor spot (the host's and a joiner's should match). </summary>
+	static string MineSignature()
+	{
+		var mines = SeaMine.All.Where( m => !m.Gone ).OrderBy( m => m.NetId ).ToList();
+		var sum = mines.Aggregate( Vector3.Zero, ( a, m ) => a + m.GlobalPosition );
+		return $"{mines.Count}: ids {string.Join( ",", mines.Select( m => m.NetId ) )}, sum {sum.X:0.0} {sum.Z:0.0}";
 	}
 
 	/// <summary>

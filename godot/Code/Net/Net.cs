@@ -103,6 +103,7 @@ public partial class Net : Node
 		Multiplayer.MultiplayerPeer = null;
 		foreach ( var id in remotes.Keys.ToList() ) RemoveRemote( id );
 		peers.Clear();
+		hasHostOffset = false;
 		if ( Mode != NetMode.Offline ) SetStatus( "Offline" );
 		Mode = NetMode.Offline;
 	}
@@ -259,13 +260,15 @@ public partial class Net : Node
 
 	// ---- The host's creatures (NetCreatures) ----
 
-	float snapshotTimer;
+	float snapshotTimer, mineTimer;
 
 	public override void _Process( double delta )
 	{
 		if ( !Connected ) return;
 		var dt = (float)delta;
 		if ( IsClient ) { NetCreatures.StepPuppets( dt ); return; }
+		mineTimer -= dt;
+		if ( mineTimer <= 0f && peers.Count > 0 ) { mineTimer = 1f; Rpc( MethodName.MineList, SeaTerrain.Area, Clock.Now, SeaMine.NetList() ); }
 		snapshotTimer -= dt;
 		if ( snapshotTimer > 0f || peers.Count == 0 ) return;
 		snapshotTimer = 1f / NetCreatures.SnapshotRate;
@@ -513,6 +516,44 @@ public partial class Net : Node
 		var vac = owner?.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.Vacuum );
 		if ( GetTree().CurrentScene is Node3D scene ) BlackHole.Open( scene, at, damage, radius, size, colour, owner, vac, rank );
 	}
+
+	// ---- Sea mines (the host lays them; SeaMine) ----
+
+	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
+	void MineList( int area, double hostNow, float[] list )
+	{
+		// The host's clock, a half round trip on: what drifting things sway by (SharedNow).
+		var target = hostNow + MyPing * 0.0005 - Clock.Now;
+		hostOffset = !hasHostOffset || Math.Abs( target - hostOffset ) > 1.0 ? target : hostOffset + (target - hostOffset) * 0.2;
+		hasHostOffset = true;
+		SeaMine.ApplyList( area, list );
+	}
+
+	static double hostOffset;
+	static bool hasHostOffset;
+	/// <summary> Game time on the host's clock (this machine's offline or hosting): drifting bulbs and mines sway by it. </summary>
+	public static double SharedNow => Clock.Now + (IsClient && hasHostOffset ? hostOffset : 0.0);
+
+	// ---- Glow bulbs (every machine bursts the same one, AlienFloaters) ----
+
+	public void SendBulb( int key, bool shot ) { if ( Connected ) Rpc( MethodName.BulbBurst, key, shot ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
+	void BulbBurst( int key, bool shot )
+	{
+		var from = Multiplayer.GetRemoteSenderId();
+		AlienFloaters.BurstNet( key, shot ? RemoteOf( from ) : null );
+	}
+
+	public void SendMineGone( int id, bool torn ) { if ( Connected && IsHost ) Rpc( MethodName.MineGone, id, torn ); }
+
+	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
+	void MineGone( int id, bool torn ) => SeaMine.GoneNet( id, torn );
+
+	public void SendMineTouch( int id, bool torn ) { if ( Connected && IsClient ) RpcId( 1, MethodName.MineTouch, id, torn ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
+	void MineTouch( int id, bool torn ) { if ( IsHost ) SeaMine.TouchedRemote( id, torn ); }
 
 	// ---- Emotes ----
 

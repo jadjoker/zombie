@@ -209,6 +209,25 @@ public static class NetCreatures
 	/// <summary> The host is applying a joiner's own hit. </summary>
 	static bool requested;
 
+	/// <summary>
+	/// `using var _ = NetCreatures.OwnerRuns( owner );` round what the host's copy of another player's robot does to an
+	/// enemy that only the host moves (one reeled in on Hook-Bot's line, a human pinball): the joiner can't run that on
+	/// its puppet, so the host's blows from it count.
+	/// </summary>
+	public static OwnerScope OwnerRuns( PlayerController owner )
+	{
+		if ( !Net.IsHost || owner is not { IsRemote: true } || requested ) return default;
+		requested = true;
+		return new OwnerScope( true );
+	}
+
+	public readonly struct OwnerScope : IDisposable
+	{
+		readonly bool set;
+		public OwnerScope( bool set ) => this.set = set;
+		public void Dispose() { if ( set ) requested = false; }
+	}
+
 	/// <summary> The host: a joiner's shot landed on its copy of this creature; it counts here as if fired here. </summary>
 	public static void ApplyShotRequest( long peer, int id, int index, float damage, Vector3 direction, Vector3 position, Vector3 origin, bool scoreHit )
 	{

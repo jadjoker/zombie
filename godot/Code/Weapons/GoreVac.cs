@@ -292,7 +292,7 @@ public partial class PlayerWeapon
 		}
 
 		// A sea mine: held a moment, its chain snaps, and it flies into the nozzle (one at a time).
-		if ( !HasMine && incomingMine is null )
+		if ( !HasMine && incomingMine is null && !controller.IsRemote )   // another player's robot: its owner tears it (SeaMine.TearLoose sends it)
 		{
 			// The nearest mine in reach and in the cone gets the tug.
 			SeaMine nearest = null;

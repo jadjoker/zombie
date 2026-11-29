@@ -191,7 +191,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   YOU). Maze walls are baked rock meshes, so it crashes into them rather than breaking them. The wave brings it in at the hub's edge across from the players (`BlindWarden.HubEntry`; a cave mouth left it lost in the maze, out of earshot) and its wandering drifts back to the hub; `--wardenplace` checks that and the dev menu's placing. The Leviathan
   (`Creatures/Leviathan.cs`): its body is `Segments` following its head's trail. It aims from above the roof (a mark that
   follows, then locks `LockBefore`) and rams down through the skylight (a shock ring, `FallingStalactite`s on the same
-  seed on every machine, a glowing crack and a light in the roof each ram), rests with eyes and blowholes open, then does
+  seed on every machine, a glowing crack and a light in the roof each ram), rests `RestTime` (2.2 s, user's ask) with eyes and blowholes open, then does
   two of the coil sweep (half buried round the hub at `SweepRadius`, its back under 1 m so you can jump it), the whale
   song (`SongWave` cone: shove, Slow and Ink curses), the swallow (pulled to the mouth, held `Scripted` in a stomach room at
   `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` (9%, user's ask) of its health shot off, or

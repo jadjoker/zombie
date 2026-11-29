@@ -28,7 +28,7 @@ public partial class Leviathan : Creature
 	public float AimTime = 3.2f;
 	public float LockBefore = 0.8f;
 	public float DiveTime = 1.5f;
-	public float RestTime = 5.5f;
+	public float RestTime = 2.2f;
 	public float RamDamage = 50f;
 	public float RingDamage = 30f;
 	public float SweepRadius = 15f;

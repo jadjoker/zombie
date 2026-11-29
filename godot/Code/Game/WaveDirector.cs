@@ -391,6 +391,9 @@ public partial class WaveDirector : Node3D
 		},
 		[EnemyKind.Warden] = ( d, at, health ) =>
 		{
+			// In the Abyss the wave brings it into the hub across from the players: out at a cave mouth it was lost in
+			// the dark maze, too far off to hear anyone, and never found them (a dev menu placement stays where it is put).
+			if ( d.forcedSpawn is null && SeaTerrain.Area == SeaTerrain.Caves ) at = BlindWarden.HubEntry( PlayerSurvivor.FindNearestAlive( at )?.RealPosition ?? at );
 			var w = BlindWarden.Spawn( d.GetTree().CurrentScene, at, health );
 			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
 			if ( !toPlayer.IsNearlyZero() ) w.GlobalBasis = Shapes.LookAt( toPlayer );

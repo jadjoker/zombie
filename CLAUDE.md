@@ -182,7 +182,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   (weak spot, triple damage; shut half, shell 0.4). On a noise a ripple marks the spot and it charges there; a charge into
   rock (a wall or the statue) crashes and dazes it with its gills wide. Claw clap (a `ShockRing` that stuns, jump it),
   tail flick (`WardenRubble` thrown at a player behind), echo scream (marks players for `MarkTime`, the HUD says IT HEARS
-  YOU). Maze walls are baked rock meshes, so it crashes into them rather than breaking them. The Leviathan
+  YOU). Maze walls are baked rock meshes, so it crashes into them rather than breaking them. The wave brings it in at the hub's edge across from the players (`BlindWarden.HubEntry`; a cave mouth left it lost in the maze, out of earshot) and its wandering drifts back to the hub; `--wardenplace` checks that and the dev menu's placing. The Leviathan
   (`Creatures/Leviathan.cs`): its body is `Segments` following its head's trail. It aims from above the roof (a mark that
   follows, then locks `LockBefore`) and rams down through the skylight (a shock ring, `FallingStalactite`s on the same
   seed on every machine, a glowing crack and a light in the roof each ram), rests with eyes and blowholes open, then does

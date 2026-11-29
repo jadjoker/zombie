@@ -25,6 +25,7 @@ public partial class BlindWarden : Creature
 	public float ChargeSpeed = 15f;
 	public float ChargeDamage = 40f;
 	public float HearRange = 34f;        // a gunshot (a stir of radius 9) this far off is heard; bigger stirs further
+	public const float HearRangeMax = 45f;   // (the tests: as far as the wave may bring it from a player)
 	public float RunHearRange = 22f;     // sprinting, the jetpack, dashes
 	public float FeelRange = 5.5f;       // a player walking this close is felt
 	public float ClapRange = 6.5f;
@@ -662,11 +663,27 @@ void fragment() {
 		return false;
 	}
 
+	/// <summary> Where the wave brings it in: the edge of the hub across from the player, clear of the statue and the walls. </summary>
+	public static Vector3 HubEntry( Vector3 player )
+	{
+		var away = -player.Flat();
+		var deg = away.IsNearlyZero() ? Rng.Float( 0f, 360f ) : MathX.Deg( MathF.Atan2( away.Z, away.X ) );
+		for ( var i = 0; i < 12; i++ )
+		{
+			var p = Abyss.Polar( 18f, deg + (i % 2 == 0 ? 1 : -1) * (i / 2) * 20f );
+			if ( Abyss.InWall( p, 3f ) ) continue;
+			return p with { Y = SeaTerrain.HeightAt( p.X, p.Z ) };
+		}
+		return Abyss.Polar( 18f, deg ) with { Y = 0f };
+	}
+
 	Vector3 Wander()
 	{
+		// Out in the maze it drifts back toward the hub (where the players fight), so it is never lost in the caves.
+		var home = SeaTerrain.Area == SeaTerrain.Caves && GlobalPosition.Flat().Length() > Abyss.HubRadius - 4f ? -GlobalPosition.Flat().SafeNormal() : Vector3.Zero;
 		for ( var i = 0; i < 8; i++ )
 		{
-			var p = GlobalPosition + Rng.OnSphere().Flat().SafeNormal() * Rng.Float( 6f, 14f );
+			var p = GlobalPosition + (Rng.OnSphere().Flat().SafeNormal() + home * 1.5f).SafeNormal() * Rng.Float( 6f, 14f );
 			if ( SeaTerrain.Area == SeaTerrain.Caves && Abyss.InWall( p, 3f ) ) continue;
 			return Sculpt.InBounds( p );
 		}

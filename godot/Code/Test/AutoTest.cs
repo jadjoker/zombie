@@ -79,6 +79,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--stingray" ) ) { await StingrayTest(); return; }
 		if ( args.Contains( "--kingray" ) ) { await KingRaymondTest(); return; }
 		if ( args.Contains( "--warden" ) ) { await WardenTest(); return; }
+		if ( args.Contains( "--wardenplace" ) ) { await WardenPlaceTest(); return; }
 		if ( args.Contains( "--statue" ) ) { await StatueShots(); return; }
 		if ( args.Contains( "--leviathan" ) ) { await LeviathanTest(); return; }
 		if ( args.Contains( "--queen" ) ) { await QueenTest(); return; }

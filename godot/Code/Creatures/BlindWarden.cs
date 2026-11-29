@@ -670,11 +670,11 @@ void fragment() {
 		var deg = away.IsNearlyZero() ? Rng.Float( 0f, 360f ) : MathX.Deg( MathF.Atan2( away.Z, away.X ) );
 		for ( var i = 0; i < 12; i++ )
 		{
-			var p = Abyss.Polar( 18f, deg + (i % 2 == 0 ? 1 : -1) * (i / 2) * 20f );
+			var p = Abyss.Polar( 18f * Abyss.Scale, deg + (i % 2 == 0 ? 1 : -1) * (i / 2) * 20f );
 			if ( Abyss.InWall( p, 3f ) ) continue;
 			return p with { Y = SeaTerrain.HeightAt( p.X, p.Z ) };
 		}
-		return Abyss.Polar( 18f, deg ) with { Y = 0f };
+		return Abyss.Polar( 18f * Abyss.Scale, deg ) with { Y = 0f };
 	}
 
 	Vector3 Wander()

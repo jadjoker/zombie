@@ -159,7 +159,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Test: `--gorevac` (spawning paused, the level's mines cleared; with `--shots` for pictures).
 - The Abyss, area 3 (waves 21 to 30, user's design): after wave 20 on the wreck site the teleporter leads to
   `AbyssArea.Go` (areas in order through `Areas.Next`; `SeaTerrain.Area` is `Shore`, `Wreck`, `Caves`, `Globe`). A dark
-  cavern (`Abyss.cs`): a flat hub (`HubRadius` 26 m) with the statue, a cave maze in three rings (`Rings`, `Sectors`; a
+  cavern (`Abyss.cs`, all its distances times `Abyss.Scale` 1.15, user's ask: 15% bigger, the statue and props kept): a flat hub (`HubRadius` 30 m) with the statue, a cave maze in three rings (`Rings`, `Sectors`; a
   random spanning tree of openings plus loops, fixed seed) of rock walls built from rough boulders (`RockBuilder`, convex
   colliders on World and Plant, `RockMeta`, so shots stop, the navmesh goes round and swimmers are lifted over), four
   straight main tunnels kept clear (`MainTunnels`, `TunnelHalfWidth`) with rock arches, eight cave mouths at the edge

@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cgxmvvh71kft4"
-path="res://.godot/imported/magnet_hum.wav-3a2996bbecd7fe22905e080899530541.sample"
+uid="uid://blad2f83h0g20"
+path="res://.godot/imported/meal_eat.wav-58e6bc52d462de9a9acbbd0051652360.sample"
 
 [deps]
 
-source_file="res://assets/sounds/magnet_hum.wav"
-dest_files=["res://.godot/imported/magnet_hum.wav-3a2996bbecd7fe22905e080899530541.sample"]
+source_file="res://assets/sounds/meal_eat.wav"
+dest_files=["res://.godot/imported/meal_eat.wav-58e6bc52d462de9a9acbbd0051652360.sample"]
 
 [params]
 

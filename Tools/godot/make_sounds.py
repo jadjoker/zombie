@@ -10,11 +10,14 @@ reverb. Swap any file for a real recording later; keep the name and the game pic
 """
 import os
 import wave
+import zlib
 import numpy as np
 
 SR = 44100
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "godot", "assets", "sounds")
 rng = np.random.default_rng(7)
+# Real recordings live under these names (Tools/godot/import_sounds.py); their recipes are kept as a fallback.
+RECORDED = {"rifle_shoot", "shotgun_shoot"}
 
 
 # ---- building blocks -------------------------------------------------------------------------------------
@@ -124,10 +127,15 @@ def drive(x, amount=2.0):
 
 
 def finish(x, peak=0.9, fade=0.01):
+    """Removes DC, eases the first 1.5 ms in and the end out (a tenth of the sound, 10 to 60 ms, on a cosine: a
+    straight 10 ms cut left a click on sounds still ringing at their end), then sets the peak."""
     x = x - np.mean(x)
-    n = int(SR * fade)
-    if len(x) > n:
-        x[-n:] *= np.linspace(1, 0, n)
+    k = int(SR * 0.0015)
+    if len(x) > 4 * k:
+        x[:k] *= np.linspace(0, 1, k)
+    n = int(SR * min(0.06, max(fade, len(x) / SR * 0.1)))
+    if len(x) > 2 * n:
+        x[-n:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, n))
     m = np.max(np.abs(x))
     return x / m * peak if m > 0 else x
 
@@ -226,8 +234,18 @@ def pluck(freq, seconds=0.6, damp=0.996):
 
 # ---- the sounds -----------------------------------------------------------------------------------------------
 
+class Sounds(dict):
+    """The recipes share one random stream. Reseeding it from each sound's name as it is stored means a recipe's
+    randomness no longer depends on how much the recipes above it used, so editing one sound leaves the others
+    exactly as they were, and a full run matches the files."""
+    def __setitem__(self, name, x):
+        global rng
+        super().__setitem__(name, x)
+        rng = np.random.default_rng(zlib.crc32(name.encode()))
+
+
 def build():
-    s = {}
+    s = Sounds()
     # Guns and reloads.
     # Playtest 1: the old one boomed and smeared under rapid fire. Now a tight crack, a short punch and a
     # quick metallic action, with only a small room tail.
@@ -265,8 +283,6 @@ def build():
     s["jump"] = mix((spectral(noise(0.14), lo=1500, hi=7000) * bell(int(SR * 0.14), 0.2), 0, 0.5), (tone(0.1, 500, 900, "tri") * env(int(SR * 0.1), 0.005, 0.05), 0, 0.25))
     s["land"] = mix((thump(0.18, 130, 50, 0.07), 0, 1.0), (spectral(noise(0.12), lo=300, hi=2500) * env(int(SR * 0.12), 0.001, 0.05), 0, 0.5),
                     (click(1600, 0.05, 0.02), 0.01, 0.25))
-    s["footstep"] = mix((thump(0.09, 160, 80, 0.03), 0, 0.8), (spectral(noise(0.07), lo=500, hi=3500) * env(int(SR * 0.07), 0.001, 0.025), 0, 0.6),
-                        (click(2600, 0.03, 0.008), 0.004, 0.15))
     s["hurt"] = mix((click(1300, 0.15, 0.06), 0, 1.0), (thump(0.15, 220, 90, 0.06), 0, 0.8),
                     (zap(0.25, 140, 90, 0.8) * 0.5, 0.02, 0.6))
     s["death"] = reverb(mix((click(900, 0.25, 0.12), 0, 1.0), (thump(0.4, 140, 40, 0.25), 0, 1.0),
@@ -408,22 +424,16 @@ def build():
     s["wave_cleared"] = reverb(chime((523, 659, 784, 1047), 0.09, 0.6), room=0.8, wet=0.25)
     s["buy"] = chime((1319, 1760), 0.07, 0.25)
     s["heal"] = chime((523, 784, 1047), 0.06, 0.35, "tri")
-    s["deny"] = mix((spectral(tone(0.12, 110, shape="square"), hi=1500) * env(int(SR * 0.12), 0.003, 0.08, 0.04), 0, 1.0),
-                    (spectral(tone(0.14, 98, shape="square"), hi=1500) * env(int(SR * 0.14), 0.003, 0.1, 0.05), 0.14, 1.0))
+    # The old deny was two raw square waves, the loudest sound in the game by far (and it clicked at the end): now a
+    # softer falling two-note buzz.
+    s["deny"] = reverb(mix((spectral(tone(0.13, 233, shape="tri") + 0.3 * tone(0.13, 233, shape="square"), hi=1800) * env(int(SR * 0.13), 0.004, 0.08, 0.03), 0, 1.0),
+                           (spectral(tone(0.2, 175, shape="tri") + 0.3 * tone(0.2, 175, shape="square"), hi=1800) * env(int(SR * 0.2), 0.004, 0.13, 0.04), 0.13, 1.0)), room=0.2, wet=0.15)
     s["ui_click"] = click(3000, 0.025, 0.006)
     s["low_health"] = mix((thump(0.15, 70, 45, 0.06), 0, 1.0), (thump(0.18, 65, 40, 0.08), 0.22, 0.8))
-    # Magnet-Bot, Plunger-Bot and Pinball-Bot.
-    hum = tone(1.2, 60, 120, "saw") * 0.5 + tone(1.2, 120, 240, "square") * 0.25
-    s["magnet_hum"] = reverb(spectral(hum, hi=1800) * bell(int(SR * 1.2), 0.85), room=0.3, wet=0.2)
+    # The clang (Eel-Bot's mine borrowed it once), the boing and Pinball-Bot.
     s["magnet_clang"] = reverb(mix((thump(0.3, 160, 60, 0.12), 0, 1.0), (chime((420, 615, 980, 1330), 0.004, 0.6, "tri"), 0, 0.6), (click(5200, 0.03, 0.01), 0, 0.6)), room=0.5, wet=0.3)
-    thwop = mix((blub(900, 220, 0.09), 0, 1.0), (thump(0.12, 180, 90, 0.05), 0, 0.6))
-    s["plunger_pop"] = reverb(thwop, room=0.2, wet=0.15)
-    shlorp = mix((squelch(0.3, 300, 1800), 0, 0.8), (blub(240, 1300, 0.14), 0.02, 1.0))
-    s["plunger_shlorp"] = reverb(shlorp, room=0.3, wet=0.2)
     wob = tone(0.55, 180, 90) * (1 + 0.6 * np.sin(2 * np.pi * 14 * t(0.55))) * env(int(SR * 0.55), 0.003, 0.45)
     s["boing"] = reverb(wob * 0.7, room=0.3, wet=0.2)
-    gurgle = mix(*[(blub(rng.uniform(150, 400), rng.uniform(500, 1200), 0.08), i * 0.07, 0.5) for i in range(16)], (sweep_lp(noise(1.4), 3000, 300) * bell(int(SR * 1.4), 0.3) * 0.6, 0, 1.0))
-    s["flush"] = reverb(gurgle, room=0.5, wet=0.3)
     s["pinball_ding"] = reverb(chime((1568, 2093), 0.03, 0.35, "tri"), room=0.3, wet=0.2)
     s["flipper"] = mix((thump(0.12, 220, 90, 0.04), 0, 1.0), (click(2600, 0.03, 0.01), 0, 0.8))
     # Goo-Bot (kept last, so the sounds above don't change when these are rerun).
@@ -583,6 +593,95 @@ def build():
     s["harpoon_reel"] = reverb(mix(*[(click(2400 + 300 * (i % 3), 0.025, 0.015), i * 0.045, 0.55 + 0.1 * (i % 2)) for i in range(16)], (tone(0.75, 160, 260, "saw") * 0.12 * bell(int(SR * 0.75), 0.5), 0, 1.0)), room=0.2, wet=0.2)
     s["sword_swish"] = mix((whoosh(0.28, 600, 3200, 0.7, 0.35), 0, 1.0), (spectral(noise(0.2), lo=3000, hi=9000) * bell(int(SR * 0.2), 0.45) * 0.3, 0.04, 1.0))
     s["sword_jab"] = mix((whoosh(0.18, 1200, 3800, 0.7, 0.3), 0, 1.0), (click(3200, 0.03, 0.02), 0.12, 0.4))
+    # Eel-Bot: the Arc Lance's crackling beam, its discharge, the capacitor mines, the ride and the capstones.
+    def crackle(seconds, rate=260, lo=1800, hi=9000):
+        """Electric crackle: sparse sharp sparks of random size through a high band."""
+        n = int(SR * seconds)
+        x = np.zeros(n)
+        for i in rng.integers(0, n, int(rate * seconds)):
+            k = int(rng.uniform(0.0006, 0.004) * SR)
+            x[i:i + k] += rng.uniform(-1, 1, len(x[i:i + k])) * np.exp(-np.arange(len(x[i:i + k])) / max(k / 4, 1)) * rng.uniform(0.3, 1.0)
+        return spectral(x, lo=lo, hi=hi)
+    def mains(seconds, f=82.0, rough=0.5):
+        """A hot electric hum: odd harmonics with a ragged amplitude."""
+        n = int(SR * seconds)
+        tt = t(seconds)
+        x = sum(np.sin(2 * np.pi * f * k * tt + rng.uniform(0, 6)) / k for k in (1, 3, 5, 7, 9, 11))
+        jag = spectral(noise(seconds), hi=40)
+        jag = 1 + rough * jag / max(np.max(np.abs(jag)), 1e-9)
+        return spectral(np.tanh(x * 2.5) * jag, hi=4000)
+    n = int(SR * 0.46)
+    s["eel_beam"] = mix((mains(0.46, 96, 0.6) * bell(n, 0.2) * 0.55, 0, 1.0), (crackle(0.46, 320) * bell(n, 0.25), 0, 1.0),
+                        (tone(0.46, 1900, 2300) * (0.5 + 0.5 * np.sin(2 * np.pi * 31 * t(0.46))) * bell(n, 0.3) * 0.05, 0, 1.0))
+    s["eel_discharge"] = reverb(drive(mix((crackle(0.06, 3000, 1000, 12000) * env(int(SR * 0.06), 0.0003, 0.02), 0, 1.6),
+                                          (thump(0.35, 160, 45, 0.16), 0, 1.0), (crackle(0.5, 500) * env(int(SR * 0.5), 0.002, 0.3), 0.02, 0.8),
+                                          (zap(0.4, 900, 140, 0.6) * env(int(SR * 0.4), 0.002, 0.18), 0, 0.5)), 2.2), room=0.45, wet=0.25)
+    s["eel_overload"] = reverb(drive(mix((mains(0.35, 70, 0.8) * np.linspace(0.2, 1, int(SR * 0.35)) ** 2, 0, 0.6),
+                                         (crackle(0.08, 2500, 800) * env(int(SR * 0.08), 0.0003, 0.03), 0.33, 1.6), (thump(0.5, 130, 35, 0.25), 0.33, 1.2),
+                                         (crackle(0.6, 380) * env(int(SR * 0.6), 0.003, 0.35), 0.35, 0.8)), 2.4), room=0.5, wet=0.3)
+    s["eel_mine_throw"] = mix((whoosh(0.28, 500, 1900, 0.4, 0.5), 0, 0.8), (click(3600, 0.03, 0.01), 0, 0.4),
+                              (tone(0.3, 600, 1500) * bell(int(SR * 0.3), 0.5) * 0.12, 0, 1.0))
+    n = int(SR * 0.7)
+    s["eel_mine_land"] = reverb(mix((thump(0.15, 240, 110, 0.05), 0, 1.0), (click(2200, 0.05, 0.03), 0, 0.7), (click(3400, 0.04, 0.02), 0.07, 0.4),
+                                    (tone(0.7, 300, 2600) * bell(n, 0.85) * 0.3, 0.05, 1.0), (crackle(0.7, 60) * bell(n, 0.9) * 0.5, 0.05, 1.0)), room=0.3, wet=0.2)
+    s["eel_pulse"] = mix((crackle(0.05, 2000, 1500) * env(int(SR * 0.05), 0.0003, 0.02), 0, 1.0),
+                         (zap(0.16, 1400, 600, 0.7) * env(int(SR * 0.16), 0.001, 0.07), 0, 0.7), (mains(0.16, 120) * env(int(SR * 0.16), 0.001, 0.08) * 0.4, 0, 1.0))
+    s["eel_mine_blast"] = reverb(drive(mix((thump(0.9, 110, 28, 0.5), 0, 1.4), (crackle(0.09, 2800, 700) * env(int(SR * 0.09), 0.0003, 0.03), 0, 1.5),
+                                           (spectral(noise(0.9), lo=150, hi=3000) * env(int(SR * 0.9), 0.002, 0.4), 0, 0.6),
+                                           (crackle(0.9, 300) * env(int(SR * 0.9), 0.005, 0.6), 0.03, 0.8)), 2.6), room=0.7, wet=0.35)
+    n = int(SR * 1.8)
+    rumble = spectral(noise(1.8), hi=260) * env(n, 0.04, 1.3, 0.1) * (0.7 + 0.3 * spectral(noise(1.8), hi=6) * 8)
+    s["eel_thunder"] = reverb(drive(mix((crackle(0.12, 4000, 600, 14000) * env(int(SR * 0.12), 0.0002, 0.05), 0, 1.6),
+                                        (rumble, 0.05, 1.3), (thump(0.6, 90, 30, 0.35), 0.02, 0.9)), 2.0), room=1.0, wet=0.35)
+    n = int(SR * 0.6)
+    s["eel_ride"] = reverb(mix((whoosh(0.6, 400, 4200, 0.25, 0.6), 0, 1.0), (crackle(0.6, 700) * bell(n, 0.2), 0, 0.9),
+                               (mains(0.6, 110, 0.4) * bell(n, 0.15) * 0.4, 0, 1.0), (zap(0.25, 300, 2400, 0.5) * env(int(SR * 0.25), 0.002, 0.12), 0, 0.5)), room=0.3, wet=0.2)
+    n = int(SR * 0.5)
+    s["eel_storm"] = mix((crackle(0.5, 200) * bell(n, 0.4), 0, 1.0), (mains(0.5, 60, 0.9) * bell(n, 0.5) * 0.4, 0, 1.0))
+    # Chef-Bot: the Fish Fryer's sizzle, the cook stages' timer ding, the Meat Tenderiser and spatula, the Food Truck,
+    # the Flambe and the meals.
+    def sizzle(seconds, rate=900):
+        """Hot oil: dense tiny pops over a hiss."""
+        n = int(SR * seconds)
+        hissy = spectral(noise(seconds), lo=3500, hi=11000) * (0.6 + 0.4 * np.abs(spectral(noise(seconds), hi=30)) * 6)
+        x = hissy * 0.35
+        for i in rng.integers(0, n, int(rate * seconds)):
+            k = int(rng.uniform(0.0003, 0.0018) * SR)
+            x[i:i + k] += rng.uniform(-1, 1, len(x[i:i + k])) * rng.uniform(0.2, 1.0) * np.exp(-np.arange(len(x[i:i + k])) / max(k / 3, 1))
+        return spectral(x, lo=1200, hi=12000)
+    n = int(SR * 0.56)
+    s["fry_sizzle"] = mix((sizzle(0.56) * bell(n, 0.25), 0, 1.0), (spectral(noise(0.56), lo=200, hi=900) * bell(n, 0.3) * 0.12, 0, 1.0))
+    s["fry_start"] = reverb(mix((whoosh(0.3, 300, 2400, 0.2, 0.6), 0, 0.7), (sizzle(0.5, 1400) * env(int(SR * 0.5), 0.004, 0.35), 0.03, 1.0)), room=0.25, wet=0.2)
+    def ding(f, ring=0.9):
+        s_ = ring + 0.05
+        partial = tone(s_, f) + 0.45 * tone(s_, f * 2.76) + 0.2 * tone(s_, f * 5.4) + 0.08 * tone(s_, f * 8.9)
+        return partial * env(int(SR * s_), 0.001, ring)
+    s["cook_ding"] = reverb(mix((click(5000, 0.02, 0.004), 0, 0.5), (ding(1760, 0.9), 0.004, 1.0)), room=0.4, wet=0.2)
+    s["mallet_swing"] = whoosh(0.4, 180, 1100, 0.55, 0.55) + spectral(noise(0.4), lo=80, hi=400) * bell(int(SR * 0.4), 0.55) * 0.3
+    slap = spectral(noise(0.05), lo=500, hi=4500) * env(int(SR * 0.05), 0.0003, 0.015)
+    s["mallet_smash"] = reverb(drive(mix((slap, 0, 1.4), (thump(0.3, 150, 50, 0.12), 0, 1.3), (click(700, 0.06, 0.03), 0, 0.6),
+                                         (squelch(0.3, 250, 1100, 1.0), 0.01, 0.8)), 2.4), room=0.3, wet=0.2)
+    scrape = bandsweep(noise(0.18), 2500, 5500, 0.3) * bell(int(SR * 0.18), 0.6)
+    ring_ = (tone(0.5, 2300) + 0.5 * tone(0.5, 3550) + 0.3 * tone(0.5, 5100)) * env(int(SR * 0.5), 0.001, 0.3)
+    s["spatula_flip"] = reverb(mix((scrape, 0, 0.7), (click(3000, 0.03, 0.012), 0.16, 0.9), (ring_, 0.16, 0.35), (whoosh(0.25, 700, 2600, 0.4, 0.4), 0.16, 0.8),
+                                   (tone(0.3, 220, 420) * (1 + 0.5 * np.sin(2 * np.pi * 18 * t(0.3))) * env(int(SR * 0.3), 0.002, 0.2) * 0.35, 0.17, 1.0)), room=0.3, wet=0.2)
+    def honk(seconds, f):
+        n = int(SR * seconds)
+        x = sum(np.sign(np.sin(2 * np.pi * f * k * t(seconds))) / k ** 1.3 for k in (1, 2, 3))
+        return spectral(np.tanh(x * 1.5), lo=250, hi=2600) * env(n, 0.012, seconds, seconds * 0.7)
+    s["truck_horn"] = reverb(mix((honk(0.16, 392) + honk(0.16, 494) * 0.8, 0, 1.0), (honk(0.34, 330) + honk(0.34, 415) * 0.8, 0.2, 1.0),
+                                 (tone(0.7, 70, 110, "saw") * bell(int(SR * 0.7), 0.3) * 0.18, 0, 1.0)), room=0.5, wet=0.25)
+    s["truck_hit"] = reverb(drive(mix((thump(0.35, 120, 40, 0.16), 0, 1.3), (click(1400, 0.08, 0.05), 0, 0.9),
+                                      (chime((880, 1175), 0.02, 0.35, "tri"), 0.01, 0.35), (spectral(noise(0.3), lo=600, hi=5000) * env(int(SR * 0.3), 0.001, 0.1), 0, 0.6),
+                                      (squelch(0.25, 300, 1000, 0.5), 0.02, 0.5)), 2.2), room=0.3, wet=0.2)
+    n = int(SR * 1.1)
+    fire = sweep_lp(noise(1.1), 300, 2200) * env(n, 0.03, 0.7, 0.1) + 0.5 * spectral(noise(1.1), hi=200) * env(n, 0.05, 0.8)
+    s["flambe"] = reverb(drive(mix((thump(0.4, 90, 35, 0.2), 0, 1.0), (fire, 0, 1.2), (sizzle(1.0, 500) * env(int(SR * 1.0), 0.05, 0.7), 0.05, 0.5)), 1.8), room=0.6, wet=0.3)
+    s["meal_drop"] = reverb(mix((ding(2350, 0.25) * 0.5, 0, 1.0), (click(4200, 0.02, 0.008), 0, 0.5), (ding(2350, 0.18) * 0.25, 0.09, 1.0)), room=0.3, wet=0.2)
+    chomp = lambda: spectral(noise(0.07), lo=900, hi=6000) * env(int(SR * 0.07), 0.001, 0.03) + thump(0.07, 180, 90, 0.03) * 0.6
+    s["meal_eat"] = reverb(mix((chomp(), 0, 1.0), (chomp(), 0.13, 0.8), (chomp(), 0.26, 0.7), (chime((659, 988, 1319), 0.05, 0.3, "tri"), 0.32, 0.4)), room=0.3, wet=0.2)
+    n = int(SR * 0.5)
+    s["grease_burn"] = mix((sizzle(0.5, 600) * bell(n, 0.4), 0, 1.0), (sweep_lp(noise(0.5), 500, 900) * bell(n, 0.5) * 0.4, 0, 1.0))
     return s
 
 
@@ -592,7 +691,11 @@ if __name__ == "__main__":
     # random sequence): python Tools/godot/make_sounds.py rifle_shoot
     only = set(sys.argv[1:])
     sounds = build()
+    wrote = 0
     for name, x in sounds.items():
+        if name in RECORDED and name not in only:
+            continue   # a real recording sits in that file (sounds/README.md): only written when asked for by name
         if not only or name in only:
             save(name, x)
-    print(f"wrote {len(only) or len(sounds)} sounds to {os.path.normpath(OUT)}")
+            wrote += 1
+    print(f"wrote {wrote} sounds to {os.path.normpath(OUT)}")

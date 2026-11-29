@@ -105,7 +105,16 @@ public partial class AutoTest
 		var dps = EelFx.BeamDamage / EelFx.TickTime;
 		var fill = EelFx.ChargeMax / (EelFx.ChargeMain / EelFx.TickTime);
 		GD.Print( $"[autotest] balance: eelbot beam {dps:0}/s on the one it holds and {dps * EelFx.ChainShare:0}/s on {EelFx.Chains} more; full charge in {fill:0.0} s, a discharge then {EelFx.ChargeMax * EelFx.DischargePer:0}, so one enemy takes {(dps * fill + EelFx.ChargeMax * EelFx.DischargePer) / fill:0}/s over the cycle" );
+		SoundsPlayed( "eelbot", "eel_beam", "eel_discharge", "eel_mine_throw", "eel_mine_land", "eel_pulse", "eel_mine_blast", "eel_ride", "eel_overload", "eel_thunder", "eel_storm" );
 		Done();
+	}
+
+	/// <summary> Each robot's own sounds were played and had a file (`make_sounds.py`). </summary>
+	void SoundsPlayed( string who, params string[] names )
+	{
+		var missing = names.Where( n => !Sfx.Requested.TryGetValue( n, out var r ) || !r.Found ).ToList();
+		GD.Print( $"[autotest] {who} sounds: {string.Join( ", ", names.Select( n => $"{n} x{Sfx.Requested.GetValueOrDefault( n ).Count}" ) )}" );
+		Check( missing.Count == 0, $"{who} sounds not played or missing: {string.Join( ", ", missing )}" );
 	}
 
 	async Task ChefBotTest()
@@ -216,6 +225,7 @@ public partial class AutoTest
 		BalanceLine( mallet );
 		var dps = ChefFx.FryDamage / ChefFx.TickTime;
 		GD.Print( $"[autotest] balance: chefbot fryer {dps:0}/s to every enemy in a {ChefFx.FryReach:0} m cone, {dps * (1f + ChefFx.StageBonus[3]):0}/s Well Done (in {ChefFx.CookMax / (ChefFx.CookPerTick / ChefFx.TickTime):0.0} s); mallet {ChefFx.MalletDamage / ChefFx.MalletCooldown:0}/s, {ChefFx.MalletDamage * (1f + ChefFx.StageBonus[3]) / ChefFx.MalletCooldown:0}/s Well Done" );
+		SoundsPlayed( "chefbot", "fry_start", "fry_sizzle", "cook_ding", "flambe", "mallet_swing", "mallet_smash", "spatula_flip", "meal_drop", "meal_eat", "truck_horn", "truck_hit", "grease_burn" );
 		Done();
 	}
 }

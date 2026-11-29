@@ -43,8 +43,7 @@ public partial class Jetpack
 		EelFx.Rides++;
 		Rides++;
 		if ( controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) is { } survivor ) survivor.UntouchableUntil = Clock.Now + dashLeft + 0.15f;
-		Sfx.Play( "ray_zap", controller.GlobalPosition, 0.9f, 1.4f );
-		Sfx.Play( "dash", controller.GlobalPosition, 0.8f, 1.3f );
+		Sfx.Play( "eel_ride", controller.GlobalPosition, 0.9f, Rng.Float( 0.95f, 1.05f ) );
 		Juice?.Shake( 0.2f );
 		Juice?.KickFov( 18f );
 	}
@@ -64,8 +63,8 @@ public partial class Jetpack
 		cart.Scale = Vector3.One * 0.8f;
 		if ( !controller.SeenFromOutside )
 			foreach ( var n in cart.GetChildren().OfType<Node3D>() ) if ( n.Name.ToString().StartsWith( "Awning" ) || n.Name.ToString().StartsWith( "Pole" ) ) n.Visible = false;
-		Sfx.Play( "dash", controller.GlobalPosition, 1f, 0.8f );
-		Sfx.Play( "boing", controller.GlobalPosition, 0.5f, 0.6f );
+		Sfx.Play( "truck_horn", controller.GlobalPosition, 0.8f, Rng.Float( 0.97f, 1.03f ) );
+		Sfx.Play( "dash", controller.GlobalPosition, 0.7f, 0.8f );
 		Juice?.Shake( 0.25f );
 		Juice?.KickFov( 10f );
 	}
@@ -134,7 +133,7 @@ public partial class Jetpack
 				SkillFx.Zap( at, part );
 				if ( !c.IsDead ) { EelCharge.Add( c, EelFx.RideCharge + EelFx.GalvanicChargePer * galvanic, controller ); c.Stun( 0.2f ); }
 				Power = MathF.Min( MaxPower, Power + EelFx.RechargeBackPer * Skill( SkillId.Rewire ) );
-				Sfx.Play( "ray_zap", part, 0.5f, 1.6f );
+				Sfx.Play( "eel_pulse", part, 0.6f, Rng.Float( 1.05f, 1.25f ) );
 			}
 			else
 			{
@@ -145,7 +144,7 @@ public partial class Jetpack
 				if ( !c.IsDead ) c.Stun( ChefFx.TruckStun );
 				Power = MathF.Min( MaxPower, Power + ChefFx.TipJarPer * Skill( SkillId.TipJar ) );
 				PinballPopup.Show( part + Vector3.Up * 0.6f, "ORDER UP!", ChefFx.Oil, 0.7f );
-				Sfx.Play( "dive_impact", part, 0.6f, 1.3f );
+				Sfx.Play( "truck_hit", part, 0.7f, Rng.Float( 0.92f, 1.06f ) );
 			}
 			if ( c.IsDead ) weapon?.MarkKill(); else weapon?.MarkHit();
 			Juice?.Shake( 0.2f );
@@ -181,7 +180,7 @@ public partial class HazardTrail : Node3D
 	const float Reach = 1.4f;
 	readonly List<(Vector3 At, float Dps, double Until, bool Spark, Color Colour)> spots = new();
 	PlayerController owner;
-	float tick, fx;
+	float tick, fx, hiss;
 	public static int Hits;
 
 	public static HazardTrail Get( PlayerController owner, ref HazardTrail held )
@@ -207,6 +206,13 @@ public partial class HazardTrail : Node3D
 			var s = spots[Rng.Int( 0, spots.Count - 1 )];
 			if ( s.Spark ) LightningArc.Spark( this, s.At + Rng.InSphere( 0.4f ) );
 			else GooDroplet.Spawn( s.At + Vector3.Up * 0.1f, Vector3.Up * Rng.Float( 1f, 2.5f ) + Rng.InSphere( 0.6f ), s.Colour, Rng.Float( 0.4f, 0.8f ) );
+		}
+		hiss -= dt;
+		if ( hiss <= 0f )
+		{
+			hiss = 0.45f;   // the trail crackles (Storm Trail) or sizzles (Grease Trail) while it lasts
+			var s = spots[Rng.Int( 0, spots.Count - 1 )];
+			Sfx.Play( s.Spark ? "eel_storm" : "grease_burn", s.At, s.Spark ? 0.3f : 0.45f, Rng.Float( 0.9f, 1.1f ) );
 		}
 		tick -= dt;
 		if ( tick > 0f ) return;

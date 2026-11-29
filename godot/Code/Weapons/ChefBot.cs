@@ -38,6 +38,7 @@ public partial class ChefCook : Node
 	sealed class Entry { public float Amount; public PlayerController Owner; public double Heated; public bool Flambed; public float Steam; }
 	static readonly Dictionary<Creature, Entry> cooks = new();
 	static ChefCook driver;
+	static double lastDing = -9;
 
 	public static float Of( Creature c ) => c is not null && cooks.TryGetValue( c, out var e ) ? e.Amount : 0f;
 	public static int Stage( Creature c ) => Of( c ) is var a && a >= ChefFx.CookMax ? 3 : a >= ChefFx.MediumAt ? 2 : a >= ChefFx.RareAt ? 1 : 0;
@@ -63,6 +64,11 @@ public partial class ChefCook : Node
 		if ( after > before )
 		{
 			PinballPopup.Show( SkillFx.NearestPart( c, c.GlobalPosition + Vector3.Up ) + Vector3.Up * 0.8f, StageName( after ), after == 3 ? ChefFx.Flame : ChefFx.Oil, 0.7f + 0.15f * after );
+			if ( Clock.Now - lastDing > 0.12 || after == 3 && Clock.Now - lastDing > 0.05 )   // a crowd cooking at once would ring like a slot machine
+			{
+				lastDing = Clock.Now;
+				Sfx.Play( "cook_ding", c.GlobalPosition, 0.35f + 0.15f * after, after == 3 ? 1.5f : after == 2 ? 1.19f : 1f );   // the kitchen timer climbs a stage at a time
+			}
 			if ( after == 3 ) ChefFx.WellDone++;
 		}
 		if ( after == 3 && !e.Flambed && Skills.Rank( owner, SkillId.Flambe ) is var fl && fl > 0 ) { e.Flambed = true; Callable.From( () => Flambe( c, owner, fl ) ).CallDeferred(); }
@@ -82,7 +88,7 @@ public partial class ChefCook : Node
 		}
 		for ( var i = 0; i < 26; i++ ) GooDroplet.Spawn( at, (Rng.OnSphere() + Vector3.Up).SafeNormal() * Rng.Float( 2f, 6f ), i % 2 == 0 ? ChefFx.Flame : ChefFx.Oil, Rng.Float( 0.6f, 1.2f ) );
 		Shockwave.Spawn( (Engine.GetMainLoop() as SceneTree)?.CurrentScene, at, ChefFx.FlambeRadius, ChefFx.Flame );
-		Sfx.Play( "missile_boom", at, 0.6f, 1.5f );
+		Sfx.Play( "flambe", at, 0.8f, Rng.Float( 0.95f, 1.08f ) );
 		PinballPopup.Show( at + Vector3.Up, "FLAMBE!", ChefFx.Flame, 1.1f );
 	}
 
@@ -160,7 +166,7 @@ public partial class PlayerWeapon
 		Name = "FishFryer", DisplayName = "Fish Fryer", Slot = slot, ModelName = "fryer", Fryer = true,
 		Damage = ChefFx.FryDamage, FireRate = 10f, Range = ChefFx.FryReach, SpreadDegrees = 0f, Recoil = 0f,
 		MagazineSize = 80, StartingReserve = 640, ReloadTime = 2.2f, Automatic = true,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.015f, FovKickPerShot = 0f, ShootSound = "bubbles",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.015f, FovKickPerShot = 0f, ShootSound = "fry_sizzle",
 	};
 
 	public static PlayerWeapon MeatTenderiser( int slot = 2 ) => new()
@@ -185,6 +191,7 @@ public partial class PlayerWeapon
 		if ( controller.In.JustPressed( "reload" ) ) StartReload();
 		var held = free && (controller.In.Pressed( "attack1" ) || TestFry) && !IsReloading;
 		if ( held && Ammo <= 0 && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); held = false; }
+		if ( held && !Frying ) Sfx.Play2D( "fry_start", 0.6f, Rng.Float( 0.95f, 1.05f ), Sfx.GunBus );   // the oil hits the pan
 		Frying = held;
 		spray ??= ChefSpray.Make( controller );
 		spray.Run( held, SprayFrom(), Aim, FryReachNow, dt );
@@ -196,7 +203,7 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo--;
 		TimeSinceShot = 0f;
 		ChefFx.Ticks++;
-		if ( ChefFx.Ticks % 5 == 0 ) Sfx.Play2D( "bubbles", 0.45f, Rng.Float( 1.6f, 2f ), Sfx.GunBus );
+		if ( ChefFx.Ticks % 5 == 0 ) Sfx.Play2D( "fry_sizzle", 0.55f, Rng.Float( 0.92f, 1.08f ), Sfx.GunBus );
 		juice?.Shake( ShakePerShot );
 		var eye = Eye;
 		var aim = Aim;
@@ -262,8 +269,8 @@ public partial class PlayerWeapon
 	}
 
 	/// <summary> Testing aids: a smash or a flip as if clicked. </summary>
-	public void TestSmash() { malletSwing = 0f; malletStruck = false; ChefFx.Smashes++; Sfx.Play2D( "axe_swing", 1f, 0.8f ); }
-	public void TestFlip() { flipSwing = 0f; flipStruck = false; ChefFx.Flips++; Sfx.Play2D( "sword_swish", 0.9f, 0.8f ); }
+	public void TestSmash() { malletSwing = 0f; malletStruck = false; ChefFx.Smashes++; Sfx.Play2D( "mallet_swing", 0.9f, Rng.Float( 0.94f, 1.06f ) ); }
+	public void TestFlip() { flipSwing = 0f; flipStruck = false; ChefFx.Flips++; Sfx.Play2D( "spatula_flip", 0.8f, Rng.Float( 0.95f, 1.06f ) ); }
 
 	/// <summary> PlayerMelee: one of the mallet's blows landed on an enemy. </summary>
 	public void MalletHit( Creature c )
@@ -285,7 +292,7 @@ public partial class PlayerWeapon
 		{
 			c.Stun( ChefFx.MalletStun + ChefFx.PancakePer * Skill( SkillId.Pancake ) );
 			PinballPopup.Show( at + Vector3.Up * 0.6f, wellDone ? "TENDER!" : "SPLAT!", wellDone ? ChefFx.Flame : ChefFx.Apron, 0.8f );
-			Sfx.Play( "land", at, 0.8f, 0.7f );
+			Sfx.Play( "mallet_smash", at, 0.75f, Rng.Float( 0.9f, 1.05f ) );
 		}
 	}
 
@@ -362,7 +369,7 @@ public partial class ChefMeal : Node3D
 		m.GlobalPosition = at + Vector3.Up * 0.05f;
 		ChefModels.Meal( m );
 		All.Add( m );
-		Sfx.Play( "heal", at, 0.5f, 1.3f );
+		Sfx.Play( "meal_drop", at, 0.6f, Rng.Float( 0.95f, 1.05f ) );
 		PinballPopup.Show( at + Vector3.Up * 1.4f, "CHEF'S KISS!", ChefFx.Oil, 0.9f );
 	}
 
@@ -380,7 +387,8 @@ public partial class ChefMeal : Node3D
 		eaten = true;
 		ChefFx.Eaten++;
 		survivor.Health?.Heal( heal );
-		Sfx.Play2D( "heal", 0.8f, 1.2f );
+		Sfx.Play2D( "meal_eat", 0.8f );
+		Sfx.Play2D( "heal", 0.5f, 1.2f );
 		QueueFree();
 	}
 }

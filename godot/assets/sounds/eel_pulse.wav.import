@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://b2maovsf70dnh"
-path="res://.godot/imported/flush.wav-8efe4f627bb6963b8198a7975d893578.sample"
+uid="uid://bdrky3xliyudu"
+path="res://.godot/imported/eel_pulse.wav-e541d832c43ca2cc2a40b1ddd942f096.sample"
 
 [deps]
 
-source_file="res://assets/sounds/flush.wav"
-dest_files=["res://.godot/imported/flush.wav-8efe4f627bb6963b8198a7975d893578.sample"]
+source_file="res://assets/sounds/eel_pulse.wav"
+dest_files=["res://.godot/imported/eel_pulse.wav-e541d832c43ca2cc2a40b1ddd942f096.sample"]
 
 [params]
 

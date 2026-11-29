@@ -80,7 +80,7 @@ public partial class EelCharge : Node
 			Callable.From( () => { if ( GodotObject.IsInstanceValid( o ) ) Add( o, EelFx.OverloadSpread, owner ); } ).CallDeferred();
 		}
 		Shockwave.Spawn( (Engine.GetMainLoop() as SceneTree)?.CurrentScene, at, EelFx.OverloadRadius, EelFx.Arc );
-		Sfx.Play( "ray_zap", at, 1f, 1.3f );
+		Sfx.Play( "eel_overload", at, 0.8f, Rng.Float( 0.95f, 1.1f ) );
 	}
 
 	public static PlayerWeapon EelWeapon( PlayerController owner ) => owner is not null && GodotObject.IsInstanceValid( owner ) ? owner.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.Lance ) : null;
@@ -128,7 +128,7 @@ public partial class PlayerWeapon
 		Name = "ArcLance", DisplayName = "Arc Lance", Slot = slot, ModelName = "arclance", Lance = true,
 		Damage = EelFx.BeamDamage, FireRate = 10f, Range = EelFx.BeamReach, SpreadDegrees = 0f, Recoil = 0f,
 		MagazineSize = 60, StartingReserve = 600, ReloadTime = 2f, Automatic = true,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.02f, FovKickPerShot = 0f, ShootSound = "beam_fire",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.02f, FovKickPerShot = 0f, ShootSound = "eel_beam",
 	};
 
 	public static PlayerWeapon CapacitorMines( int slot = 2 ) => new()
@@ -136,7 +136,7 @@ public partial class PlayerWeapon
 		Name = "CapacitorMine", DisplayName = "Capacitor Mine", Slot = slot, ModelName = "capmine", CapMine = true,
 		Damage = EelFx.MineDamage, FireRate = 1.2f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
 		MagazineSize = 2, StartingReserve = 16, ReloadTime = 2.2f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "ink_throw",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "eel_mine_throw",
 	};
 
 	public float BeamScale => 1f + EelFx.AmperagePer * Skill( SkillId.Amperage );
@@ -175,7 +175,7 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo--;
 		TimeSinceShot = 0f;
 		EelFx.Ticks++;
-		if ( EelFx.Ticks % 4 == 0 ) Sfx.Play2D( "beam_fire", 0.35f, Rng.Float( 1.4f, 1.7f ), Sfx.GunBus );
+		if ( EelFx.Ticks % 4 == 0 ) Sfx.Play2D( "eel_beam", 0.5f, Rng.Float( 0.94f, 1.08f ), Sfx.GunBus );
 		juice?.Shake( ShakePerShot );
 		var damage = CurrentDamage * BeamScale;
 		var first = true;
@@ -264,7 +264,7 @@ public partial class PlayerWeapon
 			if ( c.IsDead ) MarkKill(); else { MarkHit(); c.Stun( 0.25f ); }
 		}
 		if ( !any ) { Sfx.Play2D( "dry_fire", 0.5f, 1.4f ); return; }
-		Sfx.Play2D( "ray_zap", 0.9f, 1.15f, Sfx.GunBus );
+		Sfx.Play2D( "eel_discharge", 0.85f, Rng.Float( 0.95f, 1.05f ), Sfx.GunBus );
 		juice?.Shake( 0.3f );
 		Controls.Rumble( 0.4f );
 	}
@@ -417,8 +417,7 @@ public partial class CapacitorMine : Node3D
 		landed = true;
 		pulse = 0.3f;
 		look.Rotation = Vector3.Zero;
-		Sfx.Play( "magnet_clang", GlobalPosition, 0.6f, 1.3f );
-		Sfx.Play( "ray_charge", GlobalPosition, 0.5f, 1.2f );
+		Sfx.Play( "eel_mine_land", GlobalPosition, 0.7f, Rng.Float( 0.95f, 1.05f ) );
 		ring = new Node3D { Name = "Field", Position = Vector3.Up * 0.05f };
 		AddChild( ring );
 		var glow = Sculpt.Glow( EelFx.Arc with { A = 0.35f }, 1.5f );
@@ -445,7 +444,7 @@ public partial class CapacitorMine : Node3D
 			SkillFx.HitPart( c, EelFx.PulseDamage * scale, top, owner );
 			if ( !c.IsDead ) EelCharge.Add( c, EelFx.PulseCharge, owner );
 		}
-		Sfx.Play( "ray_zap", top, 0.45f, 1.6f );
+		Sfx.Play( "eel_pulse", top, 0.5f, Rng.Float( 0.9f, 1.1f ) );
 	}
 
 	public void Detonate()
@@ -482,10 +481,10 @@ public partial class CapacitorMine : Node3D
 				SkillFx.Zap( at + Vector3.Up * 9f, at );
 				SkillFx.HitPart( c, EelFx.ThunderDamage( thunder ) * scale, at + Vector3.Up, owner );
 			}
+			if ( struck.Count > 0 ) Sfx.Play( "eel_thunder", centre, 0.9f, Rng.Float( 0.9f, 1.05f ) );
 		}
 		Shockwave.Spawn( GetTree().CurrentScene, centre, Radius, EelFx.Arc );
-		Sfx.Play( "missile_boom", centre, 0.7f, 1.4f );
-		Sfx.Play( "ray_zap", centre, 1f, 0.9f );
+		Sfx.Play( "eel_mine_blast", centre, 0.85f, Rng.Float( 0.95f, 1.05f ) );
 		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.3f );
 		for ( var i = 0; i < 6; i++ ) LightningArc.Spark( GetTree().CurrentScene, centre + Rng.InSphere( 1f ) );
 		QueueFree();

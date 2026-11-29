@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bhrkm8kufsgu3"
-path="res://.godot/imported/footstep.wav-651b5fb548383029c474cda01134d9f0.sample"
+uid="uid://c50qejlrmxqvf"
+path="res://.godot/imported/fry_start.wav-ff6ce4efe62cbd5ba49f84d1ef482b9d.sample"
 
 [deps]
 
-source_file="res://assets/sounds/footstep.wav"
-dest_files=["res://.godot/imported/footstep.wav-651b5fb548383029c474cda01134d9f0.sample"]
+source_file="res://assets/sounds/fry_start.wav"
+dest_files=["res://.godot/imported/fry_start.wav-ff6ce4efe62cbd5ba49f84d1ef482b9d.sample"]
 
 [params]
 

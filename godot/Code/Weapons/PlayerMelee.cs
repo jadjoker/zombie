@@ -118,7 +118,7 @@ public partial class PlayerMelee : Node
 			if ( shootable.IsDead || !hitThisSwing.Add( tr.Node ) ) return false;
 			var wasAlive = !shootable.IsDead;
 			Fx.ImpactFlesh( tr.HitPosition, -direction, new Color( 0.9f, 0.3f, 0.2f ) );
-			Sfx.Play( "axe_hit", tr.HitPosition, 0.9f, Rng.Float( 0.9f, 1.1f ) );
+			if ( strikeWeapon is not { Mallet: true } ) Sfx.Play( "axe_hit", tr.HitPosition, 0.9f, Rng.Float( 0.9f, 1.1f ) );   // the mallet has its own smash (MalletHit)
 			// The axe's own tree (Lumberjack) and the spear's (Barbed Tip).
 			var axe = strikeWeapon is null;
 			var victim = SkillFx.EnemyOf( tr.Node );

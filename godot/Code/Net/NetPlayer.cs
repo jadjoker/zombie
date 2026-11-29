@@ -20,6 +20,9 @@ public partial class NetPlayer : Node
 	// Host, for a remote robot: what its owner said its speed was (anything else on it came from the host's creatures).
 	Vector3 lastSetVelocity, pendingImpulse;
 	bool hostHeld;
+	int releaseSends;
+	Vector3 releasedAt;
+	double settleUntil;
 	float heldTimer, impulseTimer;
 	// Local: held in place by the host's creature (a grab) until this time.
 	double forcedUntil;
@@ -122,7 +125,10 @@ public partial class NetPlayer : Node
 	{
 		if ( s is null || s.Length < (int)F.Count || !controller.IsRemote ) return;
 		var position = new Vector3( s[(int)F.X], s[(int)F.Y], s[(int)F.Z] );
-		if ( !hasState || position.DistanceTo( controller.GlobalPosition ) > 8f ) { controller.GlobalPosition = position; controller.ResetPhysicsInterpolation(); }
+		// Far off: snapped there. Not on the host while one of its creatures holds the robot or has just let go: the
+		// owner's packets still say where it was (a Leviathan's stomach), and one snapped a spat-out joiner back inside.
+		var hostHolds = Net.IsHost && (controller.Scripted || Clock.Real < settleUntil);
+		if ( !hasState || (!hostHolds && position.DistanceTo( controller.GlobalPosition ) > 8f) ) { controller.GlobalPosition = position; controller.ResetPhysicsInterpolation(); }
 		hasState = true;
 		stateAt = Clock.Real;
 		targetPosition = position;
@@ -152,6 +158,8 @@ public partial class NetPlayer : Node
 		if ( controller.In is RemoteInput input ) input.Apply();
 		if ( !hasState ) return;
 		if ( Net.IsHost && HostSide( dt ) ) return;
+		// Just let go: it stays where the host put it until the owner has heard (its fling went with the let-go).
+		if ( Net.IsHost && Clock.Real < settleUntil ) { lastSetVelocity = controller.Velocity; return; }
 		// A little ahead along its speed (the packet is a few frames old), eased so it never jumps.
 		var age = (float)Math.Min( 0.15, Clock.Real - stateAt );
 		var want = targetPosition + targetVelocity * age;
@@ -188,7 +196,9 @@ public partial class NetPlayer : Node
 			lastSetVelocity = controller.Velocity;
 			return true;
 		}
-		if ( hostHeld ) { hostHeld = false; Net.Instance.SendHeld( controller.PeerId, controller.GlobalPosition, false ); }
+		if ( hostHeld ) { hostHeld = false; releaseSends = 3; releasedAt = controller.GlobalPosition; settleUntil = Clock.Real + 0.5; }
+		// The let-go goes a few frames running: it travels unreliably, and one lost left a spat-out joiner in the stomach.
+		if ( releaseSends > 0 ) { releaseSends--; Net.Instance.SendHeld( controller.PeerId, releasedAt, false ); }
 		return false;
 	}
 
@@ -217,7 +227,9 @@ public partial class NetPlayer : Node
 		forced = held;
 		forcedUntil = held ? Clock.Real + 0.4 : 0;
 		controller.Scripted = held;
-		if ( !held ) return;   // let go where it is (it may have been taken somewhere else meanwhile, like Davey's locker)
+		// Let go where it is (it may have been taken somewhere else meanwhile, like Davey's locker), unless the host put it
+		// down far away: the Leviathan spits its meals out in front of its mouth, and a joiner was left in its stomach.
+		if ( !held && (DaveyLocker.Active || controller.GlobalPosition.DistanceTo( at ) < 4f) ) return;
 		controller.GlobalPosition = at;
 		controller.Velocity = Vector3.Zero;
 		controller.ResetPhysicsInterpolation();

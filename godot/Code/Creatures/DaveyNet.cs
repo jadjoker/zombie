@@ -71,6 +71,8 @@ public partial class DaveyJones
 				if ( peer == Net.Me ) { Sinking = this; Controls.Rumble( 0.6f ); }
 			}
 		}
+		// The buried joiner's own presses, counted on the host: the click comes back here.
+		if ( Sinking == this && (int)s[17] > Mashes ) Sfx.Play2D( "ui_click", 0.6f, 0.8f + (int)s[17] * 0.02f );
 		Mashes = (int)s[17];
 		MashesNeeded = (int)s[18];
 	}

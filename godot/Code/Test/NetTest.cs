@@ -384,6 +384,23 @@ public partial class AutoTest
 			await Wait( hermit.HornWindUp + 2f );
 			GD.Print( $"[autotest] net: host hermit slams {LighthouseHermit.Slams}, fogs {LighthouseHermit.Fogs}" );
 			if ( IsInstanceValid( hermit ) ) hermit.QueueFree();
+			// The Leviathan swallows the joiner and spits it out: the joiner must come back out of the stomach.
+			player.GlobalPosition = other.GlobalPosition + new Vector3( -40f, 0f, -40f );
+			var leviathan = Leviathan.Spawn( scene, other.GlobalPosition + new Vector3( 8f, 2.4f, 0f ), 24000f );
+			await Wait( 1.5f );
+			for ( var tries = 0; tries < 3 && leviathan.SwallowedCount == 0; tries++ )
+			{
+				if ( IsInstanceValid( other ) ) leviathan.GlobalPosition = other.GlobalPosition + new Vector3( 7f, 2.4f, 0f );
+				leviathan.Force( Leviathan.Act.Swallow );
+				for ( var t = 0f; t < 5f && leviathan.SwallowedCount == 0; t += 0.1f ) await Wait( 0.1f );
+				if ( IsInstanceValid( other ) ) GD.Print( $"[autotest] net: host Leviathan try {tries + 1}: swallowed {leviathan.SwallowedCount}, {leviathan.GlobalPosition.DistanceTo( other.GlobalPosition ):0.0} m from the joiner" );
+			}
+			await Wait( 1.5f );
+			var inside = Leviathan.StomachAt;
+			leviathan.ReceiveShot( 7, leviathan.Health.MaxHealth * 0.08f, Vector3.Forward, inside, inside, null, false );
+			await Wait( 2.5f );
+			GD.Print( $"[autotest] net: host Leviathan spat {Leviathan.Spits}" );   // (the joiner may be done and gone by now)
+			if ( IsInstanceValid( leviathan ) ) leviathan.QueueFree();
 			DevFlags.FreezeEnemies = true;
 			await Wait( 1f );
 		}
@@ -398,9 +415,14 @@ public partial class AutoTest
 			int hermitSlams = LighthouseHermit.PuppetSlams, hermitFogs = LighthouseHermit.PuppetFogs;
 			var fogged = 0f;
 			bool HermitShown() => LighthouseHermit.PuppetSlams > hermitSlams && LighthouseHermit.PuppetFogs > hermitFogs && fogged > 0.3f;
-			for ( var t = 0f; t < 120f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown()); t += 0.05f )
+			bool gulped = false, spat = false;
+			var surface = player.GlobalPosition.Y;
+			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat); t += 0.05f )
 			{
 				await Wait( 0.05f );
+				gulped |= Leviathan.SwallowedLocal;
+				if ( !gulped ) surface = player.GlobalPosition.Y;
+				spat |= gulped && !Leviathan.SwallowedLocal && !player.Scripted && MathF.Abs( player.GlobalPosition.Y - surface ) < 12f;
 				hook |= Angler.All.Any( a => a.Puppet && a.HookShown );
 				beam |= MC61.All.Any( m => m.Puppet && m.BeamShown );
 				slam |= Kraken.All.Any( k => k.Puppet && k.Attacking is Kraken.Attack.Raise or Kraken.Attack.Slam );
@@ -427,6 +449,9 @@ public partial class AutoTest
 			GD.Print( $"[autotest] net: hermit slams {LighthouseHermit.PuppetSlams - hermitSlams}, fogs {LighthouseHermit.PuppetFogs - hermitFogs}, fog on the joiner {fogged:0.00}" );
 			Check( LighthouseHermit.PuppetSlams > hermitSlams && LighthouseHermit.PuppetFogs > hermitFogs, "the host's Lighthouse Hermit slam and foghorn never showed on the joiner" );
 			Check( fogged > 0.3f, "the host's Lighthouse Hermit fog never closed in on the joiner" );
+			GD.Print( $"[autotest] net: Leviathan: swallowed here {gulped}, spat back out {spat}, at y {player.GlobalPosition.Y:0.0}" );
+			Check( gulped, "the host's Leviathan never swallowed the joiner" );
+			Check( spat, "the host's Leviathan spat the joiner out but it stayed in the stomach" );
 		}
 	}
 

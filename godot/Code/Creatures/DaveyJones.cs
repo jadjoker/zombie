@@ -630,7 +630,9 @@ void fragment() {
 	{
 		if ( prey?.Controller is not { } c || buried is not null || c.Scripted ) return;
 		buried = prey;
-		Sinking = this;
+		// The mash prompt and the rumble are the buried player's: on the host, not for a teammate's robot sunk here.
+		var mine = !c.IsRemote;
+		if ( mine ) Sinking = this;
 		var floor = Sculpt.FloorBelow( this, c.GlobalPosition + Vector3.Up * 0.5f, 30f );
 		buryAt = c.GlobalPosition with { Y = MathF.Min( c.GlobalPosition.Y, floor + 0.02f ) };
 		if ( c.GlobalPosition.Y - floor > 0.3f ) buryAt.Y = floor;
@@ -642,7 +644,7 @@ void fragment() {
 		c.Velocity = Vector3.Zero;
 		Sfx.Play( "dive_impact", c.GlobalPosition, 1f, 0.8f );
 		c.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 1.2f );
-		Controls.Rumble( 0.6f );
+		if ( mine ) Controls.Rumble( 0.6f );
 		gore?.GooBurst( buryAt + Vector3.Up * 0.3f, Vector3.Up, GooColor, 8, 180f, 0.7f );
 		BuildMound();
 		if ( AutoTest.Requested ) GD.Print( $"[autotest] davey slams the player in: {MashesNeeded} presses to get out" );
@@ -669,7 +671,8 @@ void fragment() {
 	{
 		if ( buried is null ) return;
 		Mashes++;
-		Sfx.Play2D( "ui_click", 0.6f, 0.8f + Mashes * 0.02f );
+		if ( buried.Controller is { IsRemote: true } other ) Sfx.Play( "ui_click", other.GlobalPosition, 0.6f, 0.8f + Mashes * 0.02f );
+		else Sfx.Play2D( "ui_click", 0.6f, 0.8f + Mashes * 0.02f );
 		if ( buried.Controller?.GetNodeOrNull<CameraJuice>( "CameraJuice" ) is { } juice ) juice.Shake( 0.15f );
 		if ( Mashes >= MashesNeeded ) EndSink( true );
 	}

@@ -19,7 +19,9 @@ public partial class CameraJuice : Node, ICameraModifier
 	public void Shake( float amount )
 	{
 		trauma = MathF.Min( 1f, trauma + amount );
-		Controls.Rumble( amount * 0.9f );   // a pad rumbles with whatever shakes the camera
+		// A pad rumbles with whatever shakes the camera, but not for another player's robot here: a boss's slam on a
+		// teammate across the map was shaking the host's pad.
+		if ( GetParent() is not PlayerController { IsRemote: true } ) Controls.Rumble( amount * 0.9f );
 	}
 
 	/// <summary> Briefly widens the view, e.g. on each shot. </summary>

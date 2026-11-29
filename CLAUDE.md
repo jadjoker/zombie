@@ -451,6 +451,16 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   so Davey's sunk joiner never saw its prompt). A creature that leaves the tree dead sends `Net.SendCreatureDied` (bosses
   free themselves on death, so no snapshot carried it); hits for a copy built that frame wait for its Setup
   (`NetCreatures.Later`). Davey's locker return is the host's call alone.
+  Downed and revived (user's ask; `Player/PlayerDowned.cs`): online, a robot whose health runs out while a teammate is
+  still up goes down instead (`Health.OnDamage` asks `PlayerSurvivor.TryGoDown`): on its back (`PlayerRigMoves` downBlend,
+  one arm up), crawling at `PlayerController.CrawlSpeed` with the view near the sand, no gun, melee or emotes; `IsAlive` is
+  false (enemies leave it be, a game over comes when nobody is up) but `IsDead` is not (no ragdoll, no 20 s respawn). Hits
+  don't land. It bleeds out in `BleedOutTime` (30 s; paused while being revived; at once if nobody is up) unless a teammate
+  holds use beside it (`ReviveRange`) for `ReviveTime` (3 s): it gets up with `ReviveShare` (35%) of its health and the
+  reviver gets 100 points. A cleared wave gets the downed up at full health. Not offline, not while held (`Scripted`), not in
+  Davey's locker. Each machine downs and raises its own robot (state flag 16); the reviver's machine runs the hold
+  (`Net.SendReviving`, `SendRevive`). HUD: DOWNED with the bleed-out and the revive bar, HOLD E TO REVIVE, and DOWNED:
+  REVIVE! over teammates (`TeamHud`). Test: `--revive` (host and joiner; CI runs it).
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both). `--netrobots`
   (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, flipper and roll on the
   host's crabs (600 hp: 1000+ is too heavy to reel), the Warden hearing it, Davey's sink. `--netsoak` (bug hunting, not

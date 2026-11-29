@@ -98,6 +98,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--perf" ) ) { await PerfTest(); return; }
 		if ( args.Contains( "--nettest" ) ) { await NetTest(); return; }
 		if ( args.Contains( "--netrobots" ) ) { await NetRobotsTest(); return; }
+		if ( args.Contains( "--revive" ) ) { await NetReviveTest(); return; }
 		if ( args.Contains( "--netsoak" ) ) { await NetSoakTest(); return; }
 		if ( args.Contains( "--emotes" ) ) { await EmoteTest(); return; }
 		if ( args.Contains( "--gorevac" ) ) { await GoreVacTest(); return; }

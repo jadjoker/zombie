@@ -590,6 +590,26 @@ public partial class Net : Node
 	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
 	void MineTouch( int id, bool torn ) { if ( IsHost ) SeaMine.TouchedRemote( id, torn ); }
 
+	// ---- Downed and revived (PlayerSurvivor.Downed) ----
+
+	/// <summary> A teammate finished reviving this peer's robot: it gets up with `share` of its health. </summary>
+	public void SendRevive( long peer, float share ) { if ( Connected ) RpcId( peer, MethodName.Revived, share ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void Revived( float share )
+	{
+		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Revive( share );
+	}
+
+	/// <summary> How far a teammate's revive on this peer's robot has got (a few times a second while they hold). </summary>
+	public void SendReviving( long peer, float progress ) { if ( Connected ) RpcId( peer, MethodName.Reviving, progress ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = 7 )]
+	void Reviving( float progress )
+	{
+		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.RevivingSeen( progress );
+	}
+
 	// ---- Emotes ----
 
 	public void SendEmote( int emote ) { if ( Connected ) Rpc( MethodName.EmoteNow, emote ); }

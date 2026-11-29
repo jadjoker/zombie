@@ -156,6 +156,7 @@ public partial class AutoTest
 			for ( var t = 0f; t < 14f && me.Health.Current >= hp; t += 0.25f ) await Wait( 0.25f );
 			GD.Print( $"[autotest] net: the joiner's health {hp:0} -> {me.Health.Current:0}" );
 			Check( me.Health.Current < hp, "the host's crab never hurt the joiner" );
+			me.Health.Invulnerable = true;   // safe again: the steps after need the joiner up (a lethal bite now downs it, and nobody here revives it)
 			for ( var t = 0f; t < 14f && WaveDirector.Current.Wave < 3; t += 0.25f ) await Wait( 0.25f );
 			GD.Print( $"[autotest] net: joiner shows wave {WaveDirector.Current.Wave} ({WaveDirector.Current.State})" );
 			Check( WaveDirector.Current.Wave == 3, "the joiner never saw the host's wave 3" );

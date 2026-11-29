@@ -122,6 +122,19 @@ jobs:
           done
           echo "::error::robots test failed"; exit 1
 
+      - name: Online revive test (down, revived both ways, bled out)
+        run: |
+          host="$PWD/build/test_revive_host.log"; join="$PWD/build/test_revive_join.log"
+          for attempt in 1 2; do
+            timeout 200 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --revive --host > "$host.out" 2>&1 &
+            sleep 8
+            timeout 190 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --revive --join 127.0.0.1 > "$join.out" 2>&1 || true
+            wait || true
+            if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "revive test passed"; grep "revive:" "$host" "$join"; exit 0; fi
+            echo "::warning::revive test attempt $attempt failed"; grep -E "revive:|down:|FAIL|ERROR" "$host" "$join" | head -40
+          done
+          echo "::error::revive test failed"; exit 1
+
       # Only main goes to players; a work branch is built and tested (and gets its screenshots) but not uploaded.
       - name: Push to itch.io
         if: github.ref == 'refs/heads/main'

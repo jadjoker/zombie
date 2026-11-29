@@ -43,7 +43,7 @@ public partial class TeamHud : Control
 		foreach ( var s in PlayerSurvivor.All )
 		{
 			if ( s.Controller is not { IsRemote: true } c || !IsInstanceValid( c ) ) continue;
-			var head = c.GlobalPosition + Vector3.Up * 2.15f;
+			var head = c.GlobalPosition + Vector3.Up * (s.Downed ? 1.1f : 2.15f);
 			if ( camera.IsPositionBehind( head ) ) continue;
 			var at = camera.UnprojectPosition( head );
 			var distance = camera.GlobalPosition.DistanceTo( head );
@@ -63,7 +63,14 @@ public partial class TeamHud : Control
 			var f = s.Health is { } h && h.MaxHealth > 0f ? MathX.Clamp( h.Current / h.MaxHealth, 0f, 1f ) : 0f;
 			var colour = f > 0.5f ? new Color( 0.3f, 0.95f, 0.45f ) : f > 0.25f ? new Color( 1f, 0.8f, 0.25f ) : new Color( 1f, 0.3f, 0.25f );
 			if ( s.IsAlive ) DrawRect( new Rect2( bar.Position, new Vector2( barW * f, barH ) ), colour );
-			else Centered( "DOWN", at + new Vector2( 0f, 22f * scale ), (int)(14 * scale), new Color( 1f, 0.35f, 0.3f ) );
+			else if ( s.Downed )
+			{
+				// Downed: seen from anywhere, pulsing, with the revive's progress when someone is at it.
+				var pulse = 0.65f + 0.35f * MathF.Sin( (float)Clock.Real * 6f );
+				Centered( "DOWNED: REVIVE!", at + new Vector2( 0f, 22f * scale ), (int)(16 * MathF.Max( scale, 0.8f )), new Color( 1f, 0.75f, 0.2f, pulse ) );
+				Centered( $"{distance:0} m", at + new Vector2( 0f, 40f * scale ), (int)(12 * MathF.Max( scale, 0.8f )), new Color( 1f, 1f, 1f, 0.8f ) );
+			}
+			else Centered( "DEAD", at + new Vector2( 0f, 22f * scale ), (int)(14 * scale), new Color( 1f, 0.35f, 0.3f ) );
 		}
 	}
 

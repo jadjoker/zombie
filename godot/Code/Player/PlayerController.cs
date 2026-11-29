@@ -72,6 +72,10 @@ public partial class PlayerController : CharacterBody3D
 	public float CurrentHeight => IsDucking ? DuckedHeight : BodyHeight;
 	/// <summary> How far (m) the view sits below the usual eye height (Coral-Bot's burrow). </summary>
 	public float EyeDrop;
+	/// <summary> Downed (co-op, `PlayerSurvivor.Downed`): it crawls on its back, no running or jumping, the view near the sand. </summary>
+	public bool Downed;
+	public const float CrawlSpeed = 0.9f, DownedEyeDrop = 1.05f;
+	float downDrop;
 	/// <summary> Seconds since last standing on the ground (counts up while airborne). </summary>
 	public TimeSince TimeSinceGrounded { get; private set; }
 	/// <summary> Seconds since last airborne (counts up while grounded). </summary>
@@ -318,15 +322,16 @@ public partial class PlayerController : CharacterBody3D
 		var input = UseInputControls ? In.GetVector( "left", "right", "backward", "forward" ) : Vector2.Zero;
 		var yaw = new Angles( 0f, EyeAngles.Yaw, 0f );
 		var direction = (yaw.Forward * input.Y + yaw.Right * input.X).ClampLength( 1f );
-		var run = UseInputControls && In.Pressed( "run" );
+		var run = UseInputControls && In.Pressed( "run" ) && !Downed;
 		var speed = run ? RunSpeed : WalkSpeed;
 		if ( IsDucking && IsOnGround ) speed = DuckedSpeed;
+		if ( Downed ) speed = CrawlSpeed;
 		WishVelocity = direction.Length() < 0.1f ? Vector3.Zero : direction * speed;
 		var ground = GroundOverride?.Invoke();
 		if ( ground is { } g ) WishVelocity = g.Flat();
 
 		UpdateDuck( UseInputControls && In.Pressed( "duck" ), dt );
-		if ( UseInputControls && In.JustPressed( "jump" ) ) jumpRequested = true;
+		if ( UseInputControls && In.JustPressed( "jump" ) && !Downed ) jumpRequested = true;
 
 		var v = Velocity;
 		var wish = WishVelocity;
@@ -522,7 +527,8 @@ public partial class PlayerController : CharacterBody3D
 		var origin = DrawnPosition;
 		var height = CurrentHeight;
 		if ( IsDuckTransition && IsOnGround ) height = BodyHeight - (BodyHeight - DuckedHeight) * DuckInputFraction;
-		var eye = origin + Vector3.Up * (height - EyeDistanceFromTop - EyeDrop);
+		downDrop = MathX.Lerp( downDrop, Downed ? DownedEyeDrop : 0f, 1f - MathF.Exp( -8f * dt ) );
+		var eye = origin + Vector3.Up * (height - EyeDistanceFromTop - EyeDrop - downDrop);
 		if ( IsOnGround && eyeY != 0f ) eye.Y = MathX.Lerp( eyeY, eye.Y, dt * 50f );
 		eyeY = eye.Y;
 

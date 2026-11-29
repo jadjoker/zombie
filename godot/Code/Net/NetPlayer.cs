@@ -91,7 +91,7 @@ public partial class NetPlayer : Node
 		var p = controller.GlobalPosition;
 		var v = controller.Velocity;
 		var move = live ? Input.GetVector( "left", "right", "backward", "forward" ) : Vector2.Zero;
-		var flags = (controller.IsOnGround ? 1 : 0) | (controller.IsDucking ? 2 : 0) | (survivor is { IsAlive: true } ? 4 : 0) | (controller.Scripted ? 8 : 0);
+		var flags = (controller.IsOnGround ? 1 : 0) | (controller.IsDucking ? 2 : 0) | (survivor is { IsDead: false } ? 4 : 0) | (controller.Scripted ? 8 : 0) | (survivor is { Downed: true } ? 16 : 0);
 		var state = new float[(int)F.Count];
 		state[(int)F.X] = p.X; state[(int)F.Y] = p.Y; state[(int)F.Z] = p.Z;
 		state[(int)F.VX] = v.X; state[(int)F.VY] = v.Y; state[(int)F.VZ] = v.Z;
@@ -149,8 +149,8 @@ public partial class NetPlayer : Node
 			h.MaxHealth = s[(int)F.MaxHealth];
 			var alive = (flags & 4) != 0;
 			if ( alive && h.IsDead ) { ApplyingState = true; try { survivor.Respawn( position, fullReset: false ); } finally { ApplyingState = false; } }
-			if ( !alive && !h.IsDead ) h.Kill();
-			else if ( alive ) h.Current = s[(int)F.Health];
+			if ( !alive && !h.IsDead ) { survivor.SetDownedRemote( false ); h.Kill(); }
+			else if ( alive ) { h.Current = s[(int)F.Health]; survivor.SetDownedRemote( (flags & 16) != 0 ); }
 		}
 	}
 

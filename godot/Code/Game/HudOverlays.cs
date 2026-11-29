@@ -407,6 +407,35 @@ public partial class HudOverlays : Control
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.3f ), "SHOOT YOUR WAY OUT!", (int)UiStyle.S( 42f ), new Color( "ff7a5a" ) with { A = gutPulse }, HorizontalAlignment.Center, Size.X );
 		}
 
+		// Downed (co-op): bleeding out, and a teammate's revive as it comes.
+		if ( PlayerSurvivor.Local is { Downed: true } downed )
+		{
+			var edge = UiStyle.S( 160f );
+			var red = new Color( 0.75f, 0.05f, 0.05f, 0.35f + 0.1f * MathF.Sin( now * 3f ) );
+			var none = red with { A = 0f };
+			DrawPolygon( new[] { Vector2.Zero, new Vector2( Size.X, 0f ), new Vector2( Size.X, edge ), new Vector2( 0f, edge ) }, new[] { red, red, none, none } );
+			DrawPolygon( new[] { new Vector2( 0f, Size.Y - edge ), new Vector2( Size.X, Size.Y - edge ), Size, new Vector2( 0f, Size.Y ) }, new[] { none, none, red, red } );
+			DrawPolygon( new[] { Vector2.Zero, new Vector2( edge, 0f ), new Vector2( edge, Size.Y ), new Vector2( 0f, Size.Y ) }, new[] { red, none, none, red } );
+			DrawPolygon( new[] { new Vector2( Size.X - edge, 0f ), new Vector2( Size.X, 0f ), Size, new Vector2( Size.X - edge, Size.Y ) }, new[] { none, red, red, none } );
+			var downY = Size.Y * 0.3f;
+			UiStyle.DrawBig( this, new Vector2( 0f, downY ), "DOWNED", (int)UiStyle.S( 48f ), new Color( "ff5a5a" ), HorizontalAlignment.Center, Size.X );
+			var being = downed.BeingRevived;
+			if ( being > 0f )
+			{
+				UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), "BEING REVIVED", 20, new Color( "5cff6e" ), HorizontalAlignment.Center, Size.X );
+				ReviveBar( downY + UiStyle.S( 62f ), being );
+			}
+			else UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), $"BLEEDING OUT  {MathF.Ceiling( downed.BleedLeft ):0}   A TEAMMATE CAN REVIVE YOU", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+		}
+		// Beside a downed teammate: hold use to bring them back.
+		else if ( PlayerSurvivor.Local is { IsAlive: true, ReviveTarget: { } patient } reviver )
+		{
+			var reviveY = Size.Y * 0.62f;
+			var who = patient.Controller is { IsRemote: true } pc ? Net.PlayerName( pc.PeerId ) : "TEAMMATE";
+			UiStyle.DrawBig( this, new Vector2( 0f, reviveY ), reviver.ReviveProgress > 0f ? $"REVIVING {who.ToUpperInvariant()}" : $"HOLD {Controls.Label( "use" )} TO REVIVE {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), new Color( "5cff6e" ), HorizontalAlignment.Center, Size.X );
+			if ( reviver.ReviveProgress > 0f ) ReviveBar( reviveY + UiStyle.S( 26f ), reviver.ReviveProgress );
+		}
+
 		// Held by a mimic octopus: any melee strike cuts the arm off.
 		CutPromptShown = MimicOctopus.HoldingLocal is not null && !PlayerSurvivor.LocalDead;
 		if ( CutPromptShown )
@@ -461,6 +490,15 @@ public partial class HudOverlays : Control
 				UiStyle.DrawPills( this, new Rect2( (Size.X - width) * 0.5f, y + 50f, width, 10f ), 10, MathX.Clamp( left / 5f, 0f, 1f ), warn, Colors.White );
 			}
 		}
+	}
+
+	/// <summary> The revive's progress, a green bar across the middle. </summary>
+	void ReviveBar( float y, float progress )
+	{
+		var width = UiStyle.S( 340f );
+		var bar = new Rect2( Size.X * 0.5f - width * 0.5f, y, width, UiStyle.S( 14f ) );
+		DrawRect( bar.Grow( 3f ), new Color( 0f, 0f, 0f, 0.6f ) );
+		DrawRect( bar with { Size = bar.Size with { X = width * MathX.Clamp( progress, 0f, 1f ) } }, new Color( "5cff6e" ) );
 	}
 
 	/// <summary> A boss bar across the top: the theme's word and the name, the percentage, a bar (and a thinner second one, the Kraken's dome). </summary>

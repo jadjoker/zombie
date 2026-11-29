@@ -8,7 +8,7 @@ using Godot;
 /// </summary>
 public partial class PlayerRig
 {
-	float burrowBlend, rollBlend, slingBlend, zipBlend, rollAngle, rollHeading;
+	float burrowBlend, rollBlend, slingBlend, zipBlend, rollAngle, rollHeading, downBlend;
 	float eruptKick, flopKick;
 	Basis flopYaw = Basis.Identity;
 	Vector3 lastFeet;
@@ -29,10 +29,12 @@ public partial class PlayerRig
 	static float Ease( float t ) { t = MathX.Clamp( t, 0f, 1f ); return t * t * (3f - 2f * t); }
 
 	/// <summary> Hides the gun while a move needs both hands (or there is nothing to hold it in). </summary>
-	bool MoveHidesGun => burrowBlend > 0.3f || rollBlend > 0.3f || eruptKick > 0.3f || flopKick > 0.3f;
+	bool MoveHidesGun => downBlend > 0.3f || burrowBlend > 0.3f || rollBlend > 0.3f || eruptKick > 0.3f || flopKick > 0.3f;
 
 	void MoveBlends( float dt )
 	{
+		// Downed (co-op): flat on its back, one arm up for help.
+		downBlend = MathX.Approach( downBlend, controller.Downed ? 1f : 0f, dt * (controller.Downed ? 4f : 3f) );
 		if ( jet is null ) return;
 		var alive = survivor?.IsAlive ?? true;
 		burrowBlend = MathX.Approach( burrowBlend, jet.Burrowed && alive ? 1f : 0f, dt * (jet.Burrowed ? 6f : 5f) );
@@ -59,6 +61,16 @@ public partial class PlayerRig
 			var dig = yawRot * new Angles( 72f, 0f, wriggle ).ToBasis();
 			rot = new Basis( rot.GetRotationQuaternion().SafeSlerp( dig.GetRotationQuaternion(), e ) );
 			var pelvis = feet + Vector3.Up * MathX.Lerp( hips, -0.12f, e );
+			pos = pelvis - rot * (Vector3.Up * hips);
+		}
+		if ( downBlend > 0.001f )
+		{
+			// On its back along the way it faces, the pelvis on the sand, rocking a little as it crawls.
+			var e = Ease( downBlend );
+			var rock = MathF.Sin( (float)Clock.Now * 5f ) * 4f * MathX.Clamp( heading.Length(), 0f, 1f );
+			var back = yawRot * new Angles( -78f, 0f, rock ).ToBasis();
+			rot = new Basis( rot.GetRotationQuaternion().SafeSlerp( back.GetRotationQuaternion(), e ) );
+			var pelvis = feet + Vector3.Up * MathX.Lerp( hips, 0.2f, e );
 			pos = pelvis - rot * (Vector3.Up * hips);
 		}
 		if ( eruptKick > 0.001f )
@@ -136,6 +148,12 @@ public partial class PlayerRig
 			var p = now * 7f + (s == "L" ? 0f : 0.4f);
 			To( new Vector3( 0.25f + 0.35f * MathF.Cos( p ), side * (0.25f + 0.5f * MathF.Max( 0f, MathF.Sin( p ) )), 0.8f ), 0.85f, new Vector3( 0.4f, side, 0f ), Ease( burrowBlend ) );
 		}
+		// Downed: the left arm raised for help, waving; the right on the chest.
+		if ( downBlend > 0.001f )
+		{
+			if ( s == "L" ) To( new Vector3( 0.55f, side * 0.25f + 0.15f * MathF.Sin( now * 4f ), 0.8f ), 0.95f, new Vector3( -0.3f, side, 0f ), Ease( downBlend ) );
+			else To( new Vector3( 0.6f, -side * 0.3f, -0.1f ), 0.5f, new Vector3( 0f, side, -0.5f ), Ease( downBlend ) );
+		}
 		// The eruption: both arms thrown up in a V.
 		To( new Vector3( 0.1f, side * 0.45f, 1f ), 0.95f, new Vector3( -0.5f, side, 0f ), eruptKick );
 		// The grapple: the free hand reaching along the line.
@@ -163,6 +181,9 @@ public partial class PlayerRig
 		// Burrowed: kicking behind like a swimmer.
 		if ( burrowBlend > 0.001f )
 			To( hip + new Vector3( -2f + 4f * MathF.Sin( now * 10f + side * 1.5f ), side * 2f, -length * 0.93f ), new Vector3( 30f, 0f, 0f ), Ease( burrowBlend ) );
+		// Downed: one knee up, the other leg out.
+		if ( downBlend > 0.001f )
+			To( side > 0f ? hip + new Vector3( 8f, side * 2f, -length * 0.6f ) : hip + new Vector3( -1f, side * 3f, -length * 0.95f ), new Vector3( 30f, 0f, 0f ), Ease( downBlend ) );
 		// The eruption: legs straight and together.
 		To( hip + new Vector3( 0f, -side * 1f, -length * 0.97f ), new Vector3( 30f, 0f, 0f ), eruptKick );
 		// The grapple: trailing straight behind along the line.

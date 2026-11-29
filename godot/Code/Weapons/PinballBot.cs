@@ -109,7 +109,7 @@ public partial class PlayerWeapon
 		Name = "PinballLauncher", DisplayName = "Pinball Launcher", Slot = slot, ModelName = "pinball", Pinball = true,
 		Damage = 34f /* user's ask */, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
 		MagazineSize = 5, StartingReserve = 60, ReloadTime = 1.8f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1.2f, ShootSound = "flipper",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1.2f, ShootSound = "plunger_launch",
 	};
 
 	public static PlayerWeapon FlipperArms( int slot = 2 ) => new()
@@ -129,7 +129,7 @@ public partial class PlayerWeapon
 		if ( free && controller.In.JustPressed( "attack1" ) && Ammo <= 0 && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); else Sfx.Play2D( "dry_fire" ); }
 		if ( held && TimeSinceShot >= 1f / CurrentFireRate )
 		{
-			if ( !pulling ) { pulling = true; spring = 0f; Sfx.Play2D( "trident_charge", 0.3f, 1.8f, Sfx.GunBus ); }
+			if ( !pulling ) { pulling = true; spring = 0f; Sfx.Play2D( "plunger_pull", 0.6f, bus: Sfx.GunBus ); }
 			spring = MathF.Min( 1f, spring + dt * PullSpeed );
 		}
 		else if ( pulling ) LaunchBall();
@@ -155,8 +155,7 @@ public partial class PlayerWeapon
 		var reach = ray.Hit ? ray.HitPosition.DistanceTo( eye ) + 1f : 80f;
 		if ( Shootables.Find( ray.Node )?.ShotOwner is not Creature && GoreBall.NearestToLine( eye, aim, reach, 1.4f ) is { } assisted ) { aim = (assisted - from).SafeNormal(); PinballFx.Assisted++; }
 		global::Pinball.Fire( this, controller, from, aim * speed, CurrentDamage * (1f + PinballFx.HeavySteelPer * Skill( SkillId.HeavySteel )) );
-		Sfx.Play2D( "boing", 0.4f, 1.6f, Sfx.GunBus );
-		Sfx.Play2D( "flipper", 0.5f, 0.8f + 0.3f * pull, Sfx.GunBus );
+		Sfx.Play2D( "plunger_launch", 0.9f, 0.9f + 0.2f * pull, Sfx.GunBus );
 	}
 
 	// ---- The flippers ----

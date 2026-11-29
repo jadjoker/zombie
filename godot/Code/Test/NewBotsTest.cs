@@ -326,6 +326,7 @@ public partial class AutoTest
 		Check( HookFx.Kicks == 1 && HookFx.Slams == 1 && (mark.IsDead || mark.Health.Current < markHp - HookFx.LeviathanDamage( 2 )), "the zip did not end in a boot and Leviathan Pull's slam" );
 		Check( (friend.GlobalPosition - friendAt).Flat().Length() > 0.5f, "Leviathan Pull did not drag the crab beside it" );
 		ClearCrabs();
+		SoundsPlayed( "hookbot", "harpoon_shotgun", "harpoon_reel", "harpoon_unhook", "lure_throw", "lure_land", "grapple_fire" );
 		BalanceLine( harpoon );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
@@ -477,6 +478,7 @@ public partial class AutoTest
 		Check( CoralFx.Barriers == 1 && CoralFx.Walls - walls == 8, "Great Barrier did not raise its ring of walls" );
 		ReefPiece.ClearAll();
 		ClearCrabs();
+		SoundsPlayed( "coralbot", "spine_shot", "seed_lob", "coral_grow", "coral_shatter" );
 		BalanceLine( gun );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();

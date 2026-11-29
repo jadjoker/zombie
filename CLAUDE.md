@@ -666,7 +666,11 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Sounds (`Tools/godot/make_sounds.py`, `godot/assets/sounds/README.md`): needs numpy only. Each recipe's randomness is seeded from its
   name (`Sounds`), so editing one leaves the others alone and a full run matches the files; the real recordings (`RECORDED`) are
   skipped unless named; `finish` eases the ends on a cosine (straight cuts clicked). The sound review (user's ask) dropped the dead
-  Magnet-Bot and Plunger-Bot sounds and the old plain footstep, and softened `deny` (it was two raw square waves, the loudest sound).
+  Magnet-Bot and Plunger-Bot sounds and the old plain footstep, and softened `deny` (it was two raw square waves, the loudest sound). Round 2 (user's ask: weapons that borrowed another thing's sound): the harpoon shotgun (`harpoon_shotgun`, was the harpoon
+  twang plus a pitched-up shotgun), `harpoon_unhook`, the grapple, the Lantern Lure, Coral-Bot's spines, seeds and coral (was MC-51's
+  card throw, bubbles, the Kraken rising, glass), the pinball plunger, the trident shooter, energy shields (was glass), Full Choke's
+  slug and the Gore Vac's motor (`vac_suck`, `vac_blow`: seamless loops, `LOOPS`, was the Kraken's suck restarted). The Hook-Bot,
+  Coral-Bot and Pinball-Bot tests check theirs played.
 - Sea floor props come from `Tools/blender/sea_props.py` and are placed by `godot/Code/Game/SeaDressing.cs`
   (fixed seed). Dock wood textures: `python Tools/blender/wood_textures.py`.
 - Desktop shortcut: run `Tools/godot/make_desktop_shortcut.bat` once; the shortcut runs `play_latest.bat` (pulls main, builds, plays through `play_dev.bat`; it imports assets on every run, since a never-imported model shows up missing).

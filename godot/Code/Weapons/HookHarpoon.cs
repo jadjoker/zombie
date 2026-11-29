@@ -40,7 +40,7 @@ public partial class PlayerWeapon
 		Name = "HarpoonGun", DisplayName = "Harpoon Shotgun", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
 		Damage = 65f /* a harpoon (70 before, user's ask) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
 		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
-		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon",
+		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon_shotgun",
 	};
 
 	void UpdateHarpoonGun( float dt, bool free )
@@ -76,7 +76,6 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo--;
 		HookFx.Harpoons++;
 		Sfx.Play2D( ShootSound, 1f, Rng.Float( 0.92f, 1.04f ), Sfx.GunBus );
-		Sfx.Play2D( "shotgun_shoot", 0.45f, 1.35f, Sfx.GunBus );
 		Controls.Rumble( 0.4f );
 		var eye = controller.Camera?.GlobalPosition ?? controller.EyeTransform.Origin;
 		var forward = -(controller.Camera?.GlobalBasis ?? controller.EyeTransform.Basis).Z;
@@ -354,7 +353,7 @@ public partial class HarpoonLine : Node3D
 			HookFx.Reeled++;
 			reel.Release( toward.SafeNormal() * -1.5f + Vector3.Down );
 			reel = null;
-			Sfx.Play2D( "harpoon", 0.35f, 1.6f );
+			Sfx.Play2D( "harpoon_unhook", 0.6f, Rng.Float( 0.95f, 1.05f ) );
 			Return();
 		}
 	}

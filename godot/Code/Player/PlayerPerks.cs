@@ -230,14 +230,14 @@ public partial class PlayerPerks : Node
 			spear.NoteBlocked( damage );
 			damage.Damage *= 1f - BlockShare;
 			Blocked++;
-			Sfx.Play2D( "glass_hit", 0.45f, 1.4f );
+			Sfx.Play2D( "shield_block", 0.6f, Rng.Float( 1.1f, 1.25f ) );
 		}
 		if ( Shield <= 0f || damage.Attacker is PlayerAfflictions ) return damage.Damage;
 		TimeSinceShieldHit = 0f;
 		var taken = MathF.Min( Shield, damage.Damage );
 		Shield -= taken;
-		if ( Shield <= 0f ) { shieldBroken = true; Sfx.Play2D( "glass_break", 0.5f, 1.2f ); }
-		else Sfx.Play2D( "glass_hit", 0.4f, 0.9f );
+		if ( Shield <= 0f ) { shieldBroken = true; Sfx.Play2D( "shield_break", 0.7f ); }
+		else Sfx.Play2D( "shield_block", 0.5f, 0.9f );
 		controller.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.15f );
 		return damage.Damage - taken;
 	}

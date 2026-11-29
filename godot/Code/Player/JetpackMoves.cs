@@ -64,7 +64,7 @@ public partial class Jetpack
 		timeSinceThrust = 0f;
 		controller.PreventGrounding( 0.15f );
 		grappleLine ??= GunKit.Line( controller, grappleRope ??= new StandardMaterial3D { AlbedoColor = new Color( 0.86f, 0.74f, 0.5f ), Roughness = 0.8f }, 0.01f );
-		Sfx.Play( "harpoon", controller.GlobalPosition, 0.7f, 0.75f );
+		Sfx.Play( "grapple_fire", controller.GlobalPosition, 0.9f );
 		Sfx.Play( "surge", controller.GlobalPosition, 0.5f, 1.2f );
 		Juice?.Shake( 0.15f );
 		Juice?.KickFov( 10f );

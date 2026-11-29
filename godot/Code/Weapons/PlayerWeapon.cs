@@ -179,7 +179,7 @@ public partial class PlayerWeapon : Node
 		MagazineSize = 5, StartingReserve = 30, ReloadTime = 2.1f, BulletImpulse = 200f * U.In, Automatic = false,
 		MuzzleFlashScale = 0.25f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f,
 		AimFovScale = 0.72f, AimSpreadScale = 0.3f, AimRecoilScale = 0.6f,
-		Projectile = true, ShootSound = "harpoon", ChargeTime = 1f,
+		Projectile = true, ShootSound = "trident_fire", ChargeTime = 1f,
 	};
 
 	/// <summary> The Trident-Bot's second slot: the trident as a spear, and an energy shield (right click) that takes 65% of hits. </summary>

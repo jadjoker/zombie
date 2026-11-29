@@ -140,8 +140,24 @@ def finish(x, peak=0.9, fade=0.01):
     return x / m * peak if m > 0 else x
 
 
+LOOPS = {"vac_suck", "vac_blow"}   # looped in game (loop_mode in their .import): crossfaded end into start, no fades
+
+
+def seamless(x, overlap=0.2):
+    """Folds the last `overlap` seconds over the start so the loop point is smooth."""
+    k = int(SR * overlap)
+    x = np.asarray(x, dtype=float)
+    head, body, tail = x[:k], x[k:-k], x[-k:]
+    w = np.linspace(0, 1, k)
+    return np.concatenate([head * w + tail * (1 - w), body])
+
+
 def save(name, x, peak=0.9):
-    x = finish(np.asarray(x, dtype=float), peak)
+    if name in LOOPS:
+        x = seamless(x)
+        x = (x - np.mean(x)) / np.max(np.abs(x - np.mean(x))) * peak
+    else:
+        x = finish(np.asarray(x, dtype=float), peak)
     os.makedirs(OUT, exist_ok=True)
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
         w.setnchannels(1)
@@ -377,9 +393,9 @@ def build():
     s["trident_charge"] = mix((spectral(tone(1.0, 180, 720, "saw"), hi=2600) * bell(int(SR * 1.0), 0.92) * 0.5, 0, 1.0), (tone(1.0, 360, 1440) * bell(int(SR * 1.0), 0.95) * 0.35, 0, 1.0), (chime((1568, 2093), 0.05, 0.2), 0.97, 0.7))
     # Davey's cannons: a sputtering, crackling fuse, then a deep boom with a splintery crack and a rolling tail.
     crackle = np.zeros(int(SR * 1.2))
-    for at in np.random.uniform(0, 1.15, 70):
+    for at in rng.uniform(0, 1.15, 70):
         i = int(at * SR)
-        c = click(np.random.uniform(2500, 6000), 0.012, 0.003) * np.random.uniform(0.3, 1.0)
+        c = click(rng.uniform(2500, 6000), 0.012, 0.003) * rng.uniform(0.3, 1.0)
         crackle[i:i + len(c)] += c[:len(crackle) - i]
     s["cannon_fuse"] = mix((spectral(noise(1.2), lo=2500, hi=9000) * (0.55 + 0.25 * np.sin(2 * np.pi * 13 * t(1.2))) * bell(int(SR * 1.2), 0.6) * 0.5, 0, 1.0),
                            (crackle, 0, 0.6))
@@ -682,13 +698,101 @@ def build():
     s["meal_eat"] = reverb(mix((chomp(), 0, 1.0), (chomp(), 0.13, 0.8), (chomp(), 0.26, 0.7), (chime((659, 988, 1319), 0.05, 0.3, "tri"), 0.32, 0.4)), room=0.3, wet=0.2)
     n = int(SR * 0.5)
     s["grease_burn"] = mix((sizzle(0.5, 600) * bell(n, 0.4), 0, 1.0), (sweep_lp(noise(0.5), 500, 900) * bell(n, 0.5) * 0.4, 0, 1.0))
+    # The sound review, round 2 (user's ask: weapons that borrowed a sound made for something else get their own).
+    def steel(f, ring=0.15):
+        """A struck piece of steel: a few inharmonic partials."""
+        s_ = ring + 0.05
+        x = tone(s_, f) + 0.6 * tone(s_, f * 2.32) + 0.35 * tone(s_, f * 4.25) + 0.2 * tone(s_, f * 6.8)
+        return x * env(int(SR * s_), 0.0005, ring)
+    def spool(seconds, rate0, rate1, f=2600, vol0=1.0, vol1=0.2):
+        """Line running off a reel: ratchet ticks whose rate and loudness slide."""
+        n = int(SR * seconds)
+        x = np.zeros(n)
+        at, k = 0.0, 0
+        while at < seconds:
+            u = at / seconds
+            c = click(f * rng.uniform(0.9, 1.1), 0.02, 0.008) * (vol0 + (vol1 - vol0) * u)
+            i = int(at * SR)
+            x[i:i + len(c)] += c[:n - i]
+            at += 1.0 / (rate0 + (rate1 - rate0) * u)
+            k += 1
+        return x
+    # Hook-Bot's harpoon shotgun: a deep sawn-off boom, the barbed head clanking out and the line running off.
+    n = int(SR * 0.7)
+    s["harpoon_shotgun"] = mix((gunshot(boom_hz=52, body_hi=2300, tail=0.55, crack=1.1, scale=1.3), 0, 1.0),
+                               (steel(640, 0.14), 0.004, 0.35), (click(1700, 0.05, 0.02), 0.0, 0.5),
+                               (bandsweep(noise(0.7), 3400, 1500, 0.25) * env(n, 0.01, 0.35) * 0.35, 0.03, 1.0),
+                               (spool(0.65, 70, 25, 2800, 0.5, 0.1), 0.04, 0.5),
+                               (spectral(pluck(98, 0.6, 0.994), hi=1800) * 0.3, 0.02, 1.0))
+    s["harpoon_unhook"] = reverb(mix((click(1500, 0.06, 0.03), 0, 1.0), (steel(900, 0.1), 0.005, 0.3),
+                                     (whoosh(0.18, 2200, 600, 0.3, 0.5), 0.02, 0.6), (spectral(pluck(160, 0.4, 0.99), hi=2000) * 0.3, 0.03, 1.0)), room=0.2, wet=0.15)
+    # The grapple zip: a gas piston chunk, the hook out and the line zipping after it.
+    s["grapple_fire"] = reverb(mix((thump(0.18, 210, 80, 0.06), 0, 1.0), (spectral(noise(0.08), lo=400, hi=3200) * env(int(SR * 0.08), 0.0005, 0.03), 0, 0.9),
+                                   (steel(760, 0.1), 0.003, 0.3), (bandsweep(noise(0.45), 1500, 4800, 0.25) * bell(int(SR * 0.45), 0.3) * 0.5, 0.02, 1.0),
+                                   (spool(0.45, 90, 40, 3000, 0.45, 0.1), 0.03, 0.6)), room=0.25, wet=0.2)
+    # The Lantern Lure: thrown with its glass and chain rattling, it lands with a clunk and its light hums up.
+    rattle = mix(*[(click(rng.uniform(2800, 4200), 0.02, 0.006), rng.uniform(0, 0.25), rng.uniform(0.2, 0.5)) for _ in range(9)])
+    s["lure_throw"] = mix((whoosh(0.35, 400, 1800, 0.4, 0.5), 0, 0.8), (rattle, 0.02, 0.6), (ding(3100, 0.18) * 0.3, 0.05, 1.0), (ding(4150, 0.14) * 0.2, 0.15, 1.0))
+    n = int(SR * 0.9)
+    glow = sum(tone(0.9, f) / k for k, f in ((1, 220), (2, 330), (3, 440), (4, 660))) * (1 + 0.15 * np.sin(2 * np.pi * 5 * t(0.9)))
+    s["lure_land"] = reverb(mix((thump(0.12, 300, 140, 0.04), 0, 1.0), (ding(2600, 0.2) * 0.4, 0.003, 1.0), (click(3000, 0.03, 0.01), 0.07, 0.3),
+                                (glow * bell(n, 0.55) * 0.22, 0.05, 1.0)), room=0.4, wet=0.25)
+    # Coral-Bot: the Spine Gun's dart, the Reef Seed pod, coral growing, and coral growth shattering.
+    s["spine_shot"] = mix((bandsweep(noise(0.08), 3000, 6500, 0.3) * env(int(SR * 0.08), 0.0005, 0.03), 0, 1.0),
+                          (tone(0.05, 950, 620) * env(int(SR * 0.05), 0.0005, 0.02), 0, 0.6), (click(5200, 0.02, 0.005), 0, 0.4),
+                          (tone(0.12, 3500) * env(int(SR * 0.12), 0.001, 0.05) * 0.12, 0.004, 1.0))
+    s["seed_lob"] = reverb(mix((tone(0.13, 170, 430) * env(int(SR * 0.13), 0.004, 0.07), 0, 1.0), (squelch(0.18, 300, 1000, 0.5), 0.01, 0.4),
+                               (whoosh(0.25, 300, 900, 0.4, 0.5), 0.03, 0.4)), room=0.2, wet=0.15)
+    n = int(SR * 1.0)
+    creak = np.zeros(n)
+    for _ in range(70):
+        at = (rng.uniform(0, 1) ** 0.7) * 0.95
+        c = click(rng.uniform(1600, 5500), 0.025, rng.uniform(0.004, 0.012)) * rng.uniform(0.2, 0.6)
+        i = int(at * SR)
+        creak[i:i + len(c)] += c[:n - i]
+    s["coral_grow"] = reverb(mix((creak, 0, 1.0), (spectral(noise(1.0), lo=90, hi=500) * bell(n, 0.5) * 0.6, 0, 1.0),
+                                 (tone(0.8, 320, 520, "tri") * bell(int(SR * 0.8), 0.7) * 0.06, 0.1, 1.0)), room=0.3, wet=0.2)
+    shards = mix(*[(click(rng.uniform(2500, 6500), 0.03, 0.01), rng.uniform(0, 0.3), rng.uniform(0.3, 0.8)) for _ in range(14)])
+    s["coral_shatter"] = reverb(mix((spectral(noise(0.2), lo=600, hi=5000) * env(int(SR * 0.2), 0.0005, 0.06), 0, 1.0),
+                                    (thump(0.2, 200, 80, 0.07), 0, 0.9), (shards, 0.01, 0.8)), room=0.3, wet=0.2)
+    # Pinball-Bot's launcher: the plunger's spring pulled back, then let go with the ball rolling up the lane.
+    n = int(SR * 0.6)
+    coil = tone(0.6, 150, 105, "saw") * (0.6 + 0.4 * np.sin(2 * np.pi * 14 * t(0.6)))
+    s["plunger_pull"] = mix((spool(0.6, 10, 26, 2100, 0.6, 0.9), 0, 1.0), (spectral(coil, hi=1500) * bell(n, 0.6) * 0.1, 0, 1.0))
+    n = int(SR * 0.6)
+    roll = spectral(noise(0.6), lo=300, hi=2400) * (0.5 + 0.5 * np.sin(2 * np.pi * 38 * t(0.6))) * env(n, 0.02, 0.35)
+    doing = tone(0.45, 330) * (1 + 0.4 * np.sin(2 * np.pi * 26 * t(0.45))) * env(int(SR * 0.45), 0.001, 0.2)
+    s["plunger_launch"] = reverb(mix((thump(0.14, 250, 100, 0.05), 0, 1.0), (click(2000, 0.04, 0.015), 0, 0.8), (steel(1250, 0.12), 0.002, 0.3),
+                                     (doing, 0.005, 0.35), (roll, 0.03, 0.55)), room=0.25, wet=0.2)
+    # The trident shooter: a magic bolt, a rush of water and a shimmering ring (it used the plain harpoon twang).
+    n = int(SR * 0.6)
+    shimmer = sum(tone(0.6, f) * (1 + 0.3 * np.sin(2 * np.pi * (11 + k) * t(0.6))) for k, f in enumerate((2637, 3951, 5274))) * env(n, 0.002, 0.3)
+    s["trident_fire"] = reverb(mix((whoosh(0.45, 500, 3200, 0.2, 0.6), 0, 1.0), (thump(0.2, 140, 55, 0.07), 0, 0.9), (shimmer * 0.16, 0.005, 1.0),
+                                   (blub(300, 1100, 0.06), 0.08, 0.3), (blub(380, 1300, 0.05), 0.15, 0.25)), room=0.4, wet=0.25)
+    # Energy shields (Trident-Bot's, the shield skill): a hit thrums, a break crackles and falls away.
+    hum = sum(tone(0.3, 196 * k) / k for k in (1, 2, 3, 5))
+    s["shield_block"] = reverb(mix((thump(0.15, 170, 70, 0.05), 0, 1.0), (hum * env(int(SR * 0.3), 0.001, 0.12) * 0.5, 0, 1.0),
+                                   (tone(0.25, 2400, 900) * env(int(SR * 0.25), 0.001, 0.08) * 0.25, 0, 1.0), (click(4000, 0.02, 0.006), 0, 0.3)), room=0.3, wet=0.2)
+    s["shield_break"] = reverb(mix((thump(0.25, 150, 50, 0.1), 0, 1.0), (crackle(0.4, 900) * env(int(SR * 0.4), 0.001, 0.2), 0, 0.8),
+                                   (tone(0.6, 900, 140) * env(int(SR * 0.6), 0.002, 0.3) * 0.4, 0, 1.0), (shards, 0.01, 0.5)), room=0.45, wet=0.3)
+    # Full Choke's slug: a heavy round zipping through (it twanged like a harpoon).
+    s["slug_zip"] = mix((bandsweep(noise(0.22), 5200, 1400, 0.25) * env(int(SR * 0.22), 0.001, 0.09), 0, 1.0), (click(2400, 0.03, 0.01), 0, 0.5))
+    # The Gore Vac's loops (they were the Kraken's suck and a burst of bubbles, restarted): a motor's whine with water
+    # rushing in, and the same motor blowing out bubbles. Both loop (`LOOPS`).
+    def motor(seconds, f):
+        tt = t(seconds)
+        wob = 1 + 0.01 * np.sin(2 * np.pi * 3 * tt)
+        x = sum(np.sin(2 * np.pi * f * k * tt * wob) / k ** 1.2 for k in range(1, 9))
+        return spectral(x, hi=2600) * (0.85 + 0.15 * np.sin(2 * np.pi * 23 * tt))
+    s["vac_suck"] = mix((motor(2.2, 190) * 0.25, 0, 1.0), (spectral(noise(2.2), lo=250, hi=3200) * 0.6, 0, 1.0), (spectral(noise(2.2), lo=40, hi=200) * 0.6, 0, 1.0))
+    blubs = mix(*[(blub(rng.uniform(220, 420), rng.uniform(600, 1300), rng.uniform(0.04, 0.09)), rng.uniform(0, 2.1), rng.uniform(0.3, 0.8)) for _ in range(40)], length=2.2)
+    s["vac_blow"] = mix((motor(2.2, 160) * 0.2, 0, 1.0), (spectral(noise(2.2), lo=600, hi=5000) * 0.4, 0, 1.0), (blubs, 0, 0.9))
     return s
 
 
 if __name__ == "__main__":
     import sys
-    # Pass names to rewrite only those (the others would come out slightly different, since they share one
-    # random sequence): python Tools/godot/make_sounds.py rifle_shoot
+    # Pass names to rewrite only those: python Tools/godot/make_sounds.py rifle_shoot
     only = set(sys.argv[1:])
     sounds = build()
     wrote = 0

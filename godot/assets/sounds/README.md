@@ -21,9 +21,12 @@ remove the generated `.wav` of that name). Missing names are silent.
 | `creature_attack`, `crab_snap`, `ink_throw`, `harpoon`, `spot_*` | enemy attacks and calls |
 | `dive_whoosh`, `dive_impact`, `dock_wave_*`, `gull_*` | the dive and the dock |
 | `wave_start`, `wave_cleared`, `suit_alarm`, `suit_restore`, `buy`, `deny`, `heal`, `ui_click` | waves, stations, menus |
-| `trident_*`, `bubble_*`, `bubbles` | the trident and the Bubble Cannon |
-| `break_open`, `shell_eject`, `shell_insert`, `break_close`, `harpoon_reel`, `sword_swish`, `sword_jab` | Hook-Bot |
-| `goo_*`, `jelly_*`, `boing`, `pinball_ding`, `pinball_hit_1..6` (recorded), `flipper`, `magnet_clang` | Goo-Bot, Pinball-Bot |
+| `trident_*`, `shield_block`, `shield_break`, `bubble_*`, `bubbles` | the trident shooter (`trident_fire`) and spear, energy shields, the Bubble Cannon |
+| `vac_suck`, `vac_blow` | the Gore Vac's motor (looped: `loop_mode` 2 in their `.import`, crossfaded by `LOOPS` in the script) |
+| `slug_zip` | Full Choke's slug |
+| `harpoon_shotgun`, `harpoon_reel`, `harpoon_unhook`, `break_open`, `shell_eject`, `shell_insert`, `break_close`, `sword_swish`, `sword_jab`, `lure_throw`, `lure_land`, `grapple_fire` | Hook-Bot |
+| `spine_shot`, `seed_lob`, `coral_grow`, `coral_shatter` | Coral-Bot: the Spine Gun and polyp turrets, Reef Seeds, walls growing, coral growth shattering |
+| `goo_*`, `jelly_*`, `boing`, `pinball_ding`, `pinball_hit_1..6` (recorded), `flipper`, `plunger_pull`, `plunger_launch`, `magnet_clang` | Goo-Bot, Pinball-Bot |
 | `eel_beam`, `eel_discharge`, `eel_mine_throw`, `eel_mine_land`, `eel_pulse`, `eel_mine_blast`, `eel_ride`, `eel_overload`, `eel_thunder`, `eel_storm` | Eel-Bot: the beam (every 4 ticks), the discharge, the mines, the ride, Shock and Awe, Thunderhead, Storm Trail |
 | `fry_start`, `fry_sizzle`, `cook_ding`, `flambe`, `mallet_swing`, `mallet_smash`, `spatula_flip`, `meal_drop`, `meal_eat`, `truck_horn`, `truck_hit`, `grease_burn` | Chef-Bot: the fryer, each cook stage (pitch climbs), Flambe, the mallet and flip, Chef's Kiss, the Food Truck, Grease Trail |
 | `boss_spawn`, `beam_*`, `card_throw`, `missile_*`, `mine_tink` | MC-51, missiles, sea mines |

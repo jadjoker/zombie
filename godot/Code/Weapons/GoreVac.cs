@@ -629,8 +629,8 @@ public partial class PlayerWeapon
 	/// <summary> The roar of the suction (the Kraken's suck, pitched up) and the gush of the blow, looped while held. </summary>
 	void UpdateLoopSounds()
 	{
-		suckSound = Loop( suckSound, "Suck Sound", "kraken_suck", 1.6f, -9f, Sucking );
-		blowSound = Loop( blowSound, "Blow Sound", "bubbles", 0.8f, -6f, Blowing );
+		suckSound = Loop( suckSound, "Suck Sound", "vac_suck", 1f, -12f, Sucking );
+		blowSound = Loop( blowSound, "Blow Sound", "vac_blow", 1f, -6f, Blowing );
 	}
 
 	AudioStreamPlayer Loop( AudioStreamPlayer player, string name, string sound, float pitch, float volume, bool on )

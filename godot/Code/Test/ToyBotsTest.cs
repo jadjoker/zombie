@@ -490,6 +490,7 @@ public partial class AutoTest
 		await Wait( 0.3f );
 		BalanceLine( launcher );
 		BalanceLine( flippers );
+		SoundsPlayed( "pinballbot", "plunger_pull", "plunger_launch" );
 		Done();
 	}
 }

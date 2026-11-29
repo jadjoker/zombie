@@ -73,7 +73,7 @@ public partial class PlayerWeapon
 		Name = "LanternLure", DisplayName = "Lantern Lure", Slot = slot, ModelName = "lure", Lure = true,
 		Damage = 60f /* the burst */, FireRate = 1f / 1.5f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
 		MagazineSize = 2, StartingReserve = 16, ReloadTime = 1.5f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "ink_throw",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "lure_throw",
 	};
 
 	/// <summary> Where the line leaves the gun: its muzzle in view, the robot's gun in third person, else by the eyes. </summary>
@@ -376,8 +376,7 @@ public partial class LanternLure : DecoyBase
 		GlobalPosition = floor.Hit ? floor.HitPosition : at;
 		stalk.Rotation = Vector3.Zero;
 		planted = true;
-		Sfx.Play( "land", GlobalPosition, 0.5f, 1.4f );
-		Sfx.Play( "beam_charge", GlobalPosition, 0.35f, 1.6f );
+		Sfx.Play( "lure_land", GlobalPosition, 0.8f );
 		GpuFx.SandPuff( GlobalPosition + Vector3.Up * 0.1f, Vector3.Up * 0.6f, new Color( 0.8f, 0.75f, 0.6f, 0.7f ), 8f, 0.8f );
 		if ( owner.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) is { } survivor )
 		{
@@ -398,6 +397,7 @@ public partial class LanternLure : DecoyBase
 			if ( part.DistanceTo( at ) > reach ) continue;
 			HookFx.Zaps++;
 			SkillFx.Zap( at, part );
+			Sfx.Play( "eel_pulse", part, 0.3f, Rng.Float( 1.2f, 1.4f ) );
 			PlayerPerks.Hurt( c, damage, part, at, owner );
 		}
 	}

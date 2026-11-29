@@ -193,7 +193,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   seed on every machine, a glowing crack and a light in the roof each ram), rests with eyes and blowholes open, then does
   two of the coil sweep (half buried round the hub at `SweepRadius`, its back under 1 m so you can jump it), the whale
   song (`SongWave` cone: shove, Slow and Ink curses), the swallow (pulled to the mouth, held `Scripted` in a stomach room at
-  `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` of its health shot off, or
+  `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` (9%, user's ask) of its health shot off, or
   `StomachTime`, spits you out) and the brood (barnacles burst into puffers and an angler, `WaveDirector.SpawnAt`), then
   withdraws and rams again. Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). The Warden got four face plates that split into jaws on the scream (`facePlates`), sealed scarred alien eyes, a glowing
   brain under glass in its back with cracks round it (`BrainShader`), and long feelers that glow and swing to a sound (`sense`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the

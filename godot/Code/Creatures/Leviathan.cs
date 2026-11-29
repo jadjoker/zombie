@@ -40,7 +40,7 @@ public partial class Leviathan : Creature
 	public float SuckStrength = 9f;
 	public float StomachTime = 7f;
 	public float AcidPerSecond = 6f;
-	public float StomachEscapeShare = 0.06f;   // this much of its health shot off from inside spits you out
+	public float StomachEscapeShare = 0.09f;   // (user's ask, was 6%) this much of its health shot off from inside spits you out
 	public float HideMultiplier = 0.5f;
 	public float EyeMultiplier = 3f;
 	public float BlowholeMultiplier = 2.5f;

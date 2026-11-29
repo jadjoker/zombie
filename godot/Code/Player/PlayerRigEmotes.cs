@@ -7,7 +7,7 @@ public static class Emotes
 {
 	public static readonly (Emote Id, string Name, float Seconds)[] All =
 	{
-		(Emote.Griddy, "The Griddy", 4.2f),
+		(Emote.Griddy, "The Griddy", 5f),
 		(Emote.Wave, "Wave hi", 2.4f),
 		(Emote.Wank, "Wanker", 3f),
 	};
@@ -18,8 +18,9 @@ public static class Emotes
 
 /// <summary>
 /// The emotes on the robot rig, in the same character space as the mouse 4 move poses (inches; x forward, y to the
-/// left, z up). The Griddy: heel taps from foot to foot with the arms pumping, a bounce, and the hands up round the eyes
-/// like glasses on the last bars. Wave hi: the right arm up, the hand swinging side to side. Wanker: the old rude
+/// left, z up). The Griddy (after the user's clip): first the hands up round the eyes like glasses, bobbing, then low and
+/// hunched it steps from foot to foot, each foot's heel kicked up behind while the other arm is flung out wide and low,
+/// bouncing on every step (`Griddy`). Wave hi: the right arm up, the hand swinging side to side. Wanker: the old rude
 /// taunt, a loose fist shaken in front of the chest. The gun is put away while one plays. Started by
 /// <see cref="PlayerController.PlayEmote"/>; online the others see it too (Net).
 /// </summary>
@@ -39,18 +40,33 @@ public partial class PlayerRig
 
 	bool EmoteHidesGun => emoteBlend > 0.2f;
 
-	/// <summary> The body: the Griddy bounces and leans with the taps. </summary>
+	const float GoggleTime = 1.3f, GriddyStepRate = 2.2f;
+
+	/// <summary>
+	/// Where the Griddy is at <paramref name="t"/>: how far into the stepping (0 in the glasses, 1 stepping), the step
+	/// wave (+1 the left heel kicked back and the right arm out, -1 the other way) and how far the hips drop (metres).
+	/// </summary>
+	static (float step, float wave, float drop) Griddy( float t )
+	{
+		var step = Ease( MathX.Clamp( (t - GoggleTime + 0.15f) / 0.3f, 0f, 1f ) );
+		var wave = MathF.Sin( MathF.PI * GriddyStepRate * MathF.Max( 0f, t - GoggleTime ) );
+		var glassesBob = MathF.Abs( MathF.Sin( t * 2.4f * MathF.PI ) ) * 0.025f;
+		var stepBounce = MathF.Abs( wave ) * 0.045f;
+		var drop = 0.05f - glassesBob + step * (0.1f - stepBounce + glassesBob);
+		return (step, wave, drop);
+	}
+
+	/// <summary> The body: the Griddy drops low, bounces with each step and turns into the flung arm. </summary>
 	void EmoteFrame( float dt, Basis yawRot, Vector3 feet, float hips, ref Basis rot, ref Vector3 pos )
 	{
 		EmoteBlends( dt );
 		if ( emoteBlend < 0.001f || Playing != Emote.Griddy ) return;
-		var t = EmoteTime;
-		var beat = t * 2.6f * MathF.PI;   // about 2.6 taps a second
 		var e = Ease( emoteBlend );
-		var bounce = MathF.Abs( MathF.Sin( beat ) ) * 0.06f * e;
-		var lean = new Angles( 6f * e, MathF.Sin( beat ) * 8f * e, MathF.Sin( beat ) * 4f * e ).ToBasis();
-		rot = yawRot * lean;
-		pos = feet + Vector3.Up * (hips - 0.06f * e + bounce) - rot * (Vector3.Up * hips);
+		var (step, wave, drop) = Griddy( EmoteTime );
+		// Upright (the hunch is in the spine), so the ground stays level in character space for the feet.
+		var turn = new Angles( 0f, -wave * 14f * step * e, wave * 3f * step * e ).ToBasis();
+		rot = yawRot * turn;
+		pos = feet + Vector3.Up * (hips - drop * e) - rot * (Vector3.Up * hips);
 	}
 
 	Basis EmoteSpine( Basis spineRot )
@@ -59,7 +75,7 @@ public partial class PlayerRig
 		var t = EmoteTime;
 		return Playing switch
 		{
-			Emote.Griddy => SAng( 10f * emoteBlend, MathF.Sin( t * 2.6f * MathF.PI ) * 10f * emoteBlend, 0f ) * spineRot,
+			Emote.Griddy => SAng( (6f + 18f * Griddy( t ).step) * emoteBlend, 0f, 0f ) * spineRot,   // hunched over the steps
 			Emote.Wank => SAng( 4f * emoteBlend, 0f, MathF.Sin( t * 14f ) * 2f * emoteBlend ) * spineRot,
 			_ => spineRot,
 		};
@@ -71,7 +87,7 @@ public partial class PlayerRig
 		var t = EmoteTime;
 		return Playing switch
 		{
-			Emote.Griddy => SAng( -6f * emoteBlend, MathF.Sin( t * 1.3f * MathF.PI ) * 15f * emoteBlend, 0f ) * head,
+			Emote.Griddy => SAng( (-4f - 14f * Griddy( t ).step + MathF.Sin( t * 4.8f * MathF.PI ) * 4f) * emoteBlend, Griddy( t ).wave * 10f * Griddy( t ).step * emoteBlend, 0f ) * head,
 			Emote.Wave => SAng( -5f * emoteBlend, 0f, MathF.Sin( t * 6f ) * 6f * emoteBlend ) * head,
 			Emote.Wank => SAng( 0f, 0f, 10f * emoteBlend ) * head,   // a cocky tilt
 			_ => head,
@@ -93,18 +109,17 @@ public partial class PlayerRig
 		{
 			case Emote.Griddy:
 			{
-				var length = Emotes.Length( Emote.Griddy );
-				if ( t > length - 1.3f )
-				{
-					// The glasses: both hands up round the eyes, finger and thumb in a ring.
-					To( shoulder + new Vector3( 5f, -side * 1.5f, 6.5f ), new Vector3( 0.2f, side, -0.8f ) );
-				}
-				else
-				{
-					// Pumping: one forward and up, the other back, swapping with each tap.
-					var swing = MathF.Sin( t * 2.6f * MathF.PI + (s == "L" ? 0f : MathF.PI) );
-					To( shoulder + new Vector3( 6f * swing, side * 3f, -reach * 0.55f + 4f * MathF.Max( 0f, swing ) ), new Vector3( -0.3f, side, -1f ) );
-				}
+				var (step, wave, _) = Griddy( t );
+				// The glasses: both hands up round the eyes, finger and thumb in a ring, elbows out.
+				var glasses = shoulder + new Vector3( 8f, -side * 3.5f, 12f + MathF.Sin( t * 4.8f * MathF.PI ) * 0.8f );
+				// Stepping: this arm is flung out wide and low while the other side's heel kicks back, else tucked by the hip.
+				var fling = MathF.Max( 0f, s == "L" ? -wave : wave );
+				fling = fling * fling * (3f - 2f * fling);
+				var tucked = shoulder + new Vector3( 6f, side * 2.5f, -reach * 0.78f );
+				var flung = shoulder + new Vector3( -3f, side * reach * 0.82f, -reach * 0.5f );
+				var stepping = tucked.Lerp( flung, fling );
+				var bend = new Vector3( 0.2f, side, -0.8f ).Lerp( new Vector3( -0.5f, side * 0.3f, -1f ), step );
+				To( glasses.Lerp( stepping, step ), bend );
 				break;
 			}
 			case Emote.Wave:
@@ -132,10 +147,15 @@ public partial class PlayerRig
 		if ( emoteBlend < 0.001f || Playing != Emote.Griddy ) return;
 		var t = EmoteTime;
 		var w = Ease( emoteBlend );
-		// Heel taps: the tapping foot kicks forward with the toes up, the other stays under the hip.
-		var phase = MathF.Sin( t * 2.6f * MathF.PI + (s == "L" ? 0f : MathF.PI) );
-		var tap = MathF.Max( 0f, phase );
-		var target = hip + new Vector3( 7f * tap, side * 2.5f, -length * (0.95f - 0.05f * tap) );
+		var (step, wave, drop) = Griddy( t );
+		// The ground in character space: the body is kept upright, so it is the stood foot raised by the hips' drop.
+		var ground = ankleRef + new Vector3( 0f, 0f, drop * w / U.In );
+		// This side's heel kicked up behind (left on +wave), the other foot planted under the hip.
+		var kick = MathF.Max( 0f, s == "L" ? wave : -wave );
+		kick = kick * kick * (3f - 2f * kick) * step;
+		var planted = ground + new Vector3( 1.5f * step, 0f, 0f );
+		var kicked = ground + new Vector3( -10f, side * 1f, 14f );
+		var target = planted.Lerp( kicked, kick );
 		ankleRef = ankleRef.Lerp( target, w );
 		poleRef = poleRef.Lerp( new Vector3( 30f, side * 4f, 0f ), w );
 	}

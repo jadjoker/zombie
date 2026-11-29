@@ -2966,11 +2966,13 @@ public partial class AutoTest : Node
 		var before = Lost();
 		var shield = perks.Shield;
 		ThrownClip.Seeking = 0;
-		ThrownClip.Throw( scene, home + new Vector3( 0f, 1.4f, -1f ), new Vector3( 0f, 1f, -9f ), perks.ClipBlastDamage, player );
+		ThrownClip.Throw( scene, home + new Vector3( 0f, 1.4f, -1f ), new Vector3( 0f, 1f, -9f ), perks.ClipBlastDamage, player, perks.ClipBlastRadius );
 		await Wait( 1.6f );
 		GD.Print( $"[autotest] pickups: thrown magazine took {Lost() - before:0} off the crabs (100 each it reaches), shield {shield:0} to {perks.Shield:0}" );
 		Check( Lost() - before >= 100f && perks.Shield >= shield && survivor.Health.Current >= mid, "the thrown magazine did not hurt creatures, or hurt the player" );
 		Check( ThrownClip.Seeking > 0, "the thrown magazine did not seek a creature" );
+		var stacks = perks.Count( PerkKind.Explosive );
+		Check( MathF.Abs( perks.ClipBlastRadius - (7.5f + 1.5f * (stacks - 1)) ) < 0.01f, $"the thrown magazine's blast is {perks.ClipBlastRadius:0.0} m with {stacks} points, not 7.5 m +1.5 m a point after the first" );
 
 		// The shock: forced through the chances a few times, it must hit and jump between the crabs.
 		PlayerPerks.Shocks = PlayerPerks.ShockJumps = 0;
@@ -3892,7 +3894,7 @@ public partial class AutoTest : Node
 		Check( !DaveyJones.InLocker && player.GlobalPosition.DistanceTo( home ) < 6f, "the player was not taken back up after Davey died" );
 		Check( WaveDirector.Current.DaveyWave == 20, "Davey is not the wave 20 boss" );
 		GD.Print( $"[autotest] davey health on wave 20: {WaveDirector.Current.DaveyHealth:0}" );
-		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 11000f ) < 1f, "Davey's wave 20 health is not 11000" );
+		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 12100f ) < 1f, "Davey's wave 20 health is not 12100" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}
@@ -4069,7 +4071,7 @@ public partial class AutoTest : Node
 		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive at Atlantis's arrival pad" );
 		await Wait( 6f );
 		Check( director.Wave == 31 && director.State == WaveState.Fighting, $"wave 31 did not begin in Atlantis (wave {director.Wave}, {director.State})" );
-		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 37500f, "Poseidon is not wave 40's boss with 37500 health" );
+		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 41250f, "Poseidon is not wave 40's boss with 41250 health" );
 		director.SkipWave();
 		director.SpawningPaused = true;
 

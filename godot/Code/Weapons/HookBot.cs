@@ -14,10 +14,11 @@ public static class HookFx
 	public const float Gravity = 7f, Drag = 0.35f, FlightMax = 4f;
 	public const float BowlRadius = 1.1f, BowlShare = 0.6f, BowlSelf = 0.5f, LandStun = 0.6f;
 	// The cutlass in the left hand (left click): a swipe; keep clicking for swipe, swipe back, jab.
-	public const float SwipeDamage = 55f, JabDamage = 110f;
-	public const float SwipeReach = 150f * U.In, JabReach = 200f * U.In, SwipeRadius = 18f * U.In, JabRadius = 12f * U.In;
+	// User's asks: +10 damage and +0.3 m reach on every swing, and the swings 5% faster (`SwordSpeed` runs the swing clock).
+	public const float SwipeDamage = 65f, JabDamage = 120f;
+	public const float SwipeReach = 150f * U.In + 0.3f, JabReach = 200f * U.In + 0.3f, SwipeRadius = 18f * U.In, JabRadius = 12f * U.In;
 	public const float SwipeArc = 50f, JabArc = 8f;
-	public const float SwipeTime = 0.34f, JabTime = 0.44f, SwipeHit = 0.13f, JabHit = 0.17f, ComboWindow = 0.5f;
+	public const float SwipeTime = 0.34f, JabTime = 0.44f, SwipeHit = 0.13f, JabHit = 0.17f, ComboWindow = 0.5f, SwordSpeed = 1.05f;
 	// Catch of the Day.
 	public const float HeavyHandsPer = 0.12f, LongArmPer = 2f, StrongArmPer = 0.15f, CrusherPer = 6f, BowlingPer = 0.2f, QuickBreakPer = 0.1f;
 	public static float DepthDamage( int n ) => 80f + 50f * n;

@@ -39,7 +39,9 @@ public partial class PlayerPerks : Node
 
 	public const float ReloadPerStack = 0.10f;
 	public const float FireRatePerStack = 0.08f;
-	public const float ClipDamage = 100f, ClipDamagePerStack = 50f, ClipRadius = 4.5f;
+	public const float ClipDamage = 100f, ClipDamagePerStack = 50f;
+	/// <summary> The blast's reach: 7.5 m with one point (4.5 m, then +3 m, user's ask), +1.5 m each point after. </summary>
+	public const float ClipRadius = 7.5f, ClipRadiusPerStack = 1.5f;
 	public const float ShockChance = 0.25f, ShockDamage = 20f, ShockDamagePerStack = 10f, ShockJumpChance = 0.7f, ShockJumpRange = 7f;
 	public const int ShockMaxJumps = 8;
 	/// <summary> Each Electric Bullets pickup after the first adds this to the shock chance. </summary>
@@ -123,6 +125,7 @@ public partial class PlayerPerks : Node
 	// ---- What the stacks come to ----
 	public float ReloadScale => MathF.Max( 0.4f, 1f - ReloadPerStack * Count( PerkKind.Reload ) );
 	public float FireRateScale => 1f + FireRatePerStack * Count( PerkKind.FireRate );
+	public float ClipBlastRadius => ClipRadius + ClipRadiusPerStack * Math.Max( 0, Count( PerkKind.Explosive ) - 1 );
 	public float ClipBlastDamage => Count( PerkKind.Explosive ) == 0 ? 0f : ClipDamage + ClipDamagePerStack * (Count( PerkKind.Explosive ) - 1);
 	public float SpeedBonus => MoveSpeedPerStack * Count( PerkKind.Move ) + SkillFx.SeaLegsPer * Skills.Rank( controller, SkillId.SeaLegs )
 		+ (Clock.Now < SlipUntil ? SlipSpeedPer * Skills.Rank( controller, SkillId.Slipstream ) : 0f)
@@ -340,7 +343,7 @@ public partial class PlayerPerks : Node
 		ClipsThrown++;
 		var camera = controller.Camera;
 		var forward = -camera.GlobalBasis.Z;
-		ThrownClip.Throw( controller.GetTree().CurrentScene, camera.GlobalPosition + forward * 0.5f - camera.GlobalBasis.Y * 0.15f, forward * 15f + Vector3.Up * 2.5f, ClipBlastDamage, controller );
+		ThrownClip.Throw( controller.GetTree().CurrentScene, camera.GlobalPosition + forward * 0.5f - camera.GlobalBasis.Y * 0.15f, forward * 15f + Vector3.Up * 2.5f, ClipBlastDamage, controller, ClipBlastRadius );
 	}
 }
 
@@ -352,7 +355,7 @@ public partial class PlayerPerks : Node
 public partial class ThrownClip : Node3D
 {
 	Vector3 velocity;
-	float damage;
+	float damage, radius;
 	PlayerController thrower;
 	TimeSince age;
 	Creature target;
@@ -384,9 +387,9 @@ public partial class ThrownClip : Node3D
 
 	static Vector3 Aim( Creature c ) => c.GlobalPosition + Vector3.Up * 0.5f;
 
-	public static void Throw( Node parent, Vector3 from, Vector3 velocity, float damage, PlayerController thrower )
+	public static void Throw( Node parent, Vector3 from, Vector3 velocity, float damage, PlayerController thrower, float radius = PlayerPerks.ClipRadius )
 	{
-		var clip = new ThrownClip { Name = "Thrown Clip", velocity = velocity, damage = damage, thrower = thrower };
+		var clip = new ThrownClip { Name = "Thrown Clip", velocity = velocity, damage = damage, thrower = thrower, radius = radius };
 		parent.AddChild( clip );
 		clip.GlobalPosition = from;
 		clip.age = 0f;
@@ -424,8 +427,8 @@ public partial class ThrownClip : Node3D
 		if ( hit.Hit || age > 4f )
 		{
 			var at = hit.Hit ? hit.HitPosition - velocity.SafeNormal() * 0.1f : to;
-			AlienBlast.Spawn( GetTree().CurrentScene, at, 1.3f );
-			PlayerPerks.HurtCreatures( at, PlayerPerks.ClipRadius, damage, IsInstanceValid( thrower ) ? thrower : null );
+			AlienBlast.Spawn( GetTree().CurrentScene, at, 1.3f * radius / 4.5f );
+			PlayerPerks.HurtCreatures( at, radius, damage, IsInstanceValid( thrower ) ? thrower : null );
 			QueueFree();
 			return;
 		}

@@ -440,7 +440,12 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   sway by the host's clock (`Net.SharedNow`). Never use `HashCode` for anything shared (seeded per process). Effects the
   host runs for another player's robot on its enemies (the reel, human pinballs) count inside `NetCreatures.OwnerRuns`.
   Pickups are rolled on each machine, so only the local robot takes them; another robot's copy never uses stations or
-  switches weapons on this machine's keys.
+  switches weapons on this machine's keys. A host creature that holds a robot (Scripted) and lets it go far away (the
+  Leviathan's spit) moves the owner there (`NetPlayer.Held`); the host doesn't snap a held or just-released robot to
+  its owner's packets. Bulb mimics are picked by key, so the layout matches. Bite venom and radiation the host gives
+  another robot go to its owner (`Net.SendAffliction`). Prompts, rumble and 2D sounds for a held or hit robot are only
+  for its owner (`CameraJuice.Shake` rumbles only the local robot). `--nettest` also checks the Leviathan's swallow
+  and spit and the venom.
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both).
 - Fish swarms (`Creatures/FishSwarm.cs`, user's ask): a regular wave enemy (`EnemyKind.FishSwarm`, `WaveDirector.FishChance`
   of each wave from `FishFromWave` 2, at most `MaxFish` 3 alive, health `FishBaseHealth` + `FishHealthPerWave`); none are

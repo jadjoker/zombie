@@ -116,6 +116,15 @@ public partial class AutoTest
 		var endGap = IsInstanceValid( crab ) ? (crab.GlobalPosition - player.GlobalPosition).Flat().Length() : 0f;
 		GD.Print( $"[autotest] hookbot: harpoons {HookFx.Harpoons}, hits {HookFx.HarpoonHits}, reels {HookFx.Reels}, reeled in {HookFx.Reeled}; the crab {startGap:0.0} m -> {endGap:0.0} m, {before:0} -> {(IsInstanceValid( crab ) ? crab.Health.Current : 0f):0} hp" );
 		Check( HookFx.Reeled == 1 && endGap < 3.8f, $"the crab was not reeled in (it ended {endGap:0.0} m away)" );
+		// Barbed Hooks: a reeled enemy takes 5% more cutlass damage a point (user's ask).
+		if ( PlayerSkills.Of( player ) is { } hookSkills && IsInstanceValid( crab ) && !crab.IsDead )
+		{
+			hookSkills.Set( SkillId.Crusher, 5 );
+			var tender = HookFx.SwordScale( player, crab );
+			hookSkills.Set( SkillId.Crusher, 0 );
+			GD.Print( $"[autotest] hookbot: a reeled crab takes x{tender:0.00} cutlass damage with Barbed Hooks 5" );
+			Check( MathF.Abs( tender - 1.25f ) < 0.01f, $"a reeled crab took x{tender:0.00} cutlass damage with Barbed Hooks 5, not x1.25" );
+		}
 		Check( !IsInstanceValid( crab ) || crab.IsDead || before - crab.Health.Current >= gun.Damage * 0.9f, "the harpoon did not hurt the crab it hooked" );
 		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
 		await Wait( 0.6f );

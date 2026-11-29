@@ -1,4 +1,6 @@
 using Godot;
+using System;
+using System.Collections.Generic;
 
 /// <summary> The Hook-Bot's numbers (what one skill point does, and the base kit). </summary>
 public static class HookFx
@@ -21,6 +23,18 @@ public static class HookFx
 	public const float SwipeTime = 0.34f, JabTime = 0.44f, SwipeHit = 0.13f, JabHit = 0.17f, ComboWindow = 0.5f, SwordSpeed = 1.05f;
 	// Catch of the Day.
 	public const float HeavyHandsPer = 0.12f, LongArmPer = 2f, StrongArmPer = 0.15f, CrusherPer = 6f, BowlingPer = 0.2f, QuickBreakPer = 0.1f;
+	// Barbed Hooks also tenderises: a reeled enemy takes TenderPer a point more cutlass damage while on the line and TenderTime after (user's ask).
+	public const float TenderPer = 0.05f, TenderTime = 4f;
+	static readonly Dictionary<Creature, double> tender = new();
+	public static void Tenderise( Creature c, float seconds = TenderTime ) { if ( c is not null ) tender[c] = Math.Max( tender.GetValueOrDefault( c ), Clock.Now + seconds ); }
+	public static bool Tender( Creature c )
+	{
+		if ( c is null || !tender.TryGetValue( c, out var until ) ) return false;
+		if ( Clock.Now < until && GodotObject.IsInstanceValid( c ) ) return true;
+		tender.Remove( c );
+		return false;
+	}
+	public static float SwordScale( PlayerController player, Creature c ) => Tender( c ) ? 1f + TenderPer * Skills.Rank( player, SkillId.Crusher ) : 1f;
 	public static float DepthDamage( int n ) => 80f + 50f * n;
 	public const float DepthRadius = 3.5f;
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
@@ -139,6 +153,7 @@ public partial class GrabbedBody : Node3D
 		Move( from, step, true );
 		if ( !Alive() ) return;
 		moved = (Centre - from) / MathF.Max( dt, 1e-4f );
+		HookFx.Tenderise( Victim );
 		// Crusher: the barbs dig in while it is reeled.
 		var crush = Skill( SkillId.Crusher );
 		if ( crush > 0 && (crushTick -= dt) <= 0f )
@@ -154,6 +169,7 @@ public partial class GrabbedBody : Node3D
 	public void Release( Vector3 velocity )
 	{
 		IsHeld = false;
+		HookFx.Tenderise( Victim );
 		Velocity = velocity;
 		spin = Rng.OnSphere() * MathX.Clamp( velocity.Length() * 0.6f, 2f, 12f );
 		flying = 0f;

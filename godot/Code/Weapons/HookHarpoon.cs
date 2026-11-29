@@ -38,8 +38,8 @@ public partial class PlayerWeapon
 	public static PlayerWeapon HarpoonShotgun( int slot = 1 ) => new()
 	{
 		Name = "HarpoonGun", DisplayName = "Harpoon Shotgun", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
-		Damage = 70f /* a harpoon */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
-		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.6f, Automatic = false,
+		Damage = 65f /* a harpoon (70 before, user's ask) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
+		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
 		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon",
 	};
 
@@ -304,6 +304,7 @@ public partial class HarpoonLine : Node3D
 			if ( shootable.ShotOwner is Creature p && p.Puppet && p.IsEnemy && !p.IsDead && p.Pullable )
 			{
 				puppetHooked = p;
+				HookFx.Tenderise( p, HookFx.TenderTime + 3f );   // the host reels it; about the reel's time plus the window
 				puppetFrom = p.GlobalPosition.DistanceTo( Chest() );
 			}
 			return;
@@ -387,7 +388,8 @@ public static class HarpoonModel
 	static readonly Color Wood = new( 0.45f, 0.27f, 0.14f ), Steel = new( 0.62f, 0.66f, 0.7f ), Rope = new( 0.86f, 0.74f, 0.5f );
 	/// <summary> The hinge pin (gun space), and the mouth between the barrels. </summary>
 	static readonly Vector3 Hinge = new( 5.8f, 0f, 1.2f );
-	public static readonly Vector3 Muzzle = new( 27.8f + 4.5f, 0f, 3.6f );
+	const float HeadOut = 10.5f;   // how far the loaded harpoon's point stands out of the barrel
+	public static readonly Vector3 Muzzle = new( 27.8f + HeadOut, 0f, 3.6f );
 	const float BarrelLength = 22f, BarrelSide = 0.95f, BarrelUp = 2.4f, OpenDegrees = 42f;
 	// The reload's beats (fractions of it).
 	public const float OpenBy = 0.1f, EjectAt = 0.12f, InsertAt = 0.66f, CloseFrom = 0.73f, CloseAt = 0.78f;
@@ -405,6 +407,7 @@ public static class HarpoonModel
 		var brass = GunKit.Paint( Brass, 0.3f, 0.75f );
 		var wood = GunKit.Paint( Wood, 0.65f );
 		var steel = GunKit.Paint( Steel, 0.3f, 0.8f );
+		var chrome = GunKit.Paint( new Color( 0.93f, 0.95f, 0.98f ), 0.15f, 0.6f );   // the loaded harpoon points
 		var rope = GunKit.Paint( Rope, 0.85f );
 		// The pistol grip (sawn-off: no stock), its brass cap, the action with brass side plates, hammers, the top lever.
 		GunKit.Box( gun, new Vector3( -0.6f, 0f, -3.4f ), new Vector3( 2.9f, 2.5f, 7.2f ), wood, 18f );
@@ -444,10 +447,14 @@ public static class HarpoonModel
 			GunKit.AlongX( chamber, new Vector3( 0.06f, y, top ), 0.8f, 0.14f, brass, -1f, 14 );
 			var head = new Node3D { Name = $"Head {i}" };
 			barrels.AddChild( head );
-			GunKit.AlongX( head, new Vector3( BarrelLength + 0.6f, y, top ), 0.55f, 1.2f, steel, 0.4f, 10 );
-			GunKit.Spike( head, new Vector3( BarrelLength + 1.2f, y, top ), new Vector3( BarrelLength + 4.5f, y, top ), 0.62f, steel, 4 );
-			foreach ( var s in new[] { -1f, 1f } )
-				GunKit.Spike( head, new Vector3( BarrelLength + 2.2f, y, top ), new Vector3( BarrelLength + 1.2f, y + s * 0.55f, top + 0.6f ), 0.22f, steel, 4 );
+			// Big, bright and well out of the mouth so a loaded barrel reads from behind (user's ask: they hid behind the
+			// muzzle rings): a shaft, an orange collar, a polished point wider than the barrel and four orange barbs swept back
+			// past the barrel's outline.
+			GunKit.AlongX( head, new Vector3( BarrelLength + 1.6f, y, top ), 0.42f, 3.2f, chrome, -1f, 10 );
+			GunKit.AlongX( head, new Vector3( BarrelLength + 3.5f, y, top ), 0.85f, 0.7f, orange, 0.6f, 12 );
+			GunKit.Spike( head, new Vector3( BarrelLength + 3.8f, y, top ), new Vector3( BarrelLength + HeadOut, y, top ), 1.2f, chrome, 6 );
+			foreach ( var (dy, dz) in new[] { (0.75f, 0.75f), (-0.75f, 0.75f), (0.75f, -0.75f), (-0.75f, -0.75f) } )
+				GunKit.Spike( head, new Vector3( BarrelLength + 6.4f, y, top ), new Vector3( BarrelLength + 4f, y + dy * 2.4f, top + dz * 2.4f ), 0.38f, orange, 4 );
 		}
 		GunKit.Box( barrels, new Vector3( BarrelLength * 0.5f, 0f, top + 0.95f ), new Vector3( BarrelLength, 0.5f, 0.25f ), brass );
 		GunKit.Box( barrels, new Vector3( 5.5f, 0f, top - 1.35f ), new Vector3( 9f, 2.4f, 1.4f ), wood );

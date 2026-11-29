@@ -3116,7 +3116,8 @@ public partial class AutoTest : Node
 		var shooter = inventory.Weapons.FirstOrDefault( w => w.Slot == 1 );
 		var spear = inventory.Weapons.FirstOrDefault( w => w.Slot == 2 );
 		GD.Print( $"[autotest] trident bot: health {survivor.Health.MaxHealth:0}, slot 1 {shooter?.DisplayName}, slot 2 {spear?.DisplayName}" );
-		Check( MathF.Abs( survivor.Health.MaxHealth - 250f ) < 0.5f && survivor.Health.Current >= 249.5f, "the Trident-Bot does not start with 250 health" );
+		var tridentHealth = RobotClass.Find( "tridentbot" ).BaseHealth;
+		Check( MathF.Abs( survivor.Health.MaxHealth - tridentHealth ) < 0.5f && survivor.Health.Current >= tridentHealth - 0.5f, $"the Trident-Bot does not start with {tridentHealth:0} health" );
 		Check( shooter is { Projectile: true } && spear is { Spear: true }, "the Trident-Bot's slots are not the trident shooter and the spear" );
 		if ( shooter is null || spear is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
 

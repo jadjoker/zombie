@@ -40,7 +40,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon PlungerLauncher( int slot = 1 ) => new()
 	{
 		Name = "PlungerLauncher", DisplayName = "Plunger Launcher", Slot = slot, ModelName = "plunger", Plunger = true,
-		Damage = 38f, FireRate = 2.6f, Range = 40f, SpreadDegrees = 0.5f, Recoil = 1.2f,
+		Damage = 44f /* user's ask */, FireRate = 2.6f, Range = 40f, SpreadDegrees = 0.5f, Recoil = 1.2f,
 		MagazineSize = 8, StartingReserve = 96, ReloadTime = 2f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.12f, FovKickPerShot = 1f, ShootSound = "plunger_pop",
 	};

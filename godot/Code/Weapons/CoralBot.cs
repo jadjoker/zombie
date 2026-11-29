@@ -5,7 +5,7 @@ public static class CoralFx
 {
 	// The Spine Gun: each spine that lands grows coral on the enemy (a stack); coral slows it, and at `ShatterAt` it
 	// shatters for `ShatterDamage` (half to enemies close by).
-	public const float ShatterDamage = 55f, ShatterReach = 2f, SlowPerStack = 0.03f, StackFade = 3f;
+	public const float ShatterDamage = 65f, ShatterReach = 2f, SlowPerStack = 0.03f, StackFade = 3f;
 	public static int ShatterAt( int n ) => 12 - n;
 	public static float MaxSlow( int n ) => 0.3f + 0.06f * n;
 	public const float SharpPer = 0.08f, BrittlePer = 0.2f, ToxicPer = 6f, ToxicTime = 3f, RicochetPer = 0.1f, RicochetReach = 6f;
@@ -63,7 +63,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon SpineGun( int slot = 1 ) => new()
 	{
 		Name = "SpineGun", DisplayName = "Spine Gun", Slot = slot, ModelName = "spines", Spines = true,
-		Damage = 20f, FireRate = 7f, Range = 1800f * U.In, SpreadDegrees = 1.4f, Recoil = 0.45f,
+		Damage = 26f /* user's ask */, FireRate = 7f, Range = 1800f * U.In, SpreadDegrees = 1.4f, Recoil = 0.45f,
 		MagazineSize = 28, StartingReserve = 224, ReloadTime = 1.9f, BulletImpulse = 80f * U.In, Automatic = true,
 		MuzzleFlashScale = 0.15f, ShakePerShot = 0.06f, FovKickPerShot = 0.6f, ShootSound = "card_throw",
 	};

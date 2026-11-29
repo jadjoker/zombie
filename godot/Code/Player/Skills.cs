@@ -216,7 +216,7 @@ public static class Skills
 			S( SkillId.HeavyHands, hook, 0, 0, "Heavy Hands", "heavyhitter", Red, n => $"+{Pct( HookFx.HeavyHandsPer * n )} harpoon and cutlass damage" ),
 			S( SkillId.LongArm, hook, 0, 0, "Long Line", "reel", Sky, n => $"+{HookFx.LongArmPer * n:0} m harpoon range" ),
 			S( SkillId.StrongArm, hook, 0, 1, "Strong Arm", "trawler", Orange, n => $"+{Pct( HookFx.StrongArmPer * n )} reel speed" ),
-			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line" ),
+			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line, and +{Pct( HookFx.TenderPer * n )} cutlass damage on it and for {HookFx.TenderTime:0} s after" ),
 			S( SkillId.Bowling, hook, 0, 2, "Bowling", "towline", Gold, n => $"+{Pct( HookFx.BowlingPer * n )} damage to enemies a reeled one hits" ),
 			S( SkillId.DeepQuiver, hook, 0, 2, "Quick Break", "deepmag", Steel, n => $"-{Pct( HookFx.QuickBreakPer * n )} reload time" ),
 			S( SkillId.DepthCharge, hook, 0, 3, "Depth Charge", "cluster", Lime, n => $"A harpoon bursts on what it hits: {HookFx.DepthDamage( n ):0} to everything within {HookFx.DepthRadius:0.0} m", max: 3 ),

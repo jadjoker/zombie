@@ -123,7 +123,8 @@ public partial class PlayerMelee : Node
 			var axe = strikeWeapon is null;
 			var victim = SkillFx.EnemyOf( tr.Node );
 			var firstOnIt = hitThisSwing.Add( shootable.ShotOwner );
-			shootable.ReceiveShot( Damage * (axe ? 1f + SkillFx.AxePer * Skills.Rank( controller, SkillId.Lumberjack ) : 1f), tr.Node, direction, tr.HitPosition, start, controller, firstOnIt );
+			var tender = strikeWeapon is { HarpoonGun: true } ? HookFx.SwordScale( controller, victim ) : 1f;   // Barbed Hooks: reeled enemies
+			shootable.ReceiveShot( Damage * tender * (axe ? 1f + SkillFx.AxePer * Skills.Rank( controller, SkillId.Lumberjack ) : 1f), tr.Node, direction, tr.HitPosition, start, controller, firstOnIt );
 			if ( firstOnIt && axe && Skills.Rank( controller, SkillId.Lumberjack ) is var lumber && lumber > 0 )
 				controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Health?.Heal( SkillFx.AxeHealPer * lumber );
 			if ( firstOnIt && strikeWeapon is { Spear: true } && victim is not null && Skills.Rank( controller, SkillId.BarbedTip ) is var barbs && barbs > 0 )

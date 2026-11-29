@@ -116,7 +116,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `game/robot_class`; `--class <name>` forces one (tests default to Ram-Bot). `RobotClass.Pick` swaps the kit
   (`WeaponInventory.Replace`, damage upgrades kept). No area builds a trident or Gore Vac station any more:
   weapons come with the robot (`RobotClass.Sells` and `BuyStation.Refresh` still hide one if it turns up).
-  Trident-Bot (250 health, `Paint` "Trident": teal, #CB4154 shoulders, a plain yellow frame and black metal (the camo
+  Trident-Bot (230 health, user's ask, `Paint` "Trident": teal, #CB4154 shoulders, a plain yellow frame and black metal (the camo
   was dropped, user's choice); in third person the spear's thrust and the surge stab the weapon out along the aim (`PlayerRig.AlongAim`); its surge thrusts the weapon in hand, spear or shooter, forward with a violet glow on its head, `TridentSurge.cs`, `PlayerWeapon.SurgePose`): the trident shooter (slot 1) and the spear
   (slot 2, `PlayerWeapon.Spear`, `SpearModel.cs`): a one-handed thrust (`SpearGrip` bends the right wrist so the fist closes round the shaft; `ThrustCurve`: cock, lunge, overshoot, camera
   jolt) at twice the axe's reach, and the energy shield in the left hand (`ShieldArm`, a `SkeletonModifier3D` that
@@ -343,7 +343,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
   "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the harpoon shotgun and cutlass (user's design, replaced
   the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
-  (`HarpoonModel`, built in code on the Blaster's rig), 2 in the barrels and 36 spare. Right click fires one harpoon on a
+  (`HarpoonModel`, built in code on the Blaster's rig), 2 in the barrels and 36 spare, 65 a harpoon, reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
   line (`HarpoonLine`, one out at a time): a `Pullable` enemy it hits is reeled in (`GrabbedBody` on the line toward the
   chest at `ReelSpeed`, slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
   heavy one, a puppet or the world it lodges in a moment, then it comes back. Empty, it breaks open and reloads by itself
@@ -355,13 +355,13 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   with its own fan, `sword_swish`, `sword_jab`; 65 a swipe, 120 the jab, reach +0.3 m, `SwordSpeed` 1.05); a click mid reload stops the reload if a harpoon is in. In third person
   `PlayerRigHarpoon.cs` holds the cutlass in the left hand on the same swings, laid along the eye's aim (not the body's).
   Melee strikes in third person trace from the eye, not the camera (6.5 m behind: they fell short of the robot). Catch of the Day: Heavy Hands (harpoon and
-  cutlass damage), Long Line (range), Strong Arm (reel speed), Barbed Hooks (`Crusher`: a hooked enemy hurts on the line),
+  cutlass damage), Long Line (range), Strong Arm (reel speed), Barbed Hooks (`Crusher`: a hooked enemy hurts on the line, and takes `HookFx.TenderPer` (5%) a point more cutlass damage on the line and `TenderTime` (4 s) after, `HookFx.Tender`, user's ask),
   Bowling, Quick Break (`DeepQuiver`: reload time), Depth Charge (the harpoon bursts on what it hits). The
   Lantern Lure lobs a `LanternLure` that is the player's decoy while it glows (`PlayerSurvivor.Decoy` is a `DecoyBase`,
   shared with Phase Shift), zaps what is near (`ZapDamage` 20) and bursts (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
   (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Coral-Bot (200 health, `Paint`
-  "Coral"; `Weapons/CoralBot.cs`, `CoralFx`): the Spine Gun grows `CoralGrowth` on enemies (slows them, shatters at
-  `ShatterAt`), Reef Seeds plant a `PolypTurret` (left, `TurretDamage` 22) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and
+  "Coral"; `Weapons/CoralBot.cs`, `CoralFx`): the Spine Gun (26 a hit, user's ask) grows `CoralGrowth` on enemies (slows them, shatters at
+  `ShatterAt` for `ShatterDamage` 65), Reef Seeds plant a `PolypTurret` (left, `TurretDamage` 22) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and
   Living Reef's veins; mouse 4 burrows (`RobotClass.Burrow`: untouchable, `PlayerController.EyeDrop`, then an eruption (`EruptDamage` 70 in `EruptRadius` 4.5 m);
   `BurrowCooldown` so it can't be chained). Their guns are built in code on the Blaster's rig with `GunKit`
   (`HookModels`, `CoralModels`). Balance (user's ask: nothing one-shot all game): skill blows go to health through
@@ -387,10 +387,10 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
-  Plunger-Bot (175, "Plunger"; `PlungerBot.cs`, `PlungerFx`): plungers (38 a hit) stick (`StuckPlunger`) and pop off at
+  Plunger-Bot (175, "Plunger"; `PlungerBot.cs`, `PlungerFx`): plungers (44 a hit, user's ask) stick (`StuckPlunger`) and pop off at
   `PopAt` (2) with a SHLORP, right click yanks them back; the Flush Bomb toilet (`FlushBomb`) whirlpools enemies in (`SwirlDps` 25) and
   geysers them up (`GeyserDamage` 100); mouse 4 slings you off a plunger on a bungee (`Sling`) into a belly flop (`FlopDamage` 75). Pinball-Bot (175, user's ask,
-  "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (the shot has the Gore Vac's aim
+  "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (34 a hit, user's ask) (the shot has the Gore Vac's aim
   assist: `GoreBall.NearestToLine` at launch, then `Pinball.Seek` homes gently until the first enemy hit, only when it would miss); a `Pinball` hitting
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
   (`pinball_hit_1..6`, cut from their recordings), a `PinballPopup` (x2, JACKPOT!), and a kick out at `BumperKick`+

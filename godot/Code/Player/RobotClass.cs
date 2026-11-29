@@ -56,7 +56,7 @@ public sealed class RobotClass
 		Id = "tridentbot", Name = "Trident-Bot", Tagline = "Hold the line. Skewer what crosses it.",
 		Weapons = "Trident Shooter, Trident & Shield", Movement = "Charged surge: hold mouse 4, let go to ram through enemies",
 		Melee = "Trident thrust (2x axe reach), shield blocks 65% (right click)",
-		Tint = new Color( 0.12f, 0.75f, 0.72f ), BaseHealth = 250f, Paint = "Trident",
+		Tint = new Color( 0.12f, 0.75f, 0.72f ), BaseHealth = 230f /* user's ask */, Paint = "Trident",
 		Kit = () => new[] { PlayerWeapon.Trident( 1 ), PlayerWeapon.TridentSpear( 2 ) },
 	};
 

@@ -20,7 +20,7 @@ public static class Emotes
 /// The emotes on the robot rig, in the same character space as the mouse 4 move poses (inches; x forward, y to the
 /// left, z up). The Griddy (after the user's clip): first the hands up round the eyes like glasses, bobbing, then low and
 /// hunched it steps from foot to foot, each foot's heel kicked up behind while the other arm is flung out wide and low,
-/// bouncing on every step (`Griddy`). Wave hi: the right arm up, the hand swinging side to side. Wanker: the old rude
+/// bouncing on every step, the other arm swung loose behind (no ball held, user's ask) (`Griddy`). Wave hi: the right arm up, the hand swinging side to side. Wanker: the old rude
 /// taunt, a loose fist shaken in front of the chest. The gun is put away while one plays. Started by
 /// <see cref="PlayerController.PlayEmote"/>; online the others see it too (Net).
 /// </summary>
@@ -112,12 +112,13 @@ public partial class PlayerRig
 				var (step, wave, _) = Griddy( t );
 				// The glasses: both hands up round the eyes, finger and thumb in a ring, elbows out.
 				var glasses = shoulder + new Vector3( 8f, -side * 3.5f, 12f + MathF.Sin( t * 4.8f * MathF.PI ) * 0.8f );
-				// Stepping: this arm is flung out wide and low while the other side's heel kicks back, else tucked by the hip.
-				var fling = MathF.Max( 0f, s == "L" ? -wave : wave );
-				fling = fling * fling * (3f - 2f * fling);
-				var tucked = shoulder + new Vector3( 6f, side * 2.5f, -reach * 0.78f );
+				// Stepping: the arms pump in turn, nothing held. This arm is flung out wide and low while the other side's heel
+				// kicks back, then swings loose behind the hip while the other arm goes out.
+				var swing = ((s == "L" ? -wave : wave) + 1f) * 0.5f;
+				swing = swing * swing * (3f - 2f * swing);
+				var back = shoulder + new Vector3( -9f, side * 5f, -reach * 0.72f );
 				var flung = shoulder + new Vector3( -3f, side * reach * 0.82f, -reach * 0.5f );
-				var stepping = tucked.Lerp( flung, fling );
+				var stepping = back.Lerp( flung, swing );
 				var bend = new Vector3( 0.2f, side, -0.8f ).Lerp( new Vector3( -0.5f, side * 0.3f, -1f ), step );
 				To( glasses.Lerp( stepping, step ), bend );
 				break;

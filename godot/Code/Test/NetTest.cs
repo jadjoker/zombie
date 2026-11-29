@@ -366,6 +366,8 @@ public partial class AutoTest
 			GD.Print( $"[autotest] net: host King Raymond rings sent {Stingray.RingsSent}" );
 			if ( IsInstanceValid( king ) ) king.QueueFree();
 			// The Mermaid Queen's pearls and riptide.
+			// (Placed by where the joiner is now: the slams and rings before may have thrown it a long way.)
+			if ( IsInstanceValid( other ) ) at = other.GlobalPosition;
 			var queen = MermaidQueen.Spawn( scene, at + new Vector3( -10f, 6f, 6f ), 28000f );
 			queen.OnlyWhenTold = true;
 			await Wait( 2.5f );
@@ -379,6 +381,7 @@ public partial class AutoTest
 			GD.Print( $"[autotest] net: host queen pearls {MermaidQueen.PearlsThrown}, riptides {MermaidQueen.Riptides}" );
 			if ( IsInstanceValid( queen ) ) queen.QueueFree();
 			// The Lighthouse Hermit's slam and foghorn.
+			if ( IsInstanceValid( other ) ) at = other.GlobalPosition;
 			var hermitAt = at + new Vector3( 9f, 0f, 9f );
 			var hermit = LighthouseHermit.Spawn( scene, hermitAt with { Y = Sculpt.GroundAt( hermitAt ) is var g && g != float.MinValue ? g : hermitAt.Y }, 6000f );
 			hermit.OnlyWhenTold = true;

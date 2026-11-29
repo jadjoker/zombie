@@ -48,7 +48,8 @@ void fragment() {
 	{
 		var axis = to - from;
 		var length = MathF.Max( 0.01f, axis.Length() );
-		var turn = new Basis( new Quaternion( Vector3.Up, axis / length ) );
+		// (Both ends on one spot, as a joiner's copy starts: the arc between Up and nothing threw.)
+		var turn = axis.LengthSquared() < 1e-8f ? Basis.Identity : new Basis( new Quaternion( Vector3.Up, axis / axis.Length() ) );
 		m.GlobalTransform = new Transform3D( turn * Basis.FromScale( new Vector3( radius * 2f, length, radius * 2f ) ), (from + to) * 0.5f );
 	}
 

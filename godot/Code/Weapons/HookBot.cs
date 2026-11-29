@@ -204,8 +204,8 @@ public partial class GrabbedBody : Node3D
 		}
 		if ( speed >= HookFx.ImpactSpeed ) Slam( tr.HitPosition, tr.Normal, speed );
 		if ( !Alive() ) return;
-		if ( tr.Normal.Y > 0.55f || speed < 3f ) { Land( speed ); return; }
-		Velocity = Velocity.Bounce( tr.Normal ) * 0.35f;
+		if ( tr.Normal.Y > 0.55f || speed < 3f || tr.Normal.SafeNormal() == Vector3.Zero ) { Land( speed ); return; }   // (no normal: started inside rock)
+		Velocity = Velocity.Bounce( tr.Normal.SafeNormal() ) * 0.35f;
 	}
 
 	void Slam( Vector3 at, Vector3 normal, float speed )

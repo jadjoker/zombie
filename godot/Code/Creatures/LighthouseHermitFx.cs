@@ -98,7 +98,7 @@ void fragment() { ALBEDO = COLOR.rgb * COLOR.a; }",
 	{
 		var axis = to - from;
 		var length = MathF.Max( 0.01f, axis.Length() );
-		var turn = new Basis( new Quaternion( Vector3.Up, axis / length ) );
+		var turn = axis.LengthSquared() < 1e-8f ? Basis.Identity : new Basis( new Quaternion( Vector3.Up, axis / axis.Length() ) );
 		var r = MathF.Max( near, far ) * 2f;
 		m.GlobalTransform = new Transform3D( turn * Basis.FromScale( new Vector3( r, length, r ) ), (from + to) * 0.5f );
 	}

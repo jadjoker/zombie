@@ -682,9 +682,11 @@ public partial class HumanPinball : Node3D
 		}
 		var tr = Trace.Ray( victim, from, from + step + step.SafeNormal() * 0.35f, Layers.World, new Godot.Collections.Array<Rid> { owner.GetRid() } );
 		if ( !tr.Hit ) { victim.GlobalPosition += step; if ( flying > PinballFx.FlightMax ) Land(); return; }
-		victim.GlobalPosition = tr.HitPosition + tr.Normal * 0.35f - centreOffset;
-		if ( tr.Normal.Y > 0.55f || velocity.Length() < 3f ) { Land(); return; }
-		velocity = velocity.Bounce( tr.Normal ) * 0.55f;
+		// (A ray that starts inside rock has no normal: Bounce threw every frame and the enemy hung there as a pinball.)
+		var normal = tr.Normal.SafeNormal();
+		victim.GlobalPosition = tr.HitPosition + normal * 0.35f - centreOffset;
+		if ( normal == Vector3.Zero || normal.Y > 0.55f || velocity.Length() < 3f ) { Land(); return; }
+		velocity = velocity.Bounce( normal ) * 0.55f;
 		Sfx.Play( "dive_impact", tr.HitPosition, 0.5f, 1.3f );
 	}
 

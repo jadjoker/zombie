@@ -376,7 +376,10 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   blob, every blob restarting the clock, at once on the 6th or if the enemy dies, for `PopPerBlob` a blob in
   `PopRadius`), the Jelly Cannon (a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
   times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
-  `Player/JetpackGoo.cs`: bounce up, slam down the way you look at the top, the splat glues and goos the enemies near).
+  `Player/JetpackGoo.cs`: a rise to `GooFx.SplatHeight` (14 m, user's ask; under any roof), then a slam steered all the way at
+  where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
+  is never left in the sand; the splat glues and goos the enemies near). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
+  bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
   Plunger-Bot (175, "Plunger"; `PlungerBot.cs`, `PlungerFx`): plungers stick (`StuckPlunger`) and pop off at

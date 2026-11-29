@@ -213,6 +213,83 @@ public partial class AutoTest
 		GD.Print( $"[autotest] goobot: quakes {GooFx.Quakes}; the crab lost {hp - Hp( near ):0}" );
 		Check( GooFx.Quakes == 1 && (hp - Hp( near ) > GooFx.QuakeDamage( 2 ) * 0.8f || !IsInstanceValid( near ) || near.IsDead), "Gooquake did not fling and hurt the crab" );
 		Clear( a );
+		skills.Set( SkillId.Gooquake, 0 );
+
+		// ---- The splat jump goes 14 m up, and the slam lands where you look ----
+		await Wait( 1f );
+		Stand( a );
+		await Wait( 0.2f );
+		var spot = a.Spot + a.Ahead * 7f;
+		AimAt( spot );
+		var start = player.GlobalPosition;
+		var splats = GooFx.Splats;
+		jet.TestSplat();
+		for ( var k = 0; k < 200 && GooFx.Splats == splats; k++ ) { await Wait( 0.03f ); if ( jet.Splatting ) AimAt( spot ); }
+		var miss = (player.GlobalPosition - spot).Flat().Length();
+		var below = SeaTerrain.HeightAt( player.GlobalPosition.X, player.GlobalPosition.Z ) - player.GlobalPosition.Y;
+		GD.Print( $"[autotest] goobot: the splat jump peaked {jet.SplatPeak:0.0} m up and landed {miss:0.0} m from the spot looked at ({(spot - start).Flat().Length():0.0} m out), feet {-below:0.00} m over the ground" );
+		Check( jet.SplatPeak > GooFx.SplatHeight - 1.5f, $"the splat jump only got {jet.SplatPeak:0.0} m up" );
+		Check( miss < 2.5f, $"the slam landed {miss:0.0} m from where it was aimed" );
+		Check( below < 0.3f, "the slam left the robot in the floor" );
+
+		// ---- A slam into a V of steep slabs (too steep to stand on) still lands at once, not pinned for seconds ----
+		await Wait( 1.5f );
+		Stand( a );
+		var vee = new Node3D { Name = "Test Vee" };
+		GetTree().CurrentScene.AddChild( vee );
+		vee.GlobalPosition = player.GlobalPosition + Vector3.Up * 1.2f;
+		vee.GlobalBasis = Basis.LookingAt( a.Ahead.Flat().Normalized(), Vector3.Up );   // (long along the way the jump drifts)
+		foreach ( var sideways in new[] { -1f, 1f } )
+		{
+			var slab = new StaticBody3D { CollisionLayer = Layers.World, CollisionMask = 0 };
+			slab.AddChild( new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3( 3f, 0.3f, 14f ) } } );
+			vee.AddChild( slab );
+			slab.Position = new Vector3( sideways * 0.8f, 0.9f, 0f );   // (the bottom edges meet: no gap to drop through)
+			slab.Rotation = new Vector3( 0f, 0f, sideways * Mathf.DegToRad( 60f ) );
+		}
+		player.GlobalPosition += Vector3.Up * 3.2f;   // over the V
+		AimAt( player.GlobalPosition + Vector3.Down * 10f + a.Ahead * 0.1f );
+		await Wait( 0.1f );
+		splats = GooFx.Splats;
+		var veeFrom = Clock.Now;
+		jet.TestSplat();
+		var veeMiddle = vee.GlobalPosition + Vector3.Up * 0.3f;
+		for ( var k = 0; k < 250 && GooFx.Splats == splats; k++ ) { await Wait( 0.03f ); if ( jet.Splatting && player.GlobalPosition.Y > veeMiddle.Y + 4f ) AimAt( veeMiddle ); }
+		var veeTook = Clock.Now - veeFrom;
+		GD.Print( $"[autotest] goobot: the slam into the V landed {GooFx.Splats - splats} in {veeTook:0.0} s, splatting {jet.Splatting}, came down on {Jetpack.LastSlamHit}" );
+		Check( Jetpack.LastSlamHit.Contains( "StaticBody" ), "the slam missed the V" );
+		Jetpack.LastSlamHit = "";
+		Check( GooFx.Splats > splats && veeTook < GooFx.RiseMax + GooFx.SlamMax + 0.5f && !jet.Splatting, "the slam into the steep V pinned the robot" );
+		vee.QueueFree();
+
+		// ---- With a fish swarm biting, the splat jump still goes up and lands on the floor ----
+		await Wait( 1.5f );
+		Stand( a );
+		DevFlags.FreezeEnemies = false;   // (the swarm must bite)
+		var swarm = FishSwarm.SpawnHunter( GetTree().CurrentScene, a.Spot + a.Ahead * 3f + Vector3.Up * 1.4f, FishLooks.Colours[0], 50, 400f );
+		var bites = FishSwarm.Bites;
+		for ( var k = 0; k < 100 && FishSwarm.Bites < bites + 3; k++ ) await Wait( 0.05f );
+		AimAt( player.GlobalPosition + a.Ahead * 3f );
+		splats = GooFx.Splats;
+		await Wait( 1.5f );   // (the power back)
+		jet.TestSplat();
+		var lowest = 99f;
+		for ( var k = 0; k < 200 && GooFx.Splats == splats; k++ )
+		{
+			await Wait( 0.03f );
+			var p = player.GlobalPosition;
+			lowest = MathF.Min( lowest, p.Y - SeaTerrain.HeightAt( p.X, p.Z ) );
+		}
+		await Wait( 0.5f );
+		var p2 = player.GlobalPosition;
+		var skid = player.Velocity.Flat().Length();
+		var over = p2.Y - SeaTerrain.HeightAt( p2.X, p2.Z );
+		GD.Print( $"[autotest] goobot: with fish biting ({FishSwarm.Bites - bites} bites) the splat peaked {jet.SplatPeak:0.0} m, landed {GooFx.Splats - splats}, lowest {lowest:0.00} m, after {over:0.00} m over the ground, on ground {player.IsOnGround}, came down on {Jetpack.LastSlamHit}, moving {skid:0.0} m/s" );
+		Check( skid < 3f, $"the robot skidded on at {skid:0.0} m/s after the splat" );
+		Check( jet.SplatPeak > GooFx.SplatHeight - 1.5f, $"with fish biting the splat jump only got {jet.SplatPeak:0.0} m up" );
+		Check( GooFx.Splats > splats && over > -0.3f && lowest > -0.5f, "with fish biting the splat jump left the robot in the floor" );
+		if ( IsInstanceValid( swarm ) ) swarm.QueueFree();
+		DevFlags.FreezeEnemies = true;
 		BalanceLine( goo );
 		BalanceLine( jelly );
 		GD.Print( $"[autotest] balance: a full goo ball is {string.Join( " + ", Enumerable.Range( 1, 6 ).Select( b => goo.BlobDamage( b ).ToString( "0" ) ) )} = {Enumerable.Range( 1, 6 ).Sum( b => goo.BlobDamage( b ) ):0} from its blobs and {GooFx.PopPerBlob * 6:0} from the pop" );

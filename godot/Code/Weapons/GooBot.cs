@@ -10,6 +10,8 @@ public static class GooFx
 	public const float BlobSpeed = 34f, BlobGravity = 5f, BlobRadius = 0.12f, BlobHoming = 5f, BlobStep = 10f;
 	public const float PopTime = 4f, PopPerBlob = 60f, PopBase = 2f, PopPerRadius = 0.35f, SlowPerBlob = 0.05f, MaxSlow = 0.6f;
 	public static float PopRadius( int blobs ) => PopBase + PopPerRadius * blobs;
+	// The ball's look: the heart is `HeartBase` m round on one blob and `HeartPer` m bigger with each one after.
+	public const float HeartBase = 0.14f, HeartPer = 0.07f;
 	public const float ThickPer = 0.12f, SlowSetPer = 0.5f, TarPitPer = 0.03f, HeavyPer = 0.1f, FeedbackPer = 0.08f, SplatterReach = 2f;
 	public static float BoulderDamage( int n ) => 60f + 40f * n;
 	public static float BoulderTime( int n ) => 2.5f + 0.5f * n;
@@ -21,7 +23,7 @@ public static class GooFx
 	public const float VolatileRadius = 3f;
 	public static int MotherHops( int n ) => 2 + 2 * n;
 	// The Splat Jump (mouse 4): bounce up as a blob of jelly, land in a splat that glues the enemies near you.
-	public const float SplatCost = 30f, SplatUp = 8f, SplatForward = 2.5f, SlamSpeed = 20f, SplatRadius = 4f, SplatDamage = 35f, SplatGlue = 1f;
+	public const float SplatCost = 30f, SplatHeight = 14f, RiseGravity = 14f, RiseMax = 2.2f, SplatForward = 2.5f, SlamSpeed = 24f, SlamMax = 1.6f, SlamSteer = 5f, SlamNudge = 0.5f, SplatRadius = 4f, SplatDamage = 35f, SplatGlue = 1f;
 	public const float BouncePer = 0.12f, SoftPer = 0.06f, SoftTime = 3f, ShellPer = 0.15f, PuddleSlow = 0.25f, PuddleSlowPer = 0.05f, PuddleDps = 4f;
 	public static float PuddleTime( int n ) => 3f + n;
 	public static float QuakeReach( int n ) => 6f + n;
@@ -320,6 +322,8 @@ public partial class GooBall : Node3D
 	bool hasLast, popped;
 	readonly List<MeshInstance3D> lumps = new();
 	readonly List<float> lumpSize = new();
+	readonly List<Vector3> lumpDir = new();   // each stacked lump's way out from the heart, in the holder's turn
+	readonly List<float> lumpAge = new();
 
 	public int Blobs => blobs;
 	public float Left => left;
@@ -374,18 +378,31 @@ public partial class GooBall : Node3D
 		}
 		if ( lumps.Count > 0 && IsInstanceValid( lumps[0] ) && lumps[0].GetParent() is Node3D heartHolder ) holder = heartHolder;
 		var lump = GooFx.Blob( holder, Vector3.Zero, 0.1f, null, "Goo Lump" );
-		// Blobs pile on the first one, so the ball builds up in one lump rather than coating the whole body.
-		var heart = lumps.Count > 0 && IsInstanceValid( lumps[0] ) ? lumps[0].GlobalPosition : at;
-		var spot = lumps.Count == 0 ? at : heart.Lerp( at, 0.35f ) + Rng.InSphere( 0.06f );
-		lump.GlobalPosition = spot;
+		// Blobs stack on the first one (the heart): each new lump sits on its skin on the side it came from, a little
+		// up, so the ball piles up into one big blob that grows with every shot rather than coating the whole body.
+		var dir = Vector3.Up;
+		if ( lumps.Count > 0 && IsInstanceValid( lumps[0] ) )
+		{
+			var heart = lumps[0].GlobalPosition;
+			var world = ((at - heart).SafeNormal() + Vector3.Up * 0.6f + Rng.InSphere( 0.35f )).SafeNormal();
+			if ( world == Vector3.Zero ) world = Vector3.Up;
+			dir = holder.GlobalBasis.Orthonormalized().Inverse() * world;
+			lump.GlobalPosition = heart + world * HeartRadius();
+		}
+		else lump.GlobalPosition = at;
 		lumps.Add( lump );
-		lumpSize.Add( lumps.Count == 1 ? 0.1f : Rng.Float( 0.055f, 0.075f ) );
+		lumpSize.Add( lumps.Count == 1 ? 1f : Rng.Float( 0.55f, 0.7f ) );   // the heart, then shares of its size
+		lumpDir.Add( dir );
+		lumpAge.Add( 0f );
 	}
 
-	/// <summary> Every lump swells with the count, the first (the heart of the ball) most. </summary>
+	/// <summary> The heart's radius in metres: it swells a good step with every blob. </summary>
+	float HeartRadius() => GooFx.HeartBase + GooFx.HeartPer * (blobs - 1);
+
+	/// <summary> Drops lumps freed with their part. </summary>
 	void Grow()
 	{
-		for ( var i = lumps.Count - 1; i >= 0; i-- ) if ( !IsInstanceValid( lumps[i] ) ) { lumps.RemoveAt( i ); lumpSize.RemoveAt( i ); }
+		for ( var i = lumps.Count - 1; i >= 0; i-- ) if ( !IsInstanceValid( lumps[i] ) ) { lumps.RemoveAt( i ); lumpSize.RemoveAt( i ); lumpDir.RemoveAt( i ); lumpAge.RemoveAt( i ); }
 	}
 
 	public override void _ExitTree() => All.Remove( this );
@@ -429,14 +446,24 @@ public partial class GooBall : Node3D
 		var warn = MathX.Clamp( 1f - left / 1.2f, 0f, 1f );
 		var pulse = warn > 0f ? MathF.Sin( (float)Clock.Now * MathX.Lerp( 8f, 30f, warn ) ) * 0.5f + 0.5f : 0f;
 		var swell = 1f + 0.35f * warn * warn + 0.08f * pulse * warn;
-		var grow = MathF.Pow( blobs, 0.6f );
+		var heartR = HeartRadius();
 		var squash = MathX.Clamp( jiggle * 0.08f, -0.35f, 0.35f );
+		var heartAt = lumps.Count > 0 ? lumps[0].GlobalPosition : centre;
 		for ( var i = 0; i < lumps.Count; i++ )
 		{
 			var l = lumps[i];
-			var r = lumpSize[i] * grow * swell;
+			lumpAge[i] += dt;
+			// A new lump plops on: it grows in with an overshoot, and glows a moment.
+			var a = lumpAge[i];
+			var plop = a < 0.3f ? 1f + 0.35f * MathF.Sin( a / 0.3f * MathF.PI ) - 0.6f * MathF.Max( 0f, 1f - a / 0.12f ) : 1f;
+			var r = lumpSize[i] * heartR * swell * plop;
+			if ( i > 0 && l.GetParent() is Node3D holder )
+			{
+				var world = holder.GlobalBasis.Orthonormalized() * lumpDir[i];
+				l.GlobalPosition = heartAt + world * heartR * swell * 0.8f;   // on the heart's skin, riding out as it swells
+			}
 			l.GlobalBasis = Basis.FromScale( new Vector3( r * (1f + squash), r * (1f - squash), r * (1f + squash) ) );   // in metres, whatever the part's scale
-			l.SetInstanceShaderParameter( "glow", warn * (0.5f + 0.5f * pulse) );
+			l.SetInstanceShaderParameter( "glow", MathF.Max( warn * (0.5f + 0.5f * pulse), MathF.Max( 0f, 1f - a / 0.25f ) * 0.6f ) );
 			l.SetInstanceShaderParameter( "wobble", 0.06f + 0.04f * blobs / 6f + MathF.Abs( squash ) * 0.4f + 0.1f * warn );
 		}
 		if ( warn > 0f && (tickSound -= dt) <= 0f ) { tickSound = MathX.Lerp( 0.35f, 0.1f, warn ); Sfx.Play( "goo_stick", centre, 0.25f, 1.2f + warn ); }
@@ -453,6 +480,8 @@ public partial class GooBall : Node3D
 		foreach ( var l in lumps ) if ( IsInstanceValid( l ) ) l.QueueFree();
 		lumps.Clear();
 		lumpSize.Clear();
+		lumpDir.Clear();
+		lumpAge.Clear();
 	}
 
 	/// <summary> Testing aid: pops it now. </summary>

@@ -56,7 +56,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon LanternLure( int slot = 2 ) => new()
 	{
 		Name = "LanternLure", DisplayName = "Lantern Lure", Slot = slot, ModelName = "lure", Lure = true,
-		Damage = 60f /* the burst */, FireRate = 1f / 8f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
+		Damage = 60f /* the burst */, FireRate = 1f / 1.5f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
 		MagazineSize = 2, StartingReserve = 16, ReloadTime = 1.5f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "ink_throw",
 	};

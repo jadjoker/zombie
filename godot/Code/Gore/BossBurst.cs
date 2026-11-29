@@ -52,9 +52,10 @@ public partial class BossBurst : Node
 		var gore = GoreSystem.Get( this );
 		if ( visual is not null && IsInstanceValid( visual ) )
 		{
-			// It bulges unevenly, as if something inside is pushing out.
+			// It swells and throbs, as if something inside is pushing out.
 			var s = t * t;
-			visual.Scale = baseScale * new Vector3( 1f + 0.22f * s + MathF.Sin( time * 37f ) * 0.04f * t, 1f + 0.14f * s + MathF.Sin( time * 29f ) * 0.04f * t, 1f + 0.22f * s + MathF.Sin( time * 43f ) * 0.04f * t );
+			// Evenly: hit bodies ride on the look, and Jolt refuses an uneven scale.
+			visual.Scale = baseScale * (1f + 0.2f * s + MathF.Sin( time * 37f ) * 0.05f * t);
 			visual.Position = basePosition + (visual.GetParent() is Node3D p ? p.GlobalBasis.Inverse() : Basis.Identity) * Rng.InSphere( 0.14f * t * look.Size );
 		}
 		sinceSpurt += dt;

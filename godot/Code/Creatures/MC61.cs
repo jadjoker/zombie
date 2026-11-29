@@ -895,7 +895,7 @@ public partial class MC61 : PartCreature, MC61Marker
 		var dt = (float)delta;
 		if ( IsDead )
 		{
-			if ( timeSinceDeath > 1f + BossBurst.SwellSeconds ) QueueFree();
+			if ( diedLocally && timeSinceDeath > 1f ) QueueFree();   // DieLocal restarts the clock at the burst
 			return;
 		}
 		if ( !DevFlags.FreezeEnemies && !Puppet ) Think( dt );

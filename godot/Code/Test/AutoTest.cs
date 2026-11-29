@@ -3456,6 +3456,12 @@ public partial class AutoTest : Node
 			player.CameraOverride = null;
 		}
 		DevFlags.FreezeEnemies = false;
+		// Dead, he swells and bursts like the Kraken.
+		var bursts = BossBurst.Bursts;
+		boss.Health.OnDamage( new DamageInfo { Damage = 99999f, Position = boss.GlobalPosition, Origin = player.GlobalPosition, Attacker = player } );
+		await Wait( BossBurst.SwellSeconds + 1.5f );
+		GD.Print( $"[autotest] mc51 death: bursts {BossBurst.Bursts - bursts}, gone {!IsInstanceValid( boss )}" );
+		Check( BossBurst.Bursts > bursts && !IsInstanceValid( boss ), "MC-51 did not burst like the Kraken when he died" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}

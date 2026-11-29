@@ -219,6 +219,20 @@ public partial class AutoTest
 			GD.Print( $"[autotest] netrobots: host Davey sinks done" );
 			if ( IsInstanceValid( davey ) ) davey.QueueFree();
 			await Wait( 2f );
+			// A mimic octopus grabs the joiner: its own melee on its machine must cut it free here.
+			if ( IsInstanceValid( other ) )
+			{
+				var cuts = MimicOctopus.Cuts;
+				var grabs = MimicOctopus.Grabs;
+				var mimic = MimicOctopus.Spawn( scene, Nav.Closest( player, other.GlobalPosition + new Vector3( 2.5f, 0f, 0f ) ), 600f );
+				for ( var t = 0f; t < 15f && MimicOctopus.Cuts == cuts; t += 0.1f ) await Wait( 0.1f );
+				GD.Print( $"[autotest] netrobots: host mimic grabs {MimicOctopus.Grabs - grabs}, cuts {MimicOctopus.Cuts - cuts}" );
+				Check( MimicOctopus.Grabs > grabs, "the host's mimic never grabbed the joiner" );
+				Check( MimicOctopus.Cuts > cuts, "the joiner's melee never cut the host's mimic's arm" );
+				await Wait( 1f );
+				if ( IsInstanceValid( mimic ) ) mimic.QueueFree();
+				await Wait( 2f );
+			}
 			DevFlags.FreezeEnemies = true;
 		}
 		else
@@ -255,6 +269,18 @@ public partial class AutoTest
 			Check( sunk, "the host's Davey never sank the joiner" );
 			Check( freed && !player.Scripted, "the joiner never mashed free of Davey's sink" );
 			for ( var t = 0f; t < 8f && DaveyJones.All.Any( d => d.Puppet ); t += 0.1f ) await Wait( 0.1f );
+			// The mimic: held, swing until free.
+			var held = false;
+			var free = false;
+			for ( var t = 0f; t < 20f && !free; t += 0.1f )
+			{
+				await Wait( 0.1f );
+				if ( MimicOctopus.HoldingLocal is not null ) { held = true; Input.ActionPress( "melee" ); await Wait( 0.08f ); Input.ActionRelease( "melee" ); await Wait( 0.3f ); }
+				else if ( held ) free = !player.Scripted;
+			}
+			GD.Print( $"[autotest] netrobots: joiner mimic held {held}, cut free {free}" );
+			Check( held, "the host's mimic never held the joiner here" );
+			Check( free, "the joiner never got free of the mimic" );
 		}
 	}
 }

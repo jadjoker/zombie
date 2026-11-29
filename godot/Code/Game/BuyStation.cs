@@ -291,6 +291,9 @@ public partial class PlayerUse : Node
 
 	public override void _Process( double delta )
 	{
+		// Another player's robot here: it uses stations, the board and the teleporter on its own machine (this one's
+		// E key pressed for it, bought, dived and teleported).
+		if ( controller.IsRemote ) { Hovered = null; AtDivingBoard = AtTeleporter = false; return; }
 		survivor ??= controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" );
 		var cam = controller.Camera;
 		var from = cam.GlobalPosition;

@@ -80,7 +80,8 @@ public partial class AmmoPickup : Node3D
 
 		foreach ( var survivor in PlayerSurvivor.All )
 		{
-			if ( !survivor.IsAlive || survivor.Controller.GlobalPosition.DistanceTo( GlobalPosition ) > Reach * U.In ) continue;
+			// Drops are rolled on each machine: each player's are their own, so another player's robot here leaves them.
+			if ( !survivor.IsAlive || survivor.Controller.IsRemote || survivor.Controller.GlobalPosition.DistanceTo( GlobalPosition ) > Reach * U.In ) continue;
 			var inventory = survivor.Controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" );
 			if ( inventory is null ) continue;
 			var took = false;

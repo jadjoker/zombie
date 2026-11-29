@@ -435,6 +435,12 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   tridents, Davey's cannons) are harmless copies (damage 0). Done for the angler, MC-51, crab, spider, Bloober, Rocky
   Shark, Squilien, mermaid, and the bosses (`KrakenNet.cs`, `PoseidonNet.cs`, `DaveyNet.cs`). `--nettest` checks the
   hook, beam, slam, trident and cannons show on the joiner.
+  The host lays the sea mines and sends the list each second (`SeaMine.NetList`, `ApplyList`; each machine sets off and is
+  hurt by its own robot's, then tells the host); glow bulb bursts are sent by a fixed key (`AlienFloaters.BurstNet`); both
+  sway by the host's clock (`Net.SharedNow`). Never use `HashCode` for anything shared (seeded per process). Effects the
+  host runs for another player's robot on its enemies (the reel, human pinballs) count inside `NetCreatures.OwnerRuns`.
+  Pickups are rolled on each machine, so only the local robot takes them; another robot's copy never uses stations or
+  switches weapons on this machine's keys.
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both).
 - Fish swarms (`Creatures/FishSwarm.cs`, user's ask): a regular wave enemy (`EnemyKind.FishSwarm`, `WaveDirector.FishChance`
   of each wave from `FishFromWave` 2, at most `MaxFish` 3 alive, health `FishBaseHealth` + `FishHealthPerWave`); none are

@@ -90,7 +90,8 @@ public partial class PerkPickup : Node3D
 
 		foreach ( var survivor in PlayerSurvivor.All )
 		{
-			if ( !survivor.IsAlive || (survivor.Controller.GlobalPosition + Vector3.Up * 0.8f).DistanceTo( GlobalPosition ) > Reach ) continue;
+			// Drops are rolled on each machine: each player's are their own, so another player's robot here leaves them.
+			if ( !survivor.IsAlive || survivor.Controller.IsRemote || (survivor.Controller.GlobalPosition + Vector3.Up * 0.8f).DistanceTo( GlobalPosition ) > Reach ) continue;
 			var perks = PlayerPerks.Of( survivor.Controller );
 			if ( perks is null ) continue;
 			perks.Give( Kind );

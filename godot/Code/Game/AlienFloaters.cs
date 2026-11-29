@@ -211,7 +211,12 @@ public partial class AlienFloaters : Node3D
 	}
 
 	/// <summary> A shot found a bulb: it bursts at once, for points (and a pickup if it was gold). </summary>
-	internal void Pop( GlowBulb body, Node attacker ) => Burst( body.Floater, attacker as PlayerController ?? (attacker as PlayerSurvivor)?.Controller );
+	internal void Pop( GlowBulb body, Node attacker )
+	{
+		var shooter = attacker as PlayerController ?? (attacker as PlayerSurvivor)?.Controller;
+		if ( shooter is { IsRemote: true } ) return;   // another player's shot: their machine bursts it and tells everyone
+		Burst( body.Floater, shooter );
+	}
 
 	/// <summary>
 	/// A bulb bursts: a blast of light that hurts players and enemies close by. Shot, the shooter gets the points and the

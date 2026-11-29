@@ -2315,6 +2315,32 @@ public partial class AutoTest : Node
 		Axis( JoyAxis.LeftY, 0f );
 		await Wait( 0.6f );
 		GD.Print( $"[autotest] pad: left stick drift {drift:0.00} m/s, full {full:0.0}, half {half:0.0}" );
+		// How it handles (the Steam Deck "floaty" report): from standing to near full speed, and from full speed to a stop.
+		player.GlobalPosition = padStart + Vector3.Up * 0.1f;
+		player.Velocity = Vector3.Zero;
+		await Wait( 0.8f );
+		var goAt = Clock.Real;
+		Axis( JoyAxis.LeftY, -1f );
+		var startUp = 0.0;
+		for ( var t = 0f; t < 1.5f; t += 0.01f ) { await ToSignal( GetTree(), SceneTree.SignalName.PhysicsFrame ); if ( player.Velocity.Flat().Length() >= full * 0.9f ) { startUp = Clock.Real - goAt; break; } }
+		await Wait( 0.5f );
+		var stopFrom = player.GlobalPosition;
+		var stopAt = Clock.Real;
+		Axis( JoyAxis.LeftY, 0f );
+		var stopTime = 0.0;
+		var airTicks = 0;
+		for ( var t = 0f; t < 2f; t += 0.01f ) { await ToSignal( GetTree(), SceneTree.SignalName.PhysicsFrame ); if ( !player.IsOnGround ) airTicks++; if ( player.Velocity.Flat().Length() < 0.1f ) { stopTime = Clock.Real - stopAt; break; } }
+		Check( airTicks == 0, $"walking on flat ground the robot counted as in the air on {airTicks} ticks" );
+		var slide = player.GlobalPosition.Flat().DistanceTo( stopFrom.Flat() );
+		Axis( JoyAxis.LeftY, -0.5f );
+		await Wait( 1.0f );
+		var halfNow = player.Velocity.Flat().Length();
+		Axis( JoyAxis.LeftY, 0f );
+		await Wait( 0.6f );
+		GD.Print( $"[autotest] pad: handling: 90% speed in {startUp:0.00} s, stops in {stopTime:0.00} s sliding {slide:0.00} m, half tilt {halfNow / full * 100f:0}% of full" );
+		Check( startUp > 0 && startUp < 0.2, "the stick takes too long to get up to speed" );
+		Check( stopTime > 0 && stopTime < 0.3 && slide < 1.1f, "letting go of the stick slides too far (floaty)" );
+		Check( halfNow / full > 0.45f, "half a stick is too slow" );
 		Check( drift < 0.2f, "a stick resting inside the dead zone moved the player" );
 		Check( full > 3f && half > 1f && half < full * 0.8f, "the left stick is not analogue (half tilt should be slower than full)" );
 
@@ -2423,7 +2449,7 @@ public partial class AutoTest : Node
 		var hint = menu.FindChildren( "*", "Label", true, false ).OfType<Label>().FirstOrDefault( l => l.Text.EndsWith( "to resume" ) );
 		GD.Print( $"[autotest] pad: Start opened the pause menu {PauseMenu.IsOpen}, mouse {Input.MouseMode}, focus on {focus?.Name}, hint {hint?.Text}" );
 		Check( PauseMenu.IsOpen && GetTree().Paused, "Start did not pause" );
-		Check( Input.MouseMode == Input.MouseModeEnum.Hidden || DisplayServer.GetName() == "headless", "the cursor shows while pausing with a pad" );
+		Check( Input.MouseMode == Input.MouseModeEnum.Captured || DisplayServer.GetName() == "headless", "the cursor shows while pausing with a pad" );
 		Check( focus is Button resumeButton && resumeButton.Name == "Resume", "the pause menu has no button focused for the pad" );
 		Check( hint?.Text == "Start to resume", "the pause hint does not name the Start button" );
 		GD.Print( $"[autotest] pad: ui_cancel is bound to {string.Join( ", ", InputMap.ActionGetEvents( "ui_cancel" ).Select( e => e.AsText() ) )}" );
@@ -2459,6 +2485,30 @@ public partial class AutoTest : Node
 		Pad( JoyButton.DpadLeft, true ); await Wait( 0.1f ); Pad( JoyButton.DpadLeft, false ); await Wait( 0.3f );
 		GD.Print( $"[autotest] pad: a doubled D-pad right went from {before?.DisplayName} to {stepped?.DisplayName}; right then left on one pad came back to {inventory.Current?.DisplayName}" );
 		Check( stepped != before && inventory.Current == stepped, "a doubled D-pad press skipped a weapon" );
+
+		// The stick in menus: one step a push however many stick events come in, then repeating while held.
+		Pad( JoyButton.Start, true ); await Wait( 0.1f ); Pad( JoyButton.Start, false ); await Wait( 0.4f );
+		menu.ShowPage( false );
+		await Wait( 0.2f );
+		var startFocus = GetViewport().GuiGetFocusOwner();
+		var steps0 = Controls.StickMenuSteps;
+		for ( var i = 0; i < 12; i++ ) { Axis( JoyAxis.LeftY, 0.7f + 0.02f * (i % 3) ); await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame ); }   // a real stick's stream of events
+		Axis( JoyAxis.LeftY, 0f );
+		var afterStream = GetViewport().GuiGetFocusOwner();
+		Controls.TestStick = new Vector2( 0f, 0.9f );
+		await Wait( 0.2f );
+		var oneStep = Controls.StickMenuSteps - steps0;
+		var afterPush = GetViewport().GuiGetFocusOwner();
+		await Wait( 0.7f );
+		var heldSteps = Controls.StickMenuSteps - steps0;
+		Controls.TestStick = Vector2.Zero;
+		await Wait( 0.2f );
+		GD.Print( $"[autotest] pad: menu stick: a stream of stick events moved the focus {(afterStream != startFocus ? "yes" : "no")}; a push made {oneStep} step ({startFocus?.Name} -> {afterPush?.Name}), held a second {heldSteps} steps" );
+		Check( afterStream == startFocus, "raw stick events still move the menu focus (one push skipped several)" );
+		Check( oneStep == 1 && afterPush != startFocus, "a stick push did not move the menu focus exactly one step" );
+		Check( heldSteps >= 3 && heldSteps <= 8, "holding the stick did not repeat at a steady pace" );
+		Pad( JoyButton.Start, true ); await Wait( 0.1f ); Pad( JoyButton.Start, false ); await Wait( 0.4f );
+		Check( !PauseMenu.IsOpen, "Start did not close the menu after the stick test" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}
@@ -4324,6 +4374,29 @@ public partial class AutoTest : Node
 			GD.Print( $"[autotest] resize: window {DisplayServer.WindowGetSize()}, view {room.Size}, menu list {box}, HUD parts off screen {off.Count} {string.Join( "; ", off.Take( 4 ) )}" );
 			Check( box.Position.Y >= -1f && box.End.Y <= room.Size.Y + 1f, $"the pause menu runs off a {size} window" );
 		}
+		// Light graphics (the Steam Deck default) against full, at the Deck's size, looking out over the sea floor.
+		DisplayServer.WindowSetSize( new Vector2I( 1280, 800 ) );
+		var (spot, _) = OpenLane( 10f );
+		player.GlobalPosition = spot + Vector3.Up * 0.1f;
+		await Wait( 2f );
+		async Task<double> FrameMs( bool full )
+		{
+			GameSettings.FullGraphics = full;
+			GameSettings.ApplyGraphics();
+			await Wait( 1f );
+			var start = Clock.Real; var frames = 0;
+			while ( Clock.Real - start < 3.0 ) { await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame ); frames++; }
+			await Shot( full ? "graphics_full" : "graphics_light" );
+			return (Clock.Real - start) * 1000.0 / frames;
+		}
+		var fullMs = await FrameMs( true );
+		var lightMs = await FrameMs( false );
+		var env = GetTree().Root.FindChildren( "*", "WorldEnvironment", true, false ).OfType<WorldEnvironment>().FirstOrDefault()?.Environment;
+		GD.Print( $"[autotest] resize: graphics full {fullMs:0.0} ms a frame, light {lightMs:0.0} ms (vsync {DisplayServer.WindowGetVsyncMode()}); light has SSAO {env?.SsaoEnabled}, SSIL {env?.SsilEnabled}, 3D at {GetTree().Root.Scaling3DScale}" );
+		Check( env is not null && !env.SsaoEnabled && !env.SsilEnabled, "light graphics left the heavy passes on" );
+		GameSettings.FullGraphics = true;
+		GameSettings.ApplyGraphics();
+		Check( env.SsaoEnabled && env.SsilEnabled, "full graphics did not bring them back" );
 		Finish();
 	}
 

@@ -37,6 +37,16 @@ public partial class PlayerController : CharacterBody3D
 	public float AirSpeedCap = 30f * U.In;
 	public float AirFriction = 0.1f;
 	public float BrakePower = 1f;
+	/// <summary>
+	/// On a pad, walking is direct (Steam Deck feedback: "very floaty, so much momentum"). The s&box ground friction let
+	/// go of the stick at full speed and slid 2.4 m over 0.9 s (a keyboard player taps the opposite key to stop; a stick
+	/// can't), and it scaled with the tilt so half a stick crawled. Here the velocity goes straight toward where the stick
+	/// points at `PadAcceleration` (m/s each second) and brakes at `PadBrake` when it lets go. Moves that drive the ground
+	/// velocity themselves (surge, slides: `GroundOverride`) and the air keep the s&box model.
+	/// </summary>
+	public const float PadAcceleration = 55f, PadBrake = 36f;
+	/// <summary> The movement stick: a small dead zone, and full speed a little before the stick's edge (Deck sticks have a short throw). </summary>
+	public const float MoveStickDeadzone = 0.12f, MoveStickFull = 0.88f;
 	public float MaxVelocity = 3500f * U.In;
 	public float StepHeight = 18f * U.In;
 	public float GroundAngle = 45f;
@@ -320,7 +330,8 @@ public partial class PlayerController : CharacterBody3D
 		var wasGrounded = IsOnGround;
 
 		// Wish velocity from the movement keys (yaw only), or the active ground move's velocity.
-		var input = UseInputControls ? In.GetVector( "left", "right", "backward", "forward" ) : Vector2.Zero;
+		var padMove = !IsRemote && Controls.IsController;
+		var input = !UseInputControls ? Vector2.Zero : padMove ? PadStick() : In.GetVector( "left", "right", "backward", "forward" );
 		var yaw = new Angles( 0f, EyeAngles.Yaw, 0f );
 		var direction = (yaw.Forward * input.Y + yaw.Right * input.X).ClampLength( 1f );
 		var run = UseInputControls && In.Pressed( "run" ) && !Downed;
@@ -342,12 +353,21 @@ public partial class PlayerController : CharacterBody3D
 		if ( IsOnGround )
 		{
 			var horizontal = v.Flat();
-			horizontal = ApplyFriction( horizontal, Friction * BrakePower, StopSpeed, dt );
-			horizontal = Accelerate( horizontal, wishDir, wishSpeed, GroundAcceleration, dt );
+			if ( padMove && ground is null )
+				horizontal = horizontal.MoveToward( wish.Flat(), (wishSpeed > 0.01f ? PadAcceleration : PadBrake * BrakePower) * dt );
+			else
+			{
+				horizontal = ApplyFriction( horizontal, Friction * BrakePower, StopSpeed, dt );
+				horizontal = Accelerate( horizontal, wishDir, wishSpeed, GroundAcceleration, dt );
+			}
 			if ( horizontal.Length() < 1f * U.In ) horizontal = Vector3.Zero;
 			// Follow the slope we stand on.
 			var normalUp = GroundNormal.Y;
 			if ( normalUp > 0.01f ) horizontal.Y = -horizontal.Dot( GroundNormal with { Y = 0f } ) / normalUp;
+			// A tick of gravity into the floor, so the move touches it and Godot still counts the robot as on the floor.
+			// Without it the floor was missed every other tick: the robot was "in the air" half the time, so stopping
+			// and speeding up only worked on half the ticks (most of the floaty feel) and the air rules ran on the rest.
+			horizontal.Y -= Gravity * GravityScale * dt;
 			v = horizontal;
 		}
 		else
@@ -412,6 +432,14 @@ public partial class PlayerController : CharacterBody3D
 			GroundNormal = Vector3.Up;
 		}
 		IsOnGround = grounded;
+	}
+
+	/// <summary> The pad's movement stick, past its small dead zone and reaching full speed just before the edge. </summary>
+	Vector2 PadStick()
+	{
+		var v = In.GetVector( "left", "right", "backward", "forward", MoveStickDeadzone );
+		var length = v.Length();
+		return length < 0.001f ? Vector2.Zero : v / length * MathF.Min( 1f, length / MoveStickFull );
 	}
 
 	void ApplyFloorSnapOff()

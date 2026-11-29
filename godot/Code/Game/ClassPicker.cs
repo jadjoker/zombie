@@ -176,7 +176,7 @@ public partial class ClassPicker : CanvasLayer
 	/// <summary> Labels whose words name buttons: set now and again whenever the device changes (keys, or a pad). </summary>
 	readonly List<(Label Label, Func<string> Text)> live = new();
 	void Live( Label label, Func<string> text ) { live.Add( (label, text) ); label.Text = text(); }
-	void ButtonsChanged( Scheme scheme ) { foreach ( var (label, text) in live ) if ( IsInstanceValid( label ) ) label.Text = text(); }
+	void ButtonsChanged( Scheme scheme ) { if ( IsOpen ) Input.MouseMode = Controls.MenuMouse; foreach ( var (label, text) in live ) if ( IsInstanceValid( label ) ) label.Text = text(); }
 
 	Label Line( Control parent, string text, int size, Color colour )
 	{
@@ -199,6 +199,7 @@ public partial class ClassPicker : CanvasLayer
 	public override void _Input( InputEvent e )
 	{
 		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
+		if ( IsOpen && Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
 		if ( !IsOpen ) return;
 		if ( e is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode >= Key.Key1 && key.PhysicalKeycode < Key.Key1 + RobotClass.All.Length )
 		{
@@ -217,7 +218,7 @@ public partial class ClassPicker : CanvasLayer
 		window.Visible = open;
 		if ( open ) AlignRows();
 		GetTree().Paused = open && !Net.Online;   // online the game runs on behind it
-		Input.MouseMode = open ? (Controls.IsController ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible) : Input.MouseModeEnum.Captured;
+		Input.MouseMode = open ? Controls.MenuMouse : Input.MouseModeEnum.Captured;
 		if ( open ) buttons[Math.Max( 0, Array.IndexOf( RobotClass.All, RobotClass.Current ) )].GrabFocus();
 	}
 

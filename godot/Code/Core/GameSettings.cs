@@ -20,6 +20,8 @@ public static class GameSettings
 	/// <summary> Horizontal field of view in degrees. </summary>
 	public static float Fov = 90f;
 	public static bool Fullscreen;
+	/// <summary> Graphics: false is the lighter look for a Steam Deck (the default there), true the full one. </summary>
+	public static bool FullGraphics = true;
 	/// <summary> Controller: right stick look speed (1 is the default), and whether the pad rumbles. </summary>
 	public static float StickSensitivity = 1f;
 	public static bool Vibration = true;
@@ -68,6 +70,7 @@ public static class GameSettings
 	{
 		if ( AutoTest.Requested ) return;
 		Fullscreen = Handheld;   // the first run, before any settings are saved
+		FullGraphics = !Handheld;
 		var file = new ConfigFile();
 		if ( file.Load( Path ) != Error.Ok ) return;
 		Sensitivity = MathX.Clamp( (float)file.GetValue( "controls", "sensitivity", 1f ), MinSensitivity, MaxSensitivity );
@@ -75,6 +78,7 @@ public static class GameSettings
 		MusicVolume = MathX.Clamp( (float)file.GetValue( "audio", "music", 0.6f ), 0f, 1f );
 		Fov = MathX.Clamp( (float)file.GetValue( "video", "fov", 90f ), MinFov, MaxFov );
 		Fullscreen = (bool)file.GetValue( "video", "fullscreen", Handheld );
+		FullGraphics = (bool)file.GetValue( "video", "full_graphics", !Handheld );
 		StickSensitivity = MathX.Clamp( (float)file.GetValue( "controller", "stick_sensitivity", 1f ), MinStick, MaxStick );
 		Vibration = (bool)file.GetValue( "controller", "vibration", true );
 		// A new key: the assist was made gentler and everyone starts again from the new default.
@@ -100,6 +104,7 @@ public static class GameSettings
 		file.SetValue( "audio", "music", MusicVolume );
 		file.SetValue( "video", "fov", Fov );
 		file.SetValue( "video", "fullscreen", Fullscreen );
+		file.SetValue( "video", "full_graphics", FullGraphics );
 		file.SetValue( "controller", "stick_sensitivity", StickSensitivity );
 		file.SetValue( "controller", "vibration", Vibration );
 		file.SetValue( "controller", "aim_assist_v2", AimAssist );
@@ -134,6 +139,32 @@ public static class GameSettings
 		DisplayServer.WindowSetPosition( screen.Position + (screen.Size - fitted) / 2 );
 	}
 
+	/// <summary>
+	/// Full or light graphics. The light look (Steam Deck: "massive lag spikes") drops the screen-space light bounce and
+	/// contact shadows (SSIL, SSAO: the heaviest per-frame passes here), makes the underwater light shafts coarser, the
+	/// shadow maps smaller, and draws the 3D at 80% with FSR sharpening it back up. Each level's environment remembers
+	/// what it asked for, so Full puts it back.
+	/// </summary>
+	public static void ApplyGraphics()
+	{
+		if ( Engine.GetMainLoop() is not SceneTree tree ) return;
+		var full = FullGraphics;
+		var view = tree.Root;
+		view.Scaling3DMode = full ? Viewport.Scaling3DModeEnum.Bilinear : Viewport.Scaling3DModeEnum.Fsr;
+		view.Scaling3DScale = full ? 1f : 0.8f;
+		view.PositionalShadowAtlasSize = full ? 4096 : 2048;
+		RenderingServer.DirectionalShadowAtlasSetSize( full ? 4096 : 2048, true );
+		RenderingServer.EnvironmentSetVolumetricFogVolumeSize( full ? 64 : 40, full ? 64 : 40 );
+		RenderingServer.EnvironmentSetVolumetricFogFilterActive( full );
+		foreach ( var node in tree.Root.FindChildren( "*", "WorldEnvironment", true, false ) )
+		{
+			if ( node is not WorldEnvironment { Environment: { } env } ) continue;
+			if ( !env.HasMeta( "full_ssao" ) ) { env.SetMeta( "full_ssao", env.SsaoEnabled ); env.SetMeta( "full_ssil", env.SsilEnabled ); }
+			env.SsaoEnabled = full && (bool)env.GetMeta( "full_ssao" );
+			env.SsilEnabled = full && (bool)env.GetMeta( "full_ssil" );
+		}
+	}
+
 	/// <summary> Puts the settings into effect (sound, window, every camera and look speed). </summary>
 	public static void Apply()
 	{
@@ -156,6 +187,7 @@ public static class GameSettings
 				if ( !full ) FitWindow();
 			}
 		}
+		ApplyGraphics();
 		foreach ( var player in PlayerSurvivor.All )
 		{
 			player.Controller.FieldOfView = Fov;

@@ -172,6 +172,7 @@ public partial class Level : Node3D
 			} };
 		}
 		AddChild( new WorldEnvironment { Environment = env } );
+		GameSettings.ApplyGraphics();   // the light look on a Steam Deck
 		if ( s.TryGetProperty( "sun", out var sun ) )
 		{
 			AddChild( new DirectionalLight3D

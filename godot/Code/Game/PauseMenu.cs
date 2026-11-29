@@ -103,6 +103,11 @@ public partial class PauseMenu : CanvasLayer
 		full.Text = GameSettings.Fullscreen ? "Fullscreen: On" : "Fullscreen: Off";
 		full.Toggled += on => { GameSettings.Fullscreen = on; full.Text = on ? "Fullscreen: On" : "Fullscreen: Off"; GameSettings.Apply(); };
 		column.AddChild( full );
+		string GraphicsText() => GameSettings.FullGraphics ? "Graphics: Full" : "Graphics: Light (Steam Deck)";
+		var graphics = new Button { Name = "Graphics", CustomMinimumSize = new Vector2( 0, 40 ), Text = GraphicsText() };
+		graphics.AddThemeFontSizeOverride( "font_size", 20 );
+		graphics.Pressed += () => { GameSettings.FullGraphics = !GameSettings.FullGraphics; GameSettings.ApplyGraphics(); graphics.Text = GraphicsText(); };
+		column.AddChild( graphics );
 
 		column.AddChild( new HSeparator() );
 		column.AddChild( MenuButton( "Restart", Restart ) );
@@ -128,7 +133,7 @@ public partial class PauseMenu : CanvasLayer
 	}
 
 	/// <summary> With a pad the cursor is hidden (the buttons are picked with the stick and A); with a mouse it shows. </summary>
-	static Input.MouseModeEnum MenuMouse() => Controls.IsController ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+	static Input.MouseModeEnum MenuMouse() => Controls.MenuMouse;
 
 	void UpdateHint() { if ( hint is not null ) hint.Text = $"{Controls.Label( "pause" )} to resume"; }
 
@@ -207,6 +212,7 @@ public partial class PauseMenu : CanvasLayer
 	public override void _Input( InputEvent e )
 	{
 		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
+		if ( IsOpen && Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
 		// A bumper flips between the skill trees and the menu.
 		if ( IsOpen && e is InputEventJoypadButton { Pressed: true } pad && pad.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder )
 		{

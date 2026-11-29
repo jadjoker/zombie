@@ -58,7 +58,7 @@ public partial class WaveDirector : Node3D
 	public float BossSpawnHeight = 160f;
 	public float KrakenBaseHealth = 8800f;
 	/// <summary> Its dome (shield) at the first visit, and how much tougher each return is (playtest 11/11; 1.5x a return, user's ask). </summary>
-	public float KrakenDomeHealth = 1500f, KrakenReturnScale = 1.5f;
+	public float KrakenDomeHealth = 1950f, KrakenReturnScale = 1.5f;
 	float KrakenScale => MathF.Pow( KrakenReturnScale, Math.Max( 0, KrakenVisits - 1 ) );
 
 	// ---- The Kraken event (issue #30, stage 5): it turns up on waves of its own choosing ----

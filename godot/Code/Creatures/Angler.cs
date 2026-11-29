@@ -372,7 +372,8 @@ void fragment() {
 	{
 		get
 		{
-			if ( body is null || jaw is null ) return MouthAt;
+			// (A torn-off jaw becomes a gib that is freed later: the hook was posed from a freed node every frame.)
+			if ( body is null || jaw is null || jawGone || !IsInstanceValid( jaw ) || !IsInstanceValid( body ) ) return MouthAt;
 			var top = body.GlobalTransform * new Vector3( 0f, -0.2f, -0.78f );
 			var bottom = jaw.GlobalTransform * new Vector3( 0f, -0.06f, -0.66f );
 			return (top + bottom) * 0.5f;
@@ -780,7 +781,8 @@ void fragment() {
 	protected override void OnDied()
 	{
 		RaiseKilled();
-		if ( lanternLight is not null ) lanternLight.Visible = false;
+		// (Its lantern may have been shot off and freed with its gib: this threw, and the angler never fell apart.)
+		if ( lanternLight is not null && IsInstanceValid( lanternLight ) ) lanternLight.Visible = false;
 		ReleaseHook();
 		FallApart( lastShotDirection );
 		QueueFree();

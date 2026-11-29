@@ -536,7 +536,8 @@ void fragment() {
 
 		// The tail: a lazy whip that lags behind the body, flicking up when it rears, streaming straight in the dive.
 		var stream = MathX.Clamp( diveBlend, 0f, 1f );
-		for ( var i = 1; i < tail.Count; i++ )
+		// (Shot off, or flung on death, the tail is a gib's: it isn't posed from here, and it is freed with the gib.)
+		for ( var i = 1; i < tail.Count && !tailGone && IsInstanceValid( tail[i] ) && tail[i].IsInsideTree() && tail[i].GetParent() != null; i++ )
 		{
 			var k = i / (float)tail.Count;
 			var sway = MathF.Sin( t * 1.7f - i * 0.75f ) * 0.16f * (1f - stream) + (float)-yawRate * 0.05f * k;

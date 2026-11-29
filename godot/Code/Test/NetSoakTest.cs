@@ -21,6 +21,17 @@ public partial class AutoTest
 		GD.Print( $"[autotest] netsoak: {(host ? "hosting" : "joined")} as {player.Robot.Name}, {others.Count} others" );
 		Check( others.Count >= want, $"only {others.Count} of {want} other robots showed up" );
 		player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Invulnerable = true;
+		// --area caves|globe: the host takes everyone there first (the joiners follow its teleport).
+		var area = Arg( "--area" ) switch { "caves" => SeaTerrain.Caves, "globe" => SeaTerrain.Globe, "wreck" => SeaTerrain.Wreck, _ => SeaTerrain.Area };
+		if ( area != SeaTerrain.Area )
+		{
+			if ( host ) { await Wait( 3f ); WaveDirector.Current?.DevGoToArea( player, area ); }
+			for ( var t = 0f; t < 60f && SeaTerrain.Area != area; t += 0.25f ) await Wait( 0.25f );
+			Check( SeaTerrain.Area == area, $"never reached area {area}" );
+			await Wait( 4f );
+			await WaitForNav();
+			GD.Print( $"[autotest] netsoak: in area {SeaTerrain.Area}" );
+		}
 		var (home, _) = OpenLane( 10f );
 		player.GlobalPosition = home + Rng.InSphere( 3f ).Flat() + Vector3.Up * 0.1f;
 		soaking = true;

@@ -9,6 +9,7 @@ using Godot;
 public static class NetWorld
 {
 	static float waveTimer;
+	static bool loggedArea;
 
 	/// <summary> The host, each creature snapshot: the wave state a few times a second. </summary>
 	public static void HostTick()
@@ -34,6 +35,7 @@ public static class NetWorld
 	public static void ApplyWave( float[] s )
 	{
 		if ( s is null || s.Length < 10 || WaveDirector.Current is not { } d ) return;
+		if ( AutoTest.Requested && (int)s[9] != SeaTerrain.Area && !loggedArea ) { loggedArea = true; GD.Print( $"[autotest] net: host area {(int)s[9]}, here {SeaTerrain.Area}, terrain {SeaTerrain.Active}, local {PlayerSurvivor.Local?.Controller is not null}" ); }
 		// Joined a run that is already further on: through to the host's area.
 		if ( (int)s[9] > SeaTerrain.Area && SeaTerrain.Active && PlayerSurvivor.Local?.Controller is { } me && me.GetTree().CurrentScene is Node3D level )
 			while ( SeaTerrain.Area < (int)s[9] && SeaTerrain.Area < SeaTerrain.LastArea ) Areas.Next( level, me );

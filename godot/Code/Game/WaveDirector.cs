@@ -696,8 +696,11 @@ public partial class WaveDirector : Node3D
 		else if ( players.Count > 0 && deadTimer >= TeammateRespawnSeconds )
 		{
 			var index = 0;
+			// Beside a teammate who is out in the open: not one swallowed into the Leviathan's stomach far under the map
+			// (a robot put there with nothing holding it fell forever) or held by something.
+			var buddy = players.FirstOrDefault( q => q.Controller is { Scripted: false } && q.RealPosition.Y > Leviathan.StomachAt.Y + 30f );
 			foreach ( var p in allPlayers.Where( q => !q.IsAlive ) )
-				p.Respawn( players[0].RealPosition + Vector3.Right * (60f + 40f * index++) * U.In, fullReset: false );
+				p.Respawn( buddy is not null ? buddy.RealPosition + Vector3.Right * (60f + 40f * index++) * U.In : RespawnPosition( index++ ), fullReset: false );
 			deadTimer = 0f;
 		}
 	}

@@ -111,6 +111,7 @@ public partial class Net : Node
 	void OnConnected()
 	{
 		SetStatus( "Connected" );
+		Patient( 1 );
 		RpcId( 1, MethodName.Hello, RobotClass.Current.Id, GameSettings.PlayerNameOrDefault );
 	}
 
@@ -122,6 +123,16 @@ public partial class Net : Node
 	{
 		// The host says hello to everyone; a client only hears about the others through the host's roster.
 		if ( IsHost ) GD.Print( $"[net] peer {id} connected" );
+		if ( IsHost ) Patient( id );
+	}
+
+	/// <summary>
+	/// A long freeze must not drop a player: building an area (the Abyss takes seconds) stalls the game on every machine
+	/// at once, and ENet's default (dropped after 5 s with packets unanswered) cut joiners off at the teleport.
+	/// </summary>
+	void Patient( long id )
+	{
+		if ( Multiplayer.MultiplayerPeer is ENetMultiplayerPeer p && p.GetPeer( (int)id ) is { } peer ) peer.SetTimeout( 64, 60000, 120000 );
 	}
 
 	void OnPeerDisconnected( long id )

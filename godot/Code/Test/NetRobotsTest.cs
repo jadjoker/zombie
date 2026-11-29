@@ -233,6 +233,22 @@ public partial class AutoTest
 				if ( IsInstanceValid( mimic ) ) mimic.QueueFree();
 				await Wait( 2f );
 			}
+			// Poseidon's whirlpool carries the joiner to him for the stab, then lets go.
+			if ( IsInstanceValid( other ) )
+			{
+				var god = Poseidon.Spawn( scene, other.GlobalPosition + new Vector3( 0f, 2f, 10f ), 18000f );
+				await Wait( 2.5f );
+				for ( var tries = 0; tries < 3 && god.Stabs == 0; tries++ )
+				{
+					god.ForceAttack( "whirlpool" );
+					for ( var t = 0f; t < 8f && god.Stabs == 0; t += 0.1f ) await Wait( 0.1f );
+				}
+				GD.Print( $"[autotest] netrobots: host Poseidon stabs {god.Stabs}" );
+				Check( god.Stabs > 0, "the host's Poseidon whirlpool never carried the joiner in for a stab" );
+				await Wait( 2f );
+				if ( IsInstanceValid( god ) ) god.QueueFree();
+				await Wait( 2f );
+			}
 			DevFlags.FreezeEnemies = true;
 		}
 		else
@@ -281,6 +297,20 @@ public partial class AutoTest
 			GD.Print( $"[autotest] netrobots: joiner mimic held {held}, cut free {free}" );
 			Check( held, "the host's mimic never held the joiner here" );
 			Check( free, "the joiner never got free of the mimic" );
+			// Poseidon: carried in his whirlpool (held), then let go near him, not left held.
+			var carried = false;
+			var start = player.GlobalPosition;
+			for ( var t = 0f; t < 30f; t += 0.1f )
+			{
+				await Wait( 0.1f );
+				carried |= player.Scripted && Poseidon.All.Any( g => g.Puppet );
+				if ( carried && !player.Scripted ) break;
+			}
+			await Wait( 1f );
+			GD.Print( $"[autotest] netrobots: joiner Poseidon carried {carried}, let go {!player.Scripted}, moved {player.GlobalPosition.DistanceTo( start ):0.0} m" );
+			Check( carried, "the host's Poseidon whirlpool never carried the joiner" );
+			Check( !player.Scripted, "the joiner was left held after Poseidon's stab" );
+			for ( var t = 0f; t < 8f && Poseidon.All.Any( g => g.Puppet ); t += 0.1f ) await Wait( 0.1f );
 		}
 	}
 }

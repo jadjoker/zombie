@@ -37203,7 +37203,7 @@
     "CostIncrease": 250,
     "HealthPerPurchase": 25,
     "Kind": "Health",
-    "MaxPurchases": 16,
+    "MaxPurchases": 20,
     "Title": "Health"
    }
   },
@@ -37309,7 +37309,7 @@
     "CostIncrease": 500,
     "HealthPerPurchase": 25,
     "Kind": "Damage",
-    "MaxPurchases": 16,
+    "MaxPurchases": 20,
     "Title": "Damage"
    }
   },

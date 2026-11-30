@@ -94,7 +94,7 @@ public partial class PlayerWeapon : Node
 	public float ScopeFovScale = 0.3f;
 
 	public int DamageLevel;
-	public float DamagePerLevel = 0.25f;
+	public float DamagePerLevel = 0.2f; // 20 upgrades reach what 16 at 0.25 did (playtest 11/30)
 	public float CurrentDamage => Damage * (1f + DamagePerLevel * DamageLevel);
 	/// <summary>
 	/// A charge weapon's damage with no charge (0: the charge doesn't change damage). The shot does this let go at once,

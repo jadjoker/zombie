@@ -259,7 +259,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   more pearls and crescents). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
   Test: `--queen` (`--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
   show on the joiner.
-- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 8000, `EnemyKind.Lighthouse`, takes
+- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 5000 (8000 until playtest 11/30; the tower kept at 3600), `EnemyKind.Lighthouse`, takes
   MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 3500 (playtest 11/30: 3000 would be +9%), set in `levels/*.json` too, which override the code):
   `Creatures/LighthouseHermit.cs` (brain, attacks, hits, burst), `LighthouseHermitLook.cs` (built in code: a red and purple crab at
   `CrabScale`, alien eyes on stalks, one huge warty claw, legs that step on their own,
@@ -268,7 +268,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `LighthouseHermitFx.cs` (the sweeping lamp cone and spotlight, the Lantern Beam, the erupt cue; `FogBank`: pulls the level's
   depth fog in for a player inside it and puts it back; `LampTrail`), `LighthouseHermitNet.cs`. He scuttles sideways round the
   player. The lighthouse is his shell and the first half of the fight (playtest 11/30, `LighthouseHermitTower.cs`, like the Kraken's dome): its own health
-  (`TowerShare` 45% of his, the boss bar's second line), shots on it knock off its brick panes (8 a section, `PaneMesh`, ragged seams; barnacles and
+  (`TowerShare` 72% of his, 3600, the boss bar's second line), shots on it knock off its brick panes (8 a section, `PaneMesh`, ragged seams; barnacles and
   windows ride their pane) nearest the hit, the crab takes `ShelteredScale` (0.3) of a hit meanwhile (not the bared belly), and at nothing it blows:
   the gallery and lamp room crash onto his back (`FallenTop`), his belly is a weak spot for good, and he buries shallower (`Bury`). Joiners follow
   the host's tower health (snapshot). Dev menu: Enemies, Lighthouse Hermit: break the tower.

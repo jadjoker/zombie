@@ -9,8 +9,8 @@ using Godot;
 /// </summary>
 public partial class LighthouseHermit
 {
-	/// <summary> The tower's health, as a share of his. </summary>
-	public float TowerShare = 0.45f;
+	/// <summary> The tower's health, as a share of his (0.72 of 5000 keeps it at 3600, user's ask). </summary>
+	public float TowerShare = 0.72f;
 	/// <summary> What the crab takes of a hit while the tower stands. </summary>
 	public float ShelteredScale = 0.3f;
 	/// <summary> Panes to a section, and the share of them knocked off before the last hit blows the rest. </summary>

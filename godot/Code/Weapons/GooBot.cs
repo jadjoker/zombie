@@ -182,6 +182,7 @@ public partial class PlayerWeapon
 		TimeSinceShot = 0f;
 		if ( !InfiniteAmmo ) Ammo -= cost;
 		Sfx.Play2D( ShootSound, volume, pitch, Sfx.GunBus );
+		SeaStir.Shot( Eye );   // heard like any gun (the Blind Warden, fish)
 		if ( ViewModel is not null && ViewModel.Visible ) ViewModel.Fire();
 		juice?.Shake( ShakePerShot );
 		juice?.KickFov( FovKickPerShot );

@@ -385,6 +385,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
   is never left in the sand; the splat is a 7 m ball of goo (`SplatRadius`, so it hits enemies off the ground, `GooFx.Burst`) doing `SplatDamage` 85, glues and goos the enemies in it, and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
+  Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (the Blind Warden hears them).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
   Pinball-Bot (175, user's ask,

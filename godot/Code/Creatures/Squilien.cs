@@ -411,6 +411,9 @@ public partial class Squilien : Creature
 				if ( flat.IsNearlyZero() ) flat = Vector3.Forward;
 				var around = flat.Normalized().Rotated( Vector3.Up, MathX.Rad( orbitSign * OrbitSpeed * PulseInterval * 2f ) );
 				goal = seen + (around * PreferredDistance + Vector3.Up * HoverHeight) * U.In;
+				// A wall between it and the player (the Abyss's maze, the wreck's decks): swim the navmesh's way round
+				// instead of pushing into the rock (they were stuck behind walls, playtest 11/30).
+				if ( Blocked( goal ) && Detour( seen ) is { } via ) goal = via;
 			}
 			stroke = (goal - GlobalPosition).SafeNormal() * PulseThrust * strength;
 		}
@@ -431,6 +434,28 @@ public partial class Squilien : Creature
 			if ( nextThrow <= 0f ) TryThrow( target );
 		}
 	}
+
+	bool Blocked( Vector3 goal ) => Trace.Sphere( this, BellRadius * 0.6f * U.In, GlobalPosition, goal, Layers.World ).Hit;
+
+	/// <summary> The next turn of the navmesh's path to the player, raised off the floor as far as the room allows. </summary>
+	Vector3? Detour( Vector3 to )
+	{
+		var path = Nav.Path( this, Nav.Closest( this, GlobalPosition ), Nav.Closest( this, to ) );
+		if ( path is null || path.Length < 2 ) return null;
+		foreach ( var corner in path )
+		{
+			if ( (corner - GlobalPosition).Flat().Length() < 1.5f ) continue;
+			var rise = MathF.Min( HoverHeight * U.In, 1.6f );
+			var up = Trace.Ray( this, corner + Vector3.Up * 0.3f, corner + Vector3.Up * (rise + 0.8f), Layers.World );
+			if ( up.Hit ) rise = MathF.Max( 0.4f, up.HitPosition.Y - corner.Y - 0.8f );
+			Detours++;
+			return corner + Vector3.Up * rise;
+		}
+		return null;
+	}
+
+	/// <summary> Tests: how often a Squilien swam round a wall. </summary>
+	public static int Detours;
 
 	void Move( float dt )
 	{

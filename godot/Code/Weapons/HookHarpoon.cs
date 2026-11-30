@@ -38,7 +38,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon HarpoonShotgun( int slot = 1 ) => new()
 	{
 		Name = "HarpoonGun", DisplayName = "Harpoon Shotgun", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
-		Damage = 65f /* a harpoon (70 before, user's ask) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
+		Damage = 55f /* a harpoon (70, then 65 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
 		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
 		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon_shotgun",
 	};
@@ -187,6 +187,7 @@ public partial class HarpoonLine : Node3D
 	PlayerController owner;
 	Vector3 dir, eye;
 	float travelled, lodged, reelTime;
+	bool pulling;
 	Node3D stuckTo;
 	Vector3 stuckLocal;
 	/// <summary> Online, a joiner: stuck in the host's enemy, which the host's copy of this robot reels in. </summary>
@@ -236,12 +237,16 @@ public partial class HarpoonLine : Node3D
 				lodged += dt;
 				if ( stuckTo is not null && IsInstanceValid( stuckTo ) && stuckTo.IsInsideTree() ) GlobalPosition = stuckTo.GlobalTransform * stuckLocal;
 				if ( puppetHooked is not null ) { FollowPuppet(); break; }
-				if ( lodged >= HookFx.LodgeTime || stuckTo is not null && !IsInstanceValid( stuckTo ) ) Return();
+				// Pulling the robot to a boss: stays in until the zip is over.
+				var holding = pulling && owner.GetNodeOrNull<Jetpack>( "Jetpack" ) is { Zipping: true } && lodged < 1.5f;
+				if ( (lodged >= HookFx.LodgeTime && !holding) || stuckTo is not null && !IsInstanceValid( stuckTo ) ) Return();
 				break;
 			case State.Returning:
 			{
 				var home = weapon.LinePoint();
 				var to = home - GlobalPosition;
+				// Far from the gun (the robot was carried off: out of the Leviathan's stomach, a teleporter): it is home at once.
+				if ( to.Length() > HookFx.HarpoonRange * 2f ) { HookFx.Returns++; QueueFree(); return; }
 				var step = HookFx.ReturnSpeed * dt;
 				if ( to.Length() <= step + 0.05f ) { HookFx.Returns++; QueueFree(); return; }
 				GlobalPosition += to / to.Length() * step;
@@ -299,6 +304,10 @@ public partial class HarpoonLine : Node3D
 			}
 			HookFx.Lodged++;
 			Lodge( tr.Node as Node3D, tr.HitPosition );
+			// A boss: the line pulls you to it.
+			if ( shootable.ShotOwner is Creature boss && HookFx.IsBoss( boss ) && !boss.IsDead && !owner.IsRemote
+				&& owner.GetNodeOrNull<Jetpack>( "Jetpack" ) is { } jet && jet.HarpoonZip( boss, tr.HitPosition ) )
+				pulling = true;
 			// Online, a joiner: the host reels its enemy in; the line stays in it while it comes.
 			if ( shootable.ShotOwner is Creature p && p.Puppet && p.IsEnemy && !p.IsDead && p.Pullable )
 			{

@@ -32,7 +32,7 @@ public partial class AutoTest
 		d.Wave = was;
 		Check( on10 == WaveDirector.EnemyKind.Lighthouse && on5 == WaveDirector.EnemyKind.Boss && on15 == WaveDirector.EnemyKind.KingRaymond,
 			$"the shore's boss waves are wrong (5 {on5}, 10 {on10}, 15 {on15})" );
-		Check( d.BossHealthAt( 5 ) > 2749f && d.BossHealthAt( 5 ) < 2751f, $"MC-51 has {d.BossHealthAt( 5 ):0} on wave 5, not 2750" );
+		Check( d.BossHealthAt( 5 ) > 3499f && d.BossHealthAt( 5 ) < 3501f, $"MC-51 has {d.BossHealthAt( 5 ):0} on wave 5, not 3500" );
 
 		var (open, openYaw) = OpenLane( 22f );
 		var ahead = new Vector3( -MathF.Sin( MathX.Rad( openYaw ) ), 0f, -MathF.Cos( MathX.Rad( openYaw ) ) );

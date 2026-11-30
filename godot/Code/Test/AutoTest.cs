@@ -3937,7 +3937,7 @@ public partial class AutoTest : Node
 		Check( !DaveyJones.InLocker && player.GlobalPosition.DistanceTo( home ) < 6f, "the player was not taken back up after Davey died" );
 		Check( WaveDirector.Current.DaveyWave == 20, "Davey is not the wave 20 boss" );
 		GD.Print( $"[autotest] davey health on wave 20: {WaveDirector.Current.DaveyHealth:0}" );
-		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 12100f ) < 1f, "Davey's wave 20 health is not 12100" );
+		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 15000f ) < 1f, "Davey's wave 20 health is not 15000" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}
@@ -4114,7 +4114,7 @@ public partial class AutoTest : Node
 		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive at Atlantis's arrival pad" );
 		await Wait( 6f );
 		Check( director.Wave == 31 && director.State == WaveState.Fighting, $"wave 31 did not begin in Atlantis (wave {director.Wave}, {director.State})" );
-		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 41250f, "Poseidon is not wave 40's boss with 41250 health" );
+		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 52000f, "Poseidon is not wave 40's boss with 52000 health" );
 		director.SkipWave();
 		director.SpawningPaused = true;
 

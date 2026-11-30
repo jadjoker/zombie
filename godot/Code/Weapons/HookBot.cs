@@ -9,7 +9,10 @@ public static class HookFx
 	// out at a time); it reels a light enemy in to you, stunned; a heavy one takes the hit and the harpoon comes back. 2 in
 	// the barrels, 36 spare, a break-open reload.
 	public const float HarpoonRange = 22f, HarpoonSpeed = 55f, ReturnSpeed = 45f, LodgeTime = 0.45f, HeadRadius = 0.09f;
-	public const float ReelSpeed = 15f, ReelStop = 2.3f, ReelStun = 1.1f;
+	public const float ReelSpeed = 16.2f /* 8% faster, user's ask */, ReelStop = 2.3f, ReelStun = 1.1f;
+	// A harpoon in a boss pulls you to it (user's ask), at BossPullSpeed (inches a second, 1.6x the grapple), stopping BossPullStop m short.
+	public const float BossPullSpeed = 1520f, BossPullStop = 3f;
+	public static bool IsBoss( Creature c ) => c is MC61 or Kraken or LighthouseHermit or KingRaymond or DaveyJones or BlindWarden or Leviathan or MermaidQueen or Poseidon;
 	public const float Follow = 16f, CarryCap = 28f;          // how hard the reeled enemy chases the line's end (1/s), its top speed (m/s)
 	public const float ImpactSpeed = 6f, ImpactRef = 14f;     // m/s it was really moving: below this nothing is hurt; at ImpactRef a blow does the gun's damage
 	public const float ImpactMax = 2f, ImpactEvery = 0.3f;    // the most a blow can be worth (x damage); slams this far apart
@@ -38,7 +41,7 @@ public static class HookFx
 	public static float DepthDamage( int n ) => 80f + 50f * n;
 	public const float DepthRadius = 3.5f;
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
-	public const float LureLife = 4f, ZapRadius = 2.6f, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;
+	public const float LureLife = 4f, ZapRadius = 1.6f /* 1 m less, user's ask */, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;
 	public const float BrighterPer = 0.12f, LongGlowPer = 0.3f, ShockPer = 4f, ChumPer = 0.2f, BaitHealPer = 4f, BloomRadius = 4.5f;
 	public static float BloomDamage( int n ) => 120f + 60f * n;
 	// The grapple (mouse 4).
@@ -49,7 +52,7 @@ public static class HookFx
 
 	/// <summary> Tests: how often each thing happened. </summary>
 	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, DepthCharges;
-	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals;
+	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals, BossPulls;
 }
 
 /// <summary> Shared Hook-Bot bits of the weapon: the lure's throw and the numbers its skills change. </summary>
@@ -71,8 +74,8 @@ public partial class PlayerWeapon
 	public static PlayerWeapon LanternLure( int slot = 2 ) => new()
 	{
 		Name = "LanternLure", DisplayName = "Lantern Lure", Slot = slot, ModelName = "lure", Lure = true,
-		Damage = 60f /* the burst */, FireRate = 1f / 1.5f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
-		MagazineSize = 2, StartingReserve = 16, ReloadTime = 1.5f, Automatic = false,
+		Damage = 56f /* the burst (60 before, user's ask) */, FireRate = 1f / 1.5f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
+		MagazineSize = 2, StartingReserve = 8 /* 16 before, user's ask */, ReloadTime = 1.5f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "lure_throw",
 	};
 

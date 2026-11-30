@@ -182,7 +182,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   floor (patches on wall tops and in pockets). `AbyssSolidTest.cs` (in `--abyss`): wall holes, walking into walls and
   props (eye clear of the drawn rock), the statue, navmesh in rock, enemies chasing through the maze.
 - The Abyss's bosses (user's picks): the Blind Warden on wave 25 and the Leviathan on wave 30 (`WaveDirector.WardenWave`,
-  `LeviathanWave`, `BossKind`; health `WardenHealth` 16500, `LeviathanHealth` 26400; every boss got +10%, user's ask). The Blind Warden
+  `LeviathanWave`, `BossKind`; health `WardenHealth` 21000, `LeviathanHealth` 33000; every boss got +10%, then about +25% rounded to the nearest 1000, user's asks). The Blind Warden
   (`Creatures/BlindWarden.cs`): a pale blind cave lobster that hunts by sound (`Hear`: `SeaStir` stirs such as shots,
   blasts and landings; sprinting, the jetpack and dashes; anyone within `FeelRange`). It listens with its gill vents open
   (weak spot, triple damage; shut half, shell 0.4). On a noise a ripple marks the spot and it charges there; a charge into
@@ -218,8 +218,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
   (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).
-- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 41250 (+25% with
-  the move from wave 30, then +10%, user's asks), takes MC61's place that wave) and the seahorse: built in code
+- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 52000 (+25% with
+  the move from wave 30, then +10%, then about +25% rounded to 1000s, user's asks), takes MC61's place that wave) and the seahorse: built in code
   with `Sculpt` helpers (`Code/Creatures/Poseidon.cs`, `Seahorse.cs`). Poseidon floats and swims (tail wave), vanishes
   and reappears through whirlpools near the player inside the map (`Sculpt.InBounds`), throws tridents with the
   player trident's bubbles, throws a whirlpool that carries the player to him for a stab, and summons seahorses
@@ -238,7 +238,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Test: `--poseidongallery` (body, face, three-quarter, side; `--motion` adds throw, summon and swim frames; needs a window).
   `SmoothKit` lofts and skinned tubes wind clockwise from outside (Godot's front faces); before this fix they were
   inside out and the far wall showed through. The sea glows purple, blue and green (`water.gdshader` `alien_mix`, `veins`).
-- The Mermaid Queen (wave 35 boss, user's pick; `WaveDirector.QueenWave`, `QueenHealth` 30800, `EnemyKind.Queen`, takes MC-51's
+- The Mermaid Queen (wave 35 boss, user's pick; `WaveDirector.QueenWave`, `QueenHealth` 39000, `EnemyKind.Queen`, takes MC-51's
   place in the middle of Atlantis): `Creatures/MermaidQueen.cs` (brain, attacks, hits, burst), `MermaidQueenLook.cs` (the build on
   `SmoothKit` at `Scale` 1.35 m a model unit, near 10 m long), `MermaidQueenMotion.cs` (springs, a pose per attack),
   `MermaidQueenFx.cs` (`QueenPearl`, `QueenWave`, `SirenRing`, the gaze beam, `ScorchMark`), `MermaidQueenNet.cs`. Alien look:
@@ -256,8 +256,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   more pearls and crescents). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
   Test: `--queen` (`--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
   show on the joiner.
-- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 6600, `EnemyKind.Lighthouse`, takes
-  MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 2750, set in `levels/*.json` too, which override the code):
+- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 8000, `EnemyKind.Lighthouse`, takes
+  MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 3500 (playtest 11/30: 3000 would be +9%), set in `levels/*.json` too, which override the code):
   `Creatures/LighthouseHermit.cs` (brain, attacks, hits, burst), `LighthouseHermitLook.cs` (built in code: a red and purple crab at
   `CrabScale`, alien eyes on stalks, one huge warty claw, legs that step on their own,
   a soft pink belly tucked inside the foot of a banded brick lighthouse leant back a little (`TowerTilt`, `BellyRest`), barnacles, glowing cracks (`TowerShader`), lit windows, gallery, a glass
@@ -272,7 +272,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `hermit_*`, `lamp_focus`. Dev menu: Enemies (spawn; his moves), World, Waves. Test: `--lighthouse` (`--portrait` stops after
   the pictures); `--nettest` checks his slam and fog on the joiner.
 - Davey ("Davey phone home", `Creatures/DaveyJones.cs`, `EnemyKind.Davey`): the wave 20 boss (`WaveDirector.DaveyWave`,
-  takes MC61's place, the last wave on the wreck site; health `DaveyHealth` 12100), an alien ghost pirate built in code: smooth lofted alien head with black
+  takes MC61's place, the last wave on the wreck site; health `DaveyHealth` 15000), an alien ghost pirate built in code: smooth lofted alien head with black
   almond eyes and a shut mouth, a man's lofted torso, a full beard, a bicorne (`HatMesh`: teal, gold trim, skull and crossbones, red feather), belt and buckle, one skinned curling tail (`SmoothKit.SkinChain`), a cutlass and a hook, all in
   `GhostShader` (translucent, fresnel glow, `fade` for vanishing). Attacks: vanish (gone 2 to 4 s, back behind the
   player, a swipe), cannons (`DaveyCannon`: three rise round the player, fuses lit one after another with
@@ -343,10 +343,10 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
   "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the harpoon shotgun and cutlass (user's design, replaced
   the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
-  (`HarpoonModel`, built in code on the Blaster's rig), 2 in the barrels and 36 spare, 65 a harpoon, reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
+  (`HarpoonModel`, built in code on the Blaster's rig), 2 in the barrels and 36 spare, 55 a harpoon, reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
   line (`HarpoonLine`, one out at a time): a `Pullable` enemy it hits is reeled in (`GrabbedBody` on the line toward the
-  chest at `ReelSpeed`, slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
-  heavy one, a puppet or the world it lodges in a moment, then it comes back. Empty, it breaks open and reloads by itself
+  chest at `ReelSpeed` 16.2, slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
+  heavy one, a puppet or the world it lodges in a moment, then it comes back; in a boss (`HookFx.IsBoss`) it pulls the robot to it (`Jetpack.HarpoonZip`, the grapple's zip at `BossPullSpeed`, 1.6x, free; test in `--hookbot`). A harpoon far from the gun (the robot spat out of the Leviathan, a teleporter) is home at once (it used to be stuck). Empty, it breaks open and reloads by itself
   (`HarpoonModel.PoseView`: tipped about the breech, the barrels hinge open at `Barrels`, spent shells kicked out, the
   sword lowered while the left hand pushes two shells in, snapped shut; sounds `break_open`, `shell_eject`,
   `shell_insert`, `break_close`). Left click swings the cutlass in the left hand (`SwordArm` bends the arm to the view's
@@ -358,7 +358,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   cutlass damage), Long Line (range), Strong Arm (reel speed), Barbed Hooks (`Crusher`: a hooked enemy hurts on the line, and takes `HookFx.TenderPer` (5%) a point more cutlass damage on the line and `TenderTime` (4 s) after, `HookFx.Tender`, user's ask),
   Bowling, Quick Break (`DeepQuiver`: reload time), Depth Charge (the harpoon bursts on what it hits). The
   Lantern Lure lobs a `LanternLure` that is the player's decoy while it glows (`PlayerSurvivor.Decoy` is a `DecoyBase`,
-  shared with Phase Shift), zaps what is near (`ZapDamage` 20) and bursts (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
+  shared with Phase Shift), zaps what is near (`ZapDamage` 20 within `ZapRadius` 1.6 m) and bursts (56; 2 loaded, 8 spare) (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
   (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Coral-Bot (200 health, `Paint`
   "Coral"; `Weapons/CoralBot.cs`, `CoralFx`): the Spine Gun (26 a hit, user's ask) grows `CoralGrowth` on enemies (slows them, shatters at
   `ShatterAt` for `ShatterDamage` 65), Reef Seeds plant a `PolypTurret` (left, `TurretDamage` 22) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and
@@ -598,7 +598,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   it tilts to the slope and is never let under `MinClear`; walls are felt with a sphere. Sounds `ray_zap`, `ray_charge`. Dev menu:
   Enemies, Spawn an enemy, Sting ray. Test: `--stingray` (checks the lowest clearance over the hills; shots need a window).
 - King Raymond IV (`Creatures/StingrayKing.cs`, `KingRaymond : Stingray`, `EnemyKind.KingRaymond`, user's design): the wave 15 boss
-  (`WaveDirector.KingRaymondWave`, takes MC-51's place; `BossKind` picks each boss wave's boss; health `KingRaymondHealth` 11000), the
+  (`WaveDirector.KingRaymondWave`, takes MC-51's place; `BossKind` picks each boss wave's boss; health `KingRaymondHealth` 14000; the Kraken's base `KrakenBaseHealth` 11000), the
   sting ray at `KingSize` (3) times with a jewelled gold crown like Poseidon's (part 7, rings when shot, comes off on death). The
   sting ray's code takes `Size` (heights, reaches, walls) and `King`; the king's acts follow the ray's in `Act`. Five attacks, his
   move names on the HUD in gold (`Line`) and "KING RAYMOND" with a carved "IV" on the boss bar (`HudOverlays.RomanNumeral`): the zap
@@ -661,6 +661,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   strike by the held player cuts the arm off (`PlayerMelee.Swung`, raised for the axe, the spear and anything striking through
   `PlayerMelee`), frees them and takes `CutShare` of its health; shooting the arm (part 2, `LashHealth`) does too. Eight arms
   (skinned chains with suckers). Dev menu: Enemies, Mimic octopus. Test: `--mimic` (shots need a window).
+- The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).
 - The Squilien swims like a jellyfish (user's reference video): each stroke the bell squeezes narrow and tall, then
   relaxes wide and flat on an underdamped spring (the jelly wobble), and the tentacles trail and sway slowly instead of
   whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, a side-on frame every 0.1 s).

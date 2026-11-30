@@ -326,6 +326,29 @@ public partial class AutoTest
 		Check( HookFx.Kicks == 1 && HookFx.Slams == 1 && (mark.IsDead || mark.Health.Current < markHp - HookFx.LeviathanDamage( 2 )), "the zip did not end in a boot and Leviathan Pull's slam" );
 		Check( (friend.GlobalPosition - friendAt).Flat().Length() > 0.5f, "Leviathan Pull did not drag the crab beside it" );
 		ClearCrabs();
+		// ---- A harpoon in a boss pulls you to it (playtest 11/30) ----
+		inventory.Select( gun, force: true );
+		await Wait( 0.5f );
+		for ( var i = 0; i < 80 && (gun.IsReloading || gun.Ammo == 0); i++ ) { if ( gun.Ammo == 0 && !gun.IsReloading ) gun.TestReload(); await Wait( 0.05f ); }
+		DevFlags.FreezeEnemies = true;
+		var king = KingRaymond.Spawn( GetTree().CurrentScene, Nav.Closest( player, spot + ahead * 15f ) + Vector3.Up * 1.5f, 14000f );
+		await Wait( 1f );
+		Stand();
+		var kingPart = SkillFx.NearestPart( king, player.GlobalPosition );
+		AimAt( kingPart );
+		await Wait( 0.2f );
+		AimAt( kingPart );
+		await Wait( 0.1f );
+		var pullFrom = (king.GlobalPosition - player.GlobalPosition).Flat().Length();
+		gun.TestHarpoon();
+		await Wait( 1.2f );
+		var pullTo = (king.GlobalPosition - player.GlobalPosition).Flat().Length();
+		GD.Print( $"[autotest] hookbot: boss pulls {HookFx.BossPulls}; King Raymond {pullFrom:0.0} m -> {pullTo:0.0} m" );
+		Check( HookFx.BossPulls == 1 && pullTo < pullFrom - 5f, $"a harpoon in a boss did not pull the robot to it ({pullFrom:0.0} m -> {pullTo:0.0} m)" );
+		king.QueueFree();
+		DevFlags.FreezeEnemies = false;
+		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
+
 		SoundsPlayed( "hookbot", "harpoon_shotgun", "harpoon_reel", "harpoon_unhook", "lure_throw", "lure_land", "grapple_fire" );
 		BalanceLine( harpoon );
 		GD.Print( "[autotest] done" );

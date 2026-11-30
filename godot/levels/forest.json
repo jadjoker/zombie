@@ -36960,7 +36960,7 @@
     "BlooberFromWave": 1,
     "BlooberHealthPerWave": 25,
     "BlooberSpawnHeight": 90,
-    "BossBaseHealth": 2750,
+    "BossBaseHealth": 3500,
     "BossEvery": 5,
     "BossHealthPerVisit": 880,
     "BossSpawnHeight": 160,

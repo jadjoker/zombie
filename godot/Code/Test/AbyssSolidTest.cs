@@ -225,7 +225,8 @@ public partial class AutoTest
 		DevFlags.FreezeEnemies = false;
 		var insideBy = new Dictionary<string, int>();
 		int samples = 0;
-		// Squiliens swim round the maze walls to the player (they were stuck behind them, playtest 11/30).
+		// Squiliens swim round the maze walls to the player (they were stuck behind them, playtest 11/30): from 105-110 m
+		// they reach 18-37 m in the 24 s; stuck ones stopped at 51-62 m.
 		var squidStart = spawned.Where( e => e.Node is Squilien ).ToDictionary( e => e.Node, e => e.Node.GlobalPosition.DistanceTo( player.GlobalPosition ) );
 		var squidClosest = squidStart.ToDictionary( kv => kv.Key, kv => kv.Value );
 		var detoursBefore = Squilien.Detours;
@@ -253,7 +254,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] abyss solid: {spawned.Count} enemies chased for 24 s, {total} of {samples} samples inside rock ({string.Join( ", ", insideBy.Select( kv => $"{kv.Key} {kv.Value}" ) )})" );
 		Check( total == 0, "an enemy went inside the cave rock" );
 		GD.Print( $"[autotest] abyss solid: Squiliens {string.Join( ", ", squidStart.Select( kv => $"{kv.Value:0} m -> {squidClosest[kv.Key]:0} m" ) )}, {Squilien.Detours - detoursBefore} detours" );
-		Check( squidClosest.Count > 0 && squidClosest.Values.All( d => d < 45f )   // from 105-110 m in 24 s; stuck ones stopped at 51-62 m, "a Squilien was stuck behind the maze walls" );
+		Check( squidClosest.Count > 0 && squidClosest.Values.All( d => d < 45f ), "a Squilien was stuck behind the maze walls" );
 		director.ClearEnemies();
 		await Wait( 0.5f );
 	}

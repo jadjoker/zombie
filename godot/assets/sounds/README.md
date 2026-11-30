@@ -23,7 +23,7 @@ Big booms get `presence` in the script (harmonics small speakers can play): chec
 | `dive_whoosh`, `dive_impact`, `dock_wave_*`, `gull_*` | the dive and the dock |
 | `wave_start`, `wave_cleared`, `suit_alarm`, `suit_restore`, `buy`, `deny`, `heal`, `ui_click` | waves, stations, menus |
 | `trident_*`, `shield_block`, `shield_break`, `bubble_*`, `bubbles` | the trident shooter (`trident_fire`) and spear, energy shields, the Bubble Cannon |
-| `vac_suck`, `vac_blow` | the Gore Vac's motor (looped: `loop_mode` 2 in their `.import`, crossfaded by `LOOPS` in the script) |
+| `gorevac_*` | the Gore Vac (user's ask: its original sounds, copied from before the sound review; not made by the script) |
 | `slug_zip` | Full Choke's slug |
 | `harpoon_shotgun`, `harpoon_reel`, `harpoon_unhook`, `break_open`, `shell_eject`, `shell_insert`, `break_close`, `sword_swish`, `sword_jab`, `lure_throw`, `lure_land`, `grapple_fire` | Hook-Bot |
 | `spine_shot`, `seed_lob`, `coral_grow`, `coral_shatter` | Coral-Bot: the Spine Gun and polyp turrets, Reef Seeds, walls growing, coral growth shattering |

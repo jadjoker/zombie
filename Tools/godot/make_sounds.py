@@ -18,6 +18,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "..", "godot", "assets", "so
 rng = np.random.default_rng(7)
 # Real recordings live under these names (Tools/godot/import_sounds.py); their recipes are kept as a fallback.
 RECORDED = {"rifle_shoot", "shotgun_shoot"}
+# The Gore Vac's `gorevac_*` sounds are the old files kept as they were (user's ask); no recipe writes them.
 
 
 # ---- building blocks -------------------------------------------------------------------------------------
@@ -140,7 +141,7 @@ def finish(x, peak=0.9, fade=0.01):
     return x / m * peak if m > 0 else x
 
 
-LOOPS = {"vac_suck", "vac_blow"}   # looped in game (loop_mode in their .import): crossfaded end into start, no fades
+LOOPS = set()   # sounds looped in game (loop_mode in their .import): crossfaded end into start, no fades
 
 
 def seamless(x, overlap=0.2):
@@ -801,16 +802,6 @@ def build():
                                    (tone(0.6, 900, 140) * env(int(SR * 0.6), 0.002, 0.3) * 0.4, 0, 1.0), (shards, 0.01, 0.5)), room=0.45, wet=0.3)
     # Full Choke's slug: a heavy round zipping through (it twanged like a harpoon).
     s["slug_zip"] = mix((bandsweep(noise(0.22), 5200, 1400, 0.25) * env(int(SR * 0.22), 0.001, 0.09), 0, 1.0), (click(2400, 0.03, 0.01), 0, 0.5))
-    # The Gore Vac's loops (they were the Kraken's suck and a burst of bubbles, restarted): a motor's whine with water
-    # rushing in, and the same motor blowing out bubbles. Both loop (`LOOPS`).
-    def motor(seconds, f):
-        tt = t(seconds)
-        wob = 1 + 0.01 * np.sin(2 * np.pi * 3 * tt)
-        x = sum(np.sin(2 * np.pi * f * k * tt * wob) / k ** 1.2 for k in range(1, 9))
-        return spectral(x, hi=2600) * (0.85 + 0.15 * np.sin(2 * np.pi * 23 * tt))
-    s["vac_suck"] = mix((motor(2.2, 190) * 0.25, 0, 1.0), (spectral(noise(2.2), lo=250, hi=3200) * 0.6, 0, 1.0), (spectral(noise(2.2), lo=40, hi=200) * 0.6, 0, 1.0))
-    blubs = mix(*[(blub(rng.uniform(220, 420), rng.uniform(600, 1300), rng.uniform(0.04, 0.09)), rng.uniform(0, 2.1), rng.uniform(0.3, 0.8)) for _ in range(40)], length=2.2)
-    s["vac_blow"] = mix((motor(2.2, 160) * 0.2, 0, 1.0), (spectral(noise(2.2), lo=600, hi=5000) * 0.4, 0, 1.0), (blubs, 0, 0.9))
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "spot_shark": 1, "spot_angler": 0.64,

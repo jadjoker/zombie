@@ -164,7 +164,7 @@ public partial class PlayerWeapon
 			}
 			if ( triggerHeld && down && !charging && sinceTrigger > PlayerWeapon.TapWindow )
 			{
-				if ( Ammo >= BigBallMin && !HasMine ) { charging = true; sinceChargeStart = 0f; Sfx.Play2D( "bubble_charge", 0.4f, 0.7f, bus: Sfx.GunBus ); }
+				if ( Ammo >= BigBallMin && !HasMine ) { charging = true; sinceChargeStart = 0f; Sfx.Play2D( "gorevac_charge", 0.4f, 0.7f, bus: Sfx.GunBus ); }
 				else { Spit( false ); triggerHeld = false; }
 			}
 			if ( charging && Ammo < BigBallMin ) { charging = false; triggerHeld = false; Spit( false ); }
@@ -239,7 +239,7 @@ public partial class PlayerWeapon
 				var shooter = controller;
 				PlayerPerks.Hurt( creature, 9999f, centre, nozzle, shooter );
 				AddGunk( EnemyGunk, TankColour );
-				Sfx.Play2D( "gib", 0.9f, 0.8f, Sfx.GunBus );
+				Sfx.Play2D( "gorevac_gib", 0.9f, 0.8f, Sfx.GunBus );
 				juice?.Shake( 0.25f );
 				Controls.Rumble( 0.5f );
 				continue;
@@ -257,7 +257,7 @@ public partial class PlayerWeapon
 					var at = limb.Go.GlobalPosition;
 					body.ReceiveShot( limb.Index, limb.Health + 1f, (nozzle - at).SafeNormal(), at, nozzle, controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ), true );
 					MarkHit();
-					Sfx.Play( "gib", at, 1f, 0.75f );
+					Sfx.Play( "gorevac_gib", at, 1f, 0.75f );
 				}
 			if ( d < HoldOff ) continue;   // close enough: held in front of the nozzle (limbs above still tear)
 			var strength = PullStrength * (1f + SkillFx.SuctionPer * Skills.Rank( controller, SkillId.IndustrialSuction )) / MathF.Max( 30f, creature.Weight ) * MathX.Lerp( 1f, 0.5f, MathX.Clamp( distance / FalloffReach, 0f, 1f ) );
@@ -478,7 +478,7 @@ public partial class PlayerWeapon
 		if ( sinceHoleGulp > 0.08f )
 		{
 			sinceHoleGulp = 0f;
-			Sfx.Play2D( "bubble_pop", 0.3f, Rng.Float( 0.8f, 1f ), Sfx.GunBus );
+			Sfx.Play2D( "gorevac_gulp", 0.3f, Rng.Float( 0.8f, 1f ), Sfx.GunBus );
 		}
 	}
 
@@ -495,8 +495,8 @@ public partial class PlayerWeapon
 		{
 			sinceGulp = 0f;
 			var pitch = 1.1f + gulpStreak * 0.045f + Rng.Float( -0.04f, 0.04f );
-			Sfx.Play2D( dry ? "mine_tink" : "splat", 0.5f, pitch, Sfx.GunBus );
-			Sfx.Play2D( "bubble_pop", 0.35f, pitch * 1.1f, Sfx.GunBus );
+			Sfx.Play2D( dry ? "mine_tink" : "gorevac_splat", 0.5f, pitch, Sfx.GunBus );
+			Sfx.Play2D( "gorevac_gulp", 0.35f, pitch * 1.1f, Sfx.GunBus );
 			Controls.Rumble( 0.1f + gulpStreak * 0.01f );
 		}
 		var nozzle = Nozzle();
@@ -529,7 +529,7 @@ public partial class PlayerWeapon
 		if ( sinceVent > 0.12f )
 		{
 			sinceVent = 0f;
-			Sfx.Play2D( "bubbles", 0.4f, Rng.Float( 1.5f, 1.8f ), Sfx.GunBus );
+			Sfx.Play2D( "gorevac_blow", 0.4f, Rng.Float( 1.5f, 1.8f ), Sfx.GunBus );
 		}
 	}
 
@@ -582,7 +582,7 @@ public partial class PlayerWeapon
 			heldMine.Visible = true;
 			heldMine = null;
 		}
-		Sfx.Play2D( mine ? "missile_launch" : "kraken_spit", big || mine ? 1f : 0.8f, big ? 0.75f : 1.25f, Sfx.GunBus );
+		Sfx.Play2D( mine ? "gorevac_mine_shot" : "gorevac_shot", big || mine ? 1f : 0.8f, big ? 0.75f : 1.25f, Sfx.GunBus );
 		Controls.Rumble( big || mine ? 0.7f : 0.3f );
 		ViewModel?.Fire();
 		juice?.Shake( ShakePerShot * (big ? 2.5f : 1f) );
@@ -626,11 +626,11 @@ public partial class PlayerWeapon
 		if ( fan is not null && IsInstanceValid( fan ) ) fan.RotateObjectLocal( Vector3.Right, fanSpeed * dt );
 	}
 
-	/// <summary> The roar of the suction (the Kraken's suck, pitched up) and the gush of the blow, looped while held. </summary>
+	/// <summary> The roar of the suction and the gush of the blow (the original sounds, `gorevac_*`), looped while held. </summary>
 	void UpdateLoopSounds()
 	{
-		suckSound = Loop( suckSound, "Suck Sound", "vac_suck", 1f, -12f, Sucking );
-		blowSound = Loop( blowSound, "Blow Sound", "vac_blow", 1f, -6f, Blowing );
+		suckSound = Loop( suckSound, "Suck Sound", "gorevac_suck", 1.6f, -9f, Sucking );
+		blowSound = Loop( blowSound, "Blow Sound", "gorevac_blow", 0.8f, -6f, Blowing );
 	}
 
 	AudioStreamPlayer Loop( AudioStreamPlayer player, string name, string sound, float pitch, float volume, bool on )
@@ -854,7 +854,7 @@ public partial class GoreBall : Node3D
 		{
 			MineBlasts++;
 			AlienBlast.Spawn( GetTree().CurrentScene, at, 2.2f );
-			Sfx.Play( "missile_boom", at, 1f );
+			Sfx.Play( "gorevac_boom", at, 1f );
 			if ( who is not null && who.GlobalPosition.DistanceTo( at ) < radius )
 				who.Velocity += ((who.GlobalPosition - at).Flat().SafeNormal() + Vector3.Up * 0.5f) * 7f;
 			if ( who?.GetNodeOrNull<CameraJuice>( "CameraJuice" ) is { } boom && who.GlobalPosition.DistanceTo( at ) < radius * 4f ) boom.Shake( 0.8f );
@@ -866,8 +866,8 @@ public partial class GoreBall : Node3D
 		var k = size / 0.14f;
 		var blast = kind switch { Kind.Big => 1.5f, Kind.Bomblet => 0.4f, _ => 0.6f };
 		AlienBlast.Spawn( GetTree().CurrentScene, at + normal * 0.1f, blast );
-		Sfx.Play( kind == Kind.Big ? "missile_boom" : "splat", at, kind == Kind.Big ? 0.9f : 1f, kind == Kind.Big ? 1.1f : Rng.Float( 0.75f, 0.9f ) );
-		if ( kind != Kind.Big ) Sfx.Play( "missile_boom", at, 0.35f, Rng.Float( 1.6f, 1.9f ) );   // a small pop under the splat
+		Sfx.Play( kind == Kind.Big ? "gorevac_boom" : "gorevac_splat", at, kind == Kind.Big ? 0.9f : 1f, kind == Kind.Big ? 1.1f : Rng.Float( 0.75f, 0.9f ) );
+		if ( kind != Kind.Big ) Sfx.Play( "gorevac_boom", at, 0.35f, Rng.Float( 1.6f, 1.9f ) );   // a small pop under the splat
 		gore.GooBurst( at, normal, colour, (int)(14 * MathF.Min( 3f, k )), 340f * MathF.Min( 2f, k ), 1.1f * MathF.Min( 2.5f, k ) );
 		gore.GooSpray( at, normal, (int)(5 * MathF.Min( 3f, k )), colour, 140f * radius / PlayerWeapon.BallRadius, 0.6f, 1.5f * MathF.Min( 2f, k ) );
 		gore.GooSpray( at, Vector3.Down, 2, colour, 120f, 1f, 1.4f * MathF.Min( 2f, k ) );

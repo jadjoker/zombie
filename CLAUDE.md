@@ -670,7 +670,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Magnet-Bot and Plunger-Bot sounds and the old plain footstep, and softened `deny` (it was two raw square waves, the loudest sound). Round 2 (user's ask: weapons that borrowed another thing's sound): the harpoon shotgun (`harpoon_shotgun`, was the harpoon
   twang plus a pitched-up shotgun), `harpoon_unhook`, the grapple, the Lantern Lure, Coral-Bot's spines, seeds and coral (was MC-51's
   card throw, bubbles, the Kraken rising, glass), the pinball plunger, the trident shooter, energy shields (was glass), Full Choke's
-  slug and the Gore Vac's motor (`vac_suck`, `vac_blow`: seamless loops, `LOOPS`, was the Kraken's suck restarted). The Hook-Bot,
+  slug (the Gore Vac keeps its original sounds, user's ask: `gorevac_*` are the files from before the review, no recipe). The Hook-Bot,
   Coral-Bot and Pinball-Bot tests check theirs played. Round 3 (user's ask: fix ones that still sound off): booms that were
   nearly all sub bass were silent on laptop, phone and Deck speakers (the Leviathan's moan had nothing over 300 Hz), so `presence`
   adds harmonics in the mids and trims the deepest sub (the list at the end of `build`); `land`, `low_health`, `jet_thrust`,

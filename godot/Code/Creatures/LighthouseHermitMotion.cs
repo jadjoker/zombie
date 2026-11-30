@@ -92,6 +92,7 @@ public partial class LighthouseHermit
 		// The tower rocks with him and rears up for the beam, baring the belly under its lip.
 		tower.Position = TowerBase + new Vector3( 0f, lift, lift * 0.35f );
 		tower.Basis = new Basis( Vector3.Back, roll + MathF.Sin( t * 0.7f ) * 0.015f ) * new Basis( Vector3.Right, TowerTilt + lean );
+		Collapse( dt );
 		var bulge = 1f + (BellyOpen ? 0.12f + 0.05f * MathF.Sin( t * 6f ) : 0f);
 		bellyBulge.Scale = BellySize * bulge;
 		abdomen.Position = TowerBase + BellyRest + new Vector3( 0f, lift * 0.25f, 0f );

@@ -423,8 +423,8 @@ void fragment() {
 				var r = TowerRadius( y0 + y );
 				tr.Add( (y, r, r, 0f) );
 			}
-			var mesh = Put( section, Cached( $"hermit tower {k}", () => Loft( tr, 0f, 1f, 36 ) ), paint, "Brick" );
-			if ( k == 0 ) mesh.MaterialOverride = paint;
+			// Brick panes that shots knock off (LighthouseHermitTower.cs), in place of one loft.
+			BuildPanes( section, k, paint );
 			sections.Add( section );
 			// Barnacle clumps and the odd window.
 			for ( var b = 0; b < 7 - k; b++ )
@@ -439,7 +439,7 @@ void fragment() {
 					var off = new Vector3( rng.RandfRange( -0.25f, 0.25f ), rng.RandfRange( -0.25f, 0.25f ), rng.RandfRange( -0.25f, 0.25f ) );
 					var br = rng.RandfRange( 0.07f, 0.13f );
 					var foot = at + off - outward * 0.02f;
-					Sculpt.Limb( section, foot, foot + outward * br * 0.9f, br, br * 0.55f, barnacle, "Barnacle" );
+					Sculpt.Limb( PaneAt( section, a ), foot, foot + outward * br * 0.9f, br, br * 0.55f, barnacle, "Barnacle" );
 				}
 			}
 			if ( k is 1 or 2 or 3 )
@@ -448,8 +448,8 @@ void fragment() {
 					var y = SectionHeight * 0.55f;
 					var r = TowerRadius( y0 + y );
 					var turn = new Basis( Vector3.Up, a );
-					Sculpt.Block( section, new Vector3( MathF.Sin( a ) * (r - 0.02f), y, MathF.Cos( a ) * (r - 0.02f) ), new Vector3( 0.34f, 0.55f, 0.08f ), windowGlow, turn, "Window" );
-					Sculpt.Block( section, new Vector3( MathF.Sin( a ) * (r + 0.02f), y - 0.32f, MathF.Cos( a ) * (r + 0.02f) ), new Vector3( 0.46f, 0.08f, 0.16f ), stone, turn, "Sill" );
+					Sculpt.Block( PaneAt( section, a ), new Vector3( MathF.Sin( a ) * (r - 0.02f), y, MathF.Cos( a ) * (r - 0.02f) ), new Vector3( 0.34f, 0.55f, 0.08f ), windowGlow, turn, "Window" );
+					Sculpt.Block( PaneAt( section, a ), new Vector3( MathF.Sin( a ) * (r + 0.02f), y - 0.32f, MathF.Cos( a ) * (r + 0.02f) ), new Vector3( 0.46f, 0.08f, 0.16f ), stone, turn, "Sill" );
 				}
 		}
 		var inside = new MeshInstance3D { Name = "Tower Inside", Mesh = new CylinderMesh { TopRadius = 1.72f, BottomRadius = 1.72f, Height = 0.06f, RadialSegments = 32 }, MaterialOverride = Sculpt.Paint( new Color( 0.06f, 0.04f, 0.05f ), 0.9f ) };
@@ -459,11 +459,11 @@ void fragment() {
 		var lip = new MeshInstance3D { Name = "Tower Lip", Mesh = new TorusMesh { InnerRadius = 1.6f, OuterRadius = 2.0f, Rings = 40, RingSegments = 10 }, MaterialOverride = stone };
 		tower.AddChild( lip );
 		lip.Position = new Vector3( 0f, 0.1f, 0f );
-		Sculpt.Block( sections[0], new Vector3( 0f, 1.0f, TowerRadius( 1f ) - 0.02f ), new Vector3( 0.8f, 1.3f, 0.12f ), Sculpt.Paint( new Color( 0.08f, 0.06f, 0.05f ), 0.9f ), null, "Door" );
-		Ball( sections[0], new Vector3( 0f, 1.65f, TowerRadius( 1.65f ) - 0.02f ), new Vector3( 0.8f, 0.5f, 0.12f ), Sculpt.Paint( new Color( 0.08f, 0.06f, 0.05f ), 0.9f ), null, "Door Arch" );
+		Sculpt.Block( PaneAt( sections[0], 0.1f ), new Vector3( 0f, 1.0f, TowerRadius( 1f ) - 0.02f ), new Vector3( 0.8f, 1.3f, 0.12f ), Sculpt.Paint( new Color( 0.08f, 0.06f, 0.05f ), 0.9f ), null, "Door" );
+		Ball( PaneAt( sections[0], 0.1f ), new Vector3( 0f, 1.65f, TowerRadius( 1.65f ) - 0.02f ), new Vector3( 0.8f, 0.5f, 0.12f ), Sculpt.Paint( new Color( 0.08f, 0.06f, 0.05f ), 0.9f ), null, "Door Arch" );
 
 		// The gallery: an iron deck with a railing and brackets under it.
-		var gallery = Sculpt.Joint( tower, new Vector3( 0f, TowerTop, 0f ), "Gallery" );
+		gallery = Sculpt.Joint( tower, new Vector3( 0f, TowerTop, 0f ), "Gallery" );
 		var deck = new MeshInstance3D { Name = "Gallery Deck", Mesh = new CylinderMesh { TopRadius = 1.75f, BottomRadius = 1.62f, Height = 0.2f, RadialSegments = 36 }, MaterialOverride = iron };
 		gallery.AddChild( deck );
 		var rail = new MeshInstance3D { Name = "Railing", Mesh = new TorusMesh { InnerRadius = 1.63f, OuterRadius = 1.7f, Rings = 48, RingSegments = 6 }, MaterialOverride = iron };

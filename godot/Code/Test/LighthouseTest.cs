@@ -283,6 +283,41 @@ public partial class AutoTest
 		h.Health.Current = h.Health.MaxHealth;
 		for ( var t = 0f; t < 3f && h.Doing != LighthouseHermit.Act.Walk; t += 0.1f ) await Wait( 0.1f );
 
+		// ---- The lighthouse is his shell (playtest 11/30): it soaks shots, panes come off, it blows, his belly is out ----
+		{
+			survivor.Health.Heal( 9999f );
+			PlaceHermit();
+			await Wait( 0.3f );
+			var hp = h.Health.Current;
+			Check( h.TowerStanding && h.TowerFraction > 0.99f && !h.WeakSpot( LighthouseHermit.BellyIndex ), "the tower did not start standing and full" );
+			var clawBefore = h.Health.Current;
+			h.ReceiveShot( LighthouseHermit.BigClawIndex, 10f, Vector3.Forward, h.GlobalPosition, open, survivor, false );
+			var sheltered = clawBefore - h.Health.Current;
+			Check( sheltered > 0f && sheltered < 10f * h.ClawMultiplier * 0.5f, $"a claw hit while the tower stands took {sheltered:0.0}" );
+			hp = h.Health.Current;
+			var panes = h.PanesLeft;
+			var lampTop = h.LampAt.Y - h.GlobalPosition.Y;
+			var towerAt = h.GlobalPosition + Vector3.Up * 4f;
+			var step = h.Health.MaxHealth * h.TowerShare / 20f;
+			for ( var i = 0; i < 10; i++ ) h.ReceiveShot( LighthouseHermit.TowerIndex, step, Vector3.Forward, towerAt + Rng.InSphere( 1.5f ), open, survivor, false );
+			GD.Print( $"[autotest] lighthouse: half the tower shot off, {h.TowerFraction:P0} left, panes {panes} to {h.PanesLeft}, his health {hp:0} to {h.Health.Current:0}" );
+			Check( MathF.Abs( h.TowerFraction - 0.5f ) < 0.02f && h.PanesLeft < panes && h.PanesLeft > 0, "shots on the tower did not take its health and knock panes off" );
+			Check( MathF.Abs( h.Health.Current - hp ) < 0.01f, "shots on the tower hurt the crab" );
+			if ( shots is not null ) await View( "lighthouse_cracked", h.GlobalPosition + Front() * 14f + Side() * 8f + Vector3.Up * 2f, h.GlobalPosition + Vector3.Up * 4f );
+			for ( var i = 0; i < 11 && h.TowerStanding; i++ ) h.ReceiveShot( LighthouseHermit.TowerIndex, step, Vector3.Forward, towerAt, open, survivor, false );
+			await Wait( 1.2f );
+			var low = h.LampAt.Y - h.GlobalPosition.Y;
+			GD.Print( $"[autotest] lighthouse: tower blew {!h.TowerStanding}, panes left {h.PanesLeft}, lamp {lampTop:0.0} m up to {low:0.0} m" );
+			Check( !h.TowerStanding && h.PanesLeft == 0 && LighthouseHermit.TowerBlasts == 1, "the tower did not blow apart" );
+			Check( low < lampTop - 3f && low > 1.5f, $"the lamp room did not fall onto his back ({low:0.0} m up)" );
+			Check( h.WeakSpot( LighthouseHermit.BellyIndex ), "his belly is not a weak spot with the tower gone" );
+			var bellyBefore = h.Health.Current;
+			h.ReceiveShot( LighthouseHermit.BellyIndex, 10f, Vector3.Forward, h.GlobalPosition, open, survivor, false );
+			Check( bellyBefore - h.Health.Current > 10f * h.BellyMultiplier * 0.95f, "his bared belly does not take the full weak spot damage" );
+			if ( shots is not null ) await View( "lighthouse_tower_gone", h.GlobalPosition + Front() * 12f + Side() * 7f + Vector3.Up * 2f, h.GlobalPosition + Vector3.Up * 2f );
+			h.Health.Current = h.Health.MaxHealth;
+		}
+
 		// ---- Enraged at half health ----
 		h.Health.Current = h.Health.MaxHealth * 0.49f;
 		await Wait( 0.3f );

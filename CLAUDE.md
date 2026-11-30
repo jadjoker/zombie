@@ -52,14 +52,17 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Stage 5 is in (`WaveDirector.RollKraken`, `KrakenSpot`): 10% on wave 7, then odds that climb with the rounds
   since it last came (0, 5, 15, 25, 45, 75, 100%), never on an MC61 wave, coming up near the map centre clear of
   the buy stations. Dev menu (World, waves): Kraken next wave, Wave 7; (Enemies, Wave spawning): Kraken waves.
-- Boss pacing (user's ask): every boss but the Blind Warden rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King Raymond's `kingWait` (the zap too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8 a second and running out of time inside costs `FailedEscapeDamage` (10) more.
+- Boss pacing (user's ask): every boss but the Blind Warden rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King Raymond's `kingWait` (the zap too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
+  Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
+  sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
+  the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - Boss deaths (user's ask: every boss bursts like the Kraken): `Gore/BossBurst.cs`. `BossBurst.Swell` swells and shudders a
   boss's look for `SwellSeconds` with goo squirting from its seams, then calls back; `BossBurst.Explode` is the burst (lumps,
   gut ropes, pieces that burst again, goo blast, mist, streaks and a pool, goo rain, shake, visor splatter, slow motion off
   in tests). Used by MC-51, King Raymond, Davey, the Blind Warden and the Leviathan (its head bursts, the carcass stays);
   the Kraken, Lighthouse Hermit, Mermaid Queen and Poseidon have their own bursts.
 - Playtest 11/11 (issue #41): the suit malfunction round (`WaveDirector.SuitMalfunctionEvery`, every 4 rounds, you
-  float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 20 (playtest 11/30: weapons +20% a level, so level 20 is the old level 16 at +25%; health keeps healing past it),
+  float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 20 (playtest 11/30: weapons +20% a level, so level 20 is the old level 16 at +25%; health +20 a purchase, `HealthPerPurchase`, and keeps healing past it; the skill trees' health skills +25 a point, `SkillFx.PlatingPer`),
   slide is a comic head-first dive (lean, fall, bounce, propellers after the landing; `PlayerRig`, `FoldedSlide` is the old pose) with the gun held on the real aim, dock waves and gulls (`DockHouse.DockAmbience`),
   the gun's own bus (`Sfx.GunBus`) filtered underwater. Test: `--round11` (needs a window).
 - Controller support (issue #33): `Core/Controls.cs` adds a pad binding to every action at start, tracks the device last
@@ -120,7 +123,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   was dropped, user's choice); in third person the spear's thrust and the surge stab the weapon out along the aim (`PlayerRig.AlongAim`); its surge thrusts the weapon in hand, spear or shooter, forward with a violet glow on its head, `TridentSurge.cs`, `PlayerWeapon.SurgePose`): the trident shooter (slot 1) and the spear
   (slot 2, `PlayerWeapon.Spear`, `SpearModel.cs`): a one-handed thrust (`SpearGrip` bends the right wrist so the fist closes round the shaft; `ThrustCurve`: cock, lunge, overshoot, camera
   jolt) at twice the axe's reach, and the energy shield in the left hand (`ShieldArm`, a `SkeletonModifier3D` that
-  bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (45%, user's ask) of each hit. Healing in
+  bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (40%, user's ask; Shield Bulwark +5% a point to 65%) of each hit. Healing in
   third person brings bristlenose plecos with hearts (`HealPlecos.cs`). Vac-Bot's `Paint` is "Vac": green and purple
   camo (`PlayerRig.Camo`, wrapped noise blotches as an object-space triplanar texture) and yellow shoulders. With the
   shield up `ShieldArm` shrinks the left arm away and hides the strap, so no hand shows in first person. Test: `--tridentbot`.
@@ -264,7 +267,12 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   lamp room with an alien eye for a lamp (`LampShader`, fog_disabled), a brass foghorn), `LighthouseHermitMotion.cs`,
   `LighthouseHermitFx.cs` (the sweeping lamp cone and spotlight, the Lantern Beam, the erupt cue; `FogBank`: pulls the level's
   depth fog in for a player inside it and puts it back; `LampTrail`), `LighthouseHermitNet.cs`. He scuttles sideways round the
-  player. Attacks (`Force`: slam, burrow, horn, beam): Claw Slam (hurts in front, `ShockRing` sand rings to jump), Burrow Ambush
+  player. The lighthouse is his shell and the first half of the fight (playtest 11/30, `LighthouseHermitTower.cs`, like the Kraken's dome): its own health
+  (`TowerShare` 45% of his, the boss bar's second line), shots on it knock off its brick panes (8 a section, `PaneMesh`, ragged seams; barnacles and
+  windows ride their pane) nearest the hit, the crab takes `ShelteredScale` (0.3) of a hit meanwhile (not the bared belly), and at nothing it blows:
+  the gallery and lamp room crash onto his back (`FallenTop`), his belly is a weak spot for good, and he buries shallower (`Bury`). Joiners follow
+  the host's tower health (snapshot). Dev menu: Enemies, Lighthouse Hermit: break the tower.
+  Attacks (`Force`: slam, burrow, horn, beam): Claw Slam (hurts in front, `ShockRing` sand rings to jump), Burrow Ambush
   (only the lamp room above the sand, a glowing ring, bursts up and throws the player), Foghorn Blast (shoot the horn, part 7,
   `HornShare`, and it jams: he takes `JamMultiplier`; else fog over the basin, he hunts closer and faster, `FogCrabs` hermit crabs
   join the wave), Lantern Beam (rears up baring his belly, part 1, a weak spot then; a beam that drags after the player, walls
@@ -351,14 +359,14 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   sword lowered while the left hand pushes two shells in, snapped shut; sounds `break_open`, `shell_eject`,
   `shell_insert`, `break_close`). Left click swings the cutlass in the left hand (`SwordArm` bends the arm to the view's
   "Sword Target", hides the rig's open hand and puts the cutlass and a closed `Hook Fist` where the wrist got to): one
-  click is a swipe, clicks in a row are swipe, swipe back, jab (`SwingPose` keys, `ComboWindow`; `PlayerMelee.StrikeWith`
+  click is a swipe, quick clicks only swipe left and right, and holding left click runs swipe, swipe back, jab over and over (playtest 11/30; `SwingPose` keys, `ComboWindow`; `PlayerMelee.StrikeWith`
   with its own fan, `sword_swish`, `sword_jab`; 65 a swipe, 120 the jab, reach +0.3 m, `SwordSpeed` 1.05); a click mid reload stops the reload if a harpoon is in. In third person
   `PlayerRigHarpoon.cs` holds the cutlass in the left hand on the same swings, laid along the eye's aim (not the body's).
   Melee strikes in third person trace from the eye, not the camera (6.5 m behind: they fell short of the robot). Catch of the Day: Heavy Hands (harpoon and
   cutlass damage), Long Line (range), Strong Arm (reel speed), Barbed Hooks (`Crusher`: a hooked enemy hurts on the line, and takes `HookFx.TenderPer` (5%) a point more cutlass damage on the line and `TenderTime` (4 s) after, `HookFx.Tender`, user's ask),
-  Bowling, Quick Break (`DeepQuiver`: reload time), Depth Charge (the harpoon bursts on what it hits). The
+  Bowling, Quick Break (`DeepQuiver`: reload time), Depth Charge (the harpoon bursts on what it hits, `DepthRadius` 4.5 m). The
   Lantern Lure lobs a `LanternLure` that is the player's decoy while it glows (`PlayerSurvivor.Decoy` is a `DecoyBase`,
-  shared with Phase Shift), zaps what is near (`ZapDamage` 20 within `ZapRadius` 1.6 m) and bursts (56; 2 loaded, 8 spare) (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
+  shared with Phase Shift), zaps what is near (`ZapDamage` 20 within `ZapRadius` 1.6 m) and bursts (56; 2 loaded, 6 spare) (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
   (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Coral-Bot (200 health, `Paint`
   "Coral"; `Weapons/CoralBot.cs`, `CoralFx`): the Spine Gun (26 a hit, user's ask) grows `CoralGrowth` on enemies (slows them, shatters at
   `ShatterAt` for `ShatterDamage` 65), Reef Seeds plant a `PolypTurret` (left, `TurretDamage` 22) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and

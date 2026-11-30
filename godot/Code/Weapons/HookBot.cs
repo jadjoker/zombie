@@ -39,7 +39,7 @@ public static class HookFx
 	}
 	public static float SwordScale( PlayerController player, Creature c ) => Tender( c ) ? 1f + TenderPer * Skills.Rank( player, SkillId.Crusher ) : 1f;
 	public static float DepthDamage( int n ) => 80f + 50f * n;
-	public const float DepthRadius = 3.5f;
+	public const float DepthRadius = 4.5f; // 3.5 before, playtest 11/30
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
 	public const float LureLife = 4f, ZapRadius = 1.6f /* 1 m less, user's ask */, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;
 	public const float BrighterPer = 0.12f, LongGlowPer = 0.3f, ShockPer = 4f, ChumPer = 0.2f, BaitHealPer = 4f, BloomRadius = 4.5f;
@@ -75,7 +75,7 @@ public partial class PlayerWeapon
 	{
 		Name = "LanternLure", DisplayName = "Lantern Lure", Slot = slot, ModelName = "lure", Lure = true,
 		Damage = 56f /* the burst (60 before, user's ask) */, FireRate = 1f / 1.5f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
-		MagazineSize = 2, StartingReserve = 8 /* 16 before, user's ask */, ReloadTime = 1.5f, Automatic = false,
+		MagazineSize = 2, StartingReserve = 6 /* 16, then 8 before, user's asks */, ReloadTime = 1.5f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "lure_throw",
 	};
 

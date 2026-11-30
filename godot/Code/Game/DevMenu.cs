@@ -498,6 +498,7 @@ public partial class DevMenu : CanvasLayer
 			Action( "Davey to half (his locker)", () => { foreach ( var davey in DaveyJones.All ) if ( !davey.IsDead && davey.Health is { } h ) h.OnDamage( new DamageInfo { Damage = h.MaxHealth } ); } );
 			foreach ( var attack in LighthouseHermit.Attacks )
 				Action( $"Lighthouse Hermit: {attack}", () => { foreach ( var h in LighthouseHermit.All ) if ( !h.IsDead ) h.Force( attack ); } );
+			Action( "Lighthouse Hermit: break the tower", () => { foreach ( var h in LighthouseHermit.All ) h.BreakTower(); } );
 			foreach ( var attack in Stingray.KingAttacks )
 				Action( $"King Raymond: {attack}", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceAttack( attack ); } );
 			foreach ( var move in new[] { BlindWarden.Act.Charge, BlindWarden.Act.Clap, BlindWarden.Act.Scream, BlindWarden.Act.Flick } )

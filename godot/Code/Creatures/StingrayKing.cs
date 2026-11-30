@@ -30,7 +30,7 @@ public partial class KingRaymond : Stingray
 		CruiseHeight = 0.34f * KingSize * 0.9f;
 		ZapRange = 6f;
 		ZapReach = 7.5f;
-		ZapDamage = 30f;
+		ZapDamage = 36f;
 		ZapCooldown = 4f;
 		ZapBolts = 6f;
 		StunSeconds = 1f;   // user's number
@@ -38,7 +38,7 @@ public partial class KingRaymond : Stingray
 		DiveMax = 22f;
 		DiveHeight = 12f;
 		DiveSpeed = 18f;
-		DiveDamage = 50f;
+		DiveDamage = 60f;
 		DiveCooldown = 10f;
 		DiveHitRadius = 3f;
 		DiveShove = 10f;
@@ -62,13 +62,13 @@ public partial class Stingray
 	public float BombSpacing = 2.4f;
 	public const float BombMarkTime = 2.2f, BombLockBefore = 1f;
 	public float BombRunSpeed = 11f;
-	public float BombDamage = 26f;
+	public float BombDamage = 30f;
 	public float BombRadius = 2.6f;
 	public float BombCooldown = 13f;
 	// The sand ambush.
 	public const float BurrowTime = 0.9f, BuriedMax = 5.5f, EruptCue = 0.85f, EruptRise = 0.35f;
 	public float BuriedSpeed = 6.5f;
-	public float EruptDamage = 36f;
+	public float EruptDamage = 43f;
 	public float EruptRadius = 3.2f;
 	public float EruptLaunch = 10f;
 	public float BurrowCooldown = 14f;
@@ -78,12 +78,12 @@ public partial class Stingray
 	public const float RingGap = 0.55f;
 	public float RingSpeed = 8.5f;
 	public float RingReach = 18f;
-	public float RingDamage = 22f;
+	public float RingDamage = 24f;
 	public float RingStun = 0.4f;
 	public float ShockCooldown = 11f;
 	// The dive's landing.
 	public float DiveShockRadius = 5f;
-	public float DiveShockDamage = 18f;
+	public float DiveShockDamage = 20f;
 
 	/// <summary> Tests: how often each of the king's own attacks landed. </summary>
 	public static int BombsDropped, BombHits, Eruptions, EruptHits, RingsSent, RingHits, RingJumps, DiveShockHits, DiveShocks;

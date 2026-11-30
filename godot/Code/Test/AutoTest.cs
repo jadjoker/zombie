@@ -3178,8 +3178,8 @@ public partial class AutoTest : Node
 		survivor.Health.OnDamage( new DamageInfo { Damage = 40f, Attacker = crab, Position = player.GlobalPosition } );
 		var blockedLoss = hp - survivor.Health.Current;
 		GD.Print( $"[autotest] trident bot: a 40 hit behind the shield cost {blockedLoss:0.0}" );
-		Check( MathF.Abs( blockedLoss - 40f * (1f - PlayerWeapon.BlockShare) ) < 0.6f, "the shield does not take 45% of a hit" );
-		// Shield Bulwark: 5% more each, at most 5 (70%).
+		Check( MathF.Abs( blockedLoss - 40f * (1f - PlayerWeapon.BlockShare) ) < 0.6f, "the shield does not take 40% of a hit" );
+		// Shield Bulwark: 5% more each, at most 5 (65%).
 		var bulwarkPerks = PlayerPerks.Of( player );
 		for ( var i = 0; i < 20; i++ ) bulwarkPerks.Give( PerkKind.Bulwark );
 		Check( bulwarkPerks.Count( PerkKind.Bulwark ) == PlayerPerks.MaxBulwark && !PlayerPerks.Drops( PerkKind.Bulwark ), $"Shield Bulwark stacked to {bulwarkPerks.Count( PerkKind.Bulwark )}, not {PlayerPerks.MaxBulwark}, or still drops" );
@@ -3188,7 +3188,7 @@ public partial class AutoTest : Node
 		survivor.Health.OnDamage( new DamageInfo { Damage = 40f, Attacker = crab, Position = player.GlobalPosition } );
 		var bulwarkLoss = hp - survivor.Health.Current;
 		GD.Print( $"[autotest] trident bot: with {PlayerPerks.MaxBulwark} Shield Bulwark a 40 hit behind the shield cost {bulwarkLoss:0.0}" );
-		Check( MathF.Abs( bulwarkLoss - 40f * 0.3f ) < 0.6f, $"with 5 Shield Bulwark the shield took {1f - bulwarkLoss / 40f:P0} of a hit, not 70%" );
+		Check( MathF.Abs( bulwarkLoss - 40f * 0.35f ) < 0.6f, $"with 5 Shield Bulwark the shield took {1f - bulwarkLoss / 40f:P0} of a hit, not 65%" );
 		bulwarkPerks.Clear();
 		await Wait( 0.4f );
 		Check( ShieldArm.LastHidden, "the left hand still shows with the shield up" );

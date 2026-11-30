@@ -27,23 +27,23 @@ public partial class LighthouseHermit : Creature
 	public override float AreaDamageScale => 0.6f;
 	public override Color Blood => GooColor;
 	public override GibRecipe Gibs => GibRecipes.Crab( ShellRed, BellyPink, GooColor );
-	public override bool WeakSpot( int index ) => index is LampIndex or EyeIndex || (index == BellyIndex && BellyOpen);
+	public override bool WeakSpot( int index ) => index is LampIndex or EyeIndex || (index == BellyIndex && BellyExposed);
 	public override string Voice => "spot_crab";
 	public override float VoicePitch => 0.5f;
 
 	public float WalkSpeed = 4.2f;
 	public float KeepAway = 11f;
 	// Claw Slam.
-	public float SlamDamage = 30f;
+	public float SlamDamage = 36f;
 	public float SlamReach = 4.5f;
 	public int SlamRings = 2;
-	public float RingDamage = 16f, RingSpeed = 13f, RingReach = 28f, RingGap = 0.4f;
+	public float RingDamage = 18f, RingSpeed = 13f, RingReach = 28f, RingGap = 0.4f;
 	// Burrow Ambush.
 	public float BuryDepth = 7.6f;
 	public float BuriedSpeed = 7f;
 	public float BuriedMax = 6f;
 	public float EruptCue = 1f;
-	public float EruptDamage = 34f;
+	public float EruptDamage = 41f;
 	public float EruptRadius = 4.5f;
 	public float EruptLaunch = 11f;
 	// Foghorn Blast.
@@ -58,15 +58,17 @@ public partial class LighthouseHermit : Creature
 	public float CrabHealth = 300f;
 	// Lantern Beam.
 	public float BeamRear = 0.8f, BeamCharge = 1.2f, BeamTime = 3.5f;
-	public float BeamDps = 28f;
+	public float BeamDps = 29.4f;
 	public float BeamWidth = 1f;
 	public float BeamTrack = 6.5f;
-	public float TrailDps = 12f;
+	public float TrailDps = 12.6f;
 	/// <summary> This much of his full health shot into his belly while the beam is up puts the light out. </summary>
 	public float BellyShare = 0.04f;
 	// Hits.
 	public float LampMultiplier = 2f, EyeMultiplier = 2f, BellyMultiplier = 2.5f, TowerMultiplier = 0.35f, ClawMultiplier = 0.6f, LegMultiplier = 0.8f;
 	public float EnrageAt = 0.5f;
+	/// <summary> Seconds on top of `BossPace` between his attacks (playtest 11/30). </summary>
+	public const float ExtraRest = 0.8f;
 
 	public const int LampIndex = 0, BellyIndex = 1, ThoraxIndex = 2, TowerIndex = 3, BigClawIndex = 4, SmallClawIndex = 5, LegIndex = 6, HornIndex = 7, EyeIndex = 8;
 	public static readonly string[] Attacks = { "slam", "burrow", "horn", "beam" };
@@ -129,9 +131,10 @@ public partial class LighthouseHermit : Creature
 		orbitSign = Rng.Float() < 0.5f ? -1f : 1f;
 		ground = GroundAt( GlobalPosition );
 		Build();
+		SetupTower();
 		Begin( Act.Arrive );
 		risen = 0f;
-		GlobalPosition = GlobalPosition with { Y = ground - BuryDepth };
+		GlobalPosition = GlobalPosition with { Y = ground - Bury };
 		Sfx.Play2D( "boss_spawn", 0.9f, 0.9f );
 		Sfx.Play( "foghorn_blast", GlobalPosition, 1.4f, 1f );
 	}
@@ -186,7 +189,7 @@ public partial class LighthouseHermit : Creature
 			case Act.Arrive:
 				// Up out of the sand where he spawned, the lamp first.
 				risen = SmoothKit.Ease( a / 2.4f );
-				GlobalPosition = GlobalPosition with { Y = ground - BuryDepth * (1f - risen) };
+				GlobalPosition = GlobalPosition with { Y = ground - Bury * (1f - risen) };
 				if ( a >= 2.6f ) { risen = 1f; Begin( Act.Walk ); nextAttack = Rng.Float( 1.5f, 2.5f ); }
 				break;
 			case Act.Walk:
@@ -267,7 +270,7 @@ public partial class LighthouseHermit : Creature
 	void Done( float extra = 0f )
 	{
 		Begin( Act.Walk );
-		nextAttack = BossPace.Next();
+		nextAttack = BossPace.Next() + ExtraRest;
 	}
 
 	void Begin( Act next )
@@ -356,7 +359,7 @@ public partial class LighthouseHermit : Creature
 				break;
 			}
 		next = Sculpt.InBounds( next );
-		next.Y = MathX.Lerp( GlobalPosition.Y, GroundAt( next ) - BuryDepth * (1f - risen), 1f - MathF.Exp( -10f * dt ) );
+		next.Y = MathX.Lerp( GlobalPosition.Y, GroundAt( next ) - Bury * (1f - risen), 1f - MathF.Exp( -10f * dt ) );
 		GlobalPosition = next;
 	}
 
@@ -437,7 +440,7 @@ public partial class LighthouseHermit : Creature
 		const float time = 1.4f;
 		velocity = Vector3.Zero;
 		risen = 1f - SmoothKit.Ease( a / time );
-		GlobalPosition = GlobalPosition with { Y = MathX.Lerp( GlobalPosition.Y, ground - BuryDepth * (1f - risen), 1f - MathF.Exp( -12f * dt ) ) };
+		GlobalPosition = GlobalPosition with { Y = MathX.Lerp( GlobalPosition.Y, ground - Bury * (1f - risen), 1f - MathF.Exp( -12f * dt ) ) };
 		RotateY( MathF.Sin( a * 18f ) * dt * 0.8f );
 		if ( a >= time ) { risen = 0f; Begin( Act.Buried ); }
 	}
@@ -451,7 +454,7 @@ public partial class LighthouseHermit : Creature
 		if ( way != Vector3.Zero ) Face( way, 4f, dt );
 		velocity = way * MathF.Min( BuriedSpeed * (Enraged ? 1.15f : 1f), to.Length() * 3f );
 		var next = Sculpt.InBounds( GlobalPosition + velocity * dt );
-		next.Y = GroundAt( next ) - BuryDepth;
+		next.Y = GroundAt( next ) - Bury;
 		GlobalPosition = next;
 		if ( prey is null || (to.Length() < 1.4f && OnGround( prey )) || a > BuriedMax )
 		{
@@ -468,7 +471,7 @@ public partial class LighthouseHermit : Creature
 			// Still under, sliding beneath the glowing ring.
 			var to = (eruptAt - GlobalPosition).Flat();
 			var next = GlobalPosition + to * MathF.Min( 1f, 8f * dt );
-			next.Y = GroundAt( next ) - BuryDepth;
+			next.Y = GroundAt( next ) - Bury;
 			GlobalPosition = next;
 			return;
 		}
@@ -479,7 +482,7 @@ public partial class LighthouseHermit : Creature
 			EruptFx();
 		}
 		risen = MathF.Min( 1f, risen + dt / 0.35f );
-		GlobalPosition = GlobalPosition with { Y = GroundAt( GlobalPosition ) - BuryDepth * (1f - risen) };
+		GlobalPosition = GlobalPosition with { Y = GroundAt( GlobalPosition ) - Bury * (1f - risen) };
 		if ( prey is not null ) Face( prey.RealPosition - GlobalPosition, 2f, dt );
 		if ( a >= EruptCue + 1.1f ) { risen = 1f; Begin( Act.Recover ); }
 	}
@@ -636,11 +639,20 @@ public partial class LighthouseHermit : Creature
 		if ( IsDead ) return;
 		NoteShot( direction, position, origin );
 		sinceHit = 0f;
+		// The tower stands: it takes the shot itself (LighthouseHermitTower.cs).
+		if ( index == TowerIndex && TowerStanding )
+		{
+			Sfx.Play( "hit_world", position, 0.6f, Rng.Float( 0.5f, 0.7f ) );
+			GibKit.Chips( GibRecipes.CaveRock(), position, -direction, direction, 0.5f, 1 );
+			if ( !Puppet ) HitTower( damage, position, direction );   // a joiner's copy follows the host's tower health
+			shooter?.RewardHit( false, false, scoreHit );
+			return;
+		}
 		var scale = index switch
 		{
 			LampIndex => LampMultiplier,
 			EyeIndex => EyeMultiplier,
-			BellyIndex => BellyOpen ? BellyMultiplier : 1f,
+			BellyIndex => BellyExposed ? BellyMultiplier : 1f,
 			TowerIndex => TowerMultiplier,
 			BigClawIndex or SmallClawIndex => ClawMultiplier,
 			LegIndex => LegMultiplier,
@@ -648,8 +660,10 @@ public partial class LighthouseHermit : Creature
 		};
 		if ( act == Act.Jammed ) scale *= JamMultiplier;
 		var dealt = damage * scale;
+		// Sheltered by the tower he takes little, except in his bared belly.
+		var applied = TowerStanding && !(index == BellyIndex && BellyOpen) ? dealt * ShelteredScale : dealt;
 		var wasAlive = !IsDead;
-		health.OnDamage( new DamageInfo { Damage = dealt, Position = position, Origin = origin, Attacker = shooter } );
+		health.OnDamage( new DamageInfo { Damage = applied, Position = position, Origin = origin, Attacker = shooter } );
 		if ( index == HornIndex ) Sfx.Play( "magnet_clang", position, 0.6f, Rng.Float( 0.7f, 0.9f ) );
 		if ( index == LampIndex ) Sfx.Play( "glass_hit", position, 0.6f, Rng.Float( 0.8f, 1f ) );
 		if ( index == TowerIndex ) { Sfx.Play( "hit_world", position, 0.6f, Rng.Float( 0.5f, 0.7f ) ); GibKit.Chips( GibRecipes.CaveRock(), position, -direction, direction, 0.5f, 1 ); }
@@ -667,7 +681,7 @@ public partial class LighthouseHermit : Creature
 			if ( act == Act.Beam && index == BellyIndex && BellyOpen )
 			{
 				bellyTaken += dealt;
-				if ( bellyTaken >= BellyShare * health.MaxHealth && !IsDead ) { LightsOut++; Say( "THE LIGHT GOES OUT" ); Sfx.Play( "hermit_roar", GlobalPosition, 1.3f, 1.4f ); Begin( Act.Recover ); nextAttack = BossPace.Next(); }
+				if ( bellyTaken >= BellyShare * health.MaxHealth && !IsDead ) { LightsOut++; Say( "THE LIGHT GOES OUT" ); Sfx.Play( "hermit_roar", GlobalPosition, 1.3f, 1.4f ); Begin( Act.Recover ); nextAttack = BossPace.Next() + ExtraRest; }
 			}
 		}
 		var killed = wasAlive && IsDead;

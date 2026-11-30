@@ -16,7 +16,7 @@ public enum PerkKind { Reload, FireRate, Explosive, Electric, Chest, Shield, Mov
 /// - Biden Blast: one a wave a point (up to three), G (RB on a pad): 500 to every creature within 8 m.
 /// - Trident Pierce: a trident seeks one more enemy. Trident Reach: it looks 2 m further for the next one.
 /// - Trident Swarm (at most 3): small half-damage tridents off the first hit (TridentBolt.Splinter).
-/// - Shield Bulwark (at most 5): the raised energy shield takes 5% more of each hit (45% up to 70%).
+/// - Shield Bulwark (at most 5): the raised energy shield takes 5% more of each hit (40% up to 65%).
 /// A new run clears them. Lives on the player (a child of the PlayerController named PlayerPerks).
 /// </summary>
 public partial class PlayerPerks : Node
@@ -224,7 +224,7 @@ public partial class PlayerPerks : Node
 		if ( damage.Attacker is not PlayerAfflictions && Skills.Rank( controller, SkillId.Calcify ) is var calcify && calcify > 0
 			&& controller.GetNodeOrNull<Jetpack>( "Jetpack" ) is { StillFor: >= CoralFx.CalcifyAfter } )
 			damage.Damage *= 1f - CoralFx.CalcifyPer * calcify;
-		// The Trident-Bot's energy shield, raised: it takes 45% of the hit (more with Shield Bulwark) before anything else.
+		// The Trident-Bot's energy shield, raised: it takes 40% of the hit (more with Shield Bulwark) before anything else.
 		if ( damage.Attacker is not PlayerAfflictions && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )
 		{
 			spear.NoteBlocked( damage );

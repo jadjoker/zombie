@@ -19,7 +19,7 @@ public partial class Kraken
 	/// <summary> How hard the mouth pulls players in (metres per second, per second). </summary>
 	public float SuckPull = 30f;
 	/// <summary> Damage of a slam on a player on the sea bed, and of the swat on one high above it. </summary>
-	public float SlamDamage = 35f, SwatDamage = 12f;
+	public float SlamDamage = 42f, SwatDamage = 14f;
 	/// <summary> A player this far above the sea bed (metres) is swatted down rather than crushed. </summary>
 	public float SwatHeight = 3f;
 	/// <summary>

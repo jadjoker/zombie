@@ -37095,7 +37095,7 @@
    "buy_station": {
     "Cost": 250,
     "CostIncrease": 0,
-    "HealthPerPurchase": 25,
+    "HealthPerPurchase": 20,
     "Kind": "Ammo",
     "MaxPurchases": 0,
     "Title": "Ammo"
@@ -37201,7 +37201,7 @@
    "buy_station": {
     "Cost": 500,
     "CostIncrease": 250,
-    "HealthPerPurchase": 25,
+    "HealthPerPurchase": 20,
     "Kind": "Health",
     "MaxPurchases": 20,
     "Title": "Health"
@@ -37307,7 +37307,7 @@
    "buy_station": {
     "Cost": 500,
     "CostIncrease": 500,
-    "HealthPerPurchase": 25,
+    "HealthPerPurchase": 20,
     "Kind": "Damage",
     "MaxPurchases": 20,
     "Title": "Damage"

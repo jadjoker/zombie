@@ -12,11 +12,11 @@ public partial class Kraken
 {
 	/// <summary> A player within this many metres of the mouth is bitten. </summary>
 	public float BiteRange = 4.2f;
-	public float BiteDamage = 18f, BiteInterval = 0.9f;
+	public float BiteDamage = 22f, BiteInterval = 0.9f;
 	/// <summary> The chance a bite irradiates and poisons, and for how long (seconds). </summary>
 	public float BiteRadiationChance = 0.5f, BiteRadiationTime = 7f;
 	/// <summary> Ink: seconds it rears back before spitting, damage of a glob, how wide it splashes (metres), how long the glow lasts. </summary>
-	public float InkWindTime = 0.8f, InkDamage = 8f, InkSplash = 3.2f, InkRadiationTime = 8f;
+	public float InkWindTime = 0.8f, InkDamage = 9f, InkSplash = 3.2f, InkRadiationTime = 8f;
 	/// <summary> How often it picks the ink over the slam when both are possible. </summary>
 	public float InkChance = 0.35f;
 

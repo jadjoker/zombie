@@ -47,7 +47,7 @@ public partial class PlayerWeapon : Node
 	/// </summary>
 	public bool Spear;
 	public bool Blocking { get; private set; }
-	public const float BlockShare = 0.45f;
+	public const float BlockShare = 0.40f;
 	public float SpearReach = 220f * U.In;   // the axe's reach is 110
 	public float SpearRadius = 18f * U.In;
 	public float SpearCooldown = 0.55f, SpearWindUp = 0.14f;   // the hit lands at SpearWindUp, at the end of the lunge

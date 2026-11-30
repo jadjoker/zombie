@@ -175,9 +175,10 @@ public partial class AutoTest
 		var dummyBefore = dummy.Health.Current;
 		// With pictures, the swings run in slow motion (the test window draws only a few frames a second).
 		if ( shots is not null ) Engine.TimeScale = 0.08;
+		// Left click held down: swipe, swipe back, jab (playtest 11/30).
+		gun.TestHold( true );
 		for ( var k = 0; k < 3; k++ )
 		{
-			gun.TestSwing();
 			var mid = k == 2 ? HookFx.JabHit : HookFx.SwipeHit;
 			for ( var i = 0; i < 400 && !(gun.SwingStep == k && gun.SwingClock >= mid); i++ ) await Wait( 0.001f );
 			if ( shots is not null )
@@ -189,13 +190,31 @@ public partial class AutoTest
 			}
 		}
 		Engine.TimeScale = 1.0;
+		// Still held after the jab: it goes round again.
+		for ( var i = 0; i < 400 && gun.SwingStep == 2; i++ ) await Wait( 0.001f );
+		var again = gun.SwingStep == 0;
+		gun.TestHold( false );
 		for ( var i = 0; i < 100 && gun.Swinging; i++ ) await Wait( 0.02f );
 		await Wait( 0.1f );
+		Check( again, "holding left click did not start the combo again after the jab" );
 		var comboLoss = dummyBefore - dummy.Health.Current;
-		var expect = (2f * HookFx.SwipeDamage + HookFx.JabDamage) * gun.ShotScale;
+		var expect = (3f * HookFx.SwipeDamage + HookFx.JabDamage) * gun.ShotScale;
 		GD.Print( $"[autotest] hookbot: swings {HookFx.Swings - swings}, jabs {HookFx.Jabs}, sword hits {HookFx.SwordHits}; the crab lost {comboLoss:0} (the combo is {expect:0})" );
-		Check( HookFx.Swings - swings == 3 && HookFx.Jabs == 1, "three clicks were not a swipe, a swipe back and a jab" );
+		Check( HookFx.Swings - swings == 4 && HookFx.Jabs == 1, "holding left click was not a swipe, a swipe back and a jab, then round again" );
 		Check( HookFx.SwordHits >= 3 && comboLoss >= expect * 0.5f, $"the combo did {comboLoss:0}, not {expect:0}" );
+		// Quick clicks only swipe left and right, never the jab.
+		await Wait( 0.8f );
+		var jabs = HookFx.Jabs;
+		var steps = new List<int>();
+		for ( var k = 0; k < 4; k++ )
+		{
+			gun.TestSwing();
+			await Wait( 0.05f );
+			steps.Add( gun.SwingStep );
+			for ( var i = 0; i < 100 && gun.Swinging; i++ ) await Wait( 0.01f );
+		}
+		GD.Print( $"[autotest] hookbot: four quick clicks swung {string.Join( ", ", steps )}" );
+		Check( HookFx.Jabs == jabs && steps.SequenceEqual( new[] { 0, 1, 0, 1 } ), $"quick clicks swung {string.Join( ", ", steps )}, not swipe, back, swipe, back" );
 		// Clicks far apart are each a plain swipe.
 		await Wait( 0.8f );
 		gun.TestSwing();

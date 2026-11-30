@@ -22,9 +22,9 @@ public partial class Poseidon : Creature
 	public float HoverHeight = 4.5f;       // his waist over the floor, in metres at Size
 	public float KeepAway = 15f;           // circles the player at about this distance
 	public float SwimSpeed = 5f;
-	public float TridentDamage = 18f;
+	public float TridentDamage = 21f;
 	public float TridentSpeed = 24f;
-	public float StabDamage = 30f;
+	public float StabDamage = 36f;
 	public int MaxSeahorses = 6;
 	public float SeahorseHealth = 30f;
 	public float HeadMultiplier = 2f;

@@ -27,10 +27,10 @@ public partial class DaveyJones : Creature
 	public float HoverHeight = 2.1f;      // his waist over the floor, metres
 	public float KeepAway = 8f;
 	public float SwimSpeed = 4.5f;
-	public float SwipeDamage = 25f;
+	public float SwipeDamage = 30f;
 	public float SwipeReach = 3.8f;
-	public float CannonDamage = 20f;
-	public float SinkDamage = 10f;
+	public float CannonDamage = 23f;
+	public float SinkDamage = 10.5f;
 	public float SinkTick = 1f;
 	public float MaxBury = 1.05f;          // how far the player sinks, metres (their eyes stay just above the sand)
 	public float BuryTime = 9f;            // seconds to sink all the way

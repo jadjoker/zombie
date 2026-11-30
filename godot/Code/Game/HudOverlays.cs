@@ -329,7 +329,7 @@ public partial class HudOverlays : Control
 		var b = Boss;
 		if ( b is not null ) BossBar( 0f, "MC-51", b.HealthFraction, UiStyle.Pink, UiStyle.PinkTop );
 		else if ( LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { Health: not null } hermit )
-			BossBar( 0f, "THE LIGHTHOUSE HERMIT", hermit.HealthFraction, LampGold, new Color( "fff0c0" ) );
+			BossBar( 0f, "THE LIGHTHOUSE HERMIT", hermit.HealthFraction, LampGold, new Color( "fff0c0" ), hermit.TowerStanding ? hermit.TowerFraction : -1f );
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
 			BossBar( 0f, "KING RAYMOND", king.Health.Fraction, KingGold, new Color( "fff1b8" ), numeral: "IV" );
 		else if ( BlindWarden.All.FirstOrDefault( w => !w.IsDead ) is { Health: not null } warden )
@@ -501,7 +501,7 @@ public partial class HudOverlays : Control
 		DrawRect( bar with { Size = bar.Size with { X = width * MathX.Clamp( progress, 0f, 1f ) } }, new Color( "5cff6e" ) );
 	}
 
-	/// <summary> A boss bar across the top: the theme's word and the name, the percentage, a bar (and a thinner second one, the Kraken's dome). </summary>
+	/// <summary> A boss bar across the top: the theme's word and the name, the percentage, a bar (and a thinner second one, the Kraken's dome or the Hermit's lighthouse). </summary>
 	void BossBar( float down, string name, float fraction, Color fill, Color top, float second = -1f, string numeral = null )
 	{
 		var width = MathF.Min( Size.X * 0.4f * Sc, 760f * Sc );

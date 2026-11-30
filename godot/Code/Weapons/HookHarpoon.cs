@@ -12,10 +12,13 @@ public partial class PlayerWeapon
 {
 	public bool HarpoonGun;
 	HarpoonLine harpoon;
-	/// <summary> The cutlass: which swing is going (0 swipe, 1 swipe back, 2 jab; -1 none) and how far in it is. </summary>
+	/// <summary>
+	/// The cutlass: which swing is going (0 swipe, 1 swipe back, 2 jab; -1 none) and how far in it is. Clicks swipe left and
+	/// right; holding left click runs the whole combo (swipe, swipe back, jab) over and over (playtest 11/30).
+	/// </summary>
 	int swingStep = -1, nextSwing;
 	float swingClock;
-	bool swingStruck, swingQueued, forceSwing, forceHarpoon;
+	bool swingStruck, swingQueued, forceSwing, forceHarpoon, testHold;
 	double swingEndedAt = -99;
 	float lastReloadPhase;
 	public int SwingStep => swingStep;
@@ -32,6 +35,8 @@ public partial class PlayerWeapon
 	public float ReelSpeed => HookFx.ReelSpeed * (1f + HookFx.StrongArmPer * Skill( SkillId.StrongArm ));
 	/// <summary> Testing aids: a click of either button. </summary>
 	public void TestSwing() => forceSwing = true;
+	/// <summary> Testing aid: left click held down (true) or let go. </summary>
+	public void TestHold( bool down ) { testHold = down; if ( down ) forceSwing = true; }
 	public void TestHarpoon() => forceHarpoon = true;
 	public void TestReload() => StartReload();
 
@@ -53,6 +58,7 @@ public partial class PlayerWeapon
 		forceSwing = false;
 		if ( swing && IsReloading && Ammo > 0 ) CancelReload();
 		if ( swing && !IsReloading ) QueueSwing();
+		swordHeld = testHold || (free && controller.In.Pressed( "attack1" ));
 		StepSword( dt );
 
 		// The harpoon: one out at a time.
@@ -127,6 +133,8 @@ public partial class PlayerWeapon
 		lastReloadPhase = p;
 	}
 
+	bool swordHeld;
+
 	void QueueSwing()
 	{
 		if ( swingStep < 0 ) BeginSwing( Clock.Now - swingEndedAt < HookFx.ComboWindow ? nextSwing : 0 );
@@ -167,8 +175,13 @@ public partial class PlayerWeapon
 			var done = swingStep;
 			swingStep = -1;
 			swingEndedAt = Clock.Now;
-			nextSwing = (done + 1) % 3;
-			if ( swingQueued ) BeginSwing( nextSwing );
+			// Held: on round the combo into the jab. Clicked: the other way's swipe.
+			if ( swordHeld && !IsReloading ) BeginSwing( (done + 1) % 3 );
+			else
+			{
+				nextSwing = done == 0 ? 1 : 0;
+				if ( swingQueued ) BeginSwing( nextSwing );
+			}
 		}
 	}
 }

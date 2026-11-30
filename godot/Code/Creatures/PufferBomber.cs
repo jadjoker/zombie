@@ -14,7 +14,7 @@ public partial class PufferBomber : Creature
 	public override bool CanScare => false;
 	public static readonly List<PufferBomber> All = new();
 
-	public float Speed = 2.3f;
+	public float Speed = 2.48f /* 8% up, user's ask */;
 	/// <summary> From its middle to a player's chest: this close and it lights its fuse. </summary>
 	public float ArmRange = 2.8f;
 	public const float FuseTime = 1.6f;

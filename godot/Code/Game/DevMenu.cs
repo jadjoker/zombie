@@ -500,6 +500,7 @@ public partial class DevMenu : CanvasLayer
 			Action( "Davey to half (his locker)", () => { foreach ( var davey in DaveyJones.All ) if ( !davey.IsDead && davey.Health is { } h ) h.OnDamage( new DamageInfo { Damage = h.MaxHealth } ); } );
 			foreach ( var attack in LighthouseHermit.Attacks )
 				Action( $"Lighthouse Hermit: {attack}", () => { foreach ( var h in LighthouseHermit.All ) if ( !h.IsDead ) h.Force( attack ); } );
+			Action( "Lighthouse Hermit: break the tower", () => { foreach ( var h in LighthouseHermit.All ) h.BreakTower(); } );
 			foreach ( var attack in Stingray.KingAttacks )
 				Action( $"King Raymond: {attack}", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceAttack( attack ); } );
 			foreach ( var move in new[] { BlindWarden.Act.Charge, BlindWarden.Act.Clap, BlindWarden.Act.Scream, BlindWarden.Act.Flick } )
@@ -986,7 +987,8 @@ public static class CharacterSkins
 		"Hook" => new Color( 0.55f, 1f, 0.45f ),   // the lantern's green
 		"Coral" => new Color( 1f, 0.35f, 0.75f ),  // the polyps' pink
 		"Goo" => new Color( 1f, 0.45f, 0.9f ),     // the goo's pink
-		"Plunger" => new Color( 1f, 0.85f, 0.2f ), // a rubber duck's yellow
+		"Eel" => new Color( 0.45f, 0.85f, 1f ),    // electric blue
+		"Chef" => new Color( 1f, 0.55f, 0.15f ),   // the fryer's flame
 		"Pinball" => new Color( 1f, 0.3f, 0.85f ), // neon pink
 		_ => new Color( 0.3f, 1f, 0.9f ),
 	};

@@ -33,8 +33,9 @@ public partial class PlayerWeapon
 		MagazineSize = ModelName == "rifle" ? (int)MathF.Round( baseMagazine * (1f + SkillFx.DeepMagPer * Skill( SkillId.DeepMag )) )
 			: Vacuum ? baseMagazine + SkillFx.BellyPer * Skill( SkillId.BigBelly )
 			: Lure ? baseMagazine + Skill( SkillId.DeepPockets )
-			: Plunger ? baseMagazine + 2 * Skill( SkillId.PlungerPouch )
-			: Toilet ? baseMagazine + Skill( SkillId.DoubleFlush )
+			: Lance ? (int)MathF.Round( baseMagazine * (1f + EelFx.BatteryPer * Skill( SkillId.BigBattery )) )
+			: CapMine ? baseMagazine + Skill( SkillId.SpareCells )
+			: Fryer ? (int)MathF.Round( baseMagazine * (1f + ChefFx.BigTankPer * Skill( SkillId.BigTank )) )
 			: Pinball ? baseMagazine + Skill( SkillId.ExtraBall ) : baseMagazine;
 		if ( Ammo > MagazineSize ) Ammo = MagazineSize;
 		Pellets = ModelName == "shotgun" ? basePellets + Skill( SkillId.WideLoad ) : basePellets;
@@ -121,7 +122,7 @@ public partial class PlayerWeapon
 			sinceBash = 0f;
 			SkillFx.Bashes++;
 			ShieldPush( SkillFx.BashReach, SkillFx.BashPer * bash, 1.6f );
-			Sfx.Play2D( "glass_hit", 0.7f, 0.65f );
+			Sfx.Play2D( "shield_block", 0.9f, 0.75f );
 			juice?.Shake( 0.3f );
 			Controls.Rumble( 0.35f );
 		}
@@ -174,7 +175,7 @@ public partial class PlayerWeapon
 		var to = SkillFx.NearestPart( c, from );
 		SkillFx.Zap( from, to );
 		PlayerPerks.Hurt( c, damage.Damage * 2f, to, from, controller );
-		Sfx.Play2D( "glass_hit", 0.6f, 1.6f );
+		Sfx.Play2D( "shield_block", 0.6f, 1.5f );
 	}
 
 	/// <summary> Tests: makes Mirror Shield always (true) or never (false) go off; null leaves it to chance. </summary>

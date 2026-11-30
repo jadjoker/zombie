@@ -29,19 +29,20 @@ public partial class Leviathan : Creature
 	public float LockBefore = 0.8f;
 	public float DiveTime = 1.5f;
 	public float RestTime = 2.2f;
-	public float RamDamage = 50f;
-	public float RingDamage = 30f;
+	public float RamDamage = 60f;
+	public float RingDamage = 33f;
 	public float SweepRadius = 15f;
 	public float SweepSpeed = 12f;
-	public float SweepDamage = 30f;
+	public float SweepDamage = 36f;
 	public float SongRange = 30f;
-	public float SongDamage = 15f;
+	public float SongDamage = 17f;
 	public float SuckRange = 22f;
 	public float SuckStrength = 9f;
 	public float StomachTime = 7f;
-	public float AcidPerSecond = 8f;   // user's ask (was 6)
+	public float AcidPerSecond = 8.4f;   // user's asks (was 6, then 8)
 	/// <summary> Not shooting out in time: the acid's last bite as it spits them out (user's ask). </summary>
-	public float FailedEscapeDamage = 10f;
+	public float FailedEscapeDamage = 10.5f;
+	public float StalactiteDamage = 29f;
 	public float StomachEscapeShare = 0.09f;   // (user's ask, was 6%) this much of its health shot off from inside spits you out
 	public float HideMultiplier = 0.5f;
 	public float EyeMultiplier = 3f;
@@ -686,7 +687,7 @@ void fragment() {
 			var r = 7f + (float)random.NextDouble() * 17f;
 			var at = new Vector3( MathF.Cos( a ) * r, 0f, MathF.Sin( a ) * r );
 			at.Y = SeaTerrain.HeightAt( at.X, at.Z );
-			FallingStalactite.Drop( GetTree().CurrentScene, at, 0.5f + (float)random.NextDouble() * 1.2f, Puppet ? 0f : 25f, this );
+			FallingStalactite.Drop( GetTree().CurrentScene, at, 0.5f + (float)random.NextDouble() * 1.2f, Puppet ? 0f : StalactiteDamage, this );
 		}
 	}
 

@@ -1,4 +1,6 @@
 using Godot;
+using System;
+using System.Collections.Generic;
 
 /// <summary> The Hook-Bot's numbers (what one skill point does, and the base kit). </summary>
 public static class HookFx
@@ -7,7 +9,10 @@ public static class HookFx
 	// out at a time); it reels a light enemy in to you, stunned; a heavy one takes the hit and the harpoon comes back. 2 in
 	// the barrels, 36 spare, a break-open reload.
 	public const float HarpoonRange = 22f, HarpoonSpeed = 55f, ReturnSpeed = 45f, LodgeTime = 0.45f, HeadRadius = 0.09f;
-	public const float ReelSpeed = 15f, ReelStop = 2.3f, ReelStun = 1.1f;
+	public const float ReelSpeed = 16.2f /* 8% faster, user's ask */, ReelStop = 2.3f, ReelStun = 1.1f;
+	// A harpoon in a boss pulls you to it (user's ask), at BossPullSpeed (inches a second, 1.6x the grapple), stopping BossPullStop m short.
+	public const float BossPullSpeed = 1520f, BossPullStop = 3f;
+	public static bool IsBoss( Creature c ) => c is MC61 or Kraken or LighthouseHermit or KingRaymond or DaveyJones or BlindWarden or Leviathan or MermaidQueen or Poseidon;
 	public const float Follow = 16f, CarryCap = 28f;          // how hard the reeled enemy chases the line's end (1/s), its top speed (m/s)
 	public const float ImpactSpeed = 6f, ImpactRef = 14f;     // m/s it was really moving: below this nothing is hurt; at ImpactRef a blow does the gun's damage
 	public const float ImpactMax = 2f, ImpactEvery = 0.3f;    // the most a blow can be worth (x damage); slams this far apart
@@ -21,10 +26,22 @@ public static class HookFx
 	public const float SwipeTime = 0.34f, JabTime = 0.44f, SwipeHit = 0.13f, JabHit = 0.17f, ComboWindow = 0.5f, SwordSpeed = 1.05f;
 	// Catch of the Day.
 	public const float HeavyHandsPer = 0.12f, LongArmPer = 2f, StrongArmPer = 0.15f, CrusherPer = 6f, BowlingPer = 0.2f, QuickBreakPer = 0.1f;
+	// Barbed Hooks also tenderises: a reeled enemy takes TenderPer a point more cutlass damage while on the line and TenderTime after (user's ask).
+	public const float TenderPer = 0.05f, TenderTime = 4f;
+	static readonly Dictionary<Creature, double> tender = new();
+	public static void Tenderise( Creature c, float seconds = TenderTime ) { if ( c is not null ) tender[c] = Math.Max( tender.GetValueOrDefault( c ), Clock.Now + seconds ); }
+	public static bool Tender( Creature c )
+	{
+		if ( c is null || !tender.TryGetValue( c, out var until ) ) return false;
+		if ( Clock.Now < until && GodotObject.IsInstanceValid( c ) ) return true;
+		tender.Remove( c );
+		return false;
+	}
+	public static float SwordScale( PlayerController player, Creature c ) => Tender( c ) ? 1f + TenderPer * Skills.Rank( player, SkillId.Crusher ) : 1f;
 	public static float DepthDamage( int n ) => 80f + 50f * n;
-	public const float DepthRadius = 3.5f;
+	public const float DepthRadius = 4.5f; // 3.5 before, playtest 11/30
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
-	public const float LureLife = 4f, ZapRadius = 2.6f, ZapDamage = 10f, ZapEvery = 0.5f, BurstRadius = 4f;
+	public const float LureLife = 4f, ZapRadius = 1.6f /* 1 m less, user's ask */, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;
 	public const float BrighterPer = 0.12f, LongGlowPer = 0.3f, ShockPer = 4f, ChumPer = 0.2f, BaitHealPer = 4f, BloomRadius = 4.5f;
 	public static float BloomDamage( int n ) => 120f + 60f * n;
 	// The grapple (mouse 4).
@@ -35,7 +52,7 @@ public static class HookFx
 
 	/// <summary> Tests: how often each thing happened. </summary>
 	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, DepthCharges;
-	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals;
+	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals, BossPulls;
 }
 
 /// <summary> Shared Hook-Bot bits of the weapon: the lure's throw and the numbers its skills change. </summary>
@@ -57,9 +74,9 @@ public partial class PlayerWeapon
 	public static PlayerWeapon LanternLure( int slot = 2 ) => new()
 	{
 		Name = "LanternLure", DisplayName = "Lantern Lure", Slot = slot, ModelName = "lure", Lure = true,
-		Damage = 60f /* the burst */, FireRate = 1f / 1.5f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
-		MagazineSize = 2, StartingReserve = 16, ReloadTime = 1.5f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "ink_throw",
+		Damage = 56f /* the burst (60 before, user's ask) */, FireRate = 1f / 1.5f, Range = 30f, SpreadDegrees = 0f, Recoil = 1f,
+		MagazineSize = 2, StartingReserve = 6 /* 16, then 8 before, user's asks */, ReloadTime = 1.5f, Automatic = false,
+		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1f, ShootSound = "lure_throw",
 	};
 
 	/// <summary> Where the line leaves the gun: its muzzle in view, the robot's gun in third person, else by the eyes. </summary>
@@ -139,6 +156,7 @@ public partial class GrabbedBody : Node3D
 		Move( from, step, true );
 		if ( !Alive() ) return;
 		moved = (Centre - from) / MathF.Max( dt, 1e-4f );
+		HookFx.Tenderise( Victim );
 		// Crusher: the barbs dig in while it is reeled.
 		var crush = Skill( SkillId.Crusher );
 		if ( crush > 0 && (crushTick -= dt) <= 0f )
@@ -154,6 +172,7 @@ public partial class GrabbedBody : Node3D
 	public void Release( Vector3 velocity )
 	{
 		IsHeld = false;
+		HookFx.Tenderise( Victim );
 		Velocity = velocity;
 		spin = Rng.OnSphere() * MathX.Clamp( velocity.Length() * 0.6f, 2f, 12f );
 		flying = 0f;
@@ -360,8 +379,7 @@ public partial class LanternLure : DecoyBase
 		GlobalPosition = floor.Hit ? floor.HitPosition : at;
 		stalk.Rotation = Vector3.Zero;
 		planted = true;
-		Sfx.Play( "land", GlobalPosition, 0.5f, 1.4f );
-		Sfx.Play( "beam_charge", GlobalPosition, 0.35f, 1.6f );
+		Sfx.Play( "lure_land", GlobalPosition, 0.8f );
 		GpuFx.SandPuff( GlobalPosition + Vector3.Up * 0.1f, Vector3.Up * 0.6f, new Color( 0.8f, 0.75f, 0.6f, 0.7f ), 8f, 0.8f );
 		if ( owner.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) is { } survivor )
 		{
@@ -382,6 +400,7 @@ public partial class LanternLure : DecoyBase
 			if ( part.DistanceTo( at ) > reach ) continue;
 			HookFx.Zaps++;
 			SkillFx.Zap( at, part );
+			Sfx.Play( "eel_pulse", part, 0.3f, Rng.Float( 1.2f, 1.4f ) );
 			PlayerPerks.Hurt( c, damage, part, at, owner );
 		}
 	}

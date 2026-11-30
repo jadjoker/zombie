@@ -204,7 +204,7 @@ public partial class Jetpack : Node
 		var released = controller.In.JustReleased( "surge" ) || (!testSurge && testHold > 0f && timeSinceChargeStart > testHold);
 		testSurge = false;
 		var robot = controller.Robot;
-		if ( robot.Blink || robot.Grapple || robot.Burrow || robot.Splat || robot.Sling || robot.Roll )
+		if ( robot.OwnMove )
 		{
 			Charging = false;
 			testHold = 0f;
@@ -212,7 +212,8 @@ public partial class Jetpack : Node
 			else if ( pressed && robot.Grapple ) TryGrapple();
 			else if ( pressed && robot.Burrow ) ToggleBurrow();
 			else if ( pressed && robot.Splat ) TrySplat();
-			else if ( pressed && robot.Sling ) TrySling();
+			else if ( pressed && robot.Ride ) TryRide();
+			else if ( pressed && robot.Truck ) TryTruck();
 			else if ( pressed && robot.Roll ) ToggleRoll();
 			return;
 		}
@@ -488,8 +489,9 @@ public partial class Jetpack : Node
 	public override void _PhysicsProcess( double delta )
 	{
 		using var remoteSounds = Sfx.Remote( controller );   // online: another player's robot is heard where it is
-		if ( !CanAct ) return;
+		if ( !CanAct ) { if ( dashing ) EndDash(); return; }
 		var dt = (float)delta;
+		if ( DashStep( dt ) ) return;
 		if ( Charging && !controller.IsOnGround )
 		{
 			controller.Velocity *= MathF.Exp( -5f * dt );

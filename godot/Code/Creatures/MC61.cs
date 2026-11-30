@@ -16,14 +16,14 @@ public partial class MC61 : PartCreature, MC61Marker
 	public float MoveSpeed = 230f;
 	public float ChargeTime = 1.6f;
 	public float BeamTime = 2f;
-	public float BeamDamagePerSecond = 40f;
+	public float BeamDamagePerSecond = 42f;
 	public float BeamWidth = 16f;
 	public float BeamTrackSpeed = 40f;
 	public float BeamRange = 3000f;
 	public int CardsPerRing = 22;
 	public int CardRings = 2;
 	public float CardSpeed = 520f;
-	public float CardDamage = 6f;
+	public float CardDamage = 7f;
 	/// <summary> His spin attack (it used to be rings of cards): this many homing missiles, 15 damage each. </summary>
 	public int MissilesMin = 5, MissilesMax = 8;
 	int missilesThisAttack = 6;
@@ -31,7 +31,7 @@ public partial class MC61 : PartCreature, MC61Marker
 	public float DanceChance = 0.1f;
 	public float DanceTime = 4.5f;
 	public float DanceDamageScale = 1.6f;
-	public float RamDamage = 25f;
+	public float RamDamage = 30f;
 	public float EyeMultiplier = 2.5f;
 	public float TorsoMultiplier = 0.6f;
 	public float LimbMultiplier = 0.15f;

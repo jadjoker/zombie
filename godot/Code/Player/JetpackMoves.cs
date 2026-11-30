@@ -64,10 +64,41 @@ public partial class Jetpack
 		timeSinceThrust = 0f;
 		controller.PreventGrounding( 0.15f );
 		grappleLine ??= GunKit.Line( controller, grappleRope ??= new StandardMaterial3D { AlbedoColor = new Color( 0.86f, 0.74f, 0.5f ), Roughness = 0.8f }, 0.01f );
-		Sfx.Play( "harpoon", controller.GlobalPosition, 0.7f, 0.75f );
+		Sfx.Play( "grapple_fire", controller.GlobalPosition, 0.9f );
 		Sfx.Play( "surge", controller.GlobalPosition, 0.5f, 1.2f );
 		Juice?.Shake( 0.15f );
 		Juice?.KickFov( 10f );
+	}
+
+	/// <summary>
+	/// The harpoon shotgun lodged in a boss (user's ask): the line pulls you to it, free and faster than the grapple,
+	/// stopping short of it with the boot at the end.
+	/// </summary>
+	public bool HarpoonZip( Creature boss, Vector3 point )
+	{
+		if ( Surging || Burrowed || controller.Scripted || boss is null || boss.IsDead ) return false;
+		var from = controller.GlobalPosition + Vector3.Up * 1f;
+		var to = point - from;
+		var distance = to.Length();
+		if ( distance < HookFx.BossPullStop + 0.5f ) return false;
+		HookFx.BossPulls++;
+		zipPoint = point;
+		zipTarget = boss;
+		blink = true;
+		zip = true;
+		surgeWasBlink = true;
+		rammed.Clear();
+		SurgeStrength = 0.8f;
+		surgeDirection = to / distance;
+		surgeSpeed = HookFx.BossPullSpeed;
+		surgeTotal = surgeLeft = MathX.Clamp( (distance - HookFx.BossPullStop) / (HookFx.BossPullSpeed * U.In), 0.06f, 1.2f );
+		timeSinceThrust = 0f;
+		controller.PreventGrounding( 0.15f );
+		grappleLine ??= GunKit.Line( controller, grappleRope ??= new StandardMaterial3D { AlbedoColor = new Color( 0.86f, 0.74f, 0.5f ), Roughness = 0.8f }, 0.01f );
+		Sfx.Play( "surge", controller.GlobalPosition, 0.5f, 1.3f );
+		Juice?.Shake( 0.2f );
+		Juice?.KickFov( 12f );
+		return true;
 	}
 
 	/// <summary> The zip is over: Momentum, and a boot (or Leviathan Pull's slam) into the enemy it was cast at. </summary>

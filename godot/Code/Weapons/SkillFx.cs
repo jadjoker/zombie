@@ -15,7 +15,7 @@ public static class SkillFx
 	public const float BurnPer = 6f, BurnTime = 3f, LimbPer = 0.15f;
 	public const int ChokeEvery = 4;
 	public static float ChokeScale( int n ) => 4f + 2f * n;
-	public const float PlatingPer = 20f, RamDamagePer = 0.15f, RechargePer = 0.12f, AxePer = 0.2f, AxeHealPer = 2f;
+	public const float PlatingPer = 25f, RamDamagePer = 0.15f, RechargePer = 0.12f, AxePer = 0.2f, AxeHealPer = 2f;
 	public static float UnstoppableRefund( int n ) => 10f + 10f * n;
 	// Trident-Bot
 	public const float QuickDrawPer = 0.08f, RiptidePer = 0.12f, TidalPer = 30f, TidalRadius = 3f;
@@ -115,7 +115,7 @@ public static class SkillFx
 		Sculpt.Limb( streak, trailFrom, end, 0.025f, 0.012f, glow, "Streak" );
 		Fx.Expire( streak, 0.12f );
 		if ( WaterFeel.IsOn() ) WaterBubble.Trail( trailFrom, end );
-		Sfx.Play2D( "harpoon", 0.5f, 1.5f, Sfx.GunBus );
+		Sfx.Play2D( "slug_zip", 0.6f, Rng.Float( 0.95f, 1.05f ), Sfx.GunBus );
 	}
 
 	/// <summary> A blink's toxic goo left behind (Toxic Trail): spots that hurt enemies standing in them. </summary>

@@ -1,10 +1,9 @@
 using Godot;
 
 /// <summary>
-/// --goobot, --plungerbot and --pinballbot: the three physics robots. Goo-Bot: goo blobs stack on a crab (each
+/// --goobot and --pinballbot: the physics robots (Eel-Bot and Chef-Bot are in EelChefTest.cs). Goo-Bot: goo blobs stack on a crab (each
 /// harder), a blob restarts the clock, the ball pops and splashes, a 6th blob pops it at once (Big Ball Energy), the
-/// jelly springs from crab to crab (Mother Jelly, Volatile), the splat jump glues a crab (Gooquake). Plunger-Bot: plungers stick and pop at two, the yank drags a crab in, the toilet's whirlpool pulls
-/// and its geyser throws (Clogged), the sling flings you and Cannonball lands on a crab. Pinball-Bot: a ball bounces
+/// jelly springs from crab to crab (Mother Jelly, Volatile), the splat jump glues a crab (Gooquake). Pinball-Bot: a ball bounces
 /// off a crab (Multiball splits it), the flippers whack a crab and slap a ball back out (Ramp), the roll bowls a line
 /// of crabs over (High Score). Each prints its guns against crabs by wave. With --shots (a window) pictures.
 /// </summary>
@@ -306,111 +305,6 @@ public partial class AutoTest
 		Done();
 	}
 
-	// ---------------------------------------------------------------- Plunger-Bot
-
-	async Task PlungerBotTest()
-	{
-		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
-		var a = await ToyArena( RobotClass.PlungerBot, "plungerbot_portrait" );
-		var launcher = inventory.Weapons.FirstOrDefault( w => w.Plunger );
-		var flush = inventory.Weapons.FirstOrDefault( w => w.Toilet );
-		Check( launcher is not null && flush is not null, "Plunger-Bot has no plunger launcher or flush bomb" );
-		if ( launcher is null || flush is null ) { Done(); return; }
-		inventory.Select( launcher, force: true );
-		launcher.InfiniteAmmo = true;
-		await Wait( 0.4f );
-		var skills = PlayerSkills.Of( player );
-		var jet = player.GetNode<Jetpack>( "Jetpack" );
-
-		// ---- Plungers stick, and pop off at two ----
-		var crab = Crab( a, a.Spot + a.Ahead * 8f, 2000f );
-		await Wait( 0.8f );
-		await Face( a, crab.GlobalPosition + Vector3.Up * 0.4f );
-		var hp = Hp( crab );
-		launcher.TestFire();
-		await Wait( 0.4f );
-		var one = StuckPlunger.On( crab );
-		launcher.TestFire();
-		await Wait( 0.4f );
-		if ( shots is not null ) await Shot( "plunger_stuck" );
-		GD.Print( $"[autotest] plungerbot: fired {PlungerFx.Plungers}, stuck {PlungerFx.Stuck} (one after the first: {one}), pops {PlungerFx.Pops}, on it now {StuckPlunger.On( crab )}; the crab lost {hp - Hp( crab ):0}" );
-		Check( one == 1 && PlungerFx.Stuck == 2, "the plungers did not stick to the crab" );
-		Check( PlungerFx.Pops == 1 && StuckPlunger.On( crab ) == 0, "two plungers did not pop off together" );
-		Check( hp - Hp( crab ) > PlungerFx.PopDamage + 50f && hp - Hp( crab ) < 400f, $"two plungers and a pop did {hp - Hp( crab ):0}" );
-		Clear( a );
-		// The yank drags a crab in.
-		var far = Crab( a, a.Spot + a.Ahead * 9f, 600f );
-		await Wait( 0.8f );
-		await Face( a, far.GlobalPosition + Vector3.Up * 0.4f );
-		launcher.TestFire();
-		await Wait( 0.45f );
-		var before = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
-		launcher.Unclog();
-		await Wait( 0.2f );
-		var after = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
-		GD.Print( $"[autotest] plungerbot: yanks {PlungerFx.Yanks}; the crab came from {before:0.0} m to {after:0.0} m" );
-		Check( PlungerFx.Yanks == 1 && after < before - 1f, "the yank did not drag the crab in" );
-		Clear( a );
-
-		// ---- The Flush Bomb: the whirlpool pulls, the geyser throws; Clogged ----
-		inventory.Select( flush, force: true );
-		flush.InfiniteAmmo = true;
-		await Wait( 0.5f );
-		await Face( a, a.Spot + a.Ahead * 7f + Vector3.Up * 1.5f );
-		flush.TestFire();
-		for ( var i = 0; i < 60 && flush.ActiveBomb is not { Landed: true }; i++ ) await Wait( 0.05f );
-		var bomb = flush.ActiveBomb;
-		Check( bomb is not null, "the toilet did not land" );
-		if ( bomb is null ) { Done(); return; }
-		var swirled = new[] { Crab( a, bomb.GlobalPosition + a.Side * 3.5f, 600f ), Crab( a, bomb.GlobalPosition - a.Side * 3.5f, 600f ) };
-		await Wait( 0.1f );
-		var starts = swirled.Select( c => (c.GlobalPosition - bomb.GlobalPosition).Flat().Length() ).ToList();
-		await Wait( 1f );
-		if ( shots is not null ) await Shot( "plunger_flush" );
-		var mid = swirled.Select( c => IsInstanceValid( c ) ? (c.GlobalPosition - bomb.GlobalPosition).Flat().Length() : 0f ).ToList();
-		for ( var i = 0; i < 60 && PlungerFx.Flushes == 0; i++ ) await Wait( 0.05f );
-		await Wait( 0.1f );
-		GD.Print( $"[autotest] plungerbot: toilets {PlungerFx.Toilets}, flushes {PlungerFx.Flushes}, geysers {PlungerFx.Geysers}; crabs {string.Join( ", ", starts.Select( d => d.ToString( "0.0" ) ) )} m -> {string.Join( ", ", mid.Select( d => d.ToString( "0.0" ) ) )} m from the bowl, health {string.Join( ", ", swirled.Select( c => Hp( c ).ToString( "0" ) ) )}" );
-		Check( mid.Zip( starts ).All( p => p.First < p.Second - 0.8f ), "the whirlpool did not pull the crabs in" );
-		Check( PlungerFx.Geysers == 1 && swirled.All( c => Hp( c ) < 600f - PlungerFx.GeyserDamage ), "the geyser did not hit the crabs in the bowl" );
-		Clear( a );
-		skills.Set( SkillId.Clogged, 2 );
-		await Wait( 0.3f );
-		await Face( a, a.Spot + a.Ahead * 7f + Vector3.Up * 1.5f );
-		flush.TestFire();
-		for ( var i = 0; i < 60 && flush.ActiveBomb is not { Landed: true }; i++ ) await Wait( 0.05f );
-		var clogged = Crab( a, flush.ActiveBomb.GlobalPosition + a.Side * 1.5f, 600f );
-		await Wait( 0.3f );
-		hp = Hp( clogged );
-		flush.ActiveBomb?.Flush();
-		await Wait( 0.2f );
-		GD.Print( $"[autotest] plungerbot: clogs {PlungerFx.Clogs}; the crab lost {hp - Hp( clogged ):0}" );
-		Check( PlungerFx.Clogs == 1 && hp - Hp( clogged ) > PlungerFx.CloggedDamage( 2 ) * 0.5f, "Clogged did not burst on the crab" );
-		Clear( a );
-
-		// ---- The sling: once to see where it lands, then Cannonball onto a crab there ----
-		await Face( a, a.Spot + a.Ahead * 10f + Vector3.Up * 2f );
-		var from = player.GlobalPosition;
-		jet.TestSling();
-		for ( var i = 0; i < 100 && PlungerFx.Flops == 0; i++ ) await Wait( 0.05f );
-		var landed = player.GlobalPosition;
-		GD.Print( $"[autotest] plungerbot: slings {PlungerFx.Slings}, flops {PlungerFx.Flops}; flung {(landed - from).Flat().Length():0.0} m" );
-		Check( PlungerFx.Flops == 1 && (landed - from).Flat().Length() > 4f, "the sling did not fling the player" );
-		skills.Set( SkillId.Cannonball, 3 );
-		var target = Crab( a, landed, 800f );
-		await Wait( 1.5f );
-		await Face( a, a.Spot + a.Ahead * 10f + Vector3.Up * 2f );
-		hp = Hp( target );
-		jet.TestSling();
-		for ( var i = 0; i < 100 && PlungerFx.Flops < 2; i++ ) await Wait( 0.05f );
-		GD.Print( $"[autotest] plungerbot: cannonballs {PlungerFx.Cannonballs}; the crab at the landing lost {hp - Hp( target ):0}" );
-		Check( PlungerFx.Cannonballs == 1 && hp - Hp( target ) > PlungerFx.CannonballDamage( 3 ) * 0.5f, "Cannonball did not land on the crab" );
-		Clear( a );
-		BalanceLine( launcher );
-		BalanceLine( flush );
-		Done();
-	}
-
 	// ---------------------------------------------------------------- Pinball-Bot
 
 	async Task PinballBotTest()
@@ -596,6 +490,7 @@ public partial class AutoTest
 		await Wait( 0.3f );
 		BalanceLine( launcher );
 		BalanceLine( flippers );
+		SoundsPlayed( "pinballbot", "plunger_pull", "plunger_launch" );
 		Done();
 	}
 }

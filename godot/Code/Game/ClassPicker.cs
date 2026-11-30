@@ -9,7 +9,7 @@ public partial class ClassPicker : CanvasLayer
 {
 	public static bool IsOpen { get; private set; }
 	/// <summary> Cards narrow down to fit the row on screen. </summary>
-	static int CardWidth => RobotClass.All.Length > 5 ? 300 : RobotClass.All.Length > 3 ? 286 : 380;
+	static int CardWidth => RobotClass.All.Length > 8 ? 250 : RobotClass.All.Length > 5 ? 300 : RobotClass.All.Length > 3 ? 286 : 380;
 	/// <summary> More than five robots: two rows of cards, with smaller text. </summary>
 	static bool Grid => RobotClass.All.Length > 5;
 	static float TextScale => Grid ? 0.7f : RobotClass.All.Length > 3 ? 0.82f : 1f;

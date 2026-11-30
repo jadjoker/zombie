@@ -16,7 +16,7 @@ public enum PerkKind { Reload, FireRate, Explosive, Electric, Chest, Shield, Mov
 /// - Biden Blast: one a wave a point (up to three), G (RB on a pad): 500 to every creature within 8 m.
 /// - Trident Pierce: a trident seeks one more enemy. Trident Reach: it looks 2 m further for the next one.
 /// - Trident Swarm (at most 3): small half-damage tridents off the first hit (TridentBolt.Splinter).
-/// - Shield Bulwark (at most 5): the raised energy shield takes 5% more of each hit (45% up to 70%).
+/// - Shield Bulwark (at most 5): the raised energy shield takes 5% more of each hit (40% up to 65%).
 /// A new run clears them. Lives on the player (a child of the PlayerController named PlayerPerks).
 /// </summary>
 public partial class PlayerPerks : Node
@@ -224,20 +224,20 @@ public partial class PlayerPerks : Node
 		if ( damage.Attacker is not PlayerAfflictions && Skills.Rank( controller, SkillId.Calcify ) is var calcify && calcify > 0
 			&& controller.GetNodeOrNull<Jetpack>( "Jetpack" ) is { StillFor: >= CoralFx.CalcifyAfter } )
 			damage.Damage *= 1f - CoralFx.CalcifyPer * calcify;
-		// The Trident-Bot's energy shield, raised: it takes 45% of the hit (more with Shield Bulwark) before anything else.
+		// The Trident-Bot's energy shield, raised: it takes 40% of the hit (more with Shield Bulwark) before anything else.
 		if ( damage.Attacker is not PlayerAfflictions && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )
 		{
 			spear.NoteBlocked( damage );
 			damage.Damage *= 1f - BlockShare;
 			Blocked++;
-			Sfx.Play2D( "glass_hit", 0.45f, 1.4f );
+			Sfx.Play2D( "shield_block", 0.6f, Rng.Float( 1.1f, 1.25f ) );
 		}
 		if ( Shield <= 0f || damage.Attacker is PlayerAfflictions ) return damage.Damage;
 		TimeSinceShieldHit = 0f;
 		var taken = MathF.Min( Shield, damage.Damage );
 		Shield -= taken;
-		if ( Shield <= 0f ) { shieldBroken = true; Sfx.Play2D( "glass_break", 0.5f, 1.2f ); }
-		else Sfx.Play2D( "glass_hit", 0.4f, 0.9f );
+		if ( Shield <= 0f ) { shieldBroken = true; Sfx.Play2D( "shield_break", 0.7f ); }
+		else Sfx.Play2D( "shield_block", 0.5f, 0.9f );
 		controller.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.15f );
 		return damage.Damage - taken;
 	}

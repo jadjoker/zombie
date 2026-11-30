@@ -16,7 +16,8 @@ public partial class HomingMissile : Creature
 	public float RiseSpeed = 0.975f;   // 25% slower than the first cut (1.3)
 	public float DiveSpeed = 6.6f;   // 11 at first, then 25% slower (8.25), then 20% slower again
 	public float TurnRate = 2.6f;          // radians per second while diving
-	public float Damage = 15f;
+	public const float DefaultDamage = 17f;
+	public float Damage = DefaultDamage;
 	public float HitRadius = 1f;           // from a player's middle
 	/// <summary> How long it climbs before it dives (6.7 to 10.7 seconds unless set). </summary>
 	public float RiseTime = -1f;

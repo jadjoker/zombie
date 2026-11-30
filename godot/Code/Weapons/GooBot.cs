@@ -23,7 +23,7 @@ public static class GooFx
 	public const float VolatileRadius = 3f;
 	public static int MotherHops( int n ) => 2 + 2 * n;
 	// The Splat Jump (mouse 4): bounce up as a blob of jelly, land in a splat that glues the enemies near you.
-	public const float SplatCost = 0.8f /* of the power bar, user's ask: no spamming it */, SplatHeight = 14f, RiseGravity = 14f, RiseMax = 2.2f, SplatForward = 2.5f, SlamSpeed = 24f, SlamMax = 1.6f, SlamSteer = 5f, SlamNudge = 0.5f, SplatRadius = 4f, SplatDamage = 35f, SplatGlue = 1f;
+	public const float SplatCost = 0.6f /* of the power bar, user's ask: no spamming it */, SplatHeight = 14f, RiseGravity = 14f, RiseMax = 2.2f, SplatForward = 2.5f, SlamSpeed = 24f, SlamMax = 1.6f, SlamSteer = 5f, SlamNudge = 0.5f, SplatRadius = 7f /* a ball, so it reaches enemies off the ground */, SplatDamage = 85f, SplatGlue = 1f, SplatPuddle = 3f, SplatPuddleTime = 4f, SplatStick = 0.9f;
 	public const float BouncePer = 0.12f, SoftPer = 0.06f, SoftTime = 3f, ShellPer = 0.15f, PuddleSlow = 0.25f, PuddleSlowPer = 0.05f, PuddleDps = 4f;
 	public static float PuddleTime( int n ) => 3f + n;
 	public static float QuakeReach( int n ) => 6f + n;
@@ -70,6 +70,19 @@ public static class GooFx
 	}
 
 	/// <summary> A splash of goo drops. </summary>
+	/// <summary> The splat jump's ball of goo: it swells out to `radius` and shrinks away. </summary>
+	public static void Burst( Node parent, Vector3 at, float radius )
+	{
+		if ( parent is not Node3D root ) return;
+		var ball = Blob( root, Vector3.Zero, 0.3f, Jelly, "Splat Ball" );
+		ball.GlobalPosition = at;
+		ball.SetInstanceShaderParameter( "wobble", 0.12f );
+		var tween = ball.CreateTween();
+		tween.TweenProperty( ball, "scale", Vector3.One * radius, 0.16f ).SetEase( Tween.EaseType.Out ).SetTrans( Tween.TransitionType.Cubic );
+		tween.TweenProperty( ball, "scale", Vector3.One * 0.05f, 0.3f ).SetEase( Tween.EaseType.In ).SetTrans( Tween.TransitionType.Quad );
+		tween.TweenCallback( Callable.From( ball.QueueFree ) );
+	}
+
 	public static void Splash( Vector3 at, int count, float speed, float size = 1.5f )
 	{
 		for ( var i = 0; i < count; i++ )
@@ -156,8 +169,8 @@ public partial class PlayerWeapon
 	public static PlayerWeapon JellyCannon( int slot = 2 ) => new()
 	{
 		Name = "JellyCannon", DisplayName = "Jelly Cannon", Slot = slot, ModelName = "jelly", JellyGun = true,
-		Damage = 50f, FireRate = 1.2f, Range = 40f, SpreadDegrees = 0f, Recoil = 2f,
-		MagazineSize = 4, StartingReserve = 32, ReloadTime = 2f, Automatic = false,
+		Damage = 70f, FireRate = 1.2f, Range = 40f, SpreadDegrees = 0f, Recoil = 2f,
+		MagazineSize = 4, StartingReserve = 48, ReloadTime = 2f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.25f, FovKickPerShot = 2f, ShootSound = "jelly_fire",
 	};
 
@@ -169,6 +182,7 @@ public partial class PlayerWeapon
 		TimeSinceShot = 0f;
 		if ( !InfiniteAmmo ) Ammo -= cost;
 		Sfx.Play2D( ShootSound, volume, pitch, Sfx.GunBus );
+		SeaStir.Shot( Eye );   // heard like any gun (the Blind Warden, fish)
 		if ( ViewModel is not null && ViewModel.Visible ) ViewModel.Fire();
 		juice?.Shake( ShakePerShot );
 		juice?.KickFov( FovKickPerShot );
@@ -567,6 +581,9 @@ public partial class GooPuddle : Node3D
 	readonly Dictionary<Creature, Vector3> lastAt = new();
 
 	public float Slow => slow;
+	/// <summary> Seconds an enemy coming into the puddle is stuck (the splat jump's), once each. </summary>
+	public float Stick;
+	readonly HashSet<Creature> stuck = new();
 	public bool Holds( Creature c ) => GodotObject.IsInstanceValid( c ) && (c.GlobalPosition - GlobalPosition).Flat().Length() < radius;
 
 	public static GooPuddle Lay( PlayerController owner, Vector3 at, float radius, float life, float slow, float dps )
@@ -594,7 +611,7 @@ public partial class GooPuddle : Node3D
 		var fade = MathX.Clamp( (life - age) / 0.8f, 0f, 1f );
 		var r = radius * (1f - (1f - grow) * (1f - grow)) * fade;
 		disc.Scale = new Vector3( r, 0.035f + 0.02f * fade, r );
-		if ( slow <= 0f && dps <= 0f ) return;
+		if ( slow <= 0f && dps <= 0f && Stick <= 0f ) return;
 		tick -= dt;
 		var sting = tick <= 0f;
 		if ( sting ) tick = 0.5f;
@@ -607,6 +624,7 @@ public partial class GooPuddle : Node3D
 				if ( step.Length() < 2f ) c.Pull( -step.Flat() * slow );
 			}
 			lastAt[c] = c.GlobalPosition;
+			if ( Stick > 0f && stuck.Add( c ) ) c.Stun( Stick );
 			if ( sting && dps > 0f ) PlayerPerks.Hurt( c, dps * 0.5f, c.GlobalPosition, GlobalPosition, owner );
 		}
 	}

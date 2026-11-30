@@ -18,6 +18,7 @@ public partial class LighthouseHermit
 		s.Add( eruptAt.X ); s.Add( eruptAt.Y ); s.Add( eruptAt.Z );
 		s.Add( fogs ); s.Add( fogAt.X ); s.Add( fogAt.Y ); s.Add( fogAt.Z );
 		s.Add( risen ); s.Add( ground );
+		s.Add( towerHealth );
 	}
 
 	public override void NetRead( ReadOnlySpan<float> s )
@@ -46,6 +47,7 @@ public partial class LighthouseHermit
 		seenFogs = f;
 		risen = s[13];
 		ground = s[14];
+		if ( s.Length > 15 ) TowerFromHost( s[15] );
 	}
 
 	/// <summary> A joiner's copy, every frame: the slam's sand and rings, the eruption, the beam's trail (all harmless). </summary>

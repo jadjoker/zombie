@@ -98,7 +98,7 @@ public partial class AutoTest
 		var shotgun = inventory.Weapons.First( w => w.ModelName == "shotgun" );
 		GD.Print( $"[autotest] skills: rifle magazine {rifle.MagazineSize}, shotgun pellets {shotgun.Pellets}, max health {health:0} -> {me.Health.MaxHealth:0}" );
 		Check( rifle.MagazineSize == (int)MathF.Round( 30 * 1.75f ) && shotgun.Pellets == 15, "Deep Mag or Wide Load did not change the gun" );
-		Check( MathF.Abs( me.Health.MaxHealth - health - 100f ) < 0.1f, "5 points of Thick Plating did not add 100 health" );
+		Check( MathF.Abs( me.Health.MaxHealth - health - 5f * SkillFx.PlatingPer ) < 0.1f, $"5 points of Thick Plating did not add {5f * SkillFx.PlatingPer:0} health" );
 		inventory.Select( rifle, force: true );
 		await Wait( 0.5f );
 		rifle.TestFinishReload();

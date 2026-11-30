@@ -17,7 +17,7 @@ public static class PinballFx
 	// enemy out at the flipper's tip (`SweetFrom` of the reach and on) is PERFECT: harder, and it flies faster. Holding a
 	// flipper up catches your own pinballs on it (a cradle); let go and the ball rolls down it for `CradleWindow`, and a
 	// flip then is a skill shot (`SkillShotBonus`) at the crosshair.
-	public const float FlipReach = 3.4f, FlipCone = 0.2f /* dot */, FlipCooldown = 0.3f, FlipStun = 0.45f, BallFlipSpeed = 32f;
+	public const float FlipReach = 3.8f, FlipCone = 0.2f /* dot */, FlipCooldown = 0.3f, FlipStun = 0.45f, BallFlipSpeed = 32f;
 	public const float SweetFrom = 0.6f, SweetBonus = 1.6f, LaunchSpeed = 12f, PerfectSpeed = 19f, FlightMax = 1.5f, HumanRadius = 1.1f, HumanShare = 0.8f;
 	public const int HumanHits = 3;
 	public const float CradleHold = 3f, CradleWindow = 0.4f, SkillShotBonus = 2f;
@@ -107,15 +107,15 @@ public partial class PlayerWeapon
 	public static PlayerWeapon PinballLauncher( int slot = 1 ) => new()
 	{
 		Name = "PinballLauncher", DisplayName = "Pinball Launcher", Slot = slot, ModelName = "pinball", Pinball = true,
-		Damage = 28f, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
+		Damage = 34f /* user's ask */, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
 		MagazineSize = 5, StartingReserve = 60, ReloadTime = 1.8f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1.2f, ShootSound = "flipper",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1.2f, ShootSound = "plunger_launch",
 	};
 
 	public static PlayerWeapon FlipperArms( int slot = 2 ) => new()
 	{
 		Name = "FlipperArms", DisplayName = "Flipper Arms", Slot = slot, ModelName = "flippers", Flippers = true,
-		Damage = 40f, FireRate = 1f / PinballFx.FlipCooldown, Range = PinballFx.FlipReach, SpreadDegrees = 0f, Recoil = 0.6f,
+		Damage = 60f, FireRate = 1f / PinballFx.FlipCooldown, Range = PinballFx.FlipReach, SpreadDegrees = 0f, Recoil = 0.6f,
 		MagazineSize = 1, StartingReserve = 0, ReloadTime = 0.1f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.2f, FovKickPerShot = 1.5f, ShootSound = "flipper",
 	};
@@ -129,7 +129,7 @@ public partial class PlayerWeapon
 		if ( free && controller.In.JustPressed( "attack1" ) && Ammo <= 0 && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); else Sfx.Play2D( "dry_fire" ); }
 		if ( held && TimeSinceShot >= 1f / CurrentFireRate )
 		{
-			if ( !pulling ) { pulling = true; spring = 0f; Sfx.Play2D( "trident_charge", 0.3f, 1.8f, Sfx.GunBus ); }
+			if ( !pulling ) { pulling = true; spring = 0f; Sfx.Play2D( "plunger_pull", 0.6f, bus: Sfx.GunBus ); }
 			spring = MathF.Min( 1f, spring + dt * PullSpeed );
 		}
 		else if ( pulling ) LaunchBall();
@@ -155,8 +155,7 @@ public partial class PlayerWeapon
 		var reach = ray.Hit ? ray.HitPosition.DistanceTo( eye ) + 1f : 80f;
 		if ( Shootables.Find( ray.Node )?.ShotOwner is not Creature && GoreBall.NearestToLine( eye, aim, reach, 1.4f ) is { } assisted ) { aim = (assisted - from).SafeNormal(); PinballFx.Assisted++; }
 		global::Pinball.Fire( this, controller, from, aim * speed, CurrentDamage * (1f + PinballFx.HeavySteelPer * Skill( SkillId.HeavySteel )) );
-		Sfx.Play2D( "boing", 0.4f, 1.6f, Sfx.GunBus );
-		Sfx.Play2D( "flipper", 0.5f, 0.8f + 0.3f * pull, Sfx.GunBus );
+		Sfx.Play2D( "plunger_launch", 0.9f, 0.9f + 0.2f * pull, Sfx.GunBus );
 	}
 
 	// ---- The flippers ----

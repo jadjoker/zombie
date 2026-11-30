@@ -44,19 +44,19 @@ public partial class MermaidQueen : Creature
 	public float SongTime = 5f;
 	public float SongPull = 3.5f;
 	public float BiteRange = 3.8f;
-	public float BiteDamage = 40f;
+	public float BiteDamage = 48f;
 	/// <summary> This much of her full health shot into her throat or heart during the song chokes it off. </summary>
 	public float ChokeShare = 0.03f;
 	public float ChokeTime = 3.2f;
 	public float ChokeMultiplier = 1.5f;
 	// Pearl Storm.
 	public int PearlCount = 6;
-	public float PearlDamage = 14f;
+	public float PearlDamage = 16f;
 	public float PearlSpeed = 11f;
 	public float PearlRadius = 2.6f;
 	// Riptide.
 	public int WaveCount = 3;
-	public float WaveDamage = 22f;
+	public float WaveDamage = 24f;
 	public float WaveSpeed = 13f;
 	public float WaveReach = 42f;
 	/// <summary> Each crescent's half width (radians) and the fan's spread between them. </summary>
@@ -68,7 +68,7 @@ public partial class MermaidQueen : Creature
 	// Abyssal Gaze.
 	public float GazeCharge = 1.6f;
 	public float GazeTime = 2.8f;
-	public float BeamDps = 34f;
+	public float BeamDps = 35.7f;
 	public float BeamWidth = 1.1f;
 	public float BeamTrack = 6f;
 	// Hits.

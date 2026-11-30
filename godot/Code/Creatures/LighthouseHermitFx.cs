@@ -125,7 +125,7 @@ void fragment() { ALBEDO = COLOR.rgb * COLOR.a; }",
 		foreach ( var p in towerPaints ) { p.SetShaderParameter( "charge", charge * (Enraged ? 1.3f : 1f) ); p.SetShaderParameter( "flash", flash * 0.4f ); }
 		shell.SetShaderParameter( "flash", flash );
 		softSkin.SetShaderParameter( "flash", flash );
-		softSkin.SetShaderParameter( "glow", BellyOpen ? 2f + MathF.Sin( t * 8f ) * 0.5f : 0.5f + charge );
+		softSkin.SetShaderParameter( "glow", BellyExposed ? 2f + MathF.Sin( t * 8f ) * 0.5f : 0.5f + charge );
 		hornPaint.SetShaderParameter( "heat", act == Act.Horn ? SmoothKit.Ease( a / HornWindUp ) : 0f );
 		// The lamp focuses for the beam and goes out as he dies.
 		var focusTo = act == Act.Beam && a >= BeamRear ? 1f : 0f;
@@ -135,7 +135,7 @@ void fragment() { ALBEDO = COLOR.rgb * COLOR.a; }",
 		lampPaint.SetShaderParameter( "power", power );
 		lampPaint.SetShaderParameter( "flash", flash );
 		lampLight.LightEnergy = 2.5f * power * (1f + focus);
-		if ( bellyPart is not null ) bellyPart.Collider.Disabled = !BellyOpen;
+		if ( bellyPart is not null ) bellyPart.Collider.Disabled = !BellyExposed;
 
 		DrawSweep( dt, power );
 		DrawBeam( power );

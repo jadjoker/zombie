@@ -23,18 +23,18 @@ public partial class BlindWarden : Creature
 
 	public float WalkSpeed = 2.6f;
 	public float ChargeSpeed = 15f;
-	public float ChargeDamage = 40f;
+	public float ChargeDamage = 48f;
 	public float HearRange = 34f;        // a gunshot (a stir of radius 9) this far off is heard; bigger stirs further
 	public const float HearRangeMax = 45f;   // (the tests: as far as the wave may bring it from a player)
 	public float RunHearRange = 22f;     // sprinting, the jetpack, dashes
 	public float FeelRange = 5.5f;       // a player walking this close is felt
 	public float ClapRange = 6.5f;
-	public float ClapDamage = 25f;
+	public float ClapDamage = 28f;
 	public float ClapStun = 0.9f;
 	public float ClapCooldown = 4f;
 	public float FlickRange = 7f;
 	public float FlickCooldown = 5f;
-	public float RubbleDamage = 14f;
+	public float RubbleDamage = 16f;
 	public float ScreamEvery = 22f;
 	public const float MarkTime = 5f;
 	public float DazeTime = 3.6f;

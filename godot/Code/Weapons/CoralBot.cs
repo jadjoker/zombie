@@ -5,7 +5,7 @@ public static class CoralFx
 {
 	// The Spine Gun: each spine that lands grows coral on the enemy (a stack); coral slows it, and at `ShatterAt` it
 	// shatters for `ShatterDamage` (half to enemies close by).
-	public const float ShatterDamage = 55f, ShatterReach = 2f, SlowPerStack = 0.03f, StackFade = 3f;
+	public const float ShatterDamage = 65f, ShatterReach = 2f, SlowPerStack = 0.03f, StackFade = 3f;
 	public static int ShatterAt( int n ) => 12 - n;
 	public static float MaxSlow( int n ) => 0.3f + 0.06f * n;
 	public const float SharpPer = 0.08f, BrittlePer = 0.2f, ToxicPer = 6f, ToxicTime = 3f, RicochetPer = 0.1f, RicochetReach = 6f;
@@ -22,7 +22,7 @@ public static class CoralFx
 	// Burrow (mouse 4).
 	/// <summary> Seconds after an eruption before the next burrow (it can't be chained into staying untouchable). </summary>
 	public const float BurrowCooldown = 3f;
-	public const float BurrowTime = 1.2f, BurrowCost = 50f, BurrowBoost = 3f, EruptDamage = 60f, EruptRadius = 3.2f, EyeDrop = 1.15f;
+	public const float BurrowTime = 1.2f, BurrowCost = 50f, BurrowBoost = 3f, EruptDamage = 70f, EruptRadius = 4.5f, EyeDrop = 1.15f;
 	public const float DeepDigPer = 0.15f, UpheavalPer = 0.2f, SandstormPer = 0.1f, CalcifyAfter = 1f, CalcifyPer = 0.06f, RegrowthPer = 6f;
 	public static float BarrierTime( int n ) => 3f + 2f * n;
 	public static float BarrierDamage( int n ) => 80f + 40f * n;
@@ -63,9 +63,9 @@ public partial class PlayerWeapon
 	public static PlayerWeapon SpineGun( int slot = 1 ) => new()
 	{
 		Name = "SpineGun", DisplayName = "Spine Gun", Slot = slot, ModelName = "spines", Spines = true,
-		Damage = 20f, FireRate = 7f, Range = 1800f * U.In, SpreadDegrees = 1.4f, Recoil = 0.45f,
+		Damage = 26f /* user's ask */, FireRate = 7f, Range = 1800f * U.In, SpreadDegrees = 1.4f, Recoil = 0.45f,
 		MagazineSize = 28, StartingReserve = 224, ReloadTime = 1.9f, BulletImpulse = 80f * U.In, Automatic = true,
-		MuzzleFlashScale = 0.15f, ShakePerShot = 0.06f, FovKickPerShot = 0.6f, ShootSound = "card_throw",
+		MuzzleFlashScale = 0.15f, ShakePerShot = 0.06f, FovKickPerShot = 0.6f, ShootSound = "spine_shot",
 	};
 
 	public static PlayerWeapon ReefSeeds( int slot = 2 ) => new()
@@ -73,7 +73,7 @@ public partial class PlayerWeapon
 		Name = "ReefSeeds", DisplayName = "Reef Seeds", Slot = slot, ModelName = "seeds", Seeds = true,
 		Damage = CoralFx.TurretDamage, FireRate = 2f, Range = CoralFx.PlantRange, SpreadDegrees = 0f, Recoil = 1f,
 		MagazineSize = 3, StartingReserve = 24, ReloadTime = 2.2f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.12f, FovKickPerShot = 1f, ShootSound = "bubble_blow",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.12f, FovKickPerShot = 1f, ShootSound = "seed_lob",
 	};
 
 	/// <summary> Testing aid: a seed grown into a wall where you aim (as right click does). </summary>
@@ -236,7 +236,7 @@ public partial class CoralGrowth : Node
 		var scale = (weapon is not null && IsInstanceValid( weapon ) ? weapon.UpgradeScale : 1f) * (1f + CoralFx.BrittlePer * Skill( SkillId.BrittleBurst ));
 		var reach = CoralFx.ShatterReach * (1f + CoralFx.BrittlePer * Skill( SkillId.BrittleBurst ));
 		GibKit.Burst( CoralFx.Gibs, at, Vector3.Up, 0.09f, 6, 1.1f );
-		Sfx.Play( "glass_break", at, 0.6f, 0.75f );
+		Sfx.Play( "coral_shatter", at, 0.8f, Rng.Float( 0.92f, 1.06f ) );
 		SkillFx.HitPart( victim, CoralFx.ShatterDamage * scale, at, owner );
 		foreach ( var c in Creature.Everyone.ToList() )
 		{
@@ -366,7 +366,7 @@ public partial class PolypTurret : ReefPiece
 		var scale = (IsInstanceValid( weapon ) ? weapon.UpgradeScale : 1f) * (1f + CoralFx.AnemonePer * Skill( SkillId.Anemone ));
 		SkillFx.HitPart( target, CoralFx.TurretDamage * scale, from, owner );
 		if ( !target.IsDead ) CoralGrowth.Add( target, 1, owner, weapon, to );
-		Sfx.Play( "card_throw", from, 0.35f, 1.3f );
+		Sfx.Play( "spine_shot", from, 0.45f, Rng.Float( 1.15f, 1.3f ) );
 	}
 
 	Creature Target( Vector3 from )
@@ -411,7 +411,7 @@ public partial class CoralWall : ReefPiece
 		if ( flat == Vector3.Zero ) flat = Vector3.Forward;
 		w.GlobalBasis = Shapes.LookAt( flat );
 		w.Build( width );
-		Sfx.Play( "kraken_rise", at, 0.5f, 1.8f );
+		Sfx.Play( "coral_grow", at, 0.8f );
 		return w;
 	}
 

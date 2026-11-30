@@ -12,10 +12,13 @@ public partial class PlayerWeapon
 {
 	public bool HarpoonGun;
 	HarpoonLine harpoon;
-	/// <summary> The cutlass: which swing is going (0 swipe, 1 swipe back, 2 jab; -1 none) and how far in it is. </summary>
+	/// <summary>
+	/// The cutlass: which swing is going (0 swipe, 1 swipe back, 2 jab; -1 none) and how far in it is. Clicks swipe left and
+	/// right; holding left click runs the whole combo (swipe, swipe back, jab) over and over (playtest 11/30).
+	/// </summary>
 	int swingStep = -1, nextSwing;
 	float swingClock;
-	bool swingStruck, swingQueued, forceSwing, forceHarpoon;
+	bool swingStruck, swingQueued, forceSwing, forceHarpoon, testHold;
 	double swingEndedAt = -99;
 	float lastReloadPhase;
 	public int SwingStep => swingStep;
@@ -32,15 +35,17 @@ public partial class PlayerWeapon
 	public float ReelSpeed => HookFx.ReelSpeed * (1f + HookFx.StrongArmPer * Skill( SkillId.StrongArm ));
 	/// <summary> Testing aids: a click of either button. </summary>
 	public void TestSwing() => forceSwing = true;
+	/// <summary> Testing aid: left click held down (true) or let go. </summary>
+	public void TestHold( bool down ) { testHold = down; if ( down ) forceSwing = true; }
 	public void TestHarpoon() => forceHarpoon = true;
 	public void TestReload() => StartReload();
 
 	public static PlayerWeapon HarpoonShotgun( int slot = 1 ) => new()
 	{
 		Name = "HarpoonGun", DisplayName = "Harpoon Shotgun", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
-		Damage = 70f /* a harpoon */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
-		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.6f, Automatic = false,
-		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon",
+		Damage = 55f /* a harpoon (70, then 65 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
+		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
+		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon_shotgun",
 	};
 
 	void UpdateHarpoonGun( float dt, bool free )
@@ -53,6 +58,7 @@ public partial class PlayerWeapon
 		forceSwing = false;
 		if ( swing && IsReloading && Ammo > 0 ) CancelReload();
 		if ( swing && !IsReloading ) QueueSwing();
+		swordHeld = testHold || (free && controller.In.Pressed( "attack1" ));
 		StepSword( dt );
 
 		// The harpoon: one out at a time.
@@ -76,7 +82,6 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo--;
 		HookFx.Harpoons++;
 		Sfx.Play2D( ShootSound, 1f, Rng.Float( 0.92f, 1.04f ), Sfx.GunBus );
-		Sfx.Play2D( "shotgun_shoot", 0.45f, 1.35f, Sfx.GunBus );
 		Controls.Rumble( 0.4f );
 		var eye = controller.Camera?.GlobalPosition ?? controller.EyeTransform.Origin;
 		var forward = -(controller.Camera?.GlobalBasis ?? controller.EyeTransform.Basis).Z;
@@ -128,6 +133,8 @@ public partial class PlayerWeapon
 		lastReloadPhase = p;
 	}
 
+	bool swordHeld;
+
 	void QueueSwing()
 	{
 		if ( swingStep < 0 ) BeginSwing( Clock.Now - swingEndedAt < HookFx.ComboWindow ? nextSwing : 0 );
@@ -168,8 +175,13 @@ public partial class PlayerWeapon
 			var done = swingStep;
 			swingStep = -1;
 			swingEndedAt = Clock.Now;
-			nextSwing = (done + 1) % 3;
-			if ( swingQueued ) BeginSwing( nextSwing );
+			// Held: on round the combo into the jab. Clicked: the other way's swipe.
+			if ( swordHeld && !IsReloading ) BeginSwing( (done + 1) % 3 );
+			else
+			{
+				nextSwing = done == 0 ? 1 : 0;
+				if ( swingQueued ) BeginSwing( nextSwing );
+			}
 		}
 	}
 }
@@ -188,6 +200,7 @@ public partial class HarpoonLine : Node3D
 	PlayerController owner;
 	Vector3 dir, eye;
 	float travelled, lodged, reelTime;
+	bool pulling;
 	Node3D stuckTo;
 	Vector3 stuckLocal;
 	/// <summary> Online, a joiner: stuck in the host's enemy, which the host's copy of this robot reels in. </summary>
@@ -237,12 +250,16 @@ public partial class HarpoonLine : Node3D
 				lodged += dt;
 				if ( stuckTo is not null && IsInstanceValid( stuckTo ) && stuckTo.IsInsideTree() ) GlobalPosition = stuckTo.GlobalTransform * stuckLocal;
 				if ( puppetHooked is not null ) { FollowPuppet(); break; }
-				if ( lodged >= HookFx.LodgeTime || stuckTo is not null && !IsInstanceValid( stuckTo ) ) Return();
+				// Pulling the robot to a boss: stays in until the zip is over.
+				var holding = pulling && owner.GetNodeOrNull<Jetpack>( "Jetpack" ) is { Zipping: true } && lodged < 1.5f;
+				if ( (lodged >= HookFx.LodgeTime && !holding) || stuckTo is not null && !IsInstanceValid( stuckTo ) ) Return();
 				break;
 			case State.Returning:
 			{
 				var home = weapon.LinePoint();
 				var to = home - GlobalPosition;
+				// Far from the gun (the robot was carried off: out of the Leviathan's stomach, a teleporter): it is home at once.
+				if ( to.Length() > HookFx.HarpoonRange * 2f ) { HookFx.Returns++; QueueFree(); return; }
 				var step = HookFx.ReturnSpeed * dt;
 				if ( to.Length() <= step + 0.05f ) { HookFx.Returns++; QueueFree(); return; }
 				GlobalPosition += to / to.Length() * step;
@@ -300,10 +317,15 @@ public partial class HarpoonLine : Node3D
 			}
 			HookFx.Lodged++;
 			Lodge( tr.Node as Node3D, tr.HitPosition );
+			// A boss: the line pulls you to it.
+			if ( shootable.ShotOwner is Creature boss && HookFx.IsBoss( boss ) && !boss.IsDead && !owner.IsRemote
+				&& owner.GetNodeOrNull<Jetpack>( "Jetpack" ) is { } jet && jet.HarpoonZip( boss, tr.HitPosition ) )
+				pulling = true;
 			// Online, a joiner: the host reels its enemy in; the line stays in it while it comes.
 			if ( shootable.ShotOwner is Creature p && p.Puppet && p.IsEnemy && !p.IsDead && p.Pullable )
 			{
 				puppetHooked = p;
+				HookFx.Tenderise( p, HookFx.TenderTime + 3f );   // the host reels it; about the reel's time plus the window
 				puppetFrom = p.GlobalPosition.DistanceTo( Chest() );
 			}
 			return;
@@ -353,7 +375,7 @@ public partial class HarpoonLine : Node3D
 			HookFx.Reeled++;
 			reel.Release( toward.SafeNormal() * -1.5f + Vector3.Down );
 			reel = null;
-			Sfx.Play2D( "harpoon", 0.35f, 1.6f );
+			Sfx.Play2D( "harpoon_unhook", 0.6f, Rng.Float( 0.95f, 1.05f ) );
 			Return();
 		}
 	}
@@ -387,7 +409,8 @@ public static class HarpoonModel
 	static readonly Color Wood = new( 0.45f, 0.27f, 0.14f ), Steel = new( 0.62f, 0.66f, 0.7f ), Rope = new( 0.86f, 0.74f, 0.5f );
 	/// <summary> The hinge pin (gun space), and the mouth between the barrels. </summary>
 	static readonly Vector3 Hinge = new( 5.8f, 0f, 1.2f );
-	public static readonly Vector3 Muzzle = new( 27.8f + 4.5f, 0f, 3.6f );
+	const float HeadOut = 10.5f;   // how far the loaded harpoon's point stands out of the barrel
+	public static readonly Vector3 Muzzle = new( 27.8f + HeadOut, 0f, 3.6f );
 	const float BarrelLength = 22f, BarrelSide = 0.95f, BarrelUp = 2.4f, OpenDegrees = 42f;
 	// The reload's beats (fractions of it).
 	public const float OpenBy = 0.1f, EjectAt = 0.12f, InsertAt = 0.66f, CloseFrom = 0.73f, CloseAt = 0.78f;
@@ -405,6 +428,7 @@ public static class HarpoonModel
 		var brass = GunKit.Paint( Brass, 0.3f, 0.75f );
 		var wood = GunKit.Paint( Wood, 0.65f );
 		var steel = GunKit.Paint( Steel, 0.3f, 0.8f );
+		var chrome = GunKit.Paint( new Color( 0.93f, 0.95f, 0.98f ), 0.15f, 0.6f );   // the loaded harpoon points
 		var rope = GunKit.Paint( Rope, 0.85f );
 		// The pistol grip (sawn-off: no stock), its brass cap, the action with brass side plates, hammers, the top lever.
 		GunKit.Box( gun, new Vector3( -0.6f, 0f, -3.4f ), new Vector3( 2.9f, 2.5f, 7.2f ), wood, 18f );
@@ -444,10 +468,14 @@ public static class HarpoonModel
 			GunKit.AlongX( chamber, new Vector3( 0.06f, y, top ), 0.8f, 0.14f, brass, -1f, 14 );
 			var head = new Node3D { Name = $"Head {i}" };
 			barrels.AddChild( head );
-			GunKit.AlongX( head, new Vector3( BarrelLength + 0.6f, y, top ), 0.55f, 1.2f, steel, 0.4f, 10 );
-			GunKit.Spike( head, new Vector3( BarrelLength + 1.2f, y, top ), new Vector3( BarrelLength + 4.5f, y, top ), 0.62f, steel, 4 );
-			foreach ( var s in new[] { -1f, 1f } )
-				GunKit.Spike( head, new Vector3( BarrelLength + 2.2f, y, top ), new Vector3( BarrelLength + 1.2f, y + s * 0.55f, top + 0.6f ), 0.22f, steel, 4 );
+			// Big, bright and well out of the mouth so a loaded barrel reads from behind (user's ask: they hid behind the
+			// muzzle rings): a shaft, an orange collar, a polished point wider than the barrel and four orange barbs swept back
+			// past the barrel's outline.
+			GunKit.AlongX( head, new Vector3( BarrelLength + 1.6f, y, top ), 0.42f, 3.2f, chrome, -1f, 10 );
+			GunKit.AlongX( head, new Vector3( BarrelLength + 3.5f, y, top ), 0.85f, 0.7f, orange, 0.6f, 12 );
+			GunKit.Spike( head, new Vector3( BarrelLength + 3.8f, y, top ), new Vector3( BarrelLength + HeadOut, y, top ), 1.2f, chrome, 6 );
+			foreach ( var (dy, dz) in new[] { (0.75f, 0.75f), (-0.75f, 0.75f), (0.75f, -0.75f), (-0.75f, -0.75f) } )
+				GunKit.Spike( head, new Vector3( BarrelLength + 6.4f, y, top ), new Vector3( BarrelLength + 4f, y + dy * 2.4f, top + dz * 2.4f ), 0.38f, orange, 4 );
 		}
 		GunKit.Box( barrels, new Vector3( BarrelLength * 0.5f, 0f, top + 0.95f ), new Vector3( BarrelLength, 0.5f, 0.25f ), brass );
 		GunKit.Box( barrels, new Vector3( 5.5f, 0f, top - 1.35f ), new Vector3( 9f, 2.4f, 1.4f ), wood );

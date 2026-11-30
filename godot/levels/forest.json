@@ -36960,7 +36960,7 @@
     "BlooberFromWave": 1,
     "BlooberHealthPerWave": 25,
     "BlooberSpawnHeight": 90,
-    "BossBaseHealth": 2750,
+    "BossBaseHealth": 3500,
     "BossEvery": 5,
     "BossHealthPerVisit": 880,
     "BossSpawnHeight": 160,
@@ -37095,7 +37095,7 @@
    "buy_station": {
     "Cost": 250,
     "CostIncrease": 0,
-    "HealthPerPurchase": 25,
+    "HealthPerPurchase": 20,
     "Kind": "Ammo",
     "MaxPurchases": 0,
     "Title": "Ammo"
@@ -37201,9 +37201,9 @@
    "buy_station": {
     "Cost": 500,
     "CostIncrease": 250,
-    "HealthPerPurchase": 25,
+    "HealthPerPurchase": 20,
     "Kind": "Health",
-    "MaxPurchases": 16,
+    "MaxPurchases": 20,
     "Title": "Health"
    }
   },
@@ -37307,9 +37307,9 @@
    "buy_station": {
     "Cost": 500,
     "CostIncrease": 500,
-    "HealthPerPurchase": 25,
+    "HealthPerPurchase": 20,
     "Kind": "Damage",
-    "MaxPurchases": 16,
+    "MaxPurchases": 20,
     "Title": "Damage"
    }
   },

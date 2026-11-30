@@ -14,7 +14,7 @@ public partial class FishSwarm : Creature
 	public const float FishHealth = 9f, AggroRange = 12f, LeashRange = 34f, Speed = 5.5f, BiteRange = 1.7f, BiteEvery = 0.55f, BiteDamage = 3f;
 	public const float RespawnMin = 50f, RespawnMax = 90f;
 	/// <summary> The swarm's fish are drawn this much smaller than the sea's decorative schools (user's ask: tiny). </summary>
-	public const float Small = 0.5f;
+	public const float Small = 0.53f /* 6% up, user's ask */;
 
 	public Vector3 Home;
 	public float Radius = 10f, LoopSpeed = 0.14f, Phase;

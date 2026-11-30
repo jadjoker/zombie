@@ -39,18 +39,24 @@ public enum SkillId
 	ExtraHop, LongHop, Jiggle, StickySplit, FatJelly, VolatileJelly, MotherJelly,
 	// Goo-Bot: core
 	GelArmour, Slick, SuperBounce, SoftLanding, GooeyShell, Puddle, Gooquake,
-	// Plunger-Bot: Plunger Launcher
-	ExtraSuction, RapidPlunge, PlungerPouch, Clingy, Shlorp, TugOfWar, PlumbersNightmare,
-	// Plunger-Bot: Flush Bomb
-	StrongFlush, LongFlush, WiderBowl, DoubleFlush, Geyser, Swirly, Clogged,
-	// Plunger-Bot: core
-	RubberPlating, SpringyLegs, LongBungee, Elastic, BellyFlop, BounceBack, Cannonball,
 	// Pinball-Bot: Pinball Launcher
 	HeavySteel, SuperSpring, ExtraBall, Bumper, Jackpot, Rebound, Multiball,
 	// Pinball-Bot: Flipper Arms
 	PowerFlip, WideFlipper, QuickFlip, SweetSpot, LaunchPad, BallReturn, Ramp,
 	// Pinball-Bot: core
 	ChromePlating, BumperGuard, SpinUp, LongRoll, Strike, TiltBonus, HighScore,
+	// Eel-Bot: Arc Lance
+	Amperage, LongLead, ForkedBolt, StaticBuild, BigBattery, Grounded, ShockAndAwe,
+	// Eel-Bot: Capacitor Mine
+	Capacitance, WideField, QuickPulse, SpareCells, Magnetic, Siphon, Thunderhead,
+	// Eel-Bot: core
+	Insulation, Slippery, FastCurrent, LongCurrent, Galvanic, Rewire, StormTrail,
+	// Chef-Bot: Fish Fryer
+	HotOil, LongSpout, QuickCook, BigTank, Seasoned, GreaseFire, Flambe,
+	// Chef-Bot: Meat Tenderiser
+	HeavyMallet, QuickHands, Pancake, WideSwing, Tenderise, ShortOrder, ChefsKiss,
+	// Chef-Bot: core
+	Apron, OvenMitts, DriveThru, RushHour, RoadRage, TipJar, GreaseTrail,
 }
 
 /// <summary> One skill: where it sits, how far it goes, and what each point does. </summary>
@@ -92,8 +98,9 @@ public static class Skills
 		new[] { "Catch of the Day", "Bright Ideas", "Old Salt" },
 		new[] { "Prickly", "Gardener", "Bedrock" },
 		new[] { "Gunk", "Wobble", "Goo Body" },
-		new[] { "Suction Cup", "Royal Flush", "Bungee Jumper" },
+		new[] { "High Voltage", "Power Grid", "Live Wire" },
 		new[] { "Silver Ball", "Flippin' Out", "Tilt" },
+		new[] { "Deep Fried", "Butcher's Block", "Meals on Wheels" },
 	};
 	public static readonly string[][] TreeKit =
 	{
@@ -103,17 +110,18 @@ public static class Skills
 		new[] { "Harpoon & Cutlass", "Lantern Lure", "Grapple, survival" },
 		new[] { "Spine Gun", "Reef Seeds", "Burrow, survival" },
 		new[] { "Goo Gun", "Jelly Cannon", "Splat jump, survival" },
-		new[] { "Plunger Launcher", "Flush Bomb", "Slingshot, survival" },
+		new[] { "Arc Lance", "Capacitor Mine", "Ride the Current, survival" },
 		new[] { "Pinball Launcher", "Flipper Arms", "Roll, survival" },
+		new[] { "Fish Fryer", "Meat Tenderiser", "Food Truck, survival" },
 	};
 
 	static int RobotIndex( string robot ) => robot == RobotClass.TridentBot.Id ? 1 : robot == RobotClass.VacBot.Id ? 2
 		: robot == RobotClass.HookBot.Id ? 3 : robot == RobotClass.CoralBot.Id ? 4 : robot == RobotClass.GooBot.Id ? 5
-		: robot == RobotClass.PlungerBot.Id ? 6 : robot == RobotClass.PinballBot.Id ? 7 : 0;
+		: robot == RobotClass.EelBot.Id ? 6 : robot == RobotClass.PinballBot.Id ? 7 : robot == RobotClass.ChefBot.Id ? 8 : 0;
 
 	/// <summary> The skills that add max health (bought: more health at once). </summary>
 	public static bool AddsHealth( SkillId id ) => id is SkillId.ThickPlating or SkillId.ThickLine or SkillId.ShellPlating
-		or SkillId.GelArmour or SkillId.RubberPlating or SkillId.ChromePlating;
+		or SkillId.GelArmour or SkillId.Insulation or SkillId.Apron or SkillId.ChromePlating;
 	public static string TreeName( string robot, int tree ) => TreeNames[RobotIndex( robot )][tree];
 	public static string TreeKitName( string robot, int tree ) => TreeKit[RobotIndex( robot )][tree];
 
@@ -136,7 +144,8 @@ public static class Skills
 		var hook = RobotClass.HookBot.Id;
 		var coral = RobotClass.CoralBot.Id;
 		var goo = RobotClass.GooBot.Id;
-		var plu = RobotClass.PlungerBot.Id;
+		var eel = RobotClass.EelBot.Id;
+		var chef = RobotClass.ChefBot.Id;
 		var pin = RobotClass.PinballBot.Id;
 		var Magenta = new Color( 1f, 0.3f, 0.85f );
 		return new[]
@@ -216,7 +225,7 @@ public static class Skills
 			S( SkillId.HeavyHands, hook, 0, 0, "Heavy Hands", "heavyhitter", Red, n => $"+{Pct( HookFx.HeavyHandsPer * n )} harpoon and cutlass damage" ),
 			S( SkillId.LongArm, hook, 0, 0, "Long Line", "reel", Sky, n => $"+{HookFx.LongArmPer * n:0} m harpoon range" ),
 			S( SkillId.StrongArm, hook, 0, 1, "Strong Arm", "trawler", Orange, n => $"+{Pct( HookFx.StrongArmPer * n )} reel speed" ),
-			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line" ),
+			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line, and +{Pct( HookFx.TenderPer * n )} cutlass damage on it and for {HookFx.TenderTime:0} s after" ),
 			S( SkillId.Bowling, hook, 0, 2, "Bowling", "towline", Gold, n => $"+{Pct( HookFx.BowlingPer * n )} damage to enemies a reeled one hits" ),
 			S( SkillId.DeepQuiver, hook, 0, 2, "Quick Break", "deepmag", Steel, n => $"-{Pct( HookFx.QuickBreakPer * n )} reload time" ),
 			S( SkillId.DepthCharge, hook, 0, 3, "Depth Charge", "cluster", Lime, n => $"A harpoon bursts on what it hits: {HookFx.DepthDamage( n ):0} to everything within {HookFx.DepthRadius:0.0} m", max: 3 ),
@@ -284,30 +293,6 @@ public static class Skills
 			S( SkillId.GooeyShell, goo, 2, 2, "Gooey Shell", "gooshell", Violet, n => $"{Pct( GooFx.ShellPer * n )} chance an enemy that hits you gets a blob of goo" ),
 			S( SkillId.Puddle, goo, 2, 2, "Puddle", "puddle", Ink, n => $"The splat leaves a sticky puddle for {GooFx.PuddleTime( n ):0} s: {Pct( GooFx.PuddleSlow + GooFx.PuddleSlowPer * n )} slower, {GooFx.PuddleDps * n:0} a second" ),
 			S( SkillId.Gooquake, goo, 2, 3, "Gooquake", "gooquake", Magenta, n => $"A beat after the splat a jelly ripple runs through the floor, flinging enemies within {GooFx.QuakeReach( n ):0} m up for {GooFx.QuakeDamage( n ):0}", max: 3 ),
-			// ---- Plunger-Bot: Plunger Launcher ----
-			S( SkillId.ExtraSuction, plu, 0, 0, "Extra Suction", "plunger", Red, n => $"+{Pct( PlungerFx.SuctionPer * n )} plunger damage" ),
-			S( SkillId.RapidPlunge, plu, 0, 0, "Rapid Plunge", "firerate", Orange, n => $"+{Pct( PlungerFx.RapidPer * n )} fire rate" ),
-			S( SkillId.PlungerPouch, plu, 0, 1, "Plunger Pouch", "deepmag", Steel, n => $"+{2 * n} plungers a load" ),
-			S( SkillId.Clingy, plu, 0, 1, "Clingy", "clusters", Pink, n => $"Each stuck plunger slows its enemy {Pct( PlungerFx.ClingyPer * n )}" ),
-			S( SkillId.Shlorp, plu, 0, 2, "Shlorp", "shlorp", Red, n => $"+{Pct( PlungerFx.ShlorpPer * n )} damage when {PlungerFx.PopAt:0} plungers pop off at once" ),
-			S( SkillId.TugOfWar, plu, 0, 2, "Tug of War", "towline", Gold, n => $"Right click's yank pulls {PlungerFx.TugPer * n:0.0} m further and does {PlungerFx.TugDamagePer * n:0} more a plunger" ),
-			S( SkillId.PlumbersNightmare, plu, 0, 3, "Plumber's Nightmare", "nightmare", Lime, n => $"Popped plungers fly on and stick to the {PlungerFx.NightmareThrows( n )} nearest enemies", max: 3 ),
-			// ---- Plunger-Bot: Flush Bomb ----
-			S( SkillId.StrongFlush, plu, 1, 0, "Strong Flush", "flush", Blue, n => $"+{Pct( PlungerFx.StrongFlushPer * n )} whirlpool pull" ),
-			S( SkillId.LongFlush, plu, 1, 0, "Long Flush", "lasting", Sky, n => $"The flush lasts {PlungerFx.LongFlushPer * n:0.0} s longer" ),
-			S( SkillId.WiderBowl, plu, 1, 1, "Wider Bowl", "reach", Teal, n => $"+{Pct( PlungerFx.WiderBowlPer * n )} whirlpool size" ),
-			S( SkillId.DoubleFlush, plu, 1, 1, "Double Flush", "pockets", Steel, n => $"Carry {n} more toilet{(n == 1 ? "" : "s")}" ),
-			S( SkillId.Geyser, plu, 1, 2, "Geyser", "geyser", Sky, n => $"+{Pct( PlungerFx.GeyserPer * n )} geyser damage" ),
-			S( SkillId.Swirly, plu, 1, 2, "Swirly", "riptide", Violet, n => $"+{PlungerFx.SwirlyPer * n:0} whirlpool damage a second" ),
-			S( SkillId.Clogged, plu, 1, 3, "Clogged", "clogged", new Color( 0.6f, 0.5f, 0.2f ), n => $"It clogs and bursts instead: {PlungerFx.CloggedDamage( n ):0} to everything in the bowl, and a toxic puddle ({PlungerFx.CloggedDps( n ):0} a second)", max: 3 ),
-			// ---- Plunger-Bot: core ----
-			S( SkillId.RubberPlating, plu, 2, 0, "Rubber Plating", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
-			S( SkillId.SpringyLegs, plu, 2, 0, "Springy Legs", "move", Green, n => $"+{PlayerPerks.MoveSpeedPerStack * n:0.0} m/s and +{Pct( PlayerPerks.StaminaPerStack * n )} stamina", perk: PerkKind.Move ),
-			S( SkillId.LongBungee, plu, 2, 1, "Long Bungee", "longlunge", Gold, n => $"+{Pct( PlungerFx.LongBungeePer * n )} sling distance" ),
-			S( SkillId.Elastic, plu, 2, 1, "Elastic", "jets", Sky, n => $"-{Pct( PlungerFx.ElasticPer * n )} sling cost" ),
-			S( SkillId.BellyFlop, plu, 2, 2, "Belly Flop", "kickback", Orange, n => $"+{PlungerFx.BellyFlopPer * n:0} landing damage" ),
-			S( SkillId.BounceBack, plu, 2, 2, "Bounce Back", "heal", Green, n => $"Heal {PlungerFx.BounceBackPer * n:0} for each enemy a landing hits" ),
-			S( SkillId.Cannonball, plu, 2, 3, "Cannonball", "cannonball", Blue, n => $"Landing is a cannonball: {PlungerFx.CannonballDamage( n ):0} more to enemies within {PlungerFx.CannonballRadius( n ):0.0} m, thrown up", max: 3 ),
 			// ---- Pinball-Bot: Pinball Launcher ----
 			S( SkillId.HeavySteel, pin, 0, 0, "Heavy Steel", "heavymetal", Steel, n => $"+{Pct( PinballFx.HeavySteelPer * n )} ball damage" ),
 			S( SkillId.Rebound, pin, 0, 0, "Rebound", "ricochet", Red, n => $"Balls chain to {PinballFx.MaxEnemyHits + PinballFx.ReboundPer * n} enemies (from {PinballFx.MaxEnemyHits}) and aim harder at the next one" ),
@@ -332,6 +317,54 @@ public static class Skills
 			S( SkillId.Strike, pin, 2, 2, "Strike", "heavyhitter", Red, n => $"+{Pct( PinballFx.StrikePer * n )} roll damage" ),
 			S( SkillId.TiltBonus, pin, 2, 2, "Tilt Bonus", "quickcharge", Gold, n => $"Each enemy bowled over gives back {PinballFx.TiltPer * n:0} power" ),
 			S( SkillId.HighScore, pin, 2, 3, "High Score", "highscore", Gold, n => $"Bowling {PinballFx.HighScoreNeeds}+ enemies in one roll ends it in a {PinballFx.HighScoreDamage( n ):0} blast and three pinballs", max: 3 ),
+			// ---- Eel-Bot: Arc Lance ----
+			S( SkillId.Amperage, eel, 0, 0, "Amperage", "electric", Sky, n => $"+{Pct( EelFx.AmperagePer * n )} beam damage" ),
+			S( SkillId.LongLead, eel, 0, 0, "Long Lead", "reach", Teal, n => $"+{EelFx.LongLeadPer * n:0.0} m beam reach (from {EelFx.BeamReach:0} m)" ),
+			S( SkillId.ForkedBolt, eel, 0, 1, "Forked Bolt", "chain", Violet, n => $"The beam arcs on to {EelFx.Chains + EelFx.MoreChains( n )} more enemies (from {EelFx.Chains})" ),
+			S( SkillId.StaticBuild, eel, 0, 1, "Static Build", "quickcharge", Gold, n => $"+{Pct( EelFx.StaticPer * n )} charge built on enemies" ),
+			S( SkillId.BigBattery, eel, 0, 2, "Big Battery", "deepmag", Steel, n => $"+{Pct( EelFx.BatteryPer * n )} lance battery" ),
+			S( SkillId.Grounded, eel, 0, 2, "Grounded", "arcweld", Orange, n => $"+{Pct( EelFx.GroundedPer * n )} discharge damage (right click)" ),
+			S( SkillId.ShockAndAwe, eel, 0, 3, "Shock and Awe", "overload", Sky, n => $"A fully charged enemy overloads: {EelFx.OverloadDamage( n ):0} to it, half to enemies within {EelFx.OverloadRadius:0} m, and they are charged {EelFx.OverloadSpread:0}", max: 3 ),
+			// ---- Eel-Bot: Capacitor Mine ----
+			S( SkillId.Capacitance, eel, 1, 0, "Capacitance", "explosive", Red, n => $"+{Pct( EelFx.CapacitancePer * n )} mine blast damage" ),
+			S( SkillId.WideField, eel, 1, 0, "Wide Field", "magnetar", Violet, n => $"+{EelFx.FieldPer * n:0.0} m mine reach (from {EelFx.MineRadius:0} m)" ),
+			S( SkillId.QuickPulse, eel, 1, 1, "Quick Pulse", "reload", Blue, n => $"Mines zap {Pct( EelFx.QuickPulsePer * n )} more often" ),
+			S( SkillId.SpareCells, eel, 1, 1, "Spare Cells", "pockets", Steel, n => $"Carry {n} more mine{(n == 1 ? "" : "s")}" ),
+			S( SkillId.Magnetic, eel, 1, 2, "Magnetic", "junkmagnet", Pink, n => $"Mines pull enemies in at {EelFx.MagneticPer * n:0.0} m/s" ),
+			S( SkillId.Siphon, eel, 1, 2, "Siphon", "heal", Green, n => $"A mine blast heals {EelFx.SiphonPer * n:0} for each enemy it hits" ),
+			S( SkillId.Thunderhead, eel, 1, 3, "Thunderhead", "thunderhead", Gold, n => $"A mine blast calls {EelFx.ThunderBolts( n )} bolts down on enemies within {EelFx.ThunderReach:0} m for {EelFx.ThunderDamage( n ):0} each", max: 3 ),
+			// ---- Eel-Bot: core ----
+			S( SkillId.Insulation, eel, 2, 0, "Insulation", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
+			S( SkillId.Slippery, eel, 2, 0, "Slippery", "move", Green, n => $"+{PlayerPerks.MoveSpeedPerStack * n:0.0} m/s and +{Pct( PlayerPerks.StaminaPerStack * n )} stamina", perk: PerkKind.Move ),
+			S( SkillId.FastCurrent, eel, 2, 1, "Fast Current", "jets", Sky, n => $"-{Pct( EelFx.FastCurrentPer * n )} ride cost" ),
+			S( SkillId.LongCurrent, eel, 2, 1, "Long Current", "longlunge", Teal, n => $"+{EelFx.LongCurrentPer * n:0} m ride range (from {EelFx.RideRange:0} m)" ),
+			S( SkillId.Galvanic, eel, 2, 2, "Galvanic", "polereversal", Violet, n => $"+{Pct( EelFx.GalvanicPer * n )} ride damage, and +{EelFx.GalvanicChargePer * n:0} charge on each enemy it goes through" ),
+			S( SkillId.Rewire, eel, 2, 2, "Rewire", "slipstream", Gold, n => $"Each enemy the ride goes through gives back {EelFx.RechargeBackPer * n:0} power" ),
+			S( SkillId.StormTrail, eel, 2, 3, "Storm Trail", "stormtrail", Sky, n => $"The ride leaves a crackling trail for {EelFx.StormTime( n ):0} s: {EelFx.StormDps( n ):0} a second to enemies in it", max: 3 ),
+			// ---- Chef-Bot: Fish Fryer ----
+			S( SkillId.HotOil, chef, 0, 0, "Hot Oil", "dragon", Orange, n => $"+{Pct( ChefFx.HotOilPer * n )} fryer damage" ),
+			S( SkillId.LongSpout, chef, 0, 0, "Long Spout", "reach", Teal, n => $"+{ChefFx.LongSpoutPer * n:0.0} m fryer reach (from {ChefFx.FryReach:0} m)" ),
+			S( SkillId.QuickCook, chef, 0, 1, "Quick Cook", "firerate", Red, n => $"Enemies cook {Pct( ChefFx.QuickCookPer * n )} faster" ),
+			S( SkillId.BigTank, chef, 0, 1, "Big Tank", "deepmag", Steel, n => $"+{Pct( ChefFx.BigTankPer * n )} fryer oil" ),
+			S( SkillId.Seasoned, chef, 0, 2, "Seasoned", "gourmet", Pink, n => $"Each cook stage adds {Pct( ChefFx.SeasonedPer * n )} more to your blows (Well Done: +{Pct( ChefFx.StageBonus[3] + 3 * ChefFx.SeasonedPer * n )})" ),
+			S( SkillId.GreaseFire, chef, 0, 2, "Grease Fire", "afterburner", Orange, n => $"The fryer sets Well Done enemies alight: {ChefFx.GreasePer * n:0} a second for {ChefFx.GreaseTime:0} s" ),
+			S( SkillId.Flambe, chef, 0, 3, "Flambé", "flambe", Red, n => $"An enemy that turns Well Done bursts into flame: {ChefFx.FlambeDamage( n ):0} to it, 60% to enemies within {ChefFx.FlambeRadius:0.0} m, cooking them", max: 3 ),
+			// ---- Chef-Bot: Meat Tenderiser ----
+			S( SkillId.HeavyMallet, chef, 1, 0, "Heavy Mallet", "smash", Steel, n => $"+{Pct( ChefFx.HeavyMalletPer * n )} mallet damage" ),
+			S( SkillId.QuickHands, chef, 1, 0, "Quick Hands", "reload", Blue, n => $"-{Pct( ChefFx.QuickHandsPer * n )} time between smashes" ),
+			S( SkillId.Pancake, chef, 1, 1, "Pancake", "jiggle", Gold, n => $"A smash stuns {ChefFx.PancakePer * n:0.0} s longer (from {ChefFx.MalletStun:0.0} s)" ),
+			S( SkillId.WideSwing, chef, 1, 1, "Wide Swing", "wideload", Orange, n => $"+{Pct( ChefFx.WideSwingPer * n )} mallet reach" ),
+			S( SkillId.Tenderise, chef, 1, 2, "Tenderise", "limbripper", Pink, n => $"Mallet hits cook an enemy {ChefFx.TenderisePer * n:0}" ),
+			S( SkillId.ShortOrder, chef, 1, 2, "Short Order", "heal", Green, n => $"Each mallet hit heals {ChefFx.ShortOrderPer * n:0} (half again on Well Done)" ),
+			S( SkillId.ChefsKiss, chef, 1, 3, "Chef's Kiss", "chefskiss", Gold, n => $"A Well Done enemy you kill drops a meal the whole team can eat: {ChefFx.MealHeal( n ):0} health each", max: 3 ),
+			// ---- Chef-Bot: core ----
+			S( SkillId.Apron, chef, 2, 0, "Apron", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
+			S( SkillId.OvenMitts, chef, 2, 0, "Oven Mitts", "shield", Sky, n => $"A {PlayerPerks.ShieldFirst + PlayerPerks.ShieldPerStack * (n - 1):0} point energy shield soaks hits before health", perk: PerkKind.Shield ),
+			S( SkillId.DriveThru, chef, 2, 1, "Drive Thru", "jets", Sky, n => $"-{Pct( ChefFx.DriveThruPer * n )} food truck cost" ),
+			S( SkillId.RushHour, chef, 2, 1, "Rush Hour", "slipstream", Green, n => $"+{Pct( ChefFx.RushHourPer * n )} food truck distance" ),
+			S( SkillId.RoadRage, chef, 2, 2, "Road Rage", "heavyhitter", Red, n => $"+{ChefFx.RoadRagePer * n:0} food truck damage (from {ChefFx.TruckDamage:0})" ),
+			S( SkillId.TipJar, chef, 2, 2, "Tip Jar", "jackpot", Gold, n => $"Each enemy the truck hits gives back {ChefFx.TipJarPer * n:0} power" ),
+			S( SkillId.GreaseTrail, chef, 2, 3, "Grease Trail", "greasetrail", Orange, n => $"The truck leaves burning oil for {ChefFx.GreaseTrailTime( n ):0} s: {ChefFx.GreaseTrailDps( n ):0} a second to enemies in it", max: 3 ),
 			S( SkillId.PhaseShift, vac, 2, 3, "Phase Shift", "phase", Violet, n => $"A blink makes you untouchable for {SkillFx.PhaseTime( n ):0.0} s and leaves a decoy enemies chase for {SkillFx.DecoyTime( n ):0.0} s", max: 3 ),
 		};
 	}

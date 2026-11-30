@@ -110,7 +110,8 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--hookbot" ) ) { await HookBotTest(); return; }
 		if ( args.Contains( "--coralbot" ) ) { await CoralBotTest(); return; }
 		if ( args.Contains( "--goobot" ) || args.Contains( "--magnetbot" ) ) { await GooBotTest(); return; }
-		if ( args.Contains( "--plungerbot" ) ) { await PlungerBotTest(); return; }
+		if ( args.Contains( "--eelbot" ) ) { await EelBotTest(); return; }
+		if ( args.Contains( "--chefbot" ) ) { await ChefBotTest(); return; }
 		if ( args.Contains( "--pinballbot" ) ) { await PinballBotTest(); return; }
 		if ( args.Contains( "--fish" ) ) { await FishSwarmTest(); return; }
 		if ( args.Contains( "--moveposes" ) ) { await MovePosesTest(); return; }
@@ -3198,7 +3199,8 @@ public partial class AutoTest : Node
 		var shooter = inventory.Weapons.FirstOrDefault( w => w.Slot == 1 );
 		var spear = inventory.Weapons.FirstOrDefault( w => w.Slot == 2 );
 		GD.Print( $"[autotest] trident bot: health {survivor.Health.MaxHealth:0}, slot 1 {shooter?.DisplayName}, slot 2 {spear?.DisplayName}" );
-		Check( MathF.Abs( survivor.Health.MaxHealth - 250f ) < 0.5f && survivor.Health.Current >= 249.5f, "the Trident-Bot does not start with 250 health" );
+		var tridentHealth = RobotClass.Find( "tridentbot" ).BaseHealth;
+		Check( MathF.Abs( survivor.Health.MaxHealth - tridentHealth ) < 0.5f && survivor.Health.Current >= tridentHealth - 0.5f, $"the Trident-Bot does not start with {tridentHealth:0} health" );
 		Check( shooter is { Projectile: true } && spear is { Spear: true }, "the Trident-Bot's slots are not the trident shooter and the spear" );
 		if ( shooter is null || spear is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
 
@@ -3226,8 +3228,8 @@ public partial class AutoTest : Node
 		survivor.Health.OnDamage( new DamageInfo { Damage = 40f, Attacker = crab, Position = player.GlobalPosition } );
 		var blockedLoss = hp - survivor.Health.Current;
 		GD.Print( $"[autotest] trident bot: a 40 hit behind the shield cost {blockedLoss:0.0}" );
-		Check( MathF.Abs( blockedLoss - 40f * (1f - PlayerWeapon.BlockShare) ) < 0.6f, "the shield does not take 45% of a hit" );
-		// Shield Bulwark: 5% more each, at most 5 (70%).
+		Check( MathF.Abs( blockedLoss - 40f * (1f - PlayerWeapon.BlockShare) ) < 0.6f, "the shield does not take 40% of a hit" );
+		// Shield Bulwark: 5% more each, at most 5 (65%).
 		var bulwarkPerks = PlayerPerks.Of( player );
 		for ( var i = 0; i < 20; i++ ) bulwarkPerks.Give( PerkKind.Bulwark );
 		Check( bulwarkPerks.Count( PerkKind.Bulwark ) == PlayerPerks.MaxBulwark && !PlayerPerks.Drops( PerkKind.Bulwark ), $"Shield Bulwark stacked to {bulwarkPerks.Count( PerkKind.Bulwark )}, not {PlayerPerks.MaxBulwark}, or still drops" );
@@ -3236,7 +3238,7 @@ public partial class AutoTest : Node
 		survivor.Health.OnDamage( new DamageInfo { Damage = 40f, Attacker = crab, Position = player.GlobalPosition } );
 		var bulwarkLoss = hp - survivor.Health.Current;
 		GD.Print( $"[autotest] trident bot: with {PlayerPerks.MaxBulwark} Shield Bulwark a 40 hit behind the shield cost {bulwarkLoss:0.0}" );
-		Check( MathF.Abs( bulwarkLoss - 40f * 0.3f ) < 0.6f, $"with 5 Shield Bulwark the shield took {1f - bulwarkLoss / 40f:P0} of a hit, not 70%" );
+		Check( MathF.Abs( bulwarkLoss - 40f * 0.35f ) < 0.6f, $"with 5 Shield Bulwark the shield took {1f - bulwarkLoss / 40f:P0} of a hit, not 65%" );
 		bulwarkPerks.Clear();
 		await Wait( 0.4f );
 		Check( ShieldArm.LastHidden, "the left hand still shows with the shield up" );
@@ -3656,7 +3658,7 @@ public partial class AutoTest : Node
 		}
 		await Wait( 0.2f );
 		GD.Print( $"[autotest] missile: climbed to {highest:0.0} m, hits {HomingMissile.PlayerHits}, player health {before:0} to {survivor.Health.Current:0}" );
-		Check( HomingMissile.PlayerHits == 1 && MathF.Abs( before - survivor.Health.Current - 15f ) < 0.5f, "a missile left alone did not dive on the player for 15" );
+		Check( HomingMissile.PlayerHits == 1 && MathF.Abs( before - survivor.Health.Current - HomingMissile.DefaultDamage ) < 0.5f, $"a missile left alone did not dive on the player for {HomingMissile.DefaultDamage:0}" );
 		Check( highest > 2.5f, "the missile did not climb before it dived" );
 
 		// The mines.
@@ -3985,7 +3987,7 @@ public partial class AutoTest : Node
 		Check( !DaveyJones.InLocker && player.GlobalPosition.DistanceTo( home ) < 6f, "the player was not taken back up after Davey died" );
 		Check( WaveDirector.Current.DaveyWave == 20, "Davey is not the wave 20 boss" );
 		GD.Print( $"[autotest] davey health on wave 20: {WaveDirector.Current.DaveyHealth:0}" );
-		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 12100f ) < 1f, "Davey's wave 20 health is not 12100" );
+		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 15000f ) < 1f, "Davey's wave 20 health is not 15000" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}
@@ -4162,7 +4164,7 @@ public partial class AutoTest : Node
 		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive at Atlantis's arrival pad" );
 		await Wait( 6f );
 		Check( director.Wave == 31 && director.State == WaveState.Fighting, $"wave 31 did not begin in Atlantis (wave {director.Wave}, {director.State})" );
-		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 41250f, "Poseidon is not wave 40's boss with 41250 health" );
+		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 52000f, "Poseidon is not wave 40's boss with 52000 health" );
 		director.SkipWave();
 		director.SpawningPaused = true;
 

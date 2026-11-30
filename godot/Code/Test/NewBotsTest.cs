@@ -66,7 +66,7 @@ public partial class AutoTest
 		var harpoon = inventory.Weapons.FirstOrDefault( w => w.HarpoonGun );
 		var lure = inventory.Weapons.FirstOrDefault( w => w.Lure );
 		Check( harpoon is not null && lure is not null, "Hook-Bot has no harpoon shotgun or lantern lure" );
-		Check( RobotClass.All.Length == 8 && me.Health.MaxHealth == RobotClass.HookBot.BaseHealth, $"Hook-Bot's health is {me.Health.MaxHealth}, not {RobotClass.HookBot.BaseHealth}" );
+		Check( RobotClass.All.Length == 9 && me.Health.MaxHealth == RobotClass.HookBot.BaseHealth, $"Hook-Bot's health is {me.Health.MaxHealth}, not {RobotClass.HookBot.BaseHealth}" );
 		if ( harpoon is null || lure is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
 		// The picker fits every robot on screen.
 		var picker = ClassPicker.Find( GetTree() );
@@ -116,6 +116,15 @@ public partial class AutoTest
 		var endGap = IsInstanceValid( crab ) ? (crab.GlobalPosition - player.GlobalPosition).Flat().Length() : 0f;
 		GD.Print( $"[autotest] hookbot: harpoons {HookFx.Harpoons}, hits {HookFx.HarpoonHits}, reels {HookFx.Reels}, reeled in {HookFx.Reeled}; the crab {startGap:0.0} m -> {endGap:0.0} m, {before:0} -> {(IsInstanceValid( crab ) ? crab.Health.Current : 0f):0} hp" );
 		Check( HookFx.Reeled == 1 && endGap < 3.8f, $"the crab was not reeled in (it ended {endGap:0.0} m away)" );
+		// Barbed Hooks: a reeled enemy takes 5% more cutlass damage a point (user's ask).
+		if ( PlayerSkills.Of( player ) is { } hookSkills && IsInstanceValid( crab ) && !crab.IsDead )
+		{
+			hookSkills.Set( SkillId.Crusher, 5 );
+			var tender = HookFx.SwordScale( player, crab );
+			hookSkills.Set( SkillId.Crusher, 0 );
+			GD.Print( $"[autotest] hookbot: a reeled crab takes x{tender:0.00} cutlass damage with Barbed Hooks 5" );
+			Check( MathF.Abs( tender - 1.25f ) < 0.01f, $"a reeled crab took x{tender:0.00} cutlass damage with Barbed Hooks 5, not x1.25" );
+		}
 		Check( !IsInstanceValid( crab ) || crab.IsDead || before - crab.Health.Current >= gun.Damage * 0.9f, "the harpoon did not hurt the crab it hooked" );
 		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
 		await Wait( 0.6f );
@@ -166,9 +175,10 @@ public partial class AutoTest
 		var dummyBefore = dummy.Health.Current;
 		// With pictures, the swings run in slow motion (the test window draws only a few frames a second).
 		if ( shots is not null ) Engine.TimeScale = 0.08;
+		// Left click held down: swipe, swipe back, jab (playtest 11/30).
+		gun.TestHold( true );
 		for ( var k = 0; k < 3; k++ )
 		{
-			gun.TestSwing();
 			var mid = k == 2 ? HookFx.JabHit : HookFx.SwipeHit;
 			for ( var i = 0; i < 400 && !(gun.SwingStep == k && gun.SwingClock >= mid); i++ ) await Wait( 0.001f );
 			if ( shots is not null )
@@ -180,13 +190,31 @@ public partial class AutoTest
 			}
 		}
 		Engine.TimeScale = 1.0;
+		// Still held after the jab: it goes round again.
+		for ( var i = 0; i < 400 && gun.SwingStep == 2; i++ ) await Wait( 0.001f );
+		var again = gun.SwingStep == 0;
+		gun.TestHold( false );
 		for ( var i = 0; i < 100 && gun.Swinging; i++ ) await Wait( 0.02f );
 		await Wait( 0.1f );
+		Check( again, "holding left click did not start the combo again after the jab" );
 		var comboLoss = dummyBefore - dummy.Health.Current;
-		var expect = (2f * HookFx.SwipeDamage + HookFx.JabDamage) * gun.ShotScale;
+		var expect = (3f * HookFx.SwipeDamage + HookFx.JabDamage) * gun.ShotScale;
 		GD.Print( $"[autotest] hookbot: swings {HookFx.Swings - swings}, jabs {HookFx.Jabs}, sword hits {HookFx.SwordHits}; the crab lost {comboLoss:0} (the combo is {expect:0})" );
-		Check( HookFx.Swings - swings == 3 && HookFx.Jabs == 1, "three clicks were not a swipe, a swipe back and a jab" );
+		Check( HookFx.Swings - swings == 4 && HookFx.Jabs == 1, "holding left click was not a swipe, a swipe back and a jab, then round again" );
 		Check( HookFx.SwordHits >= 3 && comboLoss >= expect * 0.5f, $"the combo did {comboLoss:0}, not {expect:0}" );
+		// Quick clicks only swipe left and right, never the jab.
+		await Wait( 0.8f );
+		var jabs = HookFx.Jabs;
+		var steps = new List<int>();
+		for ( var k = 0; k < 4; k++ )
+		{
+			gun.TestSwing();
+			await Wait( 0.05f );
+			steps.Add( gun.SwingStep );
+			for ( var i = 0; i < 100 && gun.Swinging; i++ ) await Wait( 0.01f );
+		}
+		GD.Print( $"[autotest] hookbot: four quick clicks swung {string.Join( ", ", steps )}" );
+		Check( HookFx.Jabs == jabs && steps.SequenceEqual( new[] { 0, 1, 0, 1 } ), $"quick clicks swung {string.Join( ", ", steps )}, not swipe, back, swipe, back" );
 		// Clicks far apart are each a plain swipe.
 		await Wait( 0.8f );
 		gun.TestSwing();
@@ -317,6 +345,30 @@ public partial class AutoTest
 		Check( HookFx.Kicks == 1 && HookFx.Slams == 1 && (mark.IsDead || mark.Health.Current < markHp - HookFx.LeviathanDamage( 2 )), "the zip did not end in a boot and Leviathan Pull's slam" );
 		Check( (friend.GlobalPosition - friendAt).Flat().Length() > 0.5f, "Leviathan Pull did not drag the crab beside it" );
 		ClearCrabs();
+		// ---- A harpoon in a boss pulls you to it (playtest 11/30) ----
+		inventory.Select( gun, force: true );
+		await Wait( 0.5f );
+		for ( var i = 0; i < 80 && (gun.IsReloading || gun.Ammo == 0); i++ ) { if ( gun.Ammo == 0 && !gun.IsReloading ) gun.TestReload(); await Wait( 0.05f ); }
+		DevFlags.FreezeEnemies = true;
+		var king = KingRaymond.Spawn( GetTree().CurrentScene, Nav.Closest( player, spot + ahead * 15f ) + Vector3.Up * 1.5f, 14000f );
+		await Wait( 1f );
+		Stand();
+		var kingPart = SkillFx.NearestPart( king, player.GlobalPosition );
+		AimAt( kingPart );
+		await Wait( 0.2f );
+		AimAt( kingPart );
+		await Wait( 0.1f );
+		var pullFrom = (king.GlobalPosition - player.GlobalPosition).Flat().Length();
+		gun.TestHarpoon();
+		await Wait( 1.2f );
+		var pullTo = (king.GlobalPosition - player.GlobalPosition).Flat().Length();
+		GD.Print( $"[autotest] hookbot: boss pulls {HookFx.BossPulls}; King Raymond {pullFrom:0.0} m -> {pullTo:0.0} m" );
+		Check( HookFx.BossPulls == 1 && pullTo < pullFrom - 5f, $"a harpoon in a boss did not pull the robot to it ({pullFrom:0.0} m -> {pullTo:0.0} m)" );
+		king.QueueFree();
+		DevFlags.FreezeEnemies = false;
+		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
+
+		SoundsPlayed( "hookbot", "harpoon_shotgun", "harpoon_reel", "harpoon_unhook", "lure_throw", "lure_land", "grapple_fire" );
 		BalanceLine( harpoon );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
@@ -468,6 +520,7 @@ public partial class AutoTest
 		Check( CoralFx.Barriers == 1 && CoralFx.Walls - walls == 8, "Great Barrier did not raise its ring of walls" );
 		ReefPiece.ClearAll();
 		ClearCrabs();
+		SoundsPlayed( "coralbot", "spine_shot", "seed_lob", "coral_grow", "coral_shatter" );
 		BalanceLine( gun );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();

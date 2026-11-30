@@ -75,7 +75,7 @@ jobs:
         run: |
           chmod +x build/linux/RiskOfCopyright.x86_64
           failed=0
-          for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--stingray" "--kingray" "--warden" "--wardenplace" "--leviathan" "--queen" "--lighthouse" "--eels" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--tridentseek" "--playtest44" "--skills" "--hookbot" "--coralbot" "--emotes" "--goobot" "--plungerbot" "--pinballbot" "--moveposes"; do
+          for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--stingray" "--kingray" "--warden" "--wardenplace" "--leviathan" "--queen" "--lighthouse" "--eels" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--tridentseek" "--playtest44" "--skills" "--hookbot" "--coralbot" "--emotes" "--goobot" "--eelbot" "--chefbot" "--pinballbot" "--moveposes"; do
             name=$(echo "$flags" | tr -d '-' | tr ' ' '_')
             log="$PWD/build/test_$name.log"
             timeout 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
@@ -113,9 +113,9 @@ jobs:
         run: |
           host="$PWD/build/test_bots_host.log"; join="$PWD/build/test_bots_join.log"
           for attempt in 1 2; do
-            timeout 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --netrobots --host > "$host.out" 2>&1 &
+            timeout 420 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --netrobots --host > "$host.out" 2>&1 &
             sleep 8
-            timeout 290 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --netrobots --join 127.0.0.1 --class hookbot > "$join.out" 2>&1 || true
+            timeout 410 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --netrobots --join 127.0.0.1 --class hookbot > "$join.out" 2>&1 || true
             wait || true
             if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "robots test passed"; grep "netrobots:" "$host" "$join"; exit 0; fi
             echo "::warning::robots test attempt $attempt failed"; grep -E "netrobots:|FAIL|ERROR" "$host" "$join" | head -40

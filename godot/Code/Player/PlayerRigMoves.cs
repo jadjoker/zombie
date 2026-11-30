@@ -2,8 +2,8 @@ using Godot;
 
 /// <summary>
 /// Third person poses for the robots' mouse 4 moves that had none: Coral-Bot's burrow (face down in the sand, digging,
-/// then a spinning eruption with the arms up), Hook-Bot's grapple (the free hand reaching along the line), Plunger-Bot's
-/// sling and Goo-Bot's splat jump (superman along the flight, then a starfish belly flop) and Pinball-Bot's roll (tucked into a ball that rolls along the ground). The frame moves in
+/// then a spinning eruption with the arms up), Hook-Bot's grapple (the free hand reaching along the line), Eel-Bot's ride
+/// and Goo-Bot's splat jump (superman along the flight, then a starfish belly flop) and Pinball-Bot's roll (tucked into a ball that rolls along the ground). The frame moves in
 /// `MoveFrame`; the spine, head, arms and legs blend toward each move's pose in s&box character space.
 /// </summary>
 public partial class PlayerRig

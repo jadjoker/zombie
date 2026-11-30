@@ -278,7 +278,7 @@ public partial class WaveDirector : Node3D
 	/// <summary> The boss wave the Lighthouse Hermit (user's pick) takes from MC-51: the last on the shore. </summary>
 	public int LighthouseWave = 10;
 	/// <summary> Between MC-51 (2500 on wave 5) and King Raymond (10000 on wave 15). </summary>
-	public float LighthouseHealth = 5000f;
+	public float LighthouseHealth = 6400f;
 
 	/// <summary> The boss wave King Raymond IV (the sting ray king, user's design) takes from MC61: the middle of the wreck site. </summary>
 	public int KingRaymondWave = 15;

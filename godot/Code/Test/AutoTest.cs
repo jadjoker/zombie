@@ -3608,7 +3608,7 @@ public partial class AutoTest : Node
 		}
 		await Wait( 0.2f );
 		GD.Print( $"[autotest] missile: climbed to {highest:0.0} m, hits {HomingMissile.PlayerHits}, player health {before:0} to {survivor.Health.Current:0}" );
-		Check( HomingMissile.PlayerHits == 1 && MathF.Abs( before - survivor.Health.Current - 15f ) < 0.5f, "a missile left alone did not dive on the player for 15" );
+		Check( HomingMissile.PlayerHits == 1 && MathF.Abs( before - survivor.Health.Current - HomingMissile.DefaultDamage ) < 0.5f, $"a missile left alone did not dive on the player for {HomingMissile.DefaultDamage:0}" );
 		Check( highest > 2.5f, "the missile did not climb before it dived" );
 
 		// The mines.

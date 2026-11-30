@@ -215,7 +215,8 @@ public partial class AutoTest
 		Check( LighthouseHermit.Jams > jams && h.Doing == LighthouseHermit.Act.Jammed, $"shooting the horn did not jam it ({h.Doing})" );
 		var jamBefore = h.Health.Current;
 		h.ReceiveShot( LighthouseHermit.ThoraxIndex, 10f, Vector3.Forward, h.GlobalPosition, open, survivor, false );
-		Check( jamBefore - h.Health.Current >= 14.9f, "he does not take more while his horn is jammed" );
+		var jamWant = 10f * h.JamMultiplier * (h.TowerStanding ? h.ShelteredScale : 1f);
+		Check( jamBefore - h.Health.Current >= jamWant - 0.1f, $"he does not take more while his horn is jammed ({jamBefore - h.Health.Current:0.0}, not {jamWant:0.0})" );
 		Check( FogBank.All.Count == 0, "a jammed horn still blew fog" );
 		h.Health.Current = h.Health.MaxHealth;
 		for ( var t = 0f; t < 5f && h.Doing != LighthouseHermit.Act.Walk; t += 0.1f ) await Wait( 0.1f );

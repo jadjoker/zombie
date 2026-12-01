@@ -802,9 +802,32 @@ def build():
                                    (tone(0.6, 900, 140) * env(int(SR * 0.6), 0.002, 0.3) * 0.4, 0, 1.0), (shards, 0.01, 0.5)), room=0.45, wet=0.3)
     # Full Choke's slug: a heavy round zipping through (it twanged like a harpoon).
     s["slug_zip"] = mix((bandsweep(noise(0.22), 5200, 1400, 0.25) * env(int(SR * 0.22), 0.001, 0.09), 0, 1.0), (click(2400, 0.03, 0.01), 0, 0.5))
+    # The Lantern Mother (wave 25 boss): a wet deep roar, the lamps snuffed, the hypnotic lure's hum, the lunge,
+    # the brood spilling out, a volley of hook lines, and her veils tearing off.
+    n = int(SR * 2.2)
+    groan = warble(2.2, 74, 52, 5, 0.15) + 0.5 * warble(2.2, 222, 150, 7, 0.1) + 0.35 * sweep_lp(noise(2.2), 900, 250)
+    s["mother_roar"] = reverb(drive(mix((sweep_lp(groan, 1400, 500) * env(n, 0.15, 1.7, 0.5), 0, 1.0), (squelch(0.6, 120, 600, 1.0), 0.1, 0.5)), 2.3), room=0.9, wet=0.5)
+    n = int(SR * 1.6)
+    inhale = bandsweep(noise(1.0), 400, 3200, 0.5) * np.linspace(0, 1, int(SR * 1.0)) ** 2
+    fall = tone(1.6, 880, 90) * env(n, 0.01, 1.1) * 0.35
+    s["mother_snuff"] = reverb(mix((inhale * 0.6, 0, 1.0), (thump(0.6, 110, 35, 0.35), 1.0, 1.0), (fall, 1.0, 1.0)), room=0.85, wet=0.5)
+    n = int(SR * 3.0)
+    hum = sum(tone(3.0, f) * (1 + 0.5 * np.sin(2 * np.pi * (3.1 + k * 0.7) * t(3.0))) / (k + 1) for k, f in enumerate((220, 277, 330, 440, 554)))
+    s["mother_lure"] = reverb(hum * bell(n, 0.45) * 0.5, room=0.95, wet=0.6)
+    n = int(SR * 1.0)
+    s["mother_lunge"] = reverb(drive(mix((whoosh(0.9, 250, 1600, 0.3, 0.6), 0, 1.0), (warble(1.0, 90, 60, 8, 0.2) * env(n, 0.05, 0.7) * 0.7, 0, 1.0),
+                                         (thump(0.4, 140, 45, 0.2), 0.05, 0.8)), 2.2), room=0.7, wet=0.4)
+    s["mother_brood"] = reverb(mix(*[(squelch(rng.uniform(0.2, 0.4), 200, 1200, 1.0), i * 0.22 + rng.uniform(0, 0.08), rng.uniform(0.5, 1.0)) for i in range(6)],
+                                   *[(blub(rng.uniform(150, 260), rng.uniform(500, 900), 0.08), rng.uniform(0, 1.4), 0.5) for _ in range(8)]), room=0.6, wet=0.4)
+    whip = lambda: bandsweep(noise(0.18), 6000, 900, 0.3) * env(int(SR * 0.18), 0.001, 0.08)
+    s["mother_hooks"] = reverb(mix(*[(whip(), i * 0.05 + rng.uniform(0, 0.02), rng.uniform(0.6, 1.0)) for i in range(6)], (thump(0.2, 200, 80, 0.06), 0, 0.6)), room=0.5, wet=0.3)
+    n = int(SR * 1.8)
+    tear = spectral(noise(1.2), lo=300, hi=4000) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 17 * t(1.2)))) * env(int(SR * 1.2), 0.02, 0.8)
+    s["mother_unveil"] = reverb(drive(mix((tear, 0, 0.9), (crackle(1.0, 180, 900, 5000) * env(int(SR * 1.0), 0.01, 0.6), 0.1, 0.6),
+                                          (groan[:n] * env(n, 0.2, 1.3) * 0.6, 0.2, 1.0)), 2.0), room=0.85, wet=0.5)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
-                         "warden_clap": 0.8, "spot_shark": 1, "spot_angler": 0.64,
+                         "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,
                          "leviathan_roar": 0.64, "leviathan_moan": 0.56, "hull_groan": 0.56, "land": 0.64,
                          "low_health": 0.48, "dive_impact": 0.64, "jet_thrust": 0.48,
                          "eel_thunder": 0.64, "surge": 0.64}.items():

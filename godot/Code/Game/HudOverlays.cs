@@ -184,6 +184,13 @@ public partial class HudOverlays : Control
 				lineAge = king.TimeSinceLine;
 				lineColour = KingGold;
 			}
+		foreach ( var lm in LanternMother.All )
+			if ( IsInstanceValid( lm ) && !lm.IsDead && !string.IsNullOrEmpty( lm.Line ) && lm.TimeSinceLine < lineAge )
+			{
+				line = lm.Line;
+				lineAge = lm.TimeSinceLine;
+				lineColour = MotherGlow;
+			}
 		foreach ( var l in Leviathan.All )
 			if ( IsInstanceValid( l ) && !l.IsDead && !string.IsNullOrEmpty( l.Line ) && l.TimeSinceLine < lineAge )
 			{
@@ -325,6 +332,8 @@ public partial class HudOverlays : Control
 			BossBar( 0f, "THE LIGHTHOUSE HERMIT", hermit.HealthFraction, LampGold, new Color( "fff0c0" ), hermit.TowerStanding ? hermit.TowerFraction : -1f );
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
 			BossBar( 0f, "KING RAYMOND", king.Health.Fraction, KingGold, new Color( "fff1b8" ), numeral: "IV" );
+		else if ( LanternMother.All.FirstOrDefault( m => !m.IsDead ) is { Health: not null } mother )
+			BossBar( 0f, "THE LANTERN MOTHER", mother.Health.Fraction, MotherGlow, new Color( "f0ffd8" ) );
 		else if ( Leviathan.All.FirstOrDefault( l => !l.IsDead ) is { Health: not null } leviathan )
 			BossBar( 0f, "THE LEVIATHAN", leviathan.Health.Fraction, LeviathanBlue, new Color( "c8f0ff" ) );
 		else if ( MermaidQueen.All.FirstOrDefault( q => !q.IsDead ) is { Health: not null } queen )
@@ -365,6 +374,18 @@ public partial class HudOverlays : Control
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "SHOOT HER THROAT!", (int)UiStyle.S( 40f ), QueenPink with { A = 0.7f + 0.3f * songPulse }, HorizontalAlignment.Center, Size.X );
 			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.62f + UiStyle.S( 32f ) ), "OR GET OUT OF HER SIGHT", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
+		// Under the Lantern Mother's lure: green at the edges, and how to break it.
+		if ( LanternMother.LocalCharmed && !PlayerSurvivor.LocalDead )
+		{
+			var lurePulse = 0.6f + 0.4f * MathF.Sin( now * 6f );
+			var edge = UiStyle.S( 90f );
+			var glow = MotherGlow with { A = 0.2f * lurePulse };
+			var clear = MotherGlow with { A = 0f };
+			DrawPolygon( new[] { Vector2.Zero, new Vector2( Size.X, 0f ), new Vector2( Size.X, edge ), new Vector2( 0f, edge ) }, new[] { glow, glow, clear, clear } );
+			DrawPolygon( new[] { new Vector2( 0f, Size.Y - edge ), new Vector2( Size.X, Size.Y - edge ), Size, new Vector2( 0f, Size.Y ) }, new[] { clear, clear, glow, glow } );
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "LOOK AWAY!", (int)UiStyle.S( 40f ), MotherGlow with { A = 0.7f + 0.3f * lurePulse }, HorizontalAlignment.Center, Size.X );
+			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.62f + UiStyle.S( 32f ) ), "OR SHOOT THE LURE", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+		}
 		// The Lighthouse Hermit's counters: the horn winding up, his belly bared for the beam; and his fog.
 		if ( !PlayerSurvivor.LocalDead && LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { } lh )
 		{
@@ -384,7 +405,7 @@ public partial class HudOverlays : Control
 			DrawPolygon( new[] { new Vector2( Size.X - edge, 0f ), new Vector2( Size.X, 0f ), Size, new Vector2( Size.X - edge, Size.Y ) }, new[] { clear, grey, grey, clear } );
 		}
 		// Swallowed by the Leviathan: shoot your way out.
-		if ( Leviathan.SwallowedLocal && !PlayerSurvivor.LocalDead )
+		if ( (Leviathan.SwallowedLocal || LanternMother.SwallowedLocal) && !PlayerSurvivor.LocalDead )
 		{
 			var gutPulse = 0.7f + 0.3f * MathF.Sin( now * 8f );
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.3f ), "SHOOT YOUR WAY OUT!", (int)UiStyle.S( 42f ), new Color( "ff7a5a" ) with { A = gutPulse }, HorizontalAlignment.Center, Size.X );
@@ -503,6 +524,7 @@ public partial class HudOverlays : Control
 
 	static readonly Color KingGold = new( "ffc935" );
 	static readonly Color LeviathanBlue = new( "4fc3ff" );
+	static readonly Color MotherGlow = new( "c8ff80" );
 	static readonly Color QueenPink = new( "ff6ae6" );
 	static readonly Color LampGold = new( "ffd36a" );
 

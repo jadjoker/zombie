@@ -217,7 +217,7 @@ public partial class WaveDirector : Node3D
 	public bool SpawnSharks = true;
 	public bool SpawnBossWaves = true;
 
-	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse }
+	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
 	public bool SpawnMermaids = true;
@@ -300,9 +300,11 @@ public partial class WaveDirector : Node3D
 	/// </summary>
 	public float DaveyHealth = 15000f;
 
-	/// <summary> The Abyss's last boss (user's pick): the Leviathan (wave 30). </summary>
+	/// <summary> The Abyss's bosses (user's picks): the Lantern Mother in the middle (wave 25, in place of the Blind Warden), the Leviathan last (wave 30). </summary>
 	// Every boss has 10% more health than before (user's ask, Nov 2026): MC-51, the Kraken and each named boss below.
 	// Then about 25% more, rounded to the nearest 1000 (playtest 11/30, issue #46; MC-51 to 3500, since 3000 would be +9%).
+	public int LanternWave = 25;
+	public float LanternHealth = 21000f;
 	public int LeviathanWave = 30;
 	public float LeviathanHealth = 33000f;
 
@@ -403,6 +405,16 @@ public partial class WaveDirector : Node3D
 			if ( !toPlayer.IsNearlyZero() ) w.GlobalBasis = Shapes.LookAt( toPlayer );
 			w.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return w;
+		},
+		[EnemyKind.LanternMother] = ( d, at, health ) =>
+		{
+			// In the Abyss she comes in over the hub across from the players (a dev menu placement stays where it is put).
+			if ( d.forcedSpawn is null && SeaTerrain.Area == SeaTerrain.Caves ) at = LanternMother.HubEntry( PlayerSurvivor.FindNearestAlive( at )?.RealPosition ?? at );
+			var m = LanternMother.Spawn( d.GetTree().CurrentScene, at, health );
+			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
+			if ( !toPlayer.IsNearlyZero() ) m.GlobalBasis = Shapes.LookAt( toPlayer );
+			m.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return m;
 		},
 		[EnemyKind.Leviathan] = ( d, at, health ) =>
 		{
@@ -521,7 +533,7 @@ public partial class WaveDirector : Node3D
 	public int NextBossWave => BossEvery > 0 ? (Wave / BossEvery + 1) * BossEvery : 0;
 
 	/// <summary> Who comes on this boss wave: King Raymond IV on 15, Davey on 20, the Lantern Mother on 25, the Leviathan on 30 (in the Abyss), Poseidon on 40, MC-51 on the rest. </summary>
-	public EnemyKind BossKind => Wave == QueenWave ? EnemyKind.Queen : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DaveyWave ? EnemyKind.Davey : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
+	public EnemyKind BossKind => Wave == QueenWave ? EnemyKind.Queen : Wave == LanternWave ? EnemyKind.LanternMother : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DaveyWave ? EnemyKind.Davey : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
 
 	public float DangerProgress => DangerBy == DangerSource.Time
 		? (SurvivalSeconds % MathF.Max( 1f, SecondsPerLevel )) / MathF.Max( 1f, SecondsPerLevel )
@@ -788,6 +800,7 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Lighthouse => LighthouseHealth,
 			EnemyKind.Warden => WardenBaseHealth + WardenHealthPerWave * (Wave - 1),
 			EnemyKind.Leviathan => LeviathanHealth,
+			EnemyKind.LanternMother => LanternHealth,
 			EnemyKind.Queen => QueenHealth,
 			EnemyKind.Boss => BossHealthAt( Wave ),
 			_ => 100f,

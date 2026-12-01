@@ -35,7 +35,7 @@ public partial class AutoTest
 		d.Wave = 30; var on30 = d.BossKind;
 		d.Wave = 25; var on25 = d.BossKind;
 		d.Wave = was;
-		Check( on35 == WaveDirector.EnemyKind.Queen && on40 == WaveDirector.EnemyKind.Poseidon && on25 != WaveDirector.EnemyKind.Queen && on30 != WaveDirector.EnemyKind.Queen,
+		Check( on35 == WaveDirector.EnemyKind.Queen && on40 == WaveDirector.EnemyKind.Poseidon && on25 == WaveDirector.EnemyKind.LanternMother && on30 != WaveDirector.EnemyKind.Queen,
 			$"the boss waves are wrong (25 {on25}, 30 {on30}, 35 {on35}, 40 {on40})" );
 
 		// The open plaza on the west avenue, the queen in toward the middle along it.

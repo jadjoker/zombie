@@ -111,7 +111,7 @@ public partial class Angler : Creature
 	/// freckles, alien veins of green light that pulse slowly, and a row of photophores down each flank. UV.x round the
 	/// body (0.5 the belly), UV.y nose to tail. `bruise` darkens and bloodies it as it is hurt; `flash` is the hit flash.
 	/// </summary>
-	static readonly Shader SkinShader = new()
+	internal static readonly Shader SkinShader = new()
 	{
 		Code = @"shader_type spatial;
 uniform vec3 navy : source_color = vec3(0.05, 0.12, 0.3);

@@ -52,14 +52,14 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Stage 5 is in (`WaveDirector.RollKraken`, `KrakenSpot`): 10% on wave 7, then odds that climb with the rounds
   since it last came (0, 5, 15, 25, 45, 75, 100%), never on an MC61 wave, coming up near the map centre clear of
   the buy stations. Dev menu (World, waves): Kraken next wave, Wave 7; (Enemies, Wave spawning): Kraken waves.
-- Boss pacing (user's ask): every boss but the Blind Warden rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King Raymond's `kingWait` (the zap too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
+- Boss pacing (user's ask): every boss rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King Raymond's `kingWait` (the zap too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), the Lantern Mother's `Done` (0.75 of it Unveiled, her design), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - Boss deaths (user's ask: every boss bursts like the Kraken): `Gore/BossBurst.cs`. `BossBurst.Swell` swells and shudders a
   boss's look for `SwellSeconds` with goo squirting from its seams, then calls back; `BossBurst.Explode` is the burst (lumps,
   gut ropes, pieces that burst again, goo blast, mist, streaks and a pool, goo rain, shake, visor splatter, slow motion off
-  in tests). Used by MC-51, King Raymond, Davey, the Blind Warden and the Leviathan (its head bursts, the carcass stays);
+  in tests). Used by MC-51, King Raymond, Davey, the Lantern Mother and the Leviathan (its head bursts, the carcass stays);
   the Kraken, Lighthouse Hermit, Mermaid Queen and Poseidon have their own bursts.
 - Playtest 11/11 (issue #41): the suit malfunction round (`WaveDirector.SuitMalfunctionEvery`, every 4 rounds, you
   float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 20 (playtest 11/30: weapons +20% a level, so level 20 is the old level 16 at +25%; health +20 a purchase, `HealthPerPurchase`, and keeps healing past it; the skill trees' health skills +25 a point, `SkillFx.PlatingPer`),
@@ -184,14 +184,32 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   statue figure hulls of its pieces (`FigureSolid`); the base steps are wound clockwise and drawn down into the sand (`--statue`: pictures of it from round the hub). After the bake `Nav.KeepConnected` drops navmesh not joined to the
   floor (patches on wall tops and in pockets). `AbyssSolidTest.cs` (in `--abyss`): wall holes, walking into walls and
   props (eye clear of the drawn rock), the statue, navmesh in rock, enemies chasing through the maze.
-- The Abyss's bosses (user's picks): the Blind Warden on wave 25 and the Leviathan on wave 30 (`WaveDirector.WardenWave`,
-  `LeviathanWave`, `BossKind`; health `WardenHealth` 21000, `LeviathanHealth` 33000; every boss got +10%, then about +25% rounded to the nearest 1000, user's asks). The Blind Warden
-  (`Creatures/BlindWarden.cs`): a pale blind cave lobster that hunts by sound (`Hear`: `SeaStir` stirs such as shots,
-  blasts and landings; sprinting, the jetpack and dashes; anyone within `FeelRange`). It listens with its gill vents open
-  (weak spot, triple damage; shut half, shell 0.4). On a noise a ripple marks the spot and it charges there; a charge into
-  rock (a wall or the statue) crashes and dazes it with its gills wide. Claw clap (a `ShockRing` that stuns, jump it),
-  tail flick (`WardenRubble` thrown at a player behind), echo scream (marks players for `MarkTime`, the HUD says IT HEARS
-  YOU). Maze walls are baked rock meshes, so it crashes into them rather than breaking them. The wave brings it in at the hub's edge across from the players (`BlindWarden.HubEntry`; a cave mouth left it lost in the maze, out of earshot) and its wandering drifts back to the hub; `--wardenplace` checks that and the dev menu's placing. The Leviathan
+- The Abyss's bosses (user's picks): the Lantern Mother on wave 25 (in place of the Blind Warden, user's ask) and the Leviathan on wave 30
+  (`WaveDirector.LanternWave`, `LeviathanWave`, `BossKind`; health `LanternHealth` 21000, `LeviathanHealth` 33000; every boss got +10%, then about +25% rounded to the nearest 1000, user's asks).
+  The Lantern Mother (`Creatures/LanternMother.cs` brain and moves, `LanternMotherLook.cs` build and motion, `LanternMotherFx.cs` the
+  `MotherHook`): a giant angler queen built like the angler at `Size` (3.6) times its units (the angler's `SkinShader` recoloured, with
+  `wake` lighting her veins), pale veil fins, glowing needle teeth, the classic alien eyes, and her lure on a long stalk, the weak spot all
+  fight (part 4). She comes in over the hub (`HubEntry`), circles the nearest player (`Orbit`, kept in the hub by `Keep`) and rests
+  `BossPace` between five moves (`Force`; dev menu): Lights Out (the moss lamps go out one after another through `LampLevel`, which
+  `AreaLife.Flicker` multiplies in; she slips behind a player and lunges; `RelightShare` of her health shot into the lure relights them and
+  she breaks off), Hypnotic Lure (players looking within `LureCone` of the lure are drawn to her mouth and their view pulled onto it,
+  `LocalCharmed`, the HUD says LOOK AWAY!; `LureBreakShare` into the lure breaks it; reaching her is a bite), Swallow Lunge (a glowing
+  strip marks the path, locking `LockBefore`; the mouth, part 6, takes triple while she lunges; a player at her mouth is swallowed into her
+  throat at `ThroatAt`, a room far under the map like the Leviathan's stomach, burned by bile until `ThroatEscapeShare` is shot off the
+  wall or the glands or `ThroatTime` runs out), Brood Call (young anglers through `WaveDirector.SpawnAt`, at most `MaxBrood`; the lure
+  hangs low and takes `BroodLureMultiplier`), Hook Volley (`HookCount` `MotherHook`s in a fan; a hook reels a player to her mouth for a
+  bite; shooting a hook, part 9, snaps its line, so does `HookBreakShare` of her health). At half health she is Unveiled (veils torn off,
+  a second lure, part 10, shorter rests, longer dark). Dead, every lamp comes back on at once and she bursts (`BossBurst`). Sounds
+  `mother_*`. Joiners get her move, the dark and the unveil in the snapshot; their hooks are harmless copies. Test: `--lanternmother`.
+  The Cave Warden (`Creatures/CaveWarden.cs`, the Blind Warden made an Abyss mob at half size, user's ask; `EnemyKind.Warden`,
+  `WaveDirector.WardenChance` 10% of Abyss waves, at most `MaxWardens` 2, health `WardenBaseHealth` + `WardenHealthPerWave`): the old
+  boss's model drawn at `Size` 0.5 under a "Rig" node, with two glowing alien eyes now (part 7) instead of the sealed ones; no hearing.
+  It stalks the nearest player along the navmesh (`PathStep`), braces and charges one it sees between `ChargeMin` and `ChargeMax`
+  (into rock it crashes and is dazed, gills open, triple damage), claps a stunning `ShockRing` at a player in front, flicks
+  `WardenRubble` at one behind, and Shell Up: `HeavyShare` of its health taken inside `HeavyWindow` makes it tuck in behind its claws for
+  `ShellUpTime`, shots from in front taking `ShellUpMultiplier` (the brain in its back, part 8, still lands). It dies into pieces, no
+  boss burst. Dev menu: Enemies, Spawn an enemy, Cave Warden; Enemies, Warden moves. Tests: `--warden`, `--wardenplace` (placing it).
+  The Leviathan
   (`Creatures/Leviathan.cs`): its body is `Segments` following its head's trail. It aims from above the roof (a mark that
   follows, then locks `LockBefore`) and rams down through the skylight (a shock ring, `FallingStalactite`s on the same
   seed on every machine, a glowing crack and a light in the roof each ram), rests `RestTime` (2.2 s, user's ask) with eyes and blowholes open, then does
@@ -199,14 +217,11 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   song (`SongWave` cone: shove, Slow and Ink curses), the swallow (pulled to the mouth, held `Scripted` in a stomach room at
   `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` (9%, user's ask) of its health shot off, or
   `StomachTime`, spits you out) and the brood (barnacles burst into puffers and an angler, `WaveDirector.SpawnAt`), then
-  withdraws and rams again. Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). The Warden got four face plates that split into jaws on the scream (`facePlates`), sealed scarred alien eyes, a glowing
-  brain under glass in its back with cracks round it (`BrainShader`), and long feelers that glow and swing to a sound (`sense`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the
-  `AreaLife` skylight pass is skipped. Sounds `warden_*`, `leviathan_*`, `stomach_gurgle` (`make_sounds.py`). Dev menu:
-  Enemies (spawn both; their moves), World, Waves (Blind Warden wave, Leviathan wave). Tests: `--warden`, `--leviathan`
+  withdraws and rams again. Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the
+  `AreaLife` skylight pass is skipped. Sounds `warden_*`, `mother_*`, `leviathan_*`, `stomach_gurgle` (`make_sounds.py`). Dev menu:
+  Enemies (spawn both bosses; their moves), World, Waves (Lantern Mother wave, Leviathan wave). Tests: `--lanternmother`, `--leviathan`
   (shots need a window).
-- Spare boss ideas (from the wave 30 list, not built; the user may swap one in): the Lantern Mother (giant angler queen:
-  snuffs the moss lamps, a hypnotising lure, swallow lunge, brood of anglers, a hook volley; shoot the lure to blind her),
-  the Stalagmaw (the cave is the creature: a mouth in the hub floor, stalactite tongues, rock spit, cave-ins; eyes open in
+- Spare boss ideas (from the wave 30 list, not built; the user may swap one in; the Lantern Mother was built for wave 25): the Stalagmaw (the cave is the creature: a mouth in the hub floor, stalactite tongues, rock spit, cave-ins; eyes open in
   the tunnel walls), the Statue Wakes (the hub statue: stomp rings, boulder throws, a regrowing coral crust over glowing
   veins, a stone trident sweep, eye beams), the Eel King (five moray heads from the cave mouths, each with its own health;
   the body bursts out when four are down).
@@ -393,7 +408,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
   is never left in the sand; the splat is a 7 m ball of goo (`SplatRadius`, so it hits enemies off the ground, `GooFx.Burst`) doing `SplatDamage` 85, glues and goos the enemies in it, and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
-  Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (the Blind Warden hears them).
+  Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (they stir the sea).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
   Pinball-Bot (175, user's ask,

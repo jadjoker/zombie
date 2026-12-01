@@ -428,7 +428,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   untouchable, 45 and 25 charge each. Capstones: Shock and Awe (a full enemy overloads), Thunderhead (bolts on a mine
   blast), Storm Trail (`HazardTrail`). Chef-Bot (225 health, `Paint` "Chef": chef's whites with red gingham,
   `GinghamTexture`; `Weapons/ChefBot.cs`, `ChefFx`): the Fish Fryer (hold: a 7 m, 22 degree cone of hot oil, 7 a tick to
-  every enemy in it) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
+  every enemy in it; the cone is drawn, `ChefSpray`'s faint additive shimmer sized to the reach and angle) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
   from the chef's own blows (`ChefCook.Scale`); the Meat Tenderiser (slot 2; `PlayerMelee.StrikeWith`, `MalletHit`): left
   click smashes (100, stuns), right click flips them up (45). Mouse 4 is the Food Truck: a charge along the ground on a
   serving cart (`ChefModels.Cart`), 70 to each enemy it bowls aside. Capstones: Flambé (turning Well Done bursts into

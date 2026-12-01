@@ -319,11 +319,16 @@ public partial class PlayerWeapon
 	}
 }
 
-/// <summary> The fryer's spray: oil droplets flung along the cone, a hot glow at the nozzle while it runs. </summary>
+/// <summary>
+/// The fryer's spray: oil droplets flung along the cone, a hot glow at the nozzle, and the cone itself drawn as a faint
+/// sheet of shimmering hot oil (`cone`) the size of what it hits (FryCone, the reach), so you can see what will cook.
+/// </summary>
 public partial class ChefSpray : Node3D
 {
 	OmniLight3D light;
-	float drip;
+	MeshInstance3D cone;
+	ShaderMaterial coneMaterial;
+	float drip, shown;
 
 	public static ChefSpray Make( PlayerController owner )
 	{
@@ -331,6 +336,15 @@ public partial class ChefSpray : Node3D
 		owner.AddChild( s );
 		s.light = new OmniLight3D { LightColor = ChefFx.Oil, LightEnergy = 0f, OmniRange = 6f, ShadowEnabled = false };
 		s.AddChild( s.light );
+		// A unit cone (tip at +Y), stretched to the reach and opened to the fry cone each frame.
+		s.coneMaterial = new ShaderMaterial { Shader = new Shader { Code = ConeCode } };
+		s.coneMaterial.SetMeta( "no_caustics", true );
+		s.cone = new MeshInstance3D
+		{
+			Name = "Fry Cone", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false, MaterialOverride = s.coneMaterial,
+			Mesh = new CylinderMesh { TopRadius = 0.02f, BottomRadius = 1f, Height = 1f, RadialSegments = 32, Rings = 6, CapTop = false, CapBottom = false },
+		};
+		s.AddChild( s.cone );
 		return s;
 	}
 
@@ -338,6 +352,16 @@ public partial class ChefSpray : Node3D
 	{
 		light.LightEnergy = MathX.Lerp( light.LightEnergy, on ? 2.5f : 0f, 1f - MathF.Exp( -12f * dt ) );
 		light.GlobalPosition = from + aim * 1.5f;
+		shown = MathX.Approach( shown, on ? 1f : 0f, dt * (on ? 8f : 4f) );
+		cone.Visible = shown > 0.01f && !DevFlags.HideWeapon && aim.LengthSquared() > 0.5f;
+		if ( cone.Visible )
+		{
+			// Narrow end at the nozzle, opening along the aim (the mesh's +Y turned to point back at the nozzle).
+			var radius = reach * MathF.Tan( MathX.Rad( ChefFx.FryCone ) );
+			var basis = Shapes.LookAt( aim ) * new Basis( Vector3.Right, MathF.PI * 0.5f ) * Basis.FromScale( new Vector3( radius, reach, radius ) );
+			cone.GlobalTransform = new Transform3D( basis, from + aim * reach * 0.5f );
+			coneMaterial.SetShaderParameter( "strength", shown );
+		}
 		if ( !on ) return;
 		drip -= dt;
 		while ( drip <= 0f )
@@ -347,6 +371,29 @@ public partial class ChefSpray : Node3D
 			GooDroplet.Spawn( from + dir * 0.1f, dir * reach * Rng.Float( 1.3f, 2f ), Rng.Float() < 0.4f ? ChefFx.Flame : ChefFx.Oil, Rng.Float( 0.25f, 0.5f ) );
 		}
 	}
+
+	const string ConeCode = @"
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float strength = 1.0;
+
+float wave(float x) { return 0.5 + 0.5 * sin(x); }
+
+void fragment() {
+	// UV.x runs round the cone, UV.y from the nozzle (0) to the open end (1).
+	float along = UV.y;
+	float round = UV.x * 6.2832;
+	// Ribbons of oil rushing out, wavering like heat, with flickering licks of flame.
+	float rush = fract(along * 4.0 - TIME * 3.2 + 0.15 * sin(round * 3.0 + TIME * 5.0));
+	float ribbons = smoothstep(0.0, 0.12, rush) * smoothstep(0.55, 0.15, rush);
+	float licks = wave(round * 7.0 + along * 9.0 - TIME * 11.0) * wave(round * 3.0 - along * 5.0 + TIME * 7.0);
+	float ends = smoothstep(0.0, 0.08, along) * smoothstep(1.0, 0.7, along);
+	float edge = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 1.5);
+	float heat = 1.0 - along;
+	vec3 hot = mix(vec3(1.0, 0.35, 0.05), vec3(1.0, 0.85, 0.35), heat * licks);
+	float a = (ribbons * 0.6 + licks * 0.35) * ends * (0.35 + 0.65 * edge) * strength;
+	ALBEDO = hot * clamp(a * 0.45, 0.0, 0.4);   // faint: the enemies cooking should show through it
+}";
 }
 
 /// <summary>

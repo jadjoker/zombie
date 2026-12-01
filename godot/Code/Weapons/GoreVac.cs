@@ -24,7 +24,7 @@ public partial class PlayerWeapon
 	/// <summary> The pull weakens out to this distance (m), then stays at half strength however far away. </summary>
 	public const float FalloffReach = 25f;
 	/// <summary> Gunk a small ball costs; the least a big one takes; what the tank starts with. </summary>
-	public const int BallCost = 10, BigBallMin = 30, StartGunk = 25;
+	public const int BallCost = 10, BigBallMin = 100 /* the charged shot needs a full 100, playtest 12/1 */, StartGunk = 25;
 	/// <summary> How wide a small ball's burst is (m). </summary>
 	public const float BallRadius = 2.6f;
 	/// <summary> The pull on an enemy is this over its weight (m/s): a crab about 3, a Rocky Shark under 2. </summary>
@@ -536,7 +536,7 @@ public partial class PlayerWeapon
 	/// <summary> Adds gunk to the tank (fractions carry over), mixing in its colour (null: a dry piece, no colour). </summary>
 	void AddGunk( float amount, Color? colour )
 	{
-		gunkCarry += amount * (1f + SkillFx.GourmetPer * Skills.Rank( controller, SkillId.Gourmet ));
+		gunkCarry += amount * (1f + SkillFx.Gourmet( Skills.Rank( controller, SkillId.Gourmet ) ));
 		var whole = (int)MathF.Floor( gunkCarry );
 		gunkCarry -= whole;
 		Ammo = Math.Min( MagazineSize, Ammo + whole );
@@ -562,7 +562,7 @@ public partial class PlayerWeapon
 		// A big ball: damage and size grow with the gunk in it (the whole tank is about six small balls' worth).
 		var scale = big ? cost / (float)BallCost : 1f;
 		var damage = mine ? GoreBall.MineDamage : CurrentDamage * (big ? 0.6f * scale : 1f);
-		var radius = (mine ? GoreBall.MineRadius : big ? BallRadius * MathF.Min( 2.2f, 0.75f + scale * 0.15f ) : BallRadius) * (1f + SkillFx.BoomsPer * Skills.Rank( controller, SkillId.BiggerBooms ));
+		var radius = (mine ? GoreBall.MineRadius : big ? BallRadius * MathF.Min( 2.2f, 0.75f + scale * 0.15f ) : BallRadius) * (1f + SkillFx.Booms( Skills.Rank( controller, SkillId.BiggerBooms ) ));
 		var size = big ? MathF.Min( 0.55f, 0.16f + scale * 0.04f ) : 0.14f;
 		// Aim at what is under the crosshair: the ball flies from the nozzle toward it. With no enemy right under it,
 		// an enemy close beside the crosshair line is aimed at instead (aim assist: easy to land).
@@ -654,7 +654,7 @@ public partial class PlayerWeapon
 /// A ball of gore shot from the Gore Vac: fast and nearly straight, it curves a little onto an enemy near its path,
 /// goes off when it passes close to one (a proximity fuse, so a near miss still counts), and goes off on whatever it
 /// hits. Every burst is a mini explosion: a flash and a shock ring, goo everywhere, every enemy in the radius hurt and
-/// shoved back, loose gibs blown outward. The huge one throws four bomblets out of its blast; a loaded sea mine flies
+/// shoved back, loose gibs blown outward. The huge one throws bomblets out of its blast; a loaded sea mine flies
 /// the same way and goes off as a full blast.
 /// </summary>
 public partial class GoreBall : Node3D
@@ -877,14 +877,14 @@ public partial class GoreBall : Node3D
 			if ( lump is not null ) lump.Recycled = true;
 		}
 		gore.Squelch( at, 1.3f, k > 2f ? 0.7f : 1f );
-		// The huge one throws four bomblets out of its blast.
+		// The huge one throws bomblets out of its blast (two, plus one a Clusterfunk point).
 		if ( kind == Kind.Big )
 		{
 			Splits++;
 			var up = normal == Vector3.Zero ? Vector3.Up : normal;
 			var side = up.Cross( MathF.Abs( up.Y ) > 0.9f ? Vector3.Right : Vector3.Up ).Normalized();
 			var other = up.Cross( side );
-			var bomblets = 4 + (shooter is not null && IsInstanceValid( shooter ) ? Skills.Rank( shooter, SkillId.Clusterfunk ) : 0);
+			var bomblets = SkillFx.Bomblets( shooter is not null && IsInstanceValid( shooter ) ? Skills.Rank( shooter, SkillId.Clusterfunk ) : 0 );
 			for ( var i = 0; i < bomblets; i++ )
 			{
 				var a = i * MathF.Tau / bomblets + Rng.Float( -0.3f, 0.3f );

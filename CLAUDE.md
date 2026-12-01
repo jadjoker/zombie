@@ -157,7 +157,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `GibGunkMin`/`Max`, `PuddleGunk`, `EnemyGunk` (fractions carry over). Shots (`GoreBall`) are made easy to
   land: aim assist picks an enemy just beside the crosshair (`NearestToLine`), they fly fast and nearly straight, home
   gently, and go off near an enemy (`Proximity`); every burst is a mini explosion (`AlienBlast`, goo, damage, a shove).
-  The huge shot throws four bomblets; a loaded mine goes first as a full blast. Shots kick the player back
+  The huge shot (needs a full 100 gunk, `BigBallMin`, playtest 12/1) throws bomblets (`SkillFx.Bomblets`: 2, then 3, 4, 5 with Clusterfunk; Gourmet and Bigger Booms per point are `SkillFx.Gourmet` 10/15/20/25/30% and `Booms` 10/20/25/30/35%); a loaded mine goes first as a full blast. Shots kick the player back
   (`LastKick`); a full tank slows you by `FullTankSlow` and sways the view. Lumps a burst throws are `Gib.Recycled`
   (worth 1 gunk), so there is no free ammo loop. It is Vac-Bot's only (no station sells it). Dev menu: Cheats, Give Gore Vac.
   Test: `--gorevac` (spawning paused, the level's mines cleared; with `--shots` for pictures).
@@ -345,15 +345,15 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   PlayerMelee, Health for Bubble Prison) with their numbers in `Weapons/SkillFx.cs` (also burn/bleed `Affliction`, the
   Full Choke slug, `ToxicTrail`, the Phase Shift `Decoy` (enemies go for `PlayerSurvivor.WorldPosition`; player-body
   checks use `RealPosition`), `SurgeWhirlpool`, and the `BlackHole`: the huge Gore Vac shot opens it, it drags enemies
-  in for `Life` s (bent light via a screen-texture lens, accretion disc, horizon rim, negative light), then bursts; the gore it swallows goes into the Gore Vac's tank, 2 a piece, `PlayerWeapon.HoleGunkPer`; recycled lumps stay at 0.1).
+  in (`Reach` 5.5 m +1.5 m a point; it hurts `DamageCut` 30% less, playtest 12/1) for `Life` s (bent light via a screen-texture lens, accretion disc, horizon rim, negative light), then bursts; the gore it swallows goes into the Gore Vac's tank, 2 a piece, `PlayerWeapon.HoleGunkPer`; recycled lumps stay at 0.1).
   Weak spots for Headhunter are `Creature.WeakSpot`. Icons: `python Tools/godot/make_skill_icons.py`. Dev menu: Player,
   Skill trees. Test: `--skills` (with `--shots` in a window: the tree page and the black hole).
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
   "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the harpoon shotgun and cutlass (user's design, replaced
   the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
-  (`HarpoonModel`, built in code on the Blaster's rig), 2 in the barrels and 36 spare, 55 a harpoon, reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
+  (`HarpoonModel`, built in code on the Blaster's rig), 2 in the barrels and 36 spare, 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
   line (`HarpoonLine`, one out at a time): a `Pullable` enemy it hits is reeled in (`GrabbedBody` on the line toward the
-  chest at `ReelSpeed` 16.2, slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
+  chest at `ReelSpeed` 19.4 (playtest 12/1; enemies are caught by a fatter head, `CatchRadius` 0.35 m, so crabs low on the sand latch), slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
   heavy one, a puppet or the world it lodges in a moment, then it comes back; in a boss (`HookFx.IsBoss`) it pulls the robot to it (`Jetpack.HarpoonZip`, the grapple's zip at `BossPullSpeed`, 1.6x, free; test in `--hookbot`). A harpoon far from the gun (the robot spat out of the Leviathan, a teleporter) is home at once (it used to be stuck). Empty, it breaks open and reloads by itself
   (`HarpoonModel.PoseView`: tipped about the breech, the barrels hinge open at `Barrels`, spent shells kicked out, the
   sword lowered while the left hand pushes two shells in, snapped shut; sounds `break_open`, `shell_eject`,
@@ -388,8 +388,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   blob, every blob restarting the clock, at once on the 6th or if the enemy dies, for `PopPerBlob` a blob in
   `PopRadius`), the Jelly Cannon (70 a hit, 48 spare, user's ask; a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
   times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
-  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (60%) of the power bar and Goo-Bot's bar refills 10% slower
-  (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (14 m, user's ask; under any roof), then a slam steered all the way at
+  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (66%, playtest 12/1) of the power bar and Goo-Bot's bar refills 10% slower
+  (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (12.5 m, playtest 12/1; under any roof), then a slam steered all the way at
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
   is never left in the sand; the splat is a 7 m ball of goo (`SplatRadius`, so it hits enemies off the ground, `GooFx.Burst`) doing `SplatDamage` 85, glues and goos the enemies in it, and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
@@ -428,7 +428,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   untouchable, 45 and 25 charge each. Capstones: Shock and Awe (a full enemy overloads), Thunderhead (bolts on a mine
   blast), Storm Trail (`HazardTrail`). Chef-Bot (225 health, `Paint` "Chef": chef's whites with red gingham,
   `GinghamTexture`; `Weapons/ChefBot.cs`, `ChefFx`): the Fish Fryer (hold: a 7 m, 22 degree cone of hot oil, 7 a tick to
-  every enemy in it) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
+  every enemy in it; the cone is drawn, `ChefSpray`'s faint additive shimmer sized to the reach and angle) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
   from the chef's own blows (`ChefCook.Scale`); the Meat Tenderiser (slot 2; `PlayerMelee.StrikeWith`, `MalletHit`): left
   click smashes (100, stuns), right click flips them up (45). Mouse 4 is the Food Truck: a charge along the ground on a
   serving cart (`ChefModels.Cart`), 70 to each enemy it bowls aside. Capstones: Flambé (turning Well Done bursts into

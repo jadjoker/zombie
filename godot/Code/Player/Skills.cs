@@ -201,11 +201,11 @@ public static class Skills
 			// ---- Vac-Bot: Gore Vac ----
 			S( SkillId.BigBelly, vac, 0, 0, "Big Belly", "belly", Lime, n => $"+{SkillFx.BellyPer * n} tank size" ),
 			S( SkillId.IndustrialSuction, vac, 0, 0, "Industrial Suction", "suction", Sky, n => $"+{Pct( SkillFx.SuctionPer * n )} pull strength" ),
-			S( SkillId.Gourmet, vac, 0, 1, "Gourmet", "gourmet", Pink, n => $"+{Pct( SkillFx.GourmetPer * n )} gunk from each piece" ),
+			S( SkillId.Gourmet, vac, 0, 1, "Gourmet", "gourmet", Pink, n => $"+{Pct( SkillFx.Gourmet( n ) )} gunk from each piece" ),
 			S( SkillId.Shredder, vac, 0, 1, "Shredder", "shredder", Red, n => $"Rips limbs off at {Pct( PlayerWeapon.RipBelow + SkillFx.ShredderPer * n )} health" ),
-			S( SkillId.BiggerBooms, vac, 0, 2, "Bigger Booms", "explosive", Orange, n => $"+{Pct( SkillFx.BoomsPer * n )} shot blast radius" ),
-			S( SkillId.Clusterfunk, vac, 0, 2, "Clusterfunk", "cluster", Gold, n => $"The huge shot throws {4 + n} bomblets", max: 3 ),
-			S( SkillId.BlackHole, vac, 0, 3, "Black Hole", "blackhole", Ink, n => $"The huge shot opens a black hole for {BlackHole.Life( n ):0.0} s, dragging enemies within {BlackHole.Reach( n ):0} m into one spot, then blows {Pct( BlackHole.DamageScale( n ) - 1f )} harder", max: 3 ),
+			S( SkillId.BiggerBooms, vac, 0, 2, "Bigger Booms", "explosive", Orange, n => $"+{Pct( SkillFx.Booms( n ) )} shot blast radius" ),
+			S( SkillId.Clusterfunk, vac, 0, 2, "Clusterfunk", "cluster", Gold, n => $"The huge shot throws {SkillFx.Bomblets( n )} bomblets", max: 3 ),
+			S( SkillId.BlackHole, vac, 0, 3, "Black Hole", "blackhole", Ink, n => $"The huge shot opens a black hole for {BlackHole.Life( n ):0.0} s, dragging enemies within {BlackHole.Reach( n ):0} m into one spot, then blows at {Pct( BlackHole.DamageScale( n ) * BlackHole.DamageCut )} of the shot", max: 3 ),
 			// ---- Vac-Bot: Bubble Cannon ----
 			S( SkillId.LongLasting, vac, 1, 0, "Long Lasting", "lasting", Sky, n => $"+{SkillFx.LastingPer * n:0} s before a trapped enemy's bubble pops" ),
 			S( SkillId.Bouncy, vac, 1, 0, "Bouncy", "bouncy", Pink, n => $"+{n} bounce{(n == 1 ? "" : "s")} off the world" ),

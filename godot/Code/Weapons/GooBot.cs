@@ -23,7 +23,7 @@ public static class GooFx
 	public const float VolatileRadius = 3f;
 	public static int MotherHops( int n ) => 2 + 2 * n;
 	// The Splat Jump (mouse 4): bounce up as a blob of jelly, land in a splat that glues the enemies near you.
-	public const float SplatCost = 0.6f /* of the power bar, user's ask: no spamming it */, SplatHeight = 14f, RiseGravity = 14f, RiseMax = 2.2f, SplatForward = 2.5f, SlamSpeed = 24f, SlamMax = 1.6f, SlamSteer = 5f, SlamNudge = 0.5f, SplatRadius = 7f /* a ball, so it reaches enemies off the ground */, SplatDamage = 85f, SplatGlue = 1f, SplatPuddle = 3f, SplatPuddleTime = 4f, SplatStick = 0.9f;
+	public const float SplatCost = 0.66f /* of the power bar, user's ask: no spamming it; +10% playtest 12/1 */, SplatHeight = 12.5f, RiseGravity = 14f, RiseMax = 2.2f, SplatForward = 2.5f, SlamSpeed = 24f, SlamMax = 1.6f, SlamSteer = 5f, SlamNudge = 0.5f, SplatRadius = 7f /* a ball, so it reaches enemies off the ground */, SplatDamage = 85f, SplatGlue = 1f, SplatPuddle = 3f, SplatPuddleTime = 4f, SplatStick = 0.9f;
 	public const float BouncePer = 0.12f, SoftPer = 0.06f, SoftTime = 3f, ShellPer = 0.15f, PuddleSlow = 0.25f, PuddleSlowPer = 0.05f, PuddleDps = 4f;
 	public static float PuddleTime( int n ) => 3f + n;
 	public static float QuakeReach( int n ) => 6f + n;

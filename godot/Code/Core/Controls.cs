@@ -139,14 +139,69 @@ public partial class Controls : Node
 		Ui( "ui_accept", JoyButton.A );
 		Ui( "ui_cancel", JoyButton.B );
 		Ui( "ui_up", JoyButton.DpadUp ); Ui( "ui_down", JoyButton.DpadDown ); Ui( "ui_left", JoyButton.DpadLeft ); Ui( "ui_right", JoyButton.DpadRight );
-		void UiStick( string action, JoyAxis axis, float value )
-		{
-			if ( !InputMap.ActionGetEvents( action ).Any( e => e is InputEventJoypadMotion m && m.Axis == axis && MathF.Sign( m.AxisValue ) == MathF.Sign( value ) ) )
-				InputMap.ActionAddEvent( action, new InputEventJoypadMotion { Axis = axis, AxisValue = value } );
-		}
-		UiStick( "ui_left", JoyAxis.LeftX, -1f ); UiStick( "ui_right", JoyAxis.LeftX, 1f );
-		UiStick( "ui_up", JoyAxis.LeftY, -1f ); UiStick( "ui_down", JoyAxis.LeftY, 1f );
+		// The stick is not bound to the menus: Godot moves the focus on every stick event past the dead zone, and a real
+		// stick sends a stream of them (a Steam Deck's twice over), so one push skipped across several buttons. The stick
+		// steps the focus itself instead (`StickMenus`): once per push, then repeating while held.
+		foreach ( var action in new[] { "ui_left", "ui_right", "ui_up", "ui_down" } )
+			foreach ( var ev in InputMap.ActionGetEvents( action ).Where( ev => ev is InputEventJoypadMotion ).ToList() )
+				InputMap.ActionEraseEvent( action, ev );
 	}
+
+	// ---- the stick in menus ----
+
+	const float StickMenuPush = 0.6f, StickMenuLetGo = 0.35f, StickMenuDelay = 0.38f, StickMenuRepeat = 0.13f;
+	Vector2I stickHeld;
+	double stickNextAt;
+	/// <summary> Tests: focus steps made by the stick. </summary>
+	public static int StickMenuSteps { get; private set; }
+
+	/// <summary> With a menu's control focused, the left stick steps the focus: one step a push, repeating while held. </summary>
+	void StickMenus()
+	{
+		var focus = GetViewport().GuiGetFocusOwner();
+		if ( focus is null || !focus.IsVisibleInTree() ) { stickHeld = Vector2I.Zero; return; }
+		var x = 0f; var y = 0f;
+		foreach ( var id in Input.GetConnectedJoypads() )
+		{
+			var ax = Input.GetJoyAxis( id, JoyAxis.LeftX ); var ay = Input.GetJoyAxis( id, JoyAxis.LeftY );
+			if ( MathF.Abs( ax ) > MathF.Abs( x ) ) x = ax;
+			if ( MathF.Abs( ay ) > MathF.Abs( y ) ) y = ay;
+		}
+		x = MathF.Abs( TestStick.X ) > MathF.Abs( x ) ? TestStick.X : x;
+		y = MathF.Abs( TestStick.Y ) > MathF.Abs( y ) ? TestStick.Y : y;
+		// The main direction only, with a gap between push and let go so a stick resting near the edge doesn't chatter.
+		var held = stickHeld;
+		var big = MathF.Max( MathF.Abs( x ), MathF.Abs( y ) );
+		if ( big < StickMenuLetGo ) held = Vector2I.Zero;
+		else if ( big > StickMenuPush ) held = MathF.Abs( x ) >= MathF.Abs( y ) ? new Vector2I( MathF.Sign( x ) < 0 ? -1 : 1, 0 ) : new Vector2I( 0, MathF.Sign( y ) < 0 ? -1 : 1 );
+		var now = Clock.Real;
+		if ( held != stickHeld ) { stickHeld = held; if ( held != Vector2I.Zero ) { Step( held ); stickNextAt = now + StickMenuDelay; } return; }
+		if ( held != Vector2I.Zero && now >= stickNextAt ) { Step( held ); stickNextAt = now + StickMenuRepeat; }
+	}
+
+	static void Step( Vector2I dir )
+	{
+		var action = dir.X < 0 ? "ui_left" : dir.X > 0 ? "ui_right" : dir.Y < 0 ? "ui_up" : "ui_down";
+		StickMenuSteps++;
+		padUsedAt = Clock.Real;
+		Input.ParseInputEvent( new InputEventAction { Action = action, Pressed = true } );
+		Input.ParseInputEvent( new InputEventAction { Action = action, Pressed = false } );
+	}
+
+	/// <summary>
+	/// The mouse while a menu is up: free to point with on the keyboard and mouse; with a pad, captured (hidden and held
+	/// still). Only hiding it let a Steam Deck's trackpad (Steam sends it as a mouse) bring the cursor back for a moment
+	/// at every touch, and move the hover about.
+	/// </summary>
+	public static Input.MouseModeEnum MenuMouse => IsController ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+
+	/// <summary> A menu that is open, with a pad in use, ignores the mouse (Steam's trackpad mouse would hover and click under the captured cursor). </summary>
+	public static bool PadMouse( InputEvent e ) => IsController && e is InputEventMouse;
+
+	/// <summary> Tests: a stick position to use as if a pad sent it. </summary>
+	public static Vector2 TestStick;
+
+	public override void _Process( double delta ) => StickMenus();
 
 	// ---- watching the device ----
 
@@ -160,7 +215,7 @@ public partial class Controls : Node
 		if ( pads.Count > 0 ) padDevice = pads[0];
 		LogPads( "start" );
 		// Every event passes here before any handler, so a press and its release are both seen even when a menu takes it.
-		GetTree().Root.WindowInput += e => IsMirror( e );
+		GetTree().Root.WindowInput += Observe;
 		// A pad plugged in at the start means controller mode (a scripted test does not depend on the hardware here).
 		if ( pads.Count > 0 && !AutoTest.Requested ) { Switch( Scheme.Controller ); EnableGyro(); }
 	}
@@ -260,25 +315,27 @@ public partial class Controls : Node
 			GD.Print( $"[controls] {why}: pad {id} \"{Input.GetJoyName( id )}\" guid {Input.GetJoyGuid( id )}" );
 	}
 
-	public override void _Input( InputEvent e )
+	/// <summary> Every event, before any handler can take it: drops doubles, and notes which device is in use. </summary>
+	static void Observe( InputEvent e )
 	{
 		if ( IsMirror( e ) ) return;
 		switch ( e )
 		{
 			case InputEventJoypadButton { Pressed: true } b: padDevice = b.Device; padUsedAt = Clock.Real; Switch( Scheme.Controller ); EnableGyro(); break;
 			case InputEventJoypadMotion m when MathF.Abs( m.AxisValue ) > 0.5f: padDevice = m.Device; padUsedAt = Clock.Real; Switch( Scheme.Controller ); break;
-			case InputEventKey { Pressed: true, Echo: false }: Switch( Scheme.KeyboardMouse ); break;
+			case InputEventKey { Pressed: true, Echo: false }: Switch( Scheme.KeyboardMouse, e ); break;
 			// A Steam Controller (and Steam Input on any pad) sends mouse moves and clicks from its trackpads and gyro: with
 			// a pad in hand those don't count as the mouse, so the prompts and aim assist stay on the pad. A real mouse is
 			// taken up again by a click a little after the pad was last touched, or by moving it with no pad plugged in.
-			case InputEventMouseButton { Pressed: true } when Clock.Real - padUsedAt > 3.0: Switch( Scheme.KeyboardMouse ); break;
-			case InputEventMouseMotion mm when mm.Relative.LengthSquared() > 4f && Input.GetConnectedJoypads().Count == 0: Switch( Scheme.KeyboardMouse ); break;
+			case InputEventMouseButton { Pressed: true } when Clock.Real - padUsedAt > 3.0: Switch( Scheme.KeyboardMouse, e ); break;
+			case InputEventMouseMotion mm when mm.Relative.LengthSquared() > 4f && Input.GetConnectedJoypads().Count == 0: Switch( Scheme.KeyboardMouse, e ); break;
 		}
 	}
 
-	static void Switch( Scheme scheme )
+	static void Switch( Scheme scheme, InputEvent cause = null )
 	{
 		if ( Current == scheme ) return;
+		if ( !AutoTest.Requested ) GD.Print( $"[controls] now {scheme}{(cause is null ? "" : $" ({cause.AsText()})")}" );
 		Current = scheme;
 		Changed?.Invoke( scheme );
 	}

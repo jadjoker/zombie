@@ -149,12 +149,14 @@ public partial class DevMenu : CanvasLayer
 	void OnSchemeChanged( Scheme scheme )
 	{
 		UpdateHint();
+		if ( open ) Input.MouseMode = Controls.MenuMouse;
 		if ( open && scheme == Scheme.Controller && GetViewport().GuiGetFocusOwner() is not Godot.Button ) FocusFirst();
 	}
 
 	public override void _Input( InputEvent e )
 	{
 		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
+		if ( IsOpen && Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
 		// The bumpers flip between the tabs.
 		if ( !open || e is not InputEventJoypadButton { Pressed: true } pad ) return;
 		var step = pad.ButtonIndex == JoyButton.RightShoulder ? 1 : pad.ButtonIndex == JoyButton.LeftShoulder ? -1 : 0;
@@ -251,7 +253,7 @@ public partial class DevMenu : CanvasLayer
 		window.Visible = open;
 		// The game stays stopped while the menu is up (it is reached from the pause menu) and runs again when it closes.
 		GetTree().Paused = open && !Net.Online;
-		Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+		Input.MouseMode = open ? Controls.MenuMouse : Input.MouseModeEnum.Captured;
 		var controller = Controller;
 		if ( controller is not null )
 		{

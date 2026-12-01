@@ -50,6 +50,7 @@ public partial class EmoteWheel : Control
 	public override void _Input( InputEvent e )
 	{
 		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
+		if ( IsOpen && Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
 		if ( me is null || !IsInstanceValid( me ) ) return;
 		if ( e.IsActionPressed( "emote" ) && !e.IsEcho() ) { if ( !Blocked || IsOpen ) SetOpen( !IsOpen ); GetViewport().SetInputAsHandled(); return; }
 		if ( !IsOpen ) return;
@@ -71,7 +72,7 @@ public partial class EmoteWheel : Control
 	{
 		IsOpen = open;
 		Visible = open;
-		Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+		Input.MouseMode = open ? Controls.MenuMouse : Input.MouseModeEnum.Captured;
 	}
 
 	void Play( Emote id )

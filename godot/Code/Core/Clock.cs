@@ -22,6 +22,8 @@ public partial class Clock : Node
 		AddChild( new Controls() );   // controller bindings and device switching (issue #33)
 		AddChild( new Radio() );      // the dock radio's music (issue #42)
 		AddChild( new Net() );        // online co-op (host or join); the same node path on every machine
+		// Collections that don't stop the game for long (fewer, shorter full pauses; the Deck's CPU is slower).
+		System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
 		GameSettings.Load();
 		GameSettings.Apply();
 		if ( !AutoTest.Requested ) { GameSettings.FitWindow(); GD.Print( $"[display] screen {DisplayServer.ScreenGetSize()}, window {DisplayServer.WindowGetSize()} {DisplayServer.WindowGetMode()}, gamescope {GameSettings.Gamescope}, handheld {GameSettings.Handheld}" ); }
@@ -34,8 +36,28 @@ public partial class Clock : Node
 
 	double lastPhysics;
 
+	int hitchGc0, hitchGc2;
+	double hitchPipes, lastHitchLog;
+
+	/// <summary>
+	/// A frame that took far too long goes in the log with what was going on (garbage collections, shaders built for the
+	/// first time, how many enemies), so a Steam Deck's lag spikes can be read back from its godot.log.
+	/// </summary>
+	void WatchHitches( double delta )
+	{
+		var gc0 = GC.CollectionCount( 0 ); var gc2 = GC.CollectionCount( 2 );
+		var pipes = Performance.GetMonitor( Performance.Monitor.PipelineCompilationsMesh ) + Performance.GetMonitor( Performance.Monitor.PipelineCompilationsSurface ) + Performance.GetMonitor( Performance.Monitor.PipelineCompilationsSpecialization ) + Performance.GetMonitor( Performance.Monitor.PipelineCompilationsCanvas );
+		if ( delta > 0.07 && Real > 8.0 && Real - lastHitchLog > 0.5 && !AutoTest.Requested )
+		{
+			lastHitchLog = Real;
+			GD.Print( $"[hitch] {delta * 1000:0} ms: gc {gc0 - hitchGc0} (full {gc2 - hitchGc2}), shaders built {pipes - hitchPipes:0}, enemies {Creature.Everyone.Count}, fps {Engine.GetFramesPerSecond():0}, graphics {(GameSettings.FullGraphics ? "full" : "light")}" );
+		}
+		hitchGc0 = gc0; hitchGc2 = gc2; hitchPipes = pipes;
+	}
+
 	public override void _Process( double delta )
 	{
+		WatchHitches( delta );
 		Now += delta;
 		Sfx.CollectLoaded();
 		Creature.RunLateDeaths();

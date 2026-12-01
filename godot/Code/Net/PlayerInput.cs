@@ -12,6 +12,8 @@ public abstract class PlayerInput
 	public abstract bool JustReleased( string action );
 	/// <summary> Like Input.GetVector (the movement stick or keys). </summary>
 	public abstract Vector2 GetVector( string negX, string posX, string negY, string posY );
+	/// <summary> The same with this dead zone (the local pad's movement stick). </summary>
+	public virtual Vector2 GetVector( string negX, string posX, string negY, string posY, float deadzone ) => GetVector( negX, posX, negY, posY );
 }
 
 public sealed class LocalInput : PlayerInput
@@ -23,6 +25,7 @@ public sealed class LocalInput : PlayerInput
 	public override bool JustPressed( string action ) => !Held && Input.IsActionJustPressed( action );
 	public override bool JustReleased( string action ) => Input.IsActionJustReleased( action );
 	public override Vector2 GetVector( string negX, string posX, string negY, string posY ) => Held ? Vector2.Zero : Input.GetVector( negX, posX, negY, posY );
+	public override Vector2 GetVector( string negX, string posX, string negY, string posY, float deadzone ) => Held ? Vector2.Zero : Input.GetVector( negX, posX, negY, posY, deadzone );
 }
 
 /// <summary>

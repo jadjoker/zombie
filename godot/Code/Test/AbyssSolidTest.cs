@@ -254,6 +254,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] abyss solid: {spawned.Count} enemies chased for 24 s, {total} of {samples} samples inside rock ({string.Join( ", ", insideBy.Select( kv => $"{kv.Key} {kv.Value}" ) )})" );
 		Check( total == 0, "an enemy went inside the cave rock" );
 		GD.Print( $"[autotest] abyss solid: Squiliens {string.Join( ", ", squidStart.Select( kv => $"{kv.Value:0} m -> {squidClosest[kv.Key]:0} m" ) )}, {Squilien.Detours - detoursBefore} detours" );
+		foreach ( var (n, d) in squidClosest ) if ( d >= 45f && IsInstanceValid( n ) ) GD.Print( $"[autotest] abyss solid: the slow Squiliens one is at {n.GlobalPosition}, now {n.GlobalPosition.DistanceTo( player.GlobalPosition ):0} m, navmesh {Nav.Closest( player, n.GlobalPosition )}" );
 		Check( squidClosest.Count > 0 && squidClosest.Values.All( d => d < 45f ), "a Squilien was stuck behind the maze walls" );
 		director.ClearEnemies();
 		await Wait( 0.5f );

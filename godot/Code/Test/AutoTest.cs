@@ -2669,7 +2669,7 @@ public partial class AutoTest : Node
 		// It opens on the skill trees: the right bumper goes to the menu page.
 		await Tap( JoyButton.RightShoulder );
 		Check( GetTree().Root.FindChild( "PauseMenu", true, false ) is PauseMenu { OnSkills: false }, "the right bumper did not go to the menu page" );
-		for ( var i = 0; i < 16 && GetViewport().GuiGetFocusOwner()?.Name != "Dev menu"; i++ ) await Tap( JoyButton.DpadDown );
+		for ( var i = 0; i < 24 && GetViewport().GuiGetFocusOwner()?.Name != "Dev menu"; i++ ) await Tap( JoyButton.DpadDown );
 		Check( GetViewport().GuiGetFocusOwner()?.Name == "Dev menu", "the D-pad could not reach the Dev menu button" );
 		await Tap( JoyButton.A );
 		var menu = GetTree().Root.FindChild( "DevMenu", true, false ) as DevMenu;

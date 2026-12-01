@@ -825,6 +825,18 @@ def build():
     tear = spectral(noise(1.2), lo=300, hi=4000) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 17 * t(1.2)))) * env(int(SR * 1.2), 0.02, 0.8)
     s["mother_unveil"] = reverb(drive(mix((tear, 0, 0.9), (crackle(1.0, 180, 900, 5000) * env(int(SR * 1.0), 0.01, 0.6), 0.1, 0.6),
                                           (groan[:n] * env(n, 0.2, 1.3) * 0.6, 0.2, 1.0)), 2.0), room=0.85, wet=0.5)
+    # The pistol shrimp (the cowboy mob): the snap (a hard crack and a cavitation pop), the hammer cocking, a ricochet
+    # whine, the ear ring after a point blank blast, spurs jingling, and a little cowboy whistle when it spots you.
+    s["shrimp_snap"] = reverb(drive(mix((click(5200, 0.02, 0.004), 0, 1.4), (spectral(noise(0.05), lo=1500, hi=9000) * env(int(SR * 0.05), 0.0002, 0.015), 0, 1.0),
+                                        (blub(500, 1800, 0.05), 0.012, 0.6), (thump(0.12, 300, 120, 0.04), 0, 0.7)), 3.0), room=0.3, wet=0.2)
+    s["shrimp_cock"] = mix((click(2600, 0.04, 0.012), 0, 1.0), (click(3400, 0.03, 0.008), 0.11, 0.9), (steel(1800, 0.08) * 0.3, 0.11, 1.0))
+    n = int(SR * 0.7)
+    s["shrimp_ricochet"] = reverb(mix((tone(0.7, 3200, 1300) * env(n, 0.001, 0.45) * 0.5, 0, 1.0), (click(4200, 0.02, 0.006), 0, 0.8)), room=0.4, wet=0.3)
+    n = int(SR * 1.6)
+    s["shrimp_ring"] = tone(1.6, 3800) * env(n, 0.01, 1.2) * 0.35 + tone(1.6, 3815) * env(n, 0.01, 1.2) * 0.2
+    s["spur_jingle"] = mix(*[(steel(rng.uniform(3200, 4600), 0.12) * 0.4, rng.uniform(0, 0.08), rng.uniform(0.5, 1.0)) for _ in range(4)])
+    n1, n2 = int(SR * 0.22), int(SR * 0.4)
+    s["shrimp_whistle"] = reverb(mix((tone(0.22, 1500, 2300) * env(n1, 0.02, 0.15) * 0.5, 0, 1.0), (tone(0.4, 2300, 1400) * env(n2, 0.02, 0.3) * 0.5, 0.26, 1.0)), room=0.4, wet=0.3)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

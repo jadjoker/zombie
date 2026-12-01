@@ -58,6 +58,7 @@ public static class NetCreatures
 		HermitCrab x => ("HermitCrab", new[] { x.Hue, x.Size, (float)x.Shell }),
 		JunkCrab x => ("JunkCrab", new[] { x.Hue, x.Size }),
 		PufferBomber => ("PufferBomber", Array.Empty<float>()),
+		PistolShrimp => ("PistolShrimp", Array.Empty<float>()),
 		CleanerWrasse => ("CleanerWrasse", Array.Empty<float>()),
 		MimicOctopus x => ("MimicOctopus", new[] { (float)x.Look, x.DisguiseHeight }),
 		Bloober x => ("Bloober", new[] { x.Hue, 0f }),
@@ -93,6 +94,7 @@ public static class NetCreatures
 		{
 			"HermitCrab" => Set( HermitCrab.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); x.Shell = (HermitCrab.ShellKind)(int)L( 2 ); } ),
 			"PufferBomber" => PufferBomber.Spawn( scene, position, maxHealth ),
+			"PistolShrimp" => PistolShrimp.Spawn( scene, position, maxHealth ),
 			"CleanerWrasse" => CleanerWrasse.Spawn( scene, position, maxHealth ),
 			"MimicOctopus" => Set( MimicOctopus.Spawn( scene, position, maxHealth ), x => { x.Look = (MimicOctopus.Disguise)(int)L( 0 ); x.DisguiseHeight = L( 1, 1.8f ); } ),
 			"JunkCrab" => Set( JunkCrab.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); } ),

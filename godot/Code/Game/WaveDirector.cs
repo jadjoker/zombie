@@ -217,7 +217,7 @@ public partial class WaveDirector : Node3D
 	public bool SpawnSharks = true;
 	public bool SpawnBossWaves = true;
 
-	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother }
+	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
 	public bool SpawnMermaids = true;
@@ -238,6 +238,14 @@ public partial class WaveDirector : Node3D
 	public int MaxStingrays = 4;
 	public float StingrayBaseHealth = 370f;
 	public float StingrayHealthPerWave = 38f;
+
+	/// <summary> Pistol shrimps (user's design, the cowboy mob): waves `ShrimpFromWave` to `ShrimpToWave` (the wreck site and the Abyss), at most `MaxShrimp` alive. Between a crab and an angler. </summary>
+	public bool SpawnShrimp = true;
+	public float ShrimpChance = 0.12f;
+	public int ShrimpFromWave = 11, ShrimpToWave = 30;
+	public int MaxShrimp = 3;
+	public float ShrimpBaseHealth = 200f;
+	public float ShrimpHealthPerWave = 22f;
 
 	/// <summary> Cave Wardens (user's ask: the old wave 25 boss as a mob at half size): the Abyss only, at most `MaxWardens` alive. About three anglers' health; the shell turns some of every shot. </summary>
 	public bool SpawnWardens = true;
@@ -421,6 +429,14 @@ public partial class WaveDirector : Node3D
 			var l = Leviathan.Spawn( d.GetTree().CurrentScene, Leviathan.EntryPoint, health );
 			l.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return l;
+		},
+		[EnemyKind.Shrimp] = ( d, at, health ) =>
+		{
+			var s = PistolShrimp.Spawn( d.GetTree().CurrentScene, at, health );
+			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
+			if ( !toPlayer.IsNearlyZero() ) s.GlobalBasis = Shapes.LookAt( toPlayer );
+			s.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return s;
 		},
 		[EnemyKind.Puffer] = ( d, at, health ) =>
 		{
@@ -798,6 +814,7 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Davey => DaveyHealth,
 			EnemyKind.KingRaymond => KingRaymondHealth,
 			EnemyKind.Lighthouse => LighthouseHealth,
+			EnemyKind.Shrimp => ShrimpBaseHealth + ShrimpHealthPerWave * (Wave - 1),
 			EnemyKind.Warden => WardenBaseHealth + WardenHealthPerWave * (Wave - 1),
 			EnemyKind.Leviathan => LeviathanHealth,
 			EnemyKind.LanternMother => LanternHealth,
@@ -935,6 +952,14 @@ public partial class WaveDirector : Node3D
 		return n;
 	}
 
+	int ShrimpAlive()
+	{
+		var n = 0;
+		foreach ( var e in alive )
+			if ( e is PistolShrimp s && IsInstanceValid( s ) && !s.IsDead ) n++;
+		return n;
+	}
+
 	int WardensAlive()
 	{
 		var n = 0;
@@ -997,6 +1022,12 @@ public partial class WaveDirector : Node3D
 		{
 			if ( roll < StingrayChance ) return Spawn( EnemyKind.Stingray );
 			roll = (roll - StingrayChance) / (1f - StingrayChance);
+		}
+		// Pistol shrimps: waves ShrimpFromWave to ShrimpToWave, at most MaxShrimp alive.
+		if ( SpawnShrimp && Wave >= ShrimpFromWave && Wave <= ShrimpToWave && has( EnemyKind.Shrimp ) && ShrimpAlive() < MaxShrimp )
+		{
+			if ( roll < ShrimpChance ) return Spawn( EnemyKind.Shrimp );
+			roll = (roll - ShrimpChance) / (1f - ShrimpChance);
 		}
 		// Cave Wardens: the Abyss only, at most MaxWardens alive.
 		if ( SpawnWardens && SeaTerrain.Area == SeaTerrain.Caves && has( EnemyKind.Warden ) && WardensAlive() < MaxWardens )

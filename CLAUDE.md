@@ -157,7 +157,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `GibGunkMin`/`Max`, `PuddleGunk`, `EnemyGunk` (fractions carry over). Shots (`GoreBall`) are made easy to
   land: aim assist picks an enemy just beside the crosshair (`NearestToLine`), they fly fast and nearly straight, home
   gently, and go off near an enemy (`Proximity`); every burst is a mini explosion (`AlienBlast`, goo, damage, a shove).
-  The huge shot throws four bomblets; a loaded mine goes first as a full blast. Shots kick the player back
+  The huge shot (needs a full 100 gunk, `BigBallMin`, playtest 12/1) throws bomblets (`SkillFx.Bomblets`: 2, then 3, 4, 5 with Clusterfunk; Gourmet and Bigger Booms per point are `SkillFx.Gourmet` 10/15/20/25/30% and `Booms` 10/20/25/30/35%); a loaded mine goes first as a full blast. Shots kick the player back
   (`LastKick`); a full tank slows you by `FullTankSlow` and sways the view. Lumps a burst throws are `Gib.Recycled`
   (worth 1 gunk), so there is no free ammo loop. It is Vac-Bot's only (no station sells it). Dev menu: Cheats, Give Gore Vac.
   Test: `--gorevac` (spawning paused, the level's mines cleared; with `--shots` for pictures).
@@ -345,7 +345,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   PlayerMelee, Health for Bubble Prison) with their numbers in `Weapons/SkillFx.cs` (also burn/bleed `Affliction`, the
   Full Choke slug, `ToxicTrail`, the Phase Shift `Decoy` (enemies go for `PlayerSurvivor.WorldPosition`; player-body
   checks use `RealPosition`), `SurgeWhirlpool`, and the `BlackHole`: the huge Gore Vac shot opens it, it drags enemies
-  in for `Life` s (bent light via a screen-texture lens, accretion disc, horizon rim, negative light), then bursts; the gore it swallows goes into the Gore Vac's tank, 2 a piece, `PlayerWeapon.HoleGunkPer`; recycled lumps stay at 0.1).
+  in (`Reach` 5.5 m +1.5 m a point; it hurts `DamageCut` 30% less, playtest 12/1) for `Life` s (bent light via a screen-texture lens, accretion disc, horizon rim, negative light), then bursts; the gore it swallows goes into the Gore Vac's tank, 2 a piece, `PlayerWeapon.HoleGunkPer`; recycled lumps stay at 0.1).
   Weak spots for Headhunter are `Creature.WeakSpot`. Icons: `python Tools/godot/make_skill_icons.py`. Dev menu: Player,
   Skill trees. Test: `--skills` (with `--shots` in a window: the tree page and the black hole).
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
@@ -388,8 +388,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   blob, every blob restarting the clock, at once on the 6th or if the enemy dies, for `PopPerBlob` a blob in
   `PopRadius`), the Jelly Cannon (70 a hit, 48 spare, user's ask; a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
   times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
-  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (60%) of the power bar and Goo-Bot's bar refills 10% slower
-  (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (14 m, user's ask; under any roof), then a slam steered all the way at
+  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (66%, playtest 12/1) of the power bar and Goo-Bot's bar refills 10% slower
+  (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (12.5 m, playtest 12/1; under any roof), then a slam steered all the way at
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
   is never left in the sand; the splat is a 7 m ball of goo (`SplatRadius`, so it hits enemies off the ground, `GooFx.Burst`) doing `SplatDamage` 85, glues and goos the enemies in it, and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).

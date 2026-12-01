@@ -30,7 +30,11 @@ public static class SkillFx
 	public const float WhirlDps = 15f, WhirlRadius = 4f;
 	// Vac-Bot
 	public const int BellyPer = 20;
-	public const float SuctionPer = 0.12f, GourmetPer = 0.15f, ShredderPer = 0.03f, BoomsPer = 0.12f;
+	public const float SuctionPer = 0.12f, ShredderPer = 0.03f;
+	// Playtest 12/1 (user's numbers): Gourmet 10/15/20/25/30% gunk, Bigger Booms 10/20/25/30/35% radius, Clusterfunk 2 bomblets then 3, 4, 5.
+	public static float Gourmet( int n ) => n <= 0 ? 0f : 0.05f + 0.05f * n;
+	public static float Booms( int n ) => n <= 0 ? 0f : n == 1 ? 0.1f : 0.1f + 0.05f * n;
+	public static int Bomblets( int n ) => 2 + n;
 	public const float LastingPer = 1f, LiftPer = 0.15f, ChainPer = 0.15f;
 	public static float FizzDamage( int n ) => 15f + 5f * n;
 	public static float PrisonScale( int n ) => n <= 0 ? 1f : 1.05f + 0.15f * n;
@@ -431,7 +435,9 @@ public partial class SurgeWhirlpool : Node3D
 public partial class BlackHole : Node3D
 {
 	public static float Life( int n ) => 1.4f + 0.5f * n;
-	public static float Reach( int n ) => 7f + 1.5f * n;
+	public static float Reach( int n ) => 5.5f + 1.5f * n; // 1.5 m less, playtest 12/1
+	/// <summary> Playtest 12/1: everything the hole does hurts 30% less (the crush and the burst). </summary>
+	public const float DamageCut = 0.7f;
 	public static float DamageScale( int n ) => 1.25f + 0.25f * n;
 	const float Form = 0.35f, Collapse = 0.3f, CoreSize = 0.42f;
 	/// <summary> Tests. </summary>
@@ -456,7 +462,7 @@ public partial class BlackHole : Node3D
 	public static void Open( Node parent, Vector3 at, float damage, float radius, float size, Color colour, PlayerController shooter, PlayerWeapon weapon, int rank )
 	{
 		Opened++;
-		var hole = new BlackHole { Name = "Black Hole", damage = damage, radius = radius, size = size, colour = colour, shooter = shooter, weapon = weapon, rank = rank };
+		var hole = new BlackHole { Name = "Black Hole", damage = damage * DamageCut, radius = radius, size = size, colour = colour, shooter = shooter, weapon = weapon, rank = rank };
 		hole.life = Life( rank );
 		hole.reach = Reach( rank );
 		parent.AddChild( hole );

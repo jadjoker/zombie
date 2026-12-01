@@ -1,79 +1,80 @@
 using Godot;
 
 /// <summary>
-/// The Blind Warden (user's pick, the Abyss's wave 25 boss): a huge pale cave lobster with no eyes that hunts by sound.
-/// It stands still listening, clicking, its gill vents open and glowing down its sides (the weak spot, triple damage);
-/// shut, its shell turns most shots. Gunfire, blasts, hard landings (<see cref="SeaStir"/>), sprinting, the jetpack and
-/// dashes are noises it hears (<see cref="Hear"/>); a player walking is only felt up close. On a noise a ripple runs out
-/// on the floor where it heard it, it turns and charges there, hurting whoever is in its way; a charge into rock (a wall,
-/// the statue) crashes, shakes rubble down and leaves it dazed with its gills wide open. Up close in front it claps its
-/// claws (a shock ring that stuns; jump it), behind it flicks its tail and throws rubble, and now and then it screams:
-/// every player near is marked for <see cref="MarkTime"/> s and it charges them wherever they are. Built in code
-/// (SmoothKit lofts, Sculpt shapes), metres, facing -Z, standing on the floor.
+/// The Cave Warden (user's ask: the old wave 25 boss made an Abyss mob at half its size): a pale cave lobster with two small
+/// glowing alien eyes that stalks the nearest player through the maze. Its moves: a charge (it braces, then runs at where
+/// the player stood; into rock it crashes and is dazed with its gill vents open, the weak spot, triple damage), a claw clap
+/// in front (a shock ring that stuns; jump it), a tail flick of rubble at a player behind it, and Shell Up: under heavy
+/// fire it tucks behind its claws for a moment and shots from the front bounce off (flank it or wait). Eyes and the brain
+/// under glass in its back are weak spots too. Built in code (SmoothKit lofts, Sculpt shapes) at the boss's model size and
+/// drawn at <see cref="Size"/>, facing -Z, standing on the floor.
 /// </summary>
-public partial class BlindWarden : Creature
+public partial class CaveWarden : Creature
 {
-	public static readonly List<BlindWarden> All = new();
-	public override bool CanScare => false;
+	public static readonly List<CaveWarden> All = new();
+	/// <summary> Drawn this much of the old boss's model (user's ask: half). Distances in the model's units are times this. </summary>
+	public const float Size = 0.5f;
 	public override Color Blood => new( 0.35f, 0.62f, 1f );
-	public override float AreaDamageScale => 0.6f;
+	public override float AreaDamageScale => 0.8f;
 	public override GibRecipe Gibs => GibRecipes.Crab( ShellColour, BellyColour, Blood );
-	/// <summary> The gill vents are the weak spots. </summary>
-	public override bool WeakSpot( int index ) => index is 2 or 3;
+	/// <summary> The gill vents, the eyes and the brain are the weak spots. </summary>
+	public override bool WeakSpot( int index ) => index is 2 or 3 or 7 or 8;
 
-	public float WalkSpeed = 2.6f;
-	public float ChargeSpeed = 15f;
-	public float ChargeDamage = 48f;
-	public float HearRange = 34f;        // a gunshot (a stir of radius 9) this far off is heard; bigger stirs further
-	public const float HearRangeMax = 45f;   // (the tests: as far as the wave may bring it from a player)
-	public float RunHearRange = 22f;     // sprinting, the jetpack, dashes
-	public float FeelRange = 5.5f;       // a player walking this close is felt
-	public float ClapRange = 6.5f;
-	public float ClapDamage = 28f;
-	public float ClapStun = 0.9f;
-	public float ClapCooldown = 4f;
-	public float FlickRange = 7f;
-	public float FlickCooldown = 5f;
-	public float RubbleDamage = 16f;
-	public float ScreamEvery = 22f;
-	public const float MarkTime = 5f;
-	public float DazeTime = 3.6f;
+	public float WalkSpeed = 3.2f;
+	public float ChargeSpeed = 12f;
+	public float ChargeDamage = 30f;
+	public float ChargeMin = 6f, ChargeMax = 20f;   // it charges a player it can see between these
+	public float ChargeCooldown = 6f;
+	public float ClapRange = 3.6f;
+	public float ClapDamage = 18f;
+	public float ClapStun = 0.6f;
+	public float ClapCooldown = 3.5f;
+	public float FlickRange = 4f;
+	public float FlickCooldown = 4.5f;
+	public float RubbleDamage = 9f;
+	public float DazeTime = 2.6f;
 	public float GillOpenMultiplier = 3f;
-	public float GillShutMultiplier = 0.5f;
-	public float ShellMultiplier = 0.4f;
-	public float ClawMultiplier = 0.3f;
+	public float GillShutMultiplier = 0.6f;
+	public float EyeMultiplier = 2f;
+	public float BrainMultiplier = 2f;
+	public float ShellMultiplier = 0.6f;
+	public float ClawMultiplier = 0.4f;
 	public float TailMultiplier = 0.8f;
+	/// <summary> Shell Up: this share of its health taken inside <see cref="HeavyWindow"/> s makes it tuck in. </summary>
+	public float HeavyShare = 0.15f, HeavyWindow = 1.5f;
+	public float ShellUpTime = 1.8f, ShellUpCooldown = 8f;
+	/// <summary> What a shot from in front does while the shell is up. </summary>
+	public float ShellUpMultiplier = 0.1f;
 	public const float BodyHeight = 1.9f;
 
 	/// <summary> Tests: what it has done. </summary>
-	public static int Charges, ChargeHits, Crashes, Claps, Screams, Flicks, RubbleHits, Heard;
-	/// <summary> The local player was marked by a scream until then (the HUD's warning). </summary>
-	public static double LocalMarkedUntil;
+	public static int Charges, ChargeHits, Crashes, Claps, Flicks, RubbleHits, ShellUps, Bounced;
 
 	static readonly Color ShellColour = new( 0.86f, 0.83f, 0.78f );
 	static readonly Color BellyColour = new( 0.93f, 0.78f, 0.76f );
 	static readonly Color GillColour = new( 0.4f, 0.9f, 1f );
 
-	public enum Act { Listen, Turn, Charge, Prowl, Daze, Clap, Scream, Flick }
-	Act act = Act.Listen;
+	public enum Act { Stalk, Brace, Charge, Daze, Clap, Flick, ShellUp }
+	Act act = Act.Stalk;
 	TimeSince sinceAct;
-	TimeSince sinceClap = 99f, sinceFlick = 99f, sinceScream, sinceHeard = 99f, sinceHit = 99f, sinceClick;
+	TimeSince sinceClap = 99f, sinceFlick = 99f, sinceCharge, sinceShellUp = 99f, sinceHit = 99f, sinceClick, sincePath = 99f;
 	Vector3 target, chargeDir;
 	bool struck;
-	int lastSeq;
 	readonly HashSet<PlayerSurvivor> chargeHit = new();
-	readonly Dictionary<PlayerSurvivor, double> marked = new();
+	readonly List<(double at, float damage)> recentHits = new();
+	Vector3[] path = Array.Empty<Vector3>();
+	int pathAt;
 	float gill, gillVel, clawOpen, clawVel, spread, spreadVel, rear, rearVel, curl, curlVel, gait, slump, slumpVel;
 	Vector3 velocity;
 
-	Node3D body, head;
+	Node3D rig, body, head;
 	readonly List<Node3D> legs = new();
 	readonly List<Node3D> tail = new();
 	readonly List<Node3D> antennae = new();
 	readonly List<Node3D> gillFlaps = new();
 	Node3D[] shoulder = new Node3D[2], elbow = new Node3D[2], finger = new Node3D[2];
 	ShaderMaterial shell;
-	StandardMaterial3D gillGlow, feelerGlow, mawGlow, seamGlow, crackGlow;
+	StandardMaterial3D gillGlow, feelerGlow, mawGlow, eyeGlow, crackGlow;
 	ShaderMaterial brain;
 	Node3D brainNode;
 	OmniLight3D brainLight;
@@ -83,21 +84,15 @@ public partial class BlindWarden : Creature
 	static readonly Color SenseGreen = new( 0.35f, 1f, 0.45f );
 	OmniLight3D gillLight;
 
-	/// <summary> The move name the HUD shows. </summary>
-	public string Line { get; private set; } = "";
-	public TimeSince TimeSinceLine { get; private set; } = 999f;
-	void Say( string line ) { Line = line; TimeSinceLine = 0f; }
-
-	public static BlindWarden Spawn( Node parent, Vector3 position, float maxHealth ) =>
-		Place( new BlindWarden { Name = "Blind Warden" }, parent, position, maxHealth );
+	public static CaveWarden Spawn( Node parent, Vector3 position, float maxHealth ) =>
+		Place( new CaveWarden { Name = "Cave Warden" }, parent, position, maxHealth );
 
 	protected override void Track( bool add ) { if ( add ) All.Add( this ); else All.Remove( this ); }
 
 	protected override void Setup()
 	{
-		BeginSetup( 15000f );
-		lastSeq = SeaStir.Seq;
-		sinceScream = ScreamEvery * 0.5f;
+		BeginSetup( 2000f );
+		sinceCharge = ChargeCooldown * 0.5f;
 		Build();
 		GlobalPosition = GlobalPosition with { Y = Floor( GlobalPosition ) };
 	}
@@ -163,8 +158,10 @@ void fragment() {
 		var dark = Sculpt.Paint( new Color( 0.12f, 0.05f, 0.08f ), 0.7f );
 		gillGlow = new StandardMaterial3D { AlbedoColor = GillColour, EmissionEnabled = true, Emission = GillColour, EmissionEnergyMultiplier = 0.4f, Roughness = 0.3f };
 
+		rig = new Node3D { Name = "Rig", Scale = Vector3.One * Size };
+		AddChild( rig );
 		body = new Node3D { Name = "Body", Position = new Vector3( 0f, BodyHeight, 0f ) };
-		AddChild( body );
+		rig.AddChild( body );
 
 		// The carapace: one long loft, the rostrum spike out the front, a ridge down the top.
 		var rings = SmoothKit.Smooth( new List<(float, float, float, float)>
@@ -184,8 +181,8 @@ void fragment() {
 		// The groove across the back where the head meets the body, and the belly plates underneath.
 		SmoothKit.Ball( body, new Vector3( 0f, -0.55f, -0.1f ), new Vector3( 1.9f, 0.8f, 3.2f ), belly, null, "Belly" );
 
-		// The head (the alien pass, user's picks): long glowing feelers that swing to a sound, four plates over the face
-		// that split open into jaws when it screams, and down each side a row of small alien eyes sealed shut and scarred over.
+		// The head: long glowing feelers, four plates over the face that split open into jaws as it claps and charges, and
+		// two small glowing alien eyes (the mob pass: it sees now).
 		head = Sculpt.Joint( body, new Vector3( 0f, 0f, -1.7f ), "Head" );
 		feelerGlow = new StandardMaterial3D { AlbedoColor = ShellColour, EmissionEnabled = true, Emission = SenseGreen, EmissionEnergyMultiplier = 0.4f, Roughness = 0.4f };
 		foreach ( var x in new[] { -1f, 1f } )
@@ -209,7 +206,7 @@ void fragment() {
 		}
 		Sculpt.Blob( head, new Vector3( 0f, -0.25f, -0.55f ), new Vector3( 0.4f, 0.25f, 0.2f ), dark, name: "Mouth" );
 		// The face: a glowing green maw ringed with teeth behind four plates set in an X (the rostrum rides between the
-		// top two). Shut they close into a blunt point; screaming they split wide.
+		// top two). Shut they close into a blunt point; attacking they split wide.
 		mawGlow = new StandardMaterial3D { AlbedoColor = new Color( 0.1f, 0.3f, 0.12f ), EmissionEnabled = true, Emission = SenseGreen, EmissionEnergyMultiplier = 0.6f };
 		var fang = Sculpt.Paint( new Color( 0.95f, 0.93f, 0.85f ), 0.3f );
 		Sculpt.Blob( head, new Vector3( 0f, 0.05f, -0.5f ), new Vector3( 0.6f, 0.55f, 0.2f ), mawGlow, name: "Maw" );
@@ -232,27 +229,24 @@ void fragment() {
 				Sculpt.Cone( plate, new Vector3( (i - 1) * 0.13f, -0.06f, -0.3f - i % 2 * 0.2f ), new Vector3( (i - 1) * 0.1f, -0.3f, -0.42f - i % 2 * 0.2f ), 0.035f, fang, 5, "Plate Fang" );
 			facePlates.Add( plate );
 		}
-		// The sealed eyes: four a side on the front of the carapace, each a slanted almond under a lid of shell grown
-		// shut, a dark seam, pale scars across it and a faint green light leaking out that flares when it hears.
-		var scar = Sculpt.Paint( new Color( 0.85f, 0.5f, 0.52f ), 0.7f );
+		// The eyes: one a side on the front of the carapace, a slanted black almond on a glowing green rim like the other
+		// enemies', on a short stalk. Shot together they are one weak spot (part 7).
 		var black = new StandardMaterial3D { AlbedoColor = new Color( 0.01f, 0.01f, 0.015f ), Roughness = 0.06f, ClearcoatEnabled = true, Clearcoat = 1f };
-		seamGlow = new StandardMaterial3D { AlbedoColor = SenseGreen, EmissionEnabled = true, Emission = SenseGreen, EmissionEnergyMultiplier = 0.5f };
-		var rows = new[] { (-2.0f, 0.5f, 0.43f, -0.05f, 0.15f), (-1.78f, 0.66f, 0.57f, -0.02f, 0.18f), (-1.54f, 0.8f, 0.69f, 0f, 0.2f), (-1.3f, 0.92f, 0.79f, 0.03f, 0.22f) };
+		eyeGlow = new StandardMaterial3D { AlbedoColor = SenseGreen, EmissionEnabled = true, Emission = SenseGreen, EmissionEnergyMultiplier = 1.2f };
 		foreach ( var x in new[] { -1f, 1f } )
-			foreach ( var (z, rx, rz, lift, size) in rows )
-			{
-				var normal = new Vector3( x * 0.8f / rx, 0.6f / rz, 0f ).Normalized();
-				var eye = new Node3D { Name = "Sealed Eye", Position = new Vector3( x * rx * 0.8f, lift + rz * 0.6f, z ) + normal * size * 0.12f };
-				body.AddChild( eye );
-				eye.Basis = new Basis( new Quaternion( Vector3.Back, normal ) ) * new Basis( Vector3.Back, -x * MathX.Rad( 38f ) );
-				// The almond, then two lids of shell grown together over it, leaving a dark slit that leaks green.
-				Sculpt.Blob( eye, Vector3.Zero, new Vector3( 0.55f, 1.1f, 0.5f ) * size, black, name: "Almond" );
-				SmoothKit.Ball( eye, new Vector3( 0.03f, 0f, 0.04f ) * size, new Vector3( 0.42f, 1.15f, 0.48f ) * size, shell, null, "Lid" );
-				SmoothKit.Ball( eye, new Vector3( -0.03f, 0f, 0.04f ) * size, new Vector3( 0.42f, 1.15f, 0.48f ) * size, shell, null, "Lid" );
-				Sculpt.Blob( eye, new Vector3( 0f, 0f, 0.27f * size ), new Vector3( 0.07f, 0.95f, 0.06f ) * size, seamGlow, name: "Seam" );
-				Sculpt.Blob( eye, new Vector3( 0f, 0.1f * size, 0.27f * size ), new Vector3( 0.6f, 0.07f, 0.06f ) * size, scar, Basis.FromEuler( new Vector3( 0f, 0f, 0.5f ) ), "Scar" );
-				Sculpt.Blob( eye, new Vector3( 0f, -0.2f * size, 0.26f * size ), new Vector3( 0.45f, 0.06f, 0.05f ) * size, scar, Basis.FromEuler( new Vector3( 0f, 0f, -0.3f ) ), "Scar" );
-			}
+		{
+			var stalkFrom = new Vector3( x * 0.42f, 0.55f, -1.55f );
+			var stalkTo = new Vector3( x * 0.62f, 0.95f, -1.75f );
+			SmoothKit.Tube( body, stalkFrom, stalkTo, 0.12f, 0.1f, shell, "Eye Stalk" );
+			var eye = new Node3D { Name = "Eye", Position = stalkTo };
+			body.AddChild( eye );
+			eye.Basis = new Basis( new Quaternion( Vector3.Back, new Vector3( x * 0.5f, 0.2f, -1f ).Normalized() ) ) * new Basis( Vector3.Back, -x * MathX.Rad( 38f ) );
+			Sculpt.Blob( eye, Vector3.Zero, new Vector3( 0.24f, 0.4f, 0.2f ), eyeGlow, name: "Eye Rim" );
+			Sculpt.Blob( eye, new Vector3( 0f, 0f, 0.05f ), new Vector3( 0.19f, 0.34f, 0.18f ), black, name: "Almond" );
+		}
+		var eyePart = CreaturePart.Create( this, 7, "Warden Eyes", 0.45f );
+		body.AddChild( eyePart );
+		eyePart.Position = new Vector3( 0f, 0.95f, -1.75f );
 
 		// The brain: a glowing green lump of folds under see-through plates in a window in the back of the shell,
 		// showing through. It throbs, and quickens when it hears.
@@ -295,8 +289,10 @@ void fragment() {
 				from = to;
 			}
 		}
-		brainLight = new OmniLight3D { Name = "Brain Light", LightColor = SenseGreen, LightEnergy = 0.2f, OmniRange = 2.2f, ShadowEnabled = false, Position = new Vector3( 0f, 1.35f, 0.2f ) };
+		brainLight = new OmniLight3D { Name = "Brain Light", LightColor = SenseGreen, LightEnergy = 0.2f, OmniRange = 2.2f * Size, ShadowEnabled = false, Position = new Vector3( 0f, 1.35f, 0.2f ) };
 		body.AddChild( brainLight );
+		var brainPart = CreaturePart.Create( this, 8, "Warden Brain", 0.6f );
+		brainNode.AddChild( brainPart );
 
 		// The gill vents: three glowing slits down each side, each under a flap of shell that lifts while it listens.
 		foreach ( var x in new[] { -1f, 1f } )
@@ -314,7 +310,7 @@ void fragment() {
 			body.AddChild( part );
 			part.Position = new Vector3( x * 1.15f, -0.1f, -0.1f );
 		}
-		gillLight = new OmniLight3D { Name = "Gill Light", LightColor = GillColour, LightEnergy = 0.4f, OmniRange = 6f, ShadowEnabled = false, Position = new Vector3( 0f, -0.2f, 0f ) };
+		gillLight = new OmniLight3D { Name = "Gill Light", LightColor = GillColour, LightEnergy = 0.4f, OmniRange = 6f * Size, ShadowEnabled = false, Position = new Vector3( 0f, -0.2f, 0f ) };
 		body.AddChild( gillLight );
 
 		// The claws: a shoulder, an arm, a huge pincer with a finger that opens.
@@ -388,13 +384,16 @@ void fragment() {
 
 	// ---- Every frame ----
 
-	/// <summary> How open the gills are (0 shut, 1 listening, more while dazed). </summary>
+	/// <summary> How open the gills are (0 shut, 1 open, more while dazed). </summary>
 	public float GillsOpen => gill;
 	public bool GillsVulnerable => gill > 0.5f;
 	public Act Doing => act;
 	public Vector3 Target => target;
 	/// <summary> The middle of its pincers, in the world. </summary>
-	public Vector3 FrontAt => GlobalTransform * new Vector3( 0f, 1.2f, -4.2f );
+	public Vector3 FrontAt => GlobalTransform * (new Vector3( 0f, 1.2f, -4.2f ) * Size);
+	/// <summary> A point in its model's units, in the world. </summary>
+	Vector3 At( float x, float y, float z ) => GlobalTransform * (new Vector3( x, y, z ) * Size);
+	Vector3 Ahead => -GlobalBasis.Z.Flat().Normalized();
 
 	public override void _Process( double delta )
 	{
@@ -404,22 +403,22 @@ void fragment() {
 		var a = (float)sinceAct;
 
 		// What the move wants of the body.
-		var gillWant = act switch { Act.Listen => 1f, Act.Daze => 1.4f, Act.Prowl => 0.2f, _ => 0f };
-		var clawWant = act switch { Act.Clap => a < 0.7f ? 1f : 0f, Act.Charge => 0.6f, Act.Prowl => 0.3f + 0.3f * MathF.Sin( t * 3f ), _ => 0.15f };
-		var spreadWant = act switch { Act.Clap => a < 0.7f ? 1f : -0.35f, Act.Charge => -0.2f, Act.Daze => 0.5f, _ => 0f };
-		var rearWant = act switch { Act.Scream => a < 1.5f ? 1f : 0f, Act.Turn => 0.15f, Act.Charge => -0.25f, _ => 0f };
-		var curlWant = act switch { Act.Flick => a < 0.45f ? 1f : -0.6f, Act.Charge => 0.25f, _ => 0.1f + 0.05f * MathF.Sin( t * 0.8f ) };
+		var gillWant = act switch { Act.Daze => 1.4f, Act.Brace => 0.6f, Act.Stalk => 0.15f, _ => 0f };
+		var clawWant = act switch { Act.Clap => a < 0.6f ? 1f : 0f, Act.Charge => 0.6f, Act.Brace => 0.8f, Act.ShellUp => 0f, Act.Stalk => 0.3f + 0.3f * MathF.Sin( t * 3f ), _ => 0.15f };
+		var spreadWant = act switch { Act.Clap => a < 0.6f ? 1f : -0.35f, Act.Charge => -0.2f, Act.Brace => 0.4f, Act.Daze => 0.5f, Act.ShellUp => -0.9f, _ => 0f };
+		var rearWant = act switch { Act.Brace => 0.35f, Act.Charge => -0.25f, Act.ShellUp => -0.35f, _ => 0f };
+		var curlWant = act switch { Act.Flick => a < 0.4f ? 1f : -0.6f, Act.Charge => 0.25f, Act.ShellUp => 0.8f, _ => 0.1f + 0.05f * MathF.Sin( t * 0.8f ) };
 		var slumpWant = act == Act.Daze ? 1f : 0f;
 		SmoothKit.Spring( ref gill, ref gillVel, gillWant, 1.6f, 0.7f, dt );
-		SmoothKit.Spring( ref clawOpen, ref clawVel, clawWant, act == Act.Clap && a >= 0.7f ? 7f : 2.5f, 0.55f, dt );
-		SmoothKit.Spring( ref spread, ref spreadVel, spreadWant, act == Act.Clap && a >= 0.7f ? 5f : 2f, 0.5f, dt );
-		SmoothKit.Spring( ref rear, ref rearVel, rearWant, 1.5f, 0.6f, dt );
-		SmoothKit.Spring( ref curl, ref curlVel, curlWant, act == Act.Flick && a >= 0.45f ? 5f : 1.8f, 0.45f, dt );
+		SmoothKit.Spring( ref clawOpen, ref clawVel, clawWant, act == Act.Clap && a >= 0.6f ? 7f : 2.5f, 0.55f, dt );
+		SmoothKit.Spring( ref spread, ref spreadVel, spreadWant, act == Act.Clap && a >= 0.6f || act == Act.ShellUp ? 5f : 2f, 0.5f, dt );
+		SmoothKit.Spring( ref rear, ref rearVel, rearWant, 1.8f, 0.6f, dt );
+		SmoothKit.Spring( ref curl, ref curlVel, curlWant, act == Act.Flick && a >= 0.4f ? 5f : 1.8f, 0.45f, dt );
 		SmoothKit.Spring( ref slump, ref slumpVel, slumpWant, 1.2f, 0.7f, dt );
-		var splitWant = act switch { Act.Scream => a < 1.6f ? 1f : 0f, Act.Clap => a < 0.7f ? 0.3f : 0f, Act.Charge => 0.15f, Act.Daze => 0.45f, _ => 0f };
-		SmoothKit.Spring( ref split, ref splitVel, splitWant, act == Act.Scream ? 3.5f : 2f, 0.45f, dt );
-		var heard = (float)sinceHeard;
-		SmoothKit.Spring( ref sense, ref senseVel, heard < 1.2f ? 1f : act == Act.Listen ? 0.25f : 0f, 3f, 0.7f, dt );
+		var splitWant = act switch { Act.Brace => 1f, Act.Clap => a < 0.6f ? 0.5f : 0f, Act.Charge => 0.4f, Act.Daze => 0.45f, _ => 0f };
+		SmoothKit.Spring( ref split, ref splitVel, splitWant, 3f, 0.45f, dt );
+		var angry = act is Act.Brace or Act.Charge or Act.Clap;
+		SmoothKit.Spring( ref sense, ref senseVel, angry ? 1f : 0.2f, 3f, 0.7f, dt );
 
 		Pose( t, dt );
 		var flash = MathX.Clamp( 1f - (float)sinceHit / 0.1f, 0f, 1f );
@@ -428,35 +427,34 @@ void fragment() {
 		var glow = MathX.Clamp( gill, 0f, 1.5f );
 		gillGlow.EmissionEnergyMultiplier = 0.3f + glow * (3.2f + 0.8f * MathF.Sin( t * 6f ));
 		gillLight.LightEnergy = 0.2f + glow * 1.8f;
-		var heardGlow = MathX.Clamp( sense, 0f, 1.2f );
-		feelerGlow.EmissionEnergyMultiplier = 0.2f + heardGlow * (1f + MathF.Sin( t * 18f ) * 0.3f);
-		seamGlow.EmissionEnergyMultiplier = 0.3f + heardGlow * 2.5f;
+		var heat = MathX.Clamp( sense, 0f, 1.2f );
+		feelerGlow.EmissionEnergyMultiplier = 0.2f + heat * (1f + MathF.Sin( t * 18f ) * 0.3f);
+		eyeGlow.EmissionEnergyMultiplier = 1f + heat * 2.5f;
 		mawGlow.EmissionEnergyMultiplier = 0.3f + split * 3.5f;
-		var beat = MathF.Pow( MathF.Max( 0f, MathF.Sin( t * (2.2f + heardGlow * 5f) ) ), 6f );
+		var beat = MathF.Pow( MathF.Max( 0f, MathF.Sin( t * (2.2f + heat * 5f) ) ), 6f );
 		brain.SetShaderParameter( "beat", beat );
-		crackGlow.EmissionEnergyMultiplier = 0.25f + beat * 0.3f + heardGlow * 0.6f;
-		brain.SetShaderParameter( "sense", heardGlow );
-		brainLight.LightEnergy = 0.15f + beat * 0.2f + heardGlow * 0.4f;
+		crackGlow.EmissionEnergyMultiplier = 0.25f + beat * 0.3f + heat * 0.6f;
+		brain.SetShaderParameter( "sense", heat );
+		brainLight.LightEnergy = 0.15f + beat * 0.2f + heat * 0.4f;
 
 		if ( IsDead ) return;
 		if ( Puppet ) { PuppetFeet( dt ); return; }
 		if ( Frozen ) return;
-		Hear();
 		Think( dt );
 	}
 
 	void Pose( float t, float dt )
 	{
-		var speed = velocity.Flat().Length();
+		var speed = velocity.Flat().Length() / Size;
 		gait += dt * (1.2f + speed * 1.1f);
 		body.Position = new Vector3( 0f, BodyHeight + rear * 0.6f - slump * 0.6f + MathF.Sin( gait * 2f ) * 0.04f * MathF.Min( 1f, speed ), 0f );
 		body.Rotation = new Vector3( rear * 0.35f - slump * 0.12f, 0f, slump * 0.15f + MathF.Sin( gait ) * 0.02f * MathF.Min( 1f, speed ) );
-		head.Rotation = new Vector3( act == Act.Scream ? rear * 0.4f : 0f, MathF.Sin( t * 0.7f ) * 0.08f, 0f );
+		head.Rotation = new Vector3( act == Act.ShellUp ? -0.3f : 0f, MathF.Sin( t * 0.7f ) * 0.08f, 0f );
 		for ( var i = 0; i < legs.Count; i++ )
 		{
 			var side = (float)legs[i].GetMeta( "side" );
 			var phase = gait * 2f + (i % 4) * 1.6f + (side < 0f ? 0f : MathF.PI);
-			var step = MathF.Min( 1f, speed / 3f + (act == Act.Listen ? 0f : 0.1f) );
+			var step = MathF.Min( 1f, speed / 3f + 0.1f );
 			legs[i].Rotation = new Vector3( 0f, MathF.Sin( phase ) * 0.35f * step, side * (MathF.Max( 0f, MathF.Cos( phase ) ) * 0.25f * step - slump * 0.2f) );
 		}
 		for ( var i = 0; i < tail.Count; i++ )
@@ -464,28 +462,21 @@ void fragment() {
 		for ( var s = 0; s < 2; s++ )
 		{
 			var x = s == 0 ? -1f : 1f;
+			// Shell Up folds both claws in across the face (spread goes negative), the pincers shut.
 			shoulder[s].Rotation = new Vector3( -rear * 0.5f - slump * -0.3f, -x * spread * 0.7f, 0f );
 			elbow[s].Rotation = new Vector3( 0f, x * spread * 0.5f, 0f );
 			finger[s].Rotation = new Vector3( 0f, -x * clawOpen * 0.55f, 0f );
 		}
-		// The feelers sweep for sound while it listens and swing to point at a sound it hears; they trail back in a charge.
+		// The feelers sway, point at the prey while it hunts and trail back in a charge.
 		var per = antennae.Count / 2;
 		for ( var i = 0; i < antennae.Count; i++ )
 		{
 			var side = i < per ? -1f : 1f;
 			var k = i % per;
-			var sweep = act == Act.Listen ? MathF.Sin( t * 1.3f + side ) * 0.3f : 0.05f * MathF.Sin( t * 2f + k );
-			var back = act == Act.Charge ? 0.25f : 0f;
-			var pitch = 0f;
-			if ( k == 0 && sense > 0.05f )
-			{
-				var local = head.GlobalTransform.AffineInverse() * target;
-				var yaw = MathF.Atan2( -local.X, -local.Z ) - MathF.Atan2( -side * 0.6f, 0.8f );
-				sweep = MathX.Lerp( sweep, MathX.Clamp( yaw, -0.7f, 0.7f ), MathX.Clamp( sense, 0f, 1f ) );
-				pitch = -0.25f * sense;
-			}
-			var quiver = sense * 0.05f * MathF.Sin( t * 23f + i );
-			antennae[i].Rotation = new Vector3( MathF.Sin( t * 1.7f - k * 0.7f ) * 0.05f + back * (k == 0 ? 3f : 0.3f) + pitch + quiver, (k == 0 ? sweep : sweep * 0.12f) + side * back + quiver, 0f );
+			var sweep = 0.05f * MathF.Sin( t * 2f + k ) + (k == 0 ? MathF.Sin( t * 0.9f + side ) * 0.2f : 0f);
+			var back = act == Act.Charge ? 0.25f : act == Act.ShellUp ? 0.15f : 0f;
+			var quiver = sense * 0.04f * MathF.Sin( t * 23f + i );
+			antennae[i].Rotation = new Vector3( MathF.Sin( t * 1.7f - k * 0.7f ) * 0.05f + back * (k == 0 ? 3f : 0.3f) + quiver, (k == 0 ? sweep : sweep * 0.12f) + side * back + quiver, 0f );
 		}
 		// The face plates split open into four jaws.
 		for ( var k = 0; k < facePlates.Count; k++ )
@@ -500,54 +491,8 @@ void fragment() {
 
 	float Floor( Vector3 at )
 	{
-		var g = Sculpt.FloorBelow( this, at with { Y = at.Y + 3f }, 12f );
+		var g = Sculpt.FloorBelow( this, at with { Y = at.Y + 2f }, 10f );
 		return g == float.MinValue ? at.Y : g;
-	}
-
-	// ---- Hearing ----
-
-	/// <summary>
-	/// What it heard since last frame: gunshots, blasts and landings stir the sea (SeaStir); players sprinting, on the
-	/// jetpack or dashing are loud; a scream's mark gives a player away wherever they are; anyone this close is felt.
-	/// </summary>
-	void Hear()
-	{
-		var me = GlobalPosition;
-		Vector3? best = null;
-		var bestScore = float.MaxValue;
-		void Offer( Vector3 at, float distance )
-		{
-			if ( distance < bestScore ) { bestScore = distance; best = at; }
-		}
-		foreach ( var s in SeaStir.Recent )
-		{
-			if ( s.Seq <= lastSeq ) continue;
-			var d = s.At.DistanceTo( me );
-			if ( d < 5f ) continue;   // its own crashes and steps
-			var reach = HearRange * MathX.Clamp( s.Radius / 9f, 0.6f, 2f );
-			if ( d < reach ) Offer( s.At, d * 0.8f );   // a sound counts a little more than a footfall the same distance off
-		}
-		lastSeq = SeaStir.Seq;
-		var now = Clock.Now;
-		foreach ( var p in PlayerSurvivor.All )
-		{
-			if ( !p.IsAlive || p.Controller is not { } c ) continue;
-			var at = p.RealPosition;
-			var d = at.DistanceTo( me );
-			if ( marked.TryGetValue( p, out var until ) && now < until ) { Offer( at, d * 0.5f ); continue; }
-			if ( d < FeelRange ) { Offer( at, d * 0.5f ); continue; }
-			if ( d > RunHearRange ) continue;
-			var move = c.GetNodeOrNull<PlayerMovement>( "PlayerMovement" );
-			var jet = c.GetNodeOrNull<Jetpack>( "Jetpack" );
-			var loud = (move is not null && (move.IsDashing || (move.IsSprinting && c.Velocity.Flat().Length() > 3f))) || (jet is not null && (jet.Thrusting || jet.Surging));
-			if ( loud ) Offer( at, d );
-		}
-		if ( best is { } heard )
-		{
-			target = heard;
-			sinceHeard = 0f;
-			Heard++;
-		}
 	}
 
 	// ---- The brain ----
@@ -559,91 +504,83 @@ void fragment() {
 		var prey = PlayerSurvivor.FindNearestAlive( GlobalPosition );
 		switch ( act )
 		{
-			case Act.Listen:
+			case Act.Stalk:
 			{
-				if ( sinceClick > 1.4f ) { sinceClick = 0f; Sfx.Play( "warden_listen", GlobalPosition + Vector3.Up * 2f, 0.7f, Rng.Float( 0.9f, 1.1f ) ); }
-				if ( a < 1.1f ) break;   // a moment of listening first: the window to hit the gills
-				if ( prey is not null && sinceScream > ScreamEvery && prey.RealPosition.DistanceTo( GlobalPosition ) < 45f ) { Begin( Act.Scream ); break; }
-				if ( prey is not null && CloseMove( prey ) ) break;
-				if ( sinceHeard < 1.5f ) { Begin( Act.Turn ); break; }
-				if ( a > 7f ) { target = Wander(); Begin( Act.Prowl ); }
+				if ( prey is null ) break;
+				var goal = prey.WorldPosition;
+				var to = (goal - GlobalPosition).Flat();
+				var d = to.Length();
+				if ( sinceClick > 2.2f ) { sinceClick = 0f; Sfx.Play( "warden_listen", GlobalPosition + Vector3.Up, 0.5f, Rng.Float( 1.3f, 1.5f ) ); }
+				if ( a > 0.4f && CloseMove( prey ) ) break;
+				if ( a > 0.4f && sinceCharge > ChargeCooldown && d > ChargeMin && d < ChargeMax && Sees( goal ) )
+				{
+					target = goal;
+					Begin( Act.Brace );
+					break;
+				}
+				// Walks the navmesh to them (the maze's walls), straight on when it can see them close.
+				var step = d < 4f || Sees( goal ) && d < 10f ? to : PathStep( goal );
+				if ( step.Length() > 1.2f ) { Face( step, 3f, dt ); wish = Ahead * WalkSpeed * MathX.Clamp( Ahead.Dot( step.Normalized() ) + 0.3f, 0f, 1f ); }
+				else Face( to, 3f, dt );
 				break;
 			}
-			case Act.Turn:
+			case Act.Brace:
 			{
+				// Rears up, claws wide, jaws open: the tell. It keeps turning to them, then locks and goes.
+				if ( prey is not null ) target = prey.WorldPosition;
 				var to = (target - GlobalPosition).Flat();
-				Face( to, 5f, dt );
-				if ( a > 0.65f && to.Length() > 2f )
+				Face( to, 6f, dt );
+				if ( a > 0.7f )
 				{
-					chargeDir = to.Normalized();
+					chargeDir = to.SafeNormal();
+					if ( chargeDir.IsNearlyZero() ) chargeDir = Ahead;
 					Begin( Act.Charge );
 				}
-				else if ( a > 0.65f ) Begin( Act.Listen );
 				break;
 			}
 			case Act.Charge:
 			{
-				// Mostly straight at where it heard the noise, steering a little if it hears more on the way.
-				var to = (target - GlobalPosition).Flat();
-				if ( to.Length() > 3f && sinceHeard < 0.3f ) chargeDir = chargeDir.Slerp( to.Normalized(), MathX.Clamp( dt * 0.8f, 0f, 1f ) ).Normalized();
+				// Straight at where they stood when it went: side-step it.
 				Face( chargeDir, 6f, dt );
-				wish = chargeDir * ChargeSpeed * MathX.Clamp( a / 0.35f, 0.2f, 1f );
+				wish = chargeDir * ChargeSpeed * MathX.Clamp( a / 0.3f, 0.2f, 1f );
 				ChargeContact();
-				// Into rock: a crash.
-				var from = GlobalPosition + Vector3.Up * 1.4f;
-				var wall = Trace.Ray( this, from, from + chargeDir * 4.6f, Layers.World );
+				var from = GlobalPosition + Vector3.Up * 0.7f;
+				var wall = Trace.Ray( this, from, from + chargeDir * 2.4f, Layers.World );
 				if ( wall.Hit && a > 0.15f ) { Crash( wall.HitPosition ); break; }
-				if ( to.Dot( chargeDir ) < -3f || a > 3.2f ) { target = GlobalPosition + chargeDir * 4f; Begin( Act.Prowl ); }
-				break;
-			}
-			case Act.Prowl:
-			{
-				// A slow walk, claws sweeping, then it stops to listen again.
-				var to = (target - GlobalPosition).Flat();
-				if ( to.Length() > 1.5f ) { Face( to, 1.5f, dt ); wish = -GlobalBasis.Z.Flat().Normalized() * WalkSpeed; }
-				var from = GlobalPosition + Vector3.Up * 1.4f;
-				if ( Trace.Ray( this, from, from - GlobalBasis.Z.Flat().Normalized() * 5f, Layers.World ).Hit ) target = Wander();
-				if ( prey is not null && CloseMove( prey ) ) break;
-				if ( sinceHeard < 0.5f && a > 0.6f ) { Begin( Act.Turn ); break; }
-				if ( a > 2.5f || to.Length() < 1.5f ) Begin( Act.Listen );
+				var past = (target - GlobalPosition).Flat().Dot( chargeDir ) < -3f;
+				if ( past || a > 2.4f ) Begin( Act.Stalk );
 				break;
 			}
 			case Act.Daze:
-				if ( a > DazeTime ) Begin( Act.Listen );
+				if ( a > DazeTime ) Begin( Act.Stalk );
 				break;
 			case Act.Clap:
-				if ( !struck && a >= 0.7f )
+				if ( !struck && a >= 0.6f )
 				{
 					struck = true;
 					Claps++;
-					Sfx.Play( "warden_clap", FrontAt, 1f, Rng.Float( 0.9f, 1.05f ) );
+					Sfx.Play( "warden_clap", FrontAt, 0.8f, Rng.Float( 1.15f, 1.3f ) );
 					var at = FrontAt with { Y = Floor( FrontAt ) };
-					if ( ShockRing.Send( GetTree().CurrentScene, at, 14f, ClapRange + 3f, ClapDamage, ClapStun, this ) is { } ring ) ring.FromCentre = true;
-					SeaStir.Push( at, 8f, 0.8f );
-					SeaStir.SiltRing( at, 1.4f );
-					ShakeNear( at, 14f, 0.5f );
+					if ( ShockRing.Send( GetTree().CurrentScene, at, 10f, ClapRange + 1.5f, ClapDamage, ClapStun, this ) is { } ring ) ring.FromCentre = true;
+					SeaStir.Push( at, 5f, 0.6f );
+					SeaStir.SiltRing( at, 0.9f );
+					ShakeNear( at, 8f, 0.35f );
 				}
-				if ( a > 1.4f ) Begin( Act.Listen );
-				break;
-			case Act.Scream:
-				if ( !struck && a >= 0.5f )
-				{
-					struck = true;
-					Screams++;
-					Sfx.Play( "warden_scream", GlobalPosition + Vector3.Up * 3f, 1.2f, Rng.Float( 0.9f, 1.05f ) );
-					Mark();
-				}
-				if ( a > 2f ) Begin( Act.Listen );
+				if ( a > 1.2f ) Begin( Act.Stalk );
 				break;
 			case Act.Flick:
-				if ( !struck && a >= 0.45f )
+				if ( !struck && a >= 0.4f )
 				{
 					struck = true;
 					Flicks++;
-					Sfx.Play( "creature_attack", GlobalPosition, 1f, 0.4f );
+					Sfx.Play( "creature_attack", GlobalPosition, 0.8f, 0.6f );
 					ThrowRubble( prey );
 				}
-				if ( a > 1.2f ) Begin( Act.Listen );
+				if ( a > 1f ) Begin( Act.Stalk );
+				break;
+			case Act.ShellUp:
+				if ( prey is not null ) Face( (prey.WorldPosition - GlobalPosition).Flat(), 2.5f, dt );
+				if ( a > ShellUpTime ) Begin( Act.Stalk );
 				break;
 		}
 		Move( wish, dt );
@@ -654,49 +591,39 @@ void fragment() {
 	{
 		var to = (prey.RealPosition - GlobalPosition).Flat();
 		var d = to.Length();
-		var ahead = -GlobalBasis.Z.Flat().Normalized();
-		var front = to.Normalized().Dot( ahead );
+		var front = to.Normalized().Dot( Ahead );
 		if ( d < ClapRange && front > 0.35f && sinceClap > ClapCooldown ) { Begin( Act.Clap ); return true; }
 		if ( d < FlickRange && front < -0.35f && sinceFlick > FlickCooldown ) { Begin( Act.Flick ); return true; }
-		// Felt beside it: it turns to face them and claps when it can.
-		if ( d < FeelRange ) { target = prey.RealPosition; sinceHeard = 0f; }
 		return false;
 	}
 
-	/// <summary> Where the wave brings it in: the edge of the hub across from the player, clear of the statue and the walls. </summary>
-	public static Vector3 HubEntry( Vector3 player )
+	/// <summary> A clear line from its eyes to a player's chest. </summary>
+	bool Sees( Vector3 player )
 	{
-		var away = -player.Flat();
-		var deg = away.IsNearlyZero() ? Rng.Float( 0f, 360f ) : MathX.Deg( MathF.Atan2( away.Z, away.X ) );
-		for ( var i = 0; i < 12; i++ )
-		{
-			var p = Abyss.Polar( 18f * Abyss.Scale, deg + (i % 2 == 0 ? 1 : -1) * (i / 2) * 20f );
-			if ( Abyss.InWall( p, 3f ) ) continue;
-			return p with { Y = SeaTerrain.HeightAt( p.X, p.Z ) };
-		}
-		return Abyss.Polar( 18f * Abyss.Scale, deg ) with { Y = 0f };
+		var eye = At( 0f, BodyHeight + 1f, -1.7f );
+		return !Trace.Ray( this, eye, player + Vector3.Up, Layers.World ).Hit;
 	}
 
-	Vector3 Wander()
+	/// <summary> Which way to walk to reach `goal` along the navmesh (replanned twice a second). </summary>
+	Vector3 PathStep( Vector3 goal )
 	{
-		// Out in the maze it drifts back toward the hub (where the players fight), so it is never lost in the caves.
-		var home = SeaTerrain.Area == SeaTerrain.Caves && GlobalPosition.Flat().Length() > Abyss.HubRadius - 4f ? -GlobalPosition.Flat().SafeNormal() : Vector3.Zero;
-		for ( var i = 0; i < 8; i++ )
+		if ( sincePath > 0.5f || pathAt >= path.Length )
 		{
-			var p = GlobalPosition + (Rng.OnSphere().Flat().SafeNormal() + home * 1.5f).SafeNormal() * Rng.Float( 6f, 14f );
-			if ( SeaTerrain.Area == SeaTerrain.Caves && Abyss.InWall( p, 3f ) ) continue;
-			return Sculpt.InBounds( p );
+			sincePath = 0f;
+			path = Nav.Path( this, GlobalPosition, goal ) ?? Array.Empty<Vector3>();
+			pathAt = 0;
 		}
-		return GlobalPosition;
+		while ( pathAt < path.Length && (path[pathAt] - GlobalPosition).Flat().Length() < 1.2f ) pathAt++;
+		return pathAt < path.Length ? (path[pathAt] - GlobalPosition).Flat() : (goal - GlobalPosition).Flat();
 	}
 
 	void Move( Vector3 wish, float dt )
 	{
 		velocity = velocity.Lerp( wish, 1f - MathF.Exp( -(act == Act.Charge ? 5f : 3f) * dt ) );
-		if ( act is Act.Daze or Act.Clap or Act.Scream or Act.Flick or Act.Listen ) velocity = velocity.Lerp( Vector3.Zero, 1f - MathF.Exp( -6f * dt ) );
+		if ( act is Act.Daze or Act.Clap or Act.Flick or Act.Brace or Act.ShellUp ) velocity = velocity.Lerp( Vector3.Zero, 1f - MathF.Exp( -6f * dt ) );
 		var next = GlobalPosition + velocity.Flat() * dt;
-		var from = GlobalPosition + Vector3.Up * 1.4f;
-		if ( act != Act.Charge && velocity.LengthSquared() > 0.01f && Trace.Ray( this, from, from + velocity.Flat().SafeNormal() * 3.5f, Layers.World ).Hit ) { velocity = Vector3.Zero; next = GlobalPosition; }
+		var from = GlobalPosition + Vector3.Up * 0.7f;
+		if ( act != Act.Charge && velocity.LengthSquared() > 0.01f && Trace.Ray( this, from, from + velocity.Flat().SafeNormal() * 1.8f, Layers.World ).Hit ) { velocity = Vector3.Zero; next = GlobalPosition; }
 		next = Sculpt.InBounds( next );
 		GlobalPosition = next with { Y = MathX.Lerp( GlobalPosition.Y, Floor( next ), 1f - MathF.Exp( -10f * dt ) ) };
 		// Players are shoved out of its body (they walk through creatures otherwise).
@@ -705,44 +632,44 @@ void fragment() {
 			if ( !p.IsAlive || p.Controller is not { } c ) continue;
 			var away = (p.RealPosition - GlobalPosition).Flat();
 			var d = away.Length();
-			if ( d < 2.2f && d > 0.01f && p.RealPosition.Y < GlobalPosition.Y + 3.2f ) NetPlayer.Push( c, away / d * (2.2f - d) * 12f * dt );
+			if ( d < 1.3f && d > 0.01f && p.RealPosition.Y < GlobalPosition.Y + 1.7f ) NetPlayer.Push( c, away / d * (1.3f - d) * 12f * dt );
 		}
 	}
 
 	/// <summary> Whoever is in the way of a charge is run down, once a charge. </summary>
 	void ChargeContact()
 	{
-		var front = GlobalTransform * new Vector3( 0f, 1.4f, -3.2f );
+		var front = At( 0f, 1.4f, -3.2f );
 		foreach ( var p in PlayerSurvivor.All )
 		{
 			if ( !p.IsAlive || p.Controller is not { } c || chargeHit.Contains( p ) ) continue;
 			var chest = p.RealPosition + Vector3.Up * 1f;
-			if ( chest.DistanceTo( front ) > 2.8f && chest.DistanceTo( GlobalPosition + Vector3.Up * 1.6f ) > 2.4f ) continue;
+			if ( chest.DistanceTo( front ) > 1.6f && chest.DistanceTo( GlobalPosition + Vector3.Up * 0.8f ) > 1.4f ) continue;
 			chargeHit.Add( p );
 			ChargeHits++;
 			p.Health?.OnDamage( new DamageInfo { Damage = ChargeDamage, Attacker = this, Position = chest, Origin = GlobalPosition } );
-			c.Velocity += chargeDir * 9f + Vector3.Up * 4f;
-			p.Juice?.Shake( 0.8f );
-			Sfx.Play( "crab_snap", chest, 1f, 0.5f );
+			c.Velocity += chargeDir * 7f + Vector3.Up * 3f;
+			p.Juice?.Shake( 0.6f );
+			Sfx.Play( "crab_snap", chest, 1f, 0.7f );
 		}
 	}
 
-	/// <summary> A charge into rock: it slams to a stop, rubble and dust come down, and it is dazed, gills wide open. </summary>
+	/// <summary> A charge into rock: it slams to a stop, dust comes down, and it is dazed, gills wide open. </summary>
 	void Crash( Vector3 at )
 	{
 		Crashes++;
 		velocity = Vector3.Zero;
 		Begin( Act.Daze );
-		Sfx.Play( "rock_crumble", at, 1.2f, 0.8f );
-		Sfx.Play( "leviathan_crash", at, 0.6f, 1.5f );
+		Sfx.Play( "rock_crumble", at, 0.9f, 1f );
+		Sfx.Play( "leviathan_crash", at, 0.35f, 2f );
 		var recipe = GibRecipes.CaveRock();
-		for ( var i = 0; i < 6; i++ )
-			GibKit.Chips( recipe, at + Vector3.Up * Rng.Float( 2f, 7f ) + Rng.InSphere( 1.5f ), Vector3.Down, Vector3.Down, Rng.Float( 0.15f, 0.4f ), 1, 0.5f );
+		for ( var i = 0; i < 3; i++ )
+			GibKit.Chips( recipe, at + Vector3.Up * Rng.Float( 1f, 3.5f ) + Rng.InSphere( 0.8f ), Vector3.Down, Vector3.Down, Rng.Float( 0.1f, 0.25f ), 1, 0.5f );
 		var dust = SeaStir.SiltColour( at );
-		for ( var i = 0; i < 12; i++ )
-			GpuFx.SandPuff( at + Rng.InSphere( 2.5f ) + Vector3.Up * Rng.Float( 0.5f, 5f ), Rng.InSphere( 1.2f ), dust, Rng.Float( 10f, 20f ), Rng.Float( 1.6f, 2.8f ) );
-		SeaStir.SiltRing( GlobalPosition, 1.6f );
-		ShakeNear( at, 25f, 0.6f );
+		for ( var i = 0; i < 6; i++ )
+			GpuFx.SandPuff( at + Rng.InSphere( 1.3f ) + Vector3.Up * Rng.Float( 0.3f, 2.5f ), Rng.InSphere( 0.8f ), dust, Rng.Float( 6f, 12f ), Rng.Float( 1.2f, 2f ) );
+		SeaStir.SiltRing( GlobalPosition, 1f );
+		ShakeNear( at, 12f, 0.4f );
 	}
 
 	static void ShakeNear( Vector3 at, float range, float amount )
@@ -751,33 +678,20 @@ void fragment() {
 			if ( p.IsAlive && p.RealPosition.DistanceTo( at ) < range ) p.Juice?.Shake( amount * (1f - p.RealPosition.DistanceTo( at ) / range) + 0.1f );
 	}
 
-	/// <summary> The echo scream: everyone near is marked and heard wherever they go for a while. </summary>
-	void Mark()
-	{
-		foreach ( var p in PlayerSurvivor.All )
-		{
-			if ( !p.IsAlive || p.RealPosition.DistanceTo( GlobalPosition ) > 50f ) continue;
-			marked[p] = Clock.Now + MarkTime;
-			if ( p == PlayerSurvivor.Local ) LocalMarkedUntil = Clock.Now + MarkTime;
-			p.Juice?.Shake( 0.35f );
-		}
-		ShockRing.Send( GetTree().CurrentScene, GlobalPosition, 18f, 30f, 0f, 0f, this, sand: true );
-	}
-
 	/// <summary> Tail flick: rubble thrown back at whoever is behind it. </summary>
 	void ThrowRubble( PlayerSurvivor prey )
 	{
-		var start = GlobalTransform * new Vector3( 0f, 1.2f, 4.5f );
-		var aim = prey is not null ? prey.RealPosition + Vector3.Up : start + GlobalBasis.Z * 6f;
-		for ( var i = 0; i < 5; i++ )
+		var start = At( 0f, 1.2f, 4.5f );
+		var aim = prey is not null ? prey.RealPosition + Vector3.Up : start + GlobalBasis.Z * 4f;
+		for ( var i = 0; i < 3; i++ )
 		{
-			var to = aim + Rng.InSphere( 1.6f ).Flat();
+			var to = aim + Rng.InSphere( 1.2f ).Flat();
 			var flat = (to - start).Flat();
-			var time = MathX.Clamp( flat.Length() / 11f, 0.35f, 1.2f );
+			var time = MathX.Clamp( flat.Length() / 10f, 0.3f, 1f );
 			var v = flat / time + Vector3.Up * (0.5f * WardenRubble.Gravity * time + (to.Y - start.Y) / time);
-			WardenRubble.Throw( GetTree().CurrentScene, start + Rng.InSphere( 0.5f ), v, Puppet ? 0f : RubbleDamage, this );
+			WardenRubble.Throw( GetTree().CurrentScene, start + Rng.InSphere( 0.3f ), v, Puppet ? 0f : RubbleDamage, this, 0.6f );
 		}
-		SeaStir.SiltRing( start with { Y = Floor( start ) }, 1f );
+		SeaStir.SiltRing( start with { Y = Floor( start ) }, 0.7f );
 	}
 
 	void Begin( Act next )
@@ -787,27 +701,28 @@ void fragment() {
 		struck = false;
 		switch ( next )
 		{
-			case Act.Turn:
-				Say( "IT HEARD YOU" );
-				ShockRing.Send( GetTree().CurrentScene, target with { Y = Floor( target ) }, 7f, 4.5f, 0f, 0f, this, sand: true );
+			case Act.Brace:
+				Sfx.Play( "warden_charge", GlobalPosition + Vector3.Up, 0.8f, Rng.Float( 1.2f, 1.35f ) );
 				break;
 			case Act.Charge:
 				Charges++;
+				sinceCharge = 0f;
 				chargeHit.Clear();
-				Say( "CHARGE" );
-				Sfx.Play( "warden_charge", GlobalPosition + Vector3.Up * 2f, 1.1f, Rng.Float( 0.9f, 1.05f ) );
 				break;
-			case Act.Daze: Say( "DAZED" ); break;
-			case Act.Clap: sinceClap = 0f; Say( "CLAW CLAP" ); break;
-			case Act.Scream: sinceScream = 0f; Say( "ECHO SCREAM" ); break;
-			case Act.Flick: sinceFlick = 0f; Say( "TAIL FLICK" ); break;
+			case Act.Clap: sinceClap = 0f; break;
+			case Act.Flick: sinceFlick = 0f; break;
+			case Act.ShellUp:
+				ShellUps++;
+				sinceShellUp = 0f;
+				Sfx.Play( "shell_crack", GlobalPosition + Vector3.Up, 0.7f, 0.6f );
+				break;
 		}
 	}
 
 	/// <summary> Tests and the dev menu: start a move now (a charge goes at `at`). </summary>
 	public void Force( Act next, Vector3? at = null )
 	{
-		if ( at is { } p ) { target = p; sinceHeard = 0f; }
+		if ( at is { } p ) target = p;
 		if ( next == Act.Charge ) chargeDir = (target - GlobalPosition).Flat().SafeNormal();
 		Begin( next );
 	}
@@ -819,16 +734,10 @@ void fragment() {
 	{
 		velocity = (GlobalPosition - lastPuppetAt) / MathF.Max( dt, 0.001f );
 		lastPuppetAt = GlobalPosition;
-		// Its claps, screams and flicks show here; only the host's do harm.
+		// Its claps and flicks show here; only the host's do harm.
 		var a = (float)sinceAct;
-		if ( !struck && act == Act.Clap && a >= 0.7f ) { struck = true; Sfx.Play( "warden_clap", FrontAt ); ShockRing.Send( GetTree().CurrentScene, FrontAt with { Y = Floor( FrontAt ) }, 14f, ClapRange + 3f, 0f, 0f, this ); }
-		if ( !struck && act == Act.Scream && a >= 0.5f )
-		{
-			struck = true;
-			Sfx.Play( "warden_scream", GlobalPosition + Vector3.Up * 3f, 1.2f );
-			if ( PlayerSurvivor.Local is { IsAlive: true } me && me.RealPosition.DistanceTo( GlobalPosition ) < 50f ) LocalMarkedUntil = Clock.Now + MarkTime;
-		}
-		if ( !struck && act == Act.Flick && a >= 0.45f ) { struck = true; ThrowRubble( PlayerSurvivor.FindNearestAlive( GlobalPosition ) ); }
+		if ( !struck && act == Act.Clap && a >= 0.6f ) { struck = true; Sfx.Play( "warden_clap", FrontAt, 0.8f, 1.2f ); ShockRing.Send( GetTree().CurrentScene, FrontAt with { Y = Floor( FrontAt ) }, 10f, ClapRange + 1.5f, 0f, 0f, this ); }
+		if ( !struck && act == Act.Flick && a >= 0.4f ) { struck = true; ThrowRubble( PlayerSurvivor.FindNearestAlive( GlobalPosition ) ); }
 	}
 
 	public override void NetWrite( List<float> s )
@@ -842,12 +751,15 @@ void fragment() {
 		var next = (Act)(int)s[0];
 		target = new Vector3( s[2], s[3], s[4] );
 		var changed = next != act;
-		if ( changed ) { if ( next == Act.Daze ) Crash( GlobalPosition + -GlobalBasis.Z * 4f ); else Begin( next ); }
+		if ( changed ) { if ( next == Act.Daze ) Crash( FrontAt ); else Begin( next ); }
 		act = next;
 		NetTimer( ref sinceAct, s[1], changed );
 	}
 
 	// ---- Hits and death ----
+
+	/// <summary> Shell Up turns a shot that comes from in front of it. </summary>
+	bool FromFront( Vector3 origin ) => (origin - GlobalPosition).Flat().SafeNormal().Dot( Ahead ) > 0.2f;
 
 	public override void ReceiveShot( int index, float damage, Vector3 direction, Vector3 position, Vector3 origin, PlayerSurvivor shooter, bool scoreHit )
 	{
@@ -862,37 +774,57 @@ void fragment() {
 			2 or 3 => open ? GillOpenMultiplier : GillShutMultiplier,
 			4 => TailMultiplier,
 			5 or 6 => ClawMultiplier,
+			7 => EyeMultiplier,
+			8 => BrainMultiplier,
 			_ => ShellMultiplier,
 		};
+		var weak = open || index is 7 or 8;
+		// Shell Up: shots from the front bounce off its claws (behind, the brain and the tail are open).
+		if ( act == Act.ShellUp && FromFront( origin ) && index != 8 )
+		{
+			scale = ShellUpMultiplier;
+			weak = false;
+			Bounced++;
+			if ( Rng.Float() < 0.4f ) Sfx.Play( "shell_crack", position, 0.5f, Rng.Float( 1.3f, 1.6f ) );
+			Fx.ImpactWorld( position, -direction );
+		}
 		var wasAlive = !IsDead;
 		health.OnDamage( new DamageInfo { Damage = damage * scale, Position = position, Origin = origin, Attacker = shooter } );
-		if ( gibs++ % 3 == 0 ) GibKit.Chips( open ? GibRecipes.Crab( ShellColour, BellyColour, Blood ) : GibRecipes.CaveRock(), position, -direction, direction, open ? 0.2f : 0.1f, 1, 0.6f );
-		if ( !open && scale < 0.6f && Rng.Float() < 0.3f ) Sfx.Play( "shell_crack", position, 0.6f, Rng.Float( 0.7f, 0.9f ) );
+		if ( gibs++ % 3 == 0 ) GibKit.Chips( weak ? GibRecipes.Crab( ShellColour, BellyColour, Blood ) : GibRecipes.CaveRock(), position, -direction, direction, weak ? 0.12f : 0.06f, 1, 0.5f );
+		if ( !weak && scale < 0.7f && Rng.Float() < 0.25f ) Sfx.Play( "shell_crack", position, 0.5f, Rng.Float( 0.9f, 1.1f ) );
 		var killed = wasAlive && IsDead;
-		if ( wasAlive && shooter is not null ) shooter.RewardHit( killed, open, scoreHit );
+		if ( wasAlive && shooter is not null ) shooter.RewardHit( killed, weak, scoreHit );
+		if ( !killed ) HeavyFire( damage * scale );
 	}
 	int gibs;
+
+	/// <summary> Too much damage too fast and it tucks in behind its claws (not mid charge or dazed). </summary>
+	void HeavyFire( float damage )
+	{
+		var now = Clock.Now;
+		recentHits.Add( (now, damage) );
+		recentHits.RemoveAll( h => now - h.at > HeavyWindow );
+		if ( Puppet || act is Act.Charge or Act.Daze or Act.ShellUp || sinceShellUp < ShellUpCooldown || health is null ) return;
+		var sum = 0f;
+		foreach ( var h in recentHits ) sum += h.damage;
+		if ( sum < health.MaxHealth * HeavyShare ) return;
+		recentHits.Clear();
+		Begin( Act.ShellUp );
+	}
 
 	protected override void OnDied()
 	{
 		RaiseKilled();
-		Sfx.Play( "warden_scream", GlobalPosition, 1f, 0.6f );
-		// It swells and bursts like the Kraken (user's ask).
-		var look = new BossBurst.Look { Goo = Blood, Flesh = new[] { BellyColour, new Color( 0.85f, 0.45f, 0.5f ), ShellColour }, Gibs = Gibs, Size = 1.6f };
-		BossBurst.Swell( this, body, () => body.GlobalPosition, look, () =>
-		{
-			var centre = body.GlobalPosition;
-			var recipe = Gibs;
-			GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, -3.5f ), lastShotDirection, 0.5f, 10, 1f );
-			GibKit.Burst( recipe, GlobalTransform * new Vector3( 0f, 1.6f, 3f ), lastShotDirection, 0.5f, 10, 1f );
-			AlienBlast.Spawn( GetTree().CurrentScene, centre, 1.4f );
-			BossBurst.Explode( this, centre, GlobalPosition, lastShotDirection, look, "Warden" );
-			QueueFree();
-		} );
+		Sfx.Play( "warden_scream", GlobalPosition, 0.6f, 1.4f );
+		var recipe = Gibs;
+		GibKit.Burst( recipe, At( 0f, 1.6f, -2.5f ), lastShotDirection, 0.3f, 6, 0.6f );
+		GibKit.Burst( recipe, At( 0f, 1.6f, 2f ), lastShotDirection, 0.3f, 6, 0.6f );
+		AlienBlast.Spawn( GetTree().CurrentScene, body.GlobalPosition, 0.7f );
+		QueueFree();
 	}
 }
 
-/// <summary> A lump of rock the Warden's tail throws: it arcs, hurts a player it hits, and breaks on the floor. </summary>
+/// <summary> A lump of rock the Cave Warden's tail throws: it arcs, hurts a player it hits, and breaks on the floor. </summary>
 public partial class WardenRubble : Node3D
 {
 	public const float Gravity = 9f;
@@ -900,12 +832,12 @@ public partial class WardenRubble : Node3D
 	float damage, age;
 	Node3D owner;
 
-	public static void Throw( Node parent, Vector3 at, Vector3 velocity, float damage, Node3D owner )
+	public static void Throw( Node parent, Vector3 at, Vector3 velocity, float damage, Node3D owner, float size = 1f )
 	{
 		var r = new WardenRubble { Name = "Warden Rubble", velocity = velocity, damage = damage, owner = owner };
 		parent.AddChild( r );
 		r.GlobalPosition = at;
-		Sculpt.Blob( r, Vector3.Zero, Vector3.One * Rng.Float( 0.45f, 0.7f ), Abyss.RockPaint, new Basis( Rng.OnSphere(), Rng.Float( 0f, 3f ) ), "Rock" );
+		Sculpt.Blob( r, Vector3.Zero, Vector3.One * Rng.Float( 0.45f, 0.7f ) * size, Abyss.RockPaint, new Basis( Rng.OnSphere(), Rng.Float( 0f, 3f ) ), "Rock" );
 	}
 
 	public override void _Process( double delta )
@@ -919,7 +851,7 @@ public partial class WardenRubble : Node3D
 			foreach ( var p in PlayerSurvivor.All )
 			{
 				if ( !p.IsAlive || (p.RealPosition + Vector3.Up).DistanceTo( next ) > 1.1f ) continue;
-				BlindWarden.RubbleHits++;
+				CaveWarden.RubbleHits++;
 				p.Health?.OnDamage( new DamageInfo { Damage = damage, Attacker = IsInstanceValid( owner ) ? owner : null, Position = next, Origin = GlobalPosition } );
 				p.Juice?.Shake( 0.3f );
 				Break( next );

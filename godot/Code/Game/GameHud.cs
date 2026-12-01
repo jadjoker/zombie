@@ -652,7 +652,6 @@ public partial class GameHud : Control
 		WaveDirector.EnemyKind.Davey => "DAVEY JONES has come for your soul",
 		WaveDirector.EnemyKind.Poseidon => "POSEIDON rises to defend his city",
 		WaveDirector.EnemyKind.Queen => "THE MERMAID QUEEN is singing. Don't listen",
-		WaveDirector.EnemyKind.Warden => "THE BLIND WARDEN hunts by sound. Stay quiet",
 		WaveDirector.EnemyKind.Leviathan => "THE LEVIATHAN is coming down through the skylight",
 		_ => "MC-51 has entered the arena",
 	};

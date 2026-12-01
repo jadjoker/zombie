@@ -239,6 +239,13 @@ public partial class WaveDirector : Node3D
 	public float StingrayBaseHealth = 370f;
 	public float StingrayHealthPerWave = 38f;
 
+	/// <summary> Cave Wardens (user's ask: the old wave 25 boss as a mob at half size): the Abyss only, at most `MaxWardens` alive. About three anglers' health; the shell turns some of every shot. </summary>
+	public bool SpawnWardens = true;
+	public float WardenChance = 0.1f;
+	public int MaxWardens = 2;
+	public float WardenBaseHealth = 600f;
+	public float WardenHealthPerWave = 60f;
+
 	/// <summary> Fish swarms (user's ask: a regular enemy, not set about the map): a share of each wave from `FishFromWave`, at most `MaxFish` alive. One swarm is one enemy. </summary>
 	public bool SpawnFish = true;
 	public float FishChance = 0.12f;
@@ -293,11 +300,9 @@ public partial class WaveDirector : Node3D
 	/// </summary>
 	public float DaveyHealth = 15000f;
 
-	/// <summary> The Abyss's bosses (user's picks): the Blind Warden in the middle (wave 25), the Leviathan last (wave 30). </summary>
+	/// <summary> The Abyss's last boss (user's pick): the Leviathan (wave 30). </summary>
 	// Every boss has 10% more health than before (user's ask, Nov 2026): MC-51, the Kraken and each named boss below.
 	// Then about 25% more, rounded to the nearest 1000 (playtest 11/30, issue #46; MC-51 to 3500, since 3000 would be +9%).
-	public int WardenWave = 25;
-	public float WardenHealth = 21000f;
 	public int LeviathanWave = 30;
 	public float LeviathanHealth = 33000f;
 
@@ -393,10 +398,7 @@ public partial class WaveDirector : Node3D
 		},
 		[EnemyKind.Warden] = ( d, at, health ) =>
 		{
-			// In the Abyss the wave brings it into the hub across from the players: out at a cave mouth it was lost in
-			// the dark maze, too far off to hear anyone, and never found them (a dev menu placement stays where it is put).
-			if ( d.forcedSpawn is null && SeaTerrain.Area == SeaTerrain.Caves ) at = BlindWarden.HubEntry( PlayerSurvivor.FindNearestAlive( at )?.RealPosition ?? at );
-			var w = BlindWarden.Spawn( d.GetTree().CurrentScene, at, health );
+			var w = CaveWarden.Spawn( d.GetTree().CurrentScene, at, health );
 			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
 			if ( !toPlayer.IsNearlyZero() ) w.GlobalBasis = Shapes.LookAt( toPlayer );
 			w.Killed += x => { d.alive.Remove( x ); d.Kills++; };
@@ -518,8 +520,8 @@ public partial class WaveDirector : Node3D
 
 	public int NextBossWave => BossEvery > 0 ? (Wave / BossEvery + 1) * BossEvery : 0;
 
-	/// <summary> Who comes on this boss wave: King Raymond IV on 15, Davey on 20, the Blind Warden on 25, the Leviathan on 30 (in the Abyss), Poseidon on 40, MC-51 on the rest. </summary>
-	public EnemyKind BossKind => Wave == QueenWave ? EnemyKind.Queen : Wave == WardenWave ? EnemyKind.Warden : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DaveyWave ? EnemyKind.Davey : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
+	/// <summary> Who comes on this boss wave: King Raymond IV on 15, Davey on 20, the Lantern Mother on 25, the Leviathan on 30 (in the Abyss), Poseidon on 40, MC-51 on the rest. </summary>
+	public EnemyKind BossKind => Wave == QueenWave ? EnemyKind.Queen : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DaveyWave ? EnemyKind.Davey : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
 
 	public float DangerProgress => DangerBy == DangerSource.Time
 		? (SurvivalSeconds % MathF.Max( 1f, SecondsPerLevel )) / MathF.Max( 1f, SecondsPerLevel )
@@ -784,7 +786,7 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Davey => DaveyHealth,
 			EnemyKind.KingRaymond => KingRaymondHealth,
 			EnemyKind.Lighthouse => LighthouseHealth,
-			EnemyKind.Warden => WardenHealth,
+			EnemyKind.Warden => WardenBaseHealth + WardenHealthPerWave * (Wave - 1),
 			EnemyKind.Leviathan => LeviathanHealth,
 			EnemyKind.Queen => QueenHealth,
 			EnemyKind.Boss => BossHealthAt( Wave ),
@@ -920,6 +922,14 @@ public partial class WaveDirector : Node3D
 		return n;
 	}
 
+	int WardensAlive()
+	{
+		var n = 0;
+		foreach ( var e in alive )
+			if ( e is CaveWarden w && IsInstanceValid( w ) && !w.IsDead ) n++;
+		return n;
+	}
+
 	int StingraysAlive()
 	{
 		var n = 0;
@@ -974,6 +984,12 @@ public partial class WaveDirector : Node3D
 		{
 			if ( roll < StingrayChance ) return Spawn( EnemyKind.Stingray );
 			roll = (roll - StingrayChance) / (1f - StingrayChance);
+		}
+		// Cave Wardens: the Abyss only, at most MaxWardens alive.
+		if ( SpawnWardens && SeaTerrain.Area == SeaTerrain.Caves && has( EnemyKind.Warden ) && WardensAlive() < MaxWardens )
+		{
+			if ( roll < WardenChance ) return Spawn( EnemyKind.Warden );
+			roll = (roll - WardenChance) / (1f - WardenChance);
 		}
 		// Fish swarms: a share of every wave from FishFromWave, at most MaxFish alive.
 		if ( SpawnFish && Wave >= FishFromWave && has( EnemyKind.FishSwarm ) && FishAlive() < MaxFish )

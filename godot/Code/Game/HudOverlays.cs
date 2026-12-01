@@ -184,13 +184,6 @@ public partial class HudOverlays : Control
 				lineAge = king.TimeSinceLine;
 				lineColour = KingGold;
 			}
-		foreach ( var w in BlindWarden.All )
-			if ( IsInstanceValid( w ) && !w.IsDead && !string.IsNullOrEmpty( w.Line ) && w.TimeSinceLine < lineAge )
-			{
-				line = w.Line;
-				lineAge = w.TimeSinceLine;
-				lineColour = WardenPale;
-			}
 		foreach ( var l in Leviathan.All )
 			if ( IsInstanceValid( l ) && !l.IsDead && !string.IsNullOrEmpty( l.Line ) && l.TimeSinceLine < lineAge )
 			{
@@ -332,8 +325,6 @@ public partial class HudOverlays : Control
 			BossBar( 0f, "THE LIGHTHOUSE HERMIT", hermit.HealthFraction, LampGold, new Color( "fff0c0" ), hermit.TowerStanding ? hermit.TowerFraction : -1f );
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
 			BossBar( 0f, "KING RAYMOND", king.Health.Fraction, KingGold, new Color( "fff1b8" ), numeral: "IV" );
-		else if ( BlindWarden.All.FirstOrDefault( w => !w.IsDead ) is { Health: not null } warden )
-			BossBar( 0f, "THE BLIND WARDEN", warden.Health.Fraction, WardenPale, new Color( "f4fbff" ) );
 		else if ( Leviathan.All.FirstOrDefault( l => !l.IsDead ) is { Health: not null } leviathan )
 			BossBar( 0f, "THE LEVIATHAN", leviathan.Health.Fraction, LeviathanBlue, new Color( "c8f0ff" ) );
 		else if ( MermaidQueen.All.FirstOrDefault( q => !q.IsDead ) is { Health: not null } queen )
@@ -360,14 +351,6 @@ public partial class HudOverlays : Control
 			UiStyle.DrawTag( this, new Vector2( 0f, mashY + UiStyle.S( 46f ) ), $"{sinker.Mashes} / {sinker.MashesNeeded}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
 		}
 
-		// Marked by the Blind Warden's scream: it hears you wherever you go for a few seconds.
-		if ( BlindWarden.LocalMarkedUntil > Clock.Now && !PlayerSurvivor.LocalDead )
-		{
-			var markLeft = (float)(BlindWarden.LocalMarkedUntil - Clock.Now);
-			var markPulse = 0.65f + 0.35f * MathF.Sin( now * 10f );
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.24f ), "IT HEARS YOU", (int)UiStyle.S( 40f ), new Color( "ff5a5a" ) with { A = markPulse }, HorizontalAlignment.Center, Size.X );
-			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.24f + UiStyle.S( 32f ) ), $"MOVE  {markLeft:0}", 18, WardenPale, HorizontalAlignment.Center, Size.X );
-		}
 		// Under the Mermaid Queen's song: pink at the edges of the view, and how to stop it.
 		if ( MermaidQueen.LocalCharmed && !PlayerSurvivor.LocalDead )
 		{
@@ -519,7 +502,6 @@ public partial class HudOverlays : Control
 	}
 
 	static readonly Color KingGold = new( "ffc935" );
-	static readonly Color WardenPale = new( "d8eaf5" );
 	static readonly Color LeviathanBlue = new( "4fc3ff" );
 	static readonly Color QueenPink = new( "ff6ae6" );
 	static readonly Color LampGold = new( "ffd36a" );

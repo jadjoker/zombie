@@ -35,6 +35,7 @@ public partial class AutoTest
 		Check( MimicOctopus.All.All( m => m.Hidden && !m.IsEnemy ), "a mimic in disguise counts as an enemy" );
 		Check( d.AliveCount == 0, "mimics count toward the round" );
 		foreach ( var m in MimicOctopus.All.ToList() ) m.QueueFree();
+		MimicOctopus.Chance = 0f;   // no stray one by chance (the mines laid again, one grown back) left over at the end
 		SeaMine.Lay( level );
 		await Wait( 0.2f );
 

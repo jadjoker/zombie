@@ -1,18 +1,22 @@
 using Godot;
 
 /// <summary> The Goo-Bot's numbers (what one skill point does, and the base kit). </summary>
-public static class GooFx
+public static partial class GooFx
 {
-	// The Goo Gun: each shot spends `AmmoPer` (24 a magazine: 6 shots). Blobs stick and build a goo ball, each blob on a
-	// ball hitting harder than the last (`BlobStep` more), up to `MaxBlobs`. The ball pops `PopTime` s after its last
-	// blob (each new blob restarts the clock), or at once on the 6th, for `PopPerBlob` a blob within `PopRadius`.
-	public const int AmmoPer = 4, MaxBlobs = 6;
-	public const float BlobSpeed = 34f, BlobGravity = 5f, BlobRadius = 0.12f, BlobHoming = 5f, BlobStep = 10f;
-	public const float PopTime = 2.5f, PopPerBlob = 60f, PopBase = 2f, PopPerRadius = 0.35f, SlowPerBlob = 0.05f, MaxSlow = 0.6f;
+	// The Goo Gun (user's rework, issue 48): hold to spray a stream of goo, one ammo a tick (32 a magazine, 12 a second).
+	// Every `AmmoPer` ticks that stick are a blob on the enemy's ball, each blob hitting harder than the last (`BlobStep`),
+	// up to `MaxBlobs`. Right click sets off all your goo, on enemies and on the ground; a ball left alone for `PopTime`
+	// goes off by itself, and at once if its enemy dies.
+	public const int AmmoPer = 4, MaxBlobs = 6, GlobsPerTick = 4;
+	public const float SpraySpeed = 24f, SprayGravity = 5.5f, SprayLife = 1.3f, SprayHoming = 5f, BlobStep = 10f;
+	public const float PopTime = 8f, PopPerBlob = 60f, PopBase = 2f, PopPerRadius = 0.35f, SlowPerBlob = 0.05f, MaxSlow = 0.6f;
+	// Goo left on the world: set off, each patch within `CoatReach` of an enemy does `CoatDamage`, at most `CoatMost` of them.
+	public const float CoatLife = 9f, CoatReach = 1.8f, CoatDamage = 9f;
+	public const int CoatMost = 10;
 	public static float PopRadius( int blobs ) => PopBase + PopPerRadius * blobs;
 	// The ball's look: the heart is `HeartBase` m round on one blob and `HeartPer` m bigger with each one after.
 	public const float HeartBase = 0.14f, HeartPer = 0.07f;
-	public const float ThickPer = 0.12f, SlowSetPer = 0.5f, TarPitPer = 0.03f, HeavyPer = 0.1f, FeedbackPer = 0.08f, SplatterReach = 2f;
+	public const float ThickPer = 0.12f, SlowSetPer = 1.5f, TarPitPer = 0.03f, HeavyPer = 0.1f, FeedbackPer = 0.08f, SplatterReach = 2f;
 	public static float BoulderDamage( int n ) => 60f + 40f * n;
 	public static float BoulderTime( int n ) => 2.5f + 0.5f * n;
 	// The Jelly Cannon: a jelly that springs off each enemy it hits to the nearest one it hasn't, `Hops` times.
@@ -23,8 +27,11 @@ public static class GooFx
 	public const float VolatileRadius = 3f;
 	public static int MotherHops( int n ) => 2 + 2 * n;
 	// The Splat Jump (mouse 4): bounce up as a blob of jelly, land in a splat that glues the enemies near you.
-	public const float SplatCost = 0.66f /* of the power bar, user's ask: no spamming it; +10% playtest 12/1 */, SplatHeight = 12.5f, RiseGravity = 14f, RiseMax = 2.2f, SplatForward = 2.5f, SlamSpeed = 24f, SlamMax = 1.6f, SlamSteer = 5f, SlamNudge = 0.5f, SplatRadius = 7f /* a ball, so it reaches enemies off the ground */, SplatDamage = 85f, SplatGlue = 1f, SplatPuddle = 3f, SplatPuddleTime = 4f, SplatStick = 0.9f;
+	public const float SplatCost = 0.66f /* of the power bar, user's ask: no spamming it; +10% playtest 12/1 */, SplatHeight = 12.5f, RiseGravity = 14f, RiseMax = 2.2f, SplatForward = 2.5f, SlamSpeed = 24f, SlamTop = 36f, SlamGain = 40f, SlamHang = 0.1f, SlamMax = 1.6f, SlamSteer = 5f, SlamNudge = 0.5f, SplatRadius = 7f /* a ball, so it reaches enemies off the ground */, SplatDamage = 85f, SplatGlue = 1f, SplatPuddle = 3f, SplatPuddleTime = 4f, SplatStick = 0.9f;
 	public const float BouncePer = 0.12f, SoftPer = 0.06f, SoftTime = 3f, ShellPer = 0.15f, PuddleSlow = 0.25f, PuddleSlowPer = 0.05f, PuddleDps = 4f;
+	// The slam takes enemies it meets in the water down with it (issue 48), and its landing rolls out as a wave of goo.
+	public const float SlamCatch = 1.7f, SlamLift = 0.8f, SlamHit = 60f, SlamPerMetre = 5f, WaveSpeed = 20f, WaveCore = 2.5f;
+	public static int Dragged, DragHits, Detonations, CoatPops;
 	public static float PuddleTime( int n ) => 3f + n;
 	public static float QuakeReach( int n ) => 6f + n;
 	public static float QuakeDamage( int n ) => 50f + 35f * n;
@@ -39,7 +46,8 @@ public static class GooFx
 
 	// ---- The goo look: a cel-shaded translucent jelly with a dark core, a bright rim and bubbles inside, that wobbles ----
 
-	static ShaderMaterial goo, jelly, puddle;
+	static ShaderMaterial goo, jelly, puddle, gel;
+	public static ShaderMaterial Gel => gel ??= Make( Grape.Lerp( Magenta, 0.25f ), Grape.Darkened( 0.3f ), Magenta.Lerp( Pink, 0.35f ), 1f );
 	public static ShaderMaterial Goo => goo ??= Make( Grape, Core, Pink, 0.8f );
 	public static ShaderMaterial Jelly => jelly ??= Make( Magenta, Grape.Darkened( 0.3f ), Pink, 0.7f );
 	public static ShaderMaterial PuddleLook => puddle ??= Make( Grape.Darkened( 0.25f ), Core, Magenta.Darkened( 0.2f ), 0.75f );
@@ -147,11 +155,9 @@ void fragment()
 }
 
 /// <summary>
-/// The Goo-Bot's guns. The Goo Gun (slot 1): blobs of goo that stick to an enemy and build a wobbling goo ball on it
-/// (`GooBall`): each blob on the ball hits harder than the last, and the ball pops in a splash 2.5 s after its last blob
-/// (every blob restarts the clock), or at once on the 6th. Each shot is 4 of the 24 in the magazine. The Jelly Cannon
-/// (slot 2): a jelly (`Jelly`) that squashes on an enemy and springs off to the next one near by; each jelly hit is a
-/// blob on that enemy's ball too.
+/// The Goo-Bot's guns. The Goo Gun (slot 1): hold left click for a stream of goo (`GooSpray`) that coats the world and
+/// piles up on enemies (`GooBall`); right click sets it all off. The Jelly Cannon (slot 2): a jelly (`Jelly`) that
+/// squashes on an enemy and springs off to the next one near by; each jelly hit is a blob on that enemy's ball too.
 /// </summary>
 public partial class PlayerWeapon
 {
@@ -161,9 +167,9 @@ public partial class PlayerWeapon
 	public static PlayerWeapon GooGun( int slot = 1 ) => new()
 	{
 		Name = "GooGun", DisplayName = "Goo Gun", Slot = slot, ModelName = "goo", Goo = true,
-		Damage = 35f /* the first blob on a ball; each one after it 10 more */, FireRate = 3f, Range = 60f, SpreadDegrees = 0.6f, Recoil = 1f,
+		Damage = 35f /* the first blob on a ball; each one after it 10 more */, FireRate = 12f, Range = 30f, SpreadDegrees = 0f, Recoil = 0.05f,
 		MagazineSize = 32, StartingReserve = 320, ReloadTime = 1.8f, Automatic = true,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.1f, FovKickPerShot = 0.8f, ShootSound = "goo_shot",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.02f, FovKickPerShot = 0f, ShootSound = "goo_spray",
 	};
 
 	public static PlayerWeapon JellyCannon( int slot = 2 ) => new()
@@ -204,27 +210,53 @@ public partial class PlayerWeapon
 	void UpdateGoo( float dt, bool free )
 	{
 		if ( controller.In.JustPressed( "reload" ) ) StartReload();
-		if ( Goo && !IsReloading && Ammo < GooFx.AmmoPer && Reserve > 0 && !InfiniteAmmo ) StartReload();
+		if ( Goo && !IsReloading && Ammo < 1 && Reserve > 0 && !InfiniteAmmo ) StartReload();
+		// Right click, with either gun and mid reload too: every bit of your goo goes off.
+		if ( free && controller.In.JustPressed( "attack2" ) ) GooFx.Detonate( controller );
+		if ( TestHoldGoo ) { SprayGoo( dt ); ShowTank( dt ); return; }
 		var fire = Automatic ? controller.In.Pressed( "attack1" ) : controller.In.JustPressed( "attack1" );
 		if ( free && fire && !IsReloading )
 		{
-			if ( Goo ) FireGoo();
+			if ( Goo ) SprayGoo( dt );
 			else FireJelly();
 		}
+		else { spraying = 0f; sprayLeft = 0f; }
 		if ( Goo ) ShowTank( dt );
 	}
 
-	/// <summary> Testing aids: one shot as if left click were pressed. </summary>
-	public void TestGoo() { TimeSinceShot = 999f; FireGoo(); }
-	public void TestJelly() { TimeSinceShot = 999f; FireJelly(); }
+	float spraying, sprayLeft, sprayHeard;
 
-	void FireGoo()
+	/// <summary> The stream, even at any frame rate: a tick for each 1/12 s held. </summary>
+	void SprayGoo( float dt )
 	{
-		if ( !BotShot( 0.7f, Rng.Float( 0.92f, 1.08f ), GooFx.AmmoPer ) ) return;
-		GooFx.Blobs++;
-		var aim = (Aim + Rng.InSphere( 1f ) * MathF.Tan( MathX.Rad( SpreadDegrees ) )).Normalized();
-		GooBlob.Fire( this, controller, ShotFrom( aim, 0.6f ), aim * GooFx.BlobSpeed );
+		spraying += dt;
+		sprayLeft = MathF.Min( sprayLeft + dt * CurrentFireRate, 3f );
+		if ( spraying <= dt ) sprayLeft = MathF.Max( sprayLeft, TimeSinceShot > 1f / CurrentFireRate ? 1f : 0f );
+		for ( ; sprayLeft >= 1f; sprayLeft-- ) if ( !SprayTick() ) { sprayLeft = 0f; break; }
 	}
+
+	bool SprayTick()
+	{
+		if ( Ammo < 1 && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); else if ( TimeSinceShot > 0.4f ) { TimeSinceShot = 0f; Sfx.Play2D( "dry_fire" ); } return false; }
+		if ( !InfiniteAmmo ) Ammo--;
+		TimeSinceShot = 0f;
+		var sound = (sprayHeard += 1f) >= 2f || spraying < 0.05f;
+		if ( sound ) { sprayHeard = 0f; Sfx.Play2D( ShootSound, 0.5f, Rng.Float( 0.94f, 1.06f ), Sfx.GunBus ); SeaStir.Shot( Eye ); }
+		juice?.Shake( ShakePerShot );
+		Controls.Rumble( 0.12f );
+		controller.EyeAngles += new Angles( -Recoil, Rng.Float( -Recoil, Recoil ) * 0.6f, 0f );
+		sloshSpeed += Rng.Float( -1.6f, 1.6f );
+		var muzzle = ViewModel is not null && ViewModel.Visible ? ViewModel.Muzzle().Origin
+			: controller.SeenFromOutside && controller.GetNodeOrNull<PlayerRig>( "PlayerRig" )?.WorldMuzzle() is { } held ? held.Origin : ShotFrom( Aim, 0.7f );
+		GooSpray.Of( controller ).Emit( this, ShotFrom( Aim, 0.5f ), muzzle, Aim, 1f / CurrentFireRate );
+		return true;
+	}
+
+	/// <summary> Testing aids: one blob's worth of stream, the trigger held this long, one jelly. </summary>
+	public void TestGoo() { spraying = 1f; for ( var i = 0; i < GooFx.AmmoPer; i++ ) SprayTick(); }
+	public void TestSpray( float dt ) => SprayGoo( dt );
+	public bool TestHoldGoo;
+	public void TestJelly() { TimeSinceShot = 999f; FireJelly(); }
 
 	void FireJelly()
 	{
@@ -234,92 +266,38 @@ public partial class PlayerWeapon
 		global::Jelly.Fire( this, controller, ShotFrom( aim, 0.7f ), aim * GooFx.JellySpeed + Vector3.Up * 1.2f, CurrentDamage );
 	}
 
-	/// <summary> The Goo Gun's glass tank empties as the magazine does. </summary>
+	float slosh, sloshSpeed, shudder;
+
+	/// <summary> The Goo Gun in hand: the tank empties and sloshes, and the nozzle shudders and swells as it sprays. </summary>
 	void ShowTank( float dt )
 	{
 		if ( ViewModel is null ) return;
-		if ( tankGoo is null || !IsInstanceValid( tankGoo ) ) tankGoo = ViewModel.FindChild( "Tank Goo", true, false ) as Node3D;
+		if ( tankGoo is null || !IsInstanceValid( tankGoo ) ) { tankGoo = ViewModel.FindChild( "Tank Goo", true, false ) as Node3D; sprayNozzle = ViewModel.FindChild( "Nozzle", true, false ) as Node3D; gaugeNeedle = ViewModel.FindChild( "Needle", true, false ) as Node3D; }
 		if ( tankGoo is null ) return;
+		dt = MathF.Min( dt, 0.05f );
+		sloshSpeed += (-90f * slosh - 3.5f * sloshSpeed) * dt;
+		slosh = MathX.Clamp( slosh + sloshSpeed * dt, -0.35f, 0.35f );
+		shudder = MathX.Lerp( shudder, spraying > 0f ? 1f : 0f, 1f - MathF.Exp( -18f * dt ) );
 		var full = MathX.Clamp( Ammo / (float)MagazineSize, 0.04f, 1f );
 		var z = MathX.Lerp( tankGoo.Scale.Z, full, 1f - MathF.Exp( -10f * dt ) );
-		tankGoo.Scale = new Vector3( 1f, 1f, z );
+		tankGoo.Transform = new Transform3D( new Basis( Vector3.Right, slosh ) * Basis.FromScale( new Vector3( 1f, 1f, z ) ), tankGoo.Position );
+		if ( sprayNozzle is not null )
+		{
+			var throb = 1f + shudder * (0.1f + 0.07f * MathF.Sin( (float)Clock.Now * 46f ));
+			sprayNozzle.Scale = new Vector3( 2f - throb, throb, throb );
+		}
+		if ( gaugeNeedle is not null ) gaugeNeedle.Rotation = new Vector3( MathX.Lerp( -1.1f, 1.1f, shudder ) + shudder * 0.12f * MathF.Sin( (float)Clock.Now * 31f ), 0f, 0f );
 	}
+	Node3D sprayNozzle, gaugeNeedle;
 
 	/// <summary> A blob on a ball of this many blobs hits for this (the first one the gun's damage, each after it more). </summary>
 	public float BlobDamage( int blob ) => (CurrentDamage + GooFx.BlobStep * ShotScale * (blob - 1)) * (1f + GooFx.ThickPer * Skill( SkillId.ThickGoo ));
 }
 
-/// <summary> A blob of goo in flight: nearly straight and fast, it sticks to the first enemy it meets and splats on the world. </summary>
-public partial class GooBlob : BotBall
-{
-	MeshInstance3D body;
-
-	public static GooBlob Fire( PlayerWeapon weapon, PlayerController owner, Vector3 from, Vector3 velocity )
-	{
-		var b = new GooBlob { Name = "Goo Blob" };
-		b.Radius = GooFx.BlobRadius;
-		b.Gravity = GooFx.BlobGravity;
-		b.Drag = 0.05f;
-		b.MaxBounces = 0;
-		b.Life = 2.5f;
-		b.Launch( weapon, owner, from, velocity );
-		return b;
-	}
-
-	protected override void Build()
-	{
-		body = GooFx.Blob( look, Vector3.Zero, Radius * 1.3f );
-		body.SetInstanceShaderParameter( "wobble", 0.15f );
-	}
-
-	protected override void Step( float dt )
-	{
-		// A gentle home onto the enemy part just off its line, so a near miss still sticks.
-		var speed = Velocity.Length();
-		if ( speed < 1f ) return;
-		var dir = Velocity / speed;
-		if ( GoreBall.NearestToLine( GlobalPosition, dir, 7f, 0.7f ) is { } target )
-			Velocity = dir.Slerp( (target - GlobalPosition).Normalized(), MathF.Min( 1f, GooFx.BlobHoming * dt ) ) * speed;
-	}
-
-	public override void _Process( double delta )
-	{
-		// Stretched along its flight, like a thrown drop.
-		if ( body is null || !IsInstanceValid( body ) ) return;
-		var v = Velocity;
-		if ( v.LengthSquared() < 0.01f ) return;
-		var stretch = 1f + MathX.Clamp( v.Length() / 60f, 0f, 0.6f );
-		var r = Radius * 1.3f;
-		body.GlobalBasis = GunKit.Along( v.Normalized() ) * Basis.FromScale( new Vector3( r / MathF.Sqrt( stretch ), r * stretch, r / MathF.Sqrt( stretch ) ) );
-		if ( (age % 0.06f) < (float)delta ) GooDroplet.Spawn( GlobalPosition, -v * 0.05f, GooFx.Grape, 0.8f, 0.5f );
-	}
-
-	protected override bool HitEnemy( Creature c, Node3D part, Vector3 at, float speed )
-	{
-		GooFx.BlobHits++;
-		var blob = Math.Min( GooFx.MaxBlobs, (GooBall.Of( c )?.Blobs ?? 0) + 1 );
-		Strike( c, part, at, weapon is not null && IsInstanceValid( weapon ) ? weapon.BlobDamage( blob ) : 35f );
-		Sfx.Play( "goo_stick", at, 0.6f, 0.8f + 0.1f * blob );
-		GooFx.Splash( at, 5, 2.5f );
-		if ( c.IsDead ) weapon?.MarkKill(); else weapon?.MarkHit();
-		GooBall.Add( c, at, owner, weapon );
-		End();
-		return false;
-	}
-
-	protected override void HitWorld( Vector3 at, Vector3 normal, float speed )
-	{
-		GooFx.Splash( at, 6, 2f );
-		GooPuddle.Lay( owner, at, Rng.Float( 0.25f, 0.4f ), 2.5f, 0f, 0f );
-		Sfx.Play( "goo_stick", at, 0.35f, 0.7f );
-		End();
-	}
-}
-
 /// <summary>
 /// The goo on one enemy. Each blob is a lump stuck where it hit (carried by the nearest part, so it moves with the
 /// limb), and they all swell with the count; the ball jiggles on a spring with each new blob, drips, and slows the
-/// enemy (more with Tar Pit). `PopTime` s after its last blob, or at once on the 6th, it swells, glows and pops:
+/// enemy (more with Tar Pit). set off by right click, or `PopTime` s after its last goo, it swells, glows and pops:
 /// damage by the blobs to it and everything near, a shove, a splash (Splatter throws blobs onto the enemies near
 /// by, Feedback refunds shots, Big Ball Energy turns a full ball into a rolling boulder). If the enemy dies under
 /// it, it pops at once.
@@ -331,6 +309,7 @@ public partial class GooBall : Node3D
 	PlayerController owner;
 	PlayerWeapon weapon;
 	int blobs;
+	float part;
 	float left, jiggle, jiggleSpeed, dripTick, tickSound;
 	Vector3 last, centre;
 	bool hasLast, popped;
@@ -348,6 +327,24 @@ public partial class GooBall : Node3D
 	public float PopTime => GooFx.PopTime + GooFx.SlowSetPer * Skill( SkillId.SlowSet );
 
 	public static GooBall Of( Creature c ) => c is null ? null : All.FirstOrDefault( b => b.victim == c && !b.popped && IsInstanceValid( b ) );
+
+	/// <summary> A tick of the stream sticks: every `AmmoPer` of them on one enemy are a blob (the first at once). </summary>
+	public static void Spray( Creature c, Vector3 at, PlayerController owner, PlayerWeapon weapon )
+	{
+		var ball = Of( c );
+		if ( ball is null ) { GooFx.BlobHits++; if ( Add( c, at, owner, weapon ) is { } made ) made.part = 1f; return; }
+		ball.left = ball.PopTime;
+		ball.jiggleSpeed += 2.5f;
+		ball.part += 1f;
+		if ( ball.part < GooFx.AmmoPer ) return;
+		ball.part = 0f;
+		GooFx.BlobHits++;
+		Add( c, at, owner, weapon );
+	}
+
+	/// <summary> Goes off this many seconds from now. </summary>
+	public void SetOff( float delay ) => left = MathF.Min( left, delay );
+	public PlayerController Owner => owner;
 
 	/// <summary> A blob of goo lands on an enemy at this point: on its ball, or a new ball. Returns the ball. </summary>
 	public static GooBall Add( Creature c, Vector3 at, PlayerController owner, PlayerWeapon weapon )
@@ -371,13 +368,13 @@ public partial class GooBall : Node3D
 
 	void Stick( Vector3 at )
 	{
+		var more = blobs < GooFx.MaxBlobs;
 		blobs = Math.Min( GooFx.MaxBlobs, blobs + 1 );
 		GooFx.MostBlobs = Math.Max( GooFx.MostBlobs, blobs );
 		left = PopTime;
 		jiggleSpeed += 7f;
-		Lump( at );
+		if ( more ) Lump( at );
 		Grow();
-		if ( blobs >= GooFx.MaxBlobs ) Pop();
 	}
 
 	void Lump( Vector3 at )
@@ -457,7 +454,7 @@ public partial class GooBall : Node3D
 	{
 		jiggleSpeed += (-140f * jiggle - 5f * jiggleSpeed) * dt;
 		jiggle += jiggleSpeed * dt;
-		var warn = MathX.Clamp( 1f - left / 1.2f, 0f, 1f );
+		var warn = MathF.Max( MathX.Clamp( 1f - left / 1.2f, 0f, 1f ), blobs >= GooFx.MaxBlobs ? 0.45f : 0f );   // a full ball throbs, ready
 		var pulse = warn > 0f ? MathF.Sin( (float)Clock.Now * MathX.Lerp( 8f, 30f, warn ) ) * 0.5f + 0.5f : 0f;
 		var swell = 1f + 0.35f * warn * warn + 0.08f * pulse * warn;
 		var heartR = HeartRadius();
@@ -480,7 +477,7 @@ public partial class GooBall : Node3D
 			l.SetInstanceShaderParameter( "glow", MathF.Max( warn * (0.5f + 0.5f * pulse), MathF.Max( 0f, 1f - a / 0.25f ) * 0.6f ) );
 			l.SetInstanceShaderParameter( "wobble", 0.06f + 0.04f * blobs / 6f + MathF.Abs( squash ) * 0.4f + 0.1f * warn );
 		}
-		if ( warn > 0f && (tickSound -= dt) <= 0f ) { tickSound = MathX.Lerp( 0.35f, 0.1f, warn ); Sfx.Play( "goo_stick", centre, 0.25f, 1.2f + warn ); }
+		if ( left < 1.2f && (tickSound -= dt) <= 0f ) { tickSound = MathX.Lerp( 0.35f, 0.1f, warn ); Sfx.Play( "goo_stick", centre, 0.25f, 1.2f + warn ); }
 		if ( (dripTick -= dt) <= 0f && lumps.Count > 0 )
 		{
 			dripTick = Rng.Float( 0.15f, 0.35f ) / MathF.Max( 1f, blobs * 0.5f );
@@ -869,23 +866,48 @@ public static class GooModels
 		var chrome = GunKit.Paint( new Color( 0.82f, 0.82f, 0.88f ), 0.2f, 0.9f );
 		var glass = new StandardMaterial3D { AlbedoColor = new Color( 0.85f, 0.9f, 1f, 0.22f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.1f, RimEnabled = true, Rim = 0.6f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
 		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), dark, 18f );
-		// A plum body with chrome bands, a long nozzle that drips goo, and a glass tank of sloshing goo on top.
-		GunKit.AlongX( gun, new Vector3( 5f, 0f, 3.2f ), 2.3f, 11f, plum, 2f, 18 );
-		foreach ( var x in new[] { 1.2f, 5f, 8.8f } ) GunKit.AlongX( gun, new Vector3( x, 0f, 3.2f ), 2.5f, 0.6f, chrome, -1f, 18 );
-		GunKit.AlongX( gun, new Vector3( 17f, 0f, 3.2f ), 1.1f, 13f, dark, 0.75f, 14 );
-		GunKit.AlongX( gun, new Vector3( 23.8f, 0f, 3.2f ), 1.25f, 1.2f, chrome, -1f, 14 );
-		GooFx.Blob( gun, new Vector3( 24.6f, 0f, 2.6f ), 0.9f, GooFx.Goo, "Drip" );
+		// A sprayer: a plum pump body in chrome bands, a fat pressure tank of sloshing goo, hoses down to the nozzle, a
+		// gauge, and a wide flared mouth (its own node: it throbs as it sprays) dripping goo.
+		GunKit.AlongX( gun, new Vector3( 5f, 0f, 3.2f ), 2.4f, 11f, plum, 2.1f, 20 );
+		foreach ( var x in new[] { 0.6f, 4.8f, 9f } ) GunKit.AlongX( gun, new Vector3( x, 0f, 3.2f ), 2.6f, 0.6f, chrome, -1f, 20 );
+		GunKit.AlongX( gun, new Vector3( 14.5f, 0f, 3.2f ), 1.5f, 9f, dark, 1.2f, 16 );
+		foreach ( var x in new[] { 12f, 14.2f, 16.4f } ) GunKit.AlongX( gun, new Vector3( x, 0f, 3.2f ), 1.75f, 0.7f, plum, -1f, 16 );
+		var nozzle = new Node3D { Name = "Nozzle" };
+		gun.AddChild( nozzle );
+		nozzle.Position = new Vector3( 19f, 0f, 3.2f );
+		GunKit.AlongX( nozzle, new Vector3( 2f, 0f, 0f ), 1.3f, 5f, GunKit.Paint( GooFx.Magenta.Darkened( 0.15f ), 0.4f, 0.1f ), 2.5f, 20 );
+		GunKit.AlongX( nozzle, new Vector3( 4.7f, 0f, 0f ), 2.65f, 0.9f, chrome, -1f, 20 );
+		var inside = GooFx.Blob( nozzle, new Vector3( 4.6f, 0f, 0f ), 1f, GooFx.Goo, "Mouth Goo" );
+		inside.Scale = new Vector3( 1.1f, 2.1f, 2.1f );
+		inside.SetInstanceShaderParameter( "wobble", 0.12f );
+		GooFx.Blob( nozzle, new Vector3( 5.2f, 0f, -2.3f ), 0.75f, GooFx.Goo, "Drip" );
+		GooFx.Blob( nozzle, new Vector3( 4.9f, 0.9f, -2.1f ), 0.5f, GooFx.Goo, "Drip" );
 		var tank = new Node3D { Name = "Tank" };
 		gun.AddChild( tank );
-		tank.Position = new Vector3( 6f, 0f, 5.2f );
-		GunKit.Rod( tank, Vector3.Zero, new Vector3( 0f, 0f, 5.2f ), 2.1f, glass, 18 );
+		tank.Position = new Vector3( 5.4f, 0f, 5.2f );
+		GunKit.Rod( tank, Vector3.Zero, new Vector3( 0f, 0f, 5.4f ), 2.7f, glass, 20 );
 		var fill = new Node3D { Name = "Tank Goo" };
 		tank.AddChild( fill );
-		var goo = GooFx.Blob( fill, new Vector3( 0f, 0f, 2.5f ), 1f, GooFx.Goo, "Goo" );
-		goo.Scale = new Vector3( 1.8f, 1.8f, 2.5f );
-		goo.SetInstanceShaderParameter( "wobble", 0.1f );
-		GunKit.AlongX( tank, new Vector3( 0f, 0f, 5.4f ), 2.3f, 0.5f, chrome, -1f, 18 ).RotateY( MathF.PI / 2f );
-		GunKit.Rod( gun, new Vector3( 9.5f, 0f, 6.5f ), new Vector3( 13f, 0f, 3.8f ), 0.45f, chrome, 8 );
+		var goo = GooFx.Blob( fill, new Vector3( 0f, 0f, 2.6f ), 1f, GooFx.Goo, "Goo" );
+		goo.Scale = new Vector3( 2.4f, 2.4f, 2.6f );
+		goo.SetInstanceShaderParameter( "wobble", 0.12f );
+		GunKit.Rod( tank, new Vector3( 0f, 0f, 5.3f ), new Vector3( 0f, 0f, 6f ), 2.9f, chrome, 20 );
+		GunKit.Rod( tank, new Vector3( 0f, 0f, -0.2f ), new Vector3( 0f, 0f, 0.5f ), 2.9f, chrome, 20 );
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			var points = new[] { new Vector3( 6.5f, 2.2f * y, 6f ), new Vector3( 9.5f, 3f * y, 5.6f ), new Vector3( 13.5f, 2.9f * y, 4.2f ), new Vector3( 17f, 1.2f * y, 3.6f ) };
+			for ( var i = 0; i + 1 < points.Length; i++ ) { GunKit.Rod( gun, points[i], points[i + 1], 0.5f, dark, 10 ); GunKit.Ball( gun, points[i + 1], 0.52f, dark ); }
+			GunKit.Ball( gun, points[0], 0.8f, chrome );
+		}
+		// The pressure gauge, on the back of the body facing the player.
+		var gauge = new Node3D { Name = "Gauge" };
+		gun.AddChild( gauge );
+		gauge.Position = new Vector3( 0.4f, 0f, 6.1f );
+		GunKit.AlongX( gauge, Vector3.Zero, 1.2f, 0.7f, chrome, -1f, 18 );
+		GunKit.AlongX( gauge, new Vector3( -0.25f, 0f, 0f ), 0.98f, 0.35f, GunKit.Paint( new Color( 0.95f, 0.93f, 0.85f ), 0.6f, 0f ), -1f, 18 );
+		var needle = new Node3D { Name = "Needle" };
+		gauge.AddChild( needle );
+		GunKit.Rod( needle, new Vector3( -0.5f, 0f, -0.15f ), new Vector3( -0.5f, 0f, 0.8f ), 0.1f, GunKit.Paint( new Color( 0.9f, 0.15f, 0.2f ), 0.4f, 0f ), 6 );
 		GunKit.AlongX( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, dark, 1.3f, 12 );
 	}
 

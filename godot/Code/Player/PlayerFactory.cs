@@ -22,6 +22,7 @@ public static class PlayerFactory
 		hud.AddChild( EnemyBars.Create() );   // health bars and damage numbers over enemies
 		if ( parent.GetTree().Root.FindChild( "DevMenu", true, false ) is null ) parent.AddChild( new DevMenu() );
 		if ( parent.GetTree().Root.FindChild( "PauseMenu", true, false ) is null ) parent.AddChild( new PauseMenu() );
+		if ( MainMenu.Find( parent.GetTree() ) is null ) parent.AddChild( new MainMenu() );   // before the picker: it opens first and the picker waits
 		if ( ClassPicker.Find( parent.GetTree() ) is null ) parent.AddChild( new ClassPicker() );   // after the pause menu: it sees Esc first
 		hud.AddChild( WeaponHud.Create( player ) );
 		hud.AddChild( GameHud.Create( survivor ) );

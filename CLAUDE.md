@@ -382,16 +382,19 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   bounce share `Weapons/BotBall.cs` (a sphere trace a step, bounces off the world, bumpers off enemies, rolls, `Strike`
   lands a hit like a shot). Goo-Bot (replaced Magnet-Bot, user's design; 175 health, `Paint` "Goo": grape purple with
   magenta drips and bubbles, `PlayerRigGoo.cs`: `GooTexture`, a glass goo tank on its back and a goo drop antenna on bone
-  attachments; `Weapons/GooBot.cs`, `GooFx`; the old "magnetbot" id loads it): the Goo Gun (32/320, 4 a shot, so 8
-  shots, user's ask; blobs home gently and stick, building a `GooBall` on the enemy: lumps on its nearest parts that swell, jiggle,
-  drip and slow it; each blob on a ball hits 10 harder (`BlobDamage`), up to 6; it pops `PopTime` (2.5 s) after its last
-  blob, every blob restarting the clock, at once on the 6th or if the enemy dies, for `PopPerBlob` a blob in
-  `PopRadius`), the Jelly Cannon (70 a hit, 48 spare, user's ask; a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
+  attachments; `Weapons/GooBot.cs`, `GooFx`; the old "magnetbot" id loads it): the Goo Gun (rework, issue 48; 32/320, `Weapons/GooSpray.cs`): hold left click for a stream (`GooSpray`, 12 ammo a
+  second, 4 globs a tick, one of them carrying the damage; surface tension, sag, light homing) that piles up on enemies (`GooBall`: every `AmmoPer` (4) ticks
+  that stick are a blob, each hitting 10 harder (`BlobDamage`), up to 6; it slows) and coats the world (`GooCoat`: gel
+  patches that spread, run down walls, dry after `CoatLife`). Right click, with either gun, sets off all of it
+  (`GooFx.Detonate`): balls for `PopPerBlob` a blob in `PopRadius`, the coat for `CoatDamage` a patch (at most `CoatMost`); a
+  ball left alone goes off after `PopTime` (8 s), or if its enemy dies; a full one waits. the Jelly Cannon (70 a hit, 48 spare, user's ask; a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
   times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
   `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (66%, playtest 12/1) of the power bar and Goo-Bot's bar refills 10% slower
   (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (12.5 m, playtest 12/1; under any roof), then a slam steered all the way at
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
-  is never left in the sand; the splat is a 7 m ball of goo (`SplatRadius`, so it hits enemies off the ground, `GooFx.Burst`) doing `SplatDamage` 85, glues and goos the enemies in it, and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
+  is never left in the sand; the slam speeds up to `SlamTop` and catches the swimmers it meets (`CatchInTheWay`, pinned under the robot,
+  `SlamHit` plus `SlamPerMetre` on landing, host side); the landing is a `GooWave` rolling out to `SplatRadius` (7 m, a dome, `SplatDamage` 85 as its front
+  arrives; it shoves, glues, goos and flings gibs) and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
   bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
   Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (the Blind Warden hears them).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
@@ -445,7 +448,10 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   the line, the Eel-Bot's ride and the splat jump fly superman (the splat lands in a
   starfish belly flop), the roll tucks into a ball that rolls along the ground. The Pinball-Bot's third person guns
   flip and squash like the ones in view (`PinballParts`). Test: `--moveposes` (shots need a window; it slows time).
-- Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the robot picker (`ClassPicker.OnlineRow`), or
+- The main menu (issue 49, `Game/MainMenu.cs`): opens once a launch on the dock (`DockHouse.MenuView`): Single player (the robots),
+  Multiplayer (name, host, join, then the robots), Settings (the pause menu's page), Quit. `ClassPicker.IsOpen` covers it too, so
+  everything that waits for the picker waits for it. The picker's Back and the pause menu's Main menu return to it. Test: `--mainmenu`.
+- Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the main menu's Multiplayer page, or
   `-- --host` / `-- --join <address>`. `Net` lives at /root/Clock/Net and carries every message with the sender's peer id.
   Each machine runs its own robot; others are `PlayerFactory.CreateRemote` copies (`PlayerController.IsRemote`, `PeerId`,
   `Robot`, `SeenFromOutside`) moved by their owner's state (`NetPlayer`, 30 a second) and driven by their owner's button
@@ -464,7 +470,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Black holes open where their owner's shot burst (`Net.BlackHoleAt`). Davey's locker takes everyone (`Net.LockerGo`).
   The co-op HUD is `Net/TeamHud.cs`: names and health over teammates, `Pings` (middle mouse, pad left stick click),
   the Tab (pad View) scoreboard, `Spectate` (dead online: watch a teammate, click to switch). Names come from the
-  picker's Name box (`GameSettings.PlayerName`). Emotes (`Player/PlayerRigEmotes.cs`, `EmoteWheel`; T or hold the pad's
+  main menu's Name box (`GameSettings.PlayerName`). Emotes (`Player/PlayerRigEmotes.cs`, `EmoteWheel`; T or hold the pad's
   D-pad down): the Griddy, Wave hi, Wanker, rig poses in the move-pose style with a camera in front; moving or firing
   ends one; online the others see it (`Net.EmoteNow`). Test: `--emotes` (shots need a window).
   Coral walls hold enemies back by pushing them out of their footprint (`CoralWall.HoldBack`; enemies don't move by physics).

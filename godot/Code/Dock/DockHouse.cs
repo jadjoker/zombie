@@ -44,6 +44,14 @@ public partial class DockHouse : Node3D
 	/// <summary> Waves wait while the player is still up on the dock. </summary>
 	public static bool HoldWaves => Current is { } d && !d.dived;
 
+	/// <summary> The main menu's view: out past the board, drifting, the hut and pier on the right of the screen. </summary>
+	public Transform3D MenuView( float time )
+	{
+		var eye = U.Sbox( Origin.X + PierLength * 0.75f + 25f * MathF.Sin( time * 0.11f ), Origin.Y - 330f + 40f * MathF.Sin( time * 0.07f ), Deck + 135f + 8f * MathF.Sin( time * 0.4f ) );
+		var at = U.Sbox( Origin.X + PierLength * 0.2f - 60f, Origin.Y - 170f, Deck + 70f );
+		return new Transform3D( Basis.LookingAt( (at - eye).Normalized(), Vector3.Up ), eye );
+	}
+
 	Vector3 BoardEnd => new( Origin.X + PierLength + 40f, Origin.Y, Deck + 6f );
 
 	/// <summary> True when the player stands at the diving board (shows the E prompt). </summary>

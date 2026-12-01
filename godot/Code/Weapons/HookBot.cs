@@ -8,8 +8,8 @@ public static class HookFx
 	// The harpoon shotgun (slot 1, user's design): a sawn-off double barrel. Right click fires one harpoon on a line (one
 	// out at a time); it reels a light enemy in to you, stunned; a heavy one takes the hit and the harpoon comes back. 2 in
 	// the barrels, 36 spare, a break-open reload.
-	public const float HarpoonRange = 22f, HarpoonSpeed = 55f, ReturnSpeed = 45f, LodgeTime = 0.45f, HeadRadius = 0.09f;
-	public const float ReelSpeed = 16.2f /* 8% faster, user's ask */, ReelStop = 2.3f, ReelStun = 1.1f;
+	public const float HarpoonRange = 22f, HarpoonSpeed = 55f, ReturnSpeed = 45f, LodgeTime = 0.45f, HeadRadius = 0.09f, CatchRadius = 0.35f /* enemies: crabs low on the sand were hard to latch, playtest 12/1 */;
+	public const float ReelSpeed = 19.4f /* 20% faster again, playtest 12/1 */, ReelStop = 2.3f, ReelStun = 1.1f;
 	// A harpoon in a boss pulls you to it (user's ask), at BossPullSpeed (inches a second, 1.6x the grapple), stopping BossPullStop m short.
 	public const float BossPullSpeed = 1520f, BossPullStop = 3f;
 	public static bool IsBoss( Creature c ) => c is MC61 or Kraken or LighthouseHermit or KingRaymond or DaveyJones or BlindWarden or Leviathan or MermaidQueen or Poseidon;

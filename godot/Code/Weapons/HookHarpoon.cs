@@ -43,7 +43,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon HarpoonShotgun( int slot = 1 ) => new()
 	{
 		Name = "HarpoonGun", DisplayName = "Harpoon Shotgun", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
-		Damage = 55f /* a harpoon (70, then 65 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
+		Damage = 60f /* a harpoon (70, then 65, then 55 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
 		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
 		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon_shotgun",
 	};
@@ -275,6 +275,10 @@ public partial class HarpoonLine : Node3D
 		var at = GlobalPosition;
 		var step = HookFx.HarpoonSpeed * dt;
 		var tr = Trace.Sphere( owner, HookFx.HeadRadius, at, at + dir * step, Layers.World | Layers.Creature, exclude );
+		// Enemies are caught by a fatter head, so a near miss on a crab low on the sand still latches.
+		var wide = Trace.Sphere( owner, HookFx.CatchRadius, at, at + dir * step, Layers.Creature, exclude );
+		if ( wide.Hit && Shootables.Find( wide.Node )?.ShotOwner is Creature { IsEnemy: true }
+			&& (!tr.Hit || wide.HitPosition.DistanceSquaredTo( at ) < tr.HitPosition.DistanceSquaredTo( at )) ) tr = wide;
 		if ( !tr.Hit )
 		{
 			GlobalPosition = at + dir * step;

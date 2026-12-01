@@ -173,7 +173,7 @@ public static class FishLooks
 
 	static ShaderMaterial BodyMaterial( Kind kind, Color skin, Color colour, Color accent )
 	{
-		var m = new ShaderMaterial { Shader = body ??= new Shader { Code = BodyShader } };
+		var m = new ShaderMaterial { Shader = body ??= ShaderPrep.Shared( BodyShader ) };
 		m.SetShaderParameter( "back_col", kind == Kind.Alien ? skin.Darkened( 0.4f ) : skin.Darkened( 0.35f ) );
 		m.SetShaderParameter( "belly_col", kind == Kind.Alien ? skin.Lightened( 0.15f ) : skin.Lightened( 0.4f ) );
 		m.SetShaderParameter( "side_col", skin );
@@ -234,7 +234,7 @@ void fragment()
 ";
 
 	/// <summary> The undead fish's brain: wet pink folds, a throb, and every few seconds it pops up out of the skull and squelches back. </summary>
-	public static Shader Brain => brain ??= new Shader { Code = BrainShader };
+	public static Shader Brain => brain ??= ShaderPrep.Shared( BrainShader );
 
 	/// <summary> The brain that flies out of a dead undead fish: the same folds, no throb (`size` is its width in metres). </summary>
 	public static ShaderMaterial LooseBrain( float size )

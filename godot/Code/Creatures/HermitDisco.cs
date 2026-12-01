@@ -29,7 +29,7 @@ public partial class HermitCrab
 		foreach ( var _ in glints ) glintPhase.Add( Rng.Float( 0f, MathF.Tau ) );
 
 		// Sparkles off the ball: little four-pointed stars in disco colours drifting out and fading.
-		sparkleMat ??= new ShaderMaterial { Shader = new Shader { Code = SparkleShader } };
+		sparkleMat ??= new ShaderMaterial { Shader = ShaderPrep.Shared( SparkleShader ) };
 		var ramp = new Gradient();
 		ramp.SetColor( 0, new Color( 1f, 1f, 1f, 1f ) );
 		ramp.SetColor( 1, new Color( 1f, 1f, 1f, 0f ) );
@@ -68,7 +68,7 @@ public partial class HermitCrab
 		sparkles.Position = shellRoot.Transform * shellMiddle;
 
 		// The spots on the sand, swept round by the ball.
-		spotMat ??= new ShaderMaterial { Shader = new Shader { Code = SpotShader } };
+		spotMat ??= new ShaderMaterial { Shader = ShaderPrep.Shared( SpotShader ) };
 		spots = new Node3D { Name = "Disco Spots", TopLevel = true };
 		AddChild( spots );
 		for ( var k = 0; k < DiscoSpots; k++ )

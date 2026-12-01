@@ -83,6 +83,7 @@ public partial class Level : Node3D
 			GibKit.Prewarm( GibRecipes.RockyShark( new Color( 0.35f, 1f, 0.28f ) ) );
 			GibKit.Prewarm( MC61.GibsFor );
 			GibKit.Prewarm( Kraken.GibsFor );
+			ShaderPrep.Run( Player );   // every look compiled behind a loading screen, once a launch
 			ShaderWarmup.Run( Player );   // the effects' first-draw stalls happen now, on the dock, not in the first fight
 		}   // enemies stand off the scenery (the clutter pass)
 		if ( settings.TryGetProperty( "stylize", out var sty ) )

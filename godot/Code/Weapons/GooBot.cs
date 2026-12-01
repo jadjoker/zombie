@@ -48,7 +48,7 @@ public static class GooFx
 
 	static ShaderMaterial Make( Color body, Color core, Color rim, float alpha )
 	{
-		var m = new ShaderMaterial { Shader = new Shader { Code = GooCode } };
+		var m = new ShaderMaterial { Shader = ShaderPrep.Shared( GooCode ) };
 		m.SetShaderParameter( "body", body );
 		m.SetShaderParameter( "core", core );
 		m.SetShaderParameter( "rim", rim );

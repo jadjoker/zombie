@@ -739,6 +739,12 @@ Alien sea creatures (Bloober, Squilien, Junk Crab, MC61 boss) with part-by-part 
   (`Creature.Lethal`); goo spray rays run in the next physics tick; the goo decal textures and the visor splats are
   loaded at level start and held (a texture no decal uses leaves the decal atlas, rebuilt when it comes back). `--perf`
   kills the dozen inside the measurement and splits each hitch into process, deferred calls, frame end, draw, physics.
+  Wave-start freezes (Nov 30): Godot compiles a material's shader on the frame it is first drawn, so each new enemy froze
+  the game for seconds on a cold cache. `Gore/ShaderPrep.cs` draws every look once behind a loading screen, once a launch.
+  What is compiled belongs to the shader OBJECT, so hold 3D shaders in a static `Shader` field, or make them from a
+  `const string` with `ShaderPrep.Shared( Code )`; a `new Shader` made per use is compiled again in play. New enemies or new
+  looks: rerun `--spawnlag --warmup --record` in a window (rewrites assets/warmup/materials.tscn). `--spawnlag --warmup`
+  with APPDATA set to an empty folder measures every enemy's first appearance from a cold cache.
 
 ## Rules
 - The user often plays in the editor while agents work. Before saving code, editing the scene, or play_start,

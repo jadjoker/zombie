@@ -47,6 +47,8 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--flash" ) ) { await FlashTest(); return; }
 		if ( args.Contains( "--waveflow" ) ) { await WaveFlowTest(); return; }
 		if ( args.Contains( "--pause" ) ) { await PauseTest(); return; }
+		if ( args.Contains( "--shaderlag" ) ) { await ShaderLagTest(); return; }
+		if ( args.Contains( "--spawnlag" ) ) { await SpawnLagTest(); return; }
 		if ( args.Contains( "--resize" ) ) { await ResizeTest(); return; }
 		if ( args.Contains( "--sea" ) ) { await SeaTest(); return; }
 		if ( args.Contains( "--rifles" ) ) { await RiflesTest(); return; }

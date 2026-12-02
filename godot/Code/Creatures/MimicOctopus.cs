@@ -20,6 +20,10 @@ public partial class MimicOctopus : Creature
 
 	public enum Disguise { Mine, Bulb, Chest }
 	public const float BaseHealth = 360f;
+	/// <summary> Health it gains a wave (user's ask: mimics scale with the waves), set when it gives itself away, as most wait in disguise for waves. </summary>
+	public const float HealthPerWave = 25f;
+	/// <summary> Its full health on `wave` (1.3x from the Abyss on). </summary>
+	public static float HealthAt( int wave ) => (BaseHealth + HealthPerWave * Math.Max( 0, wave - 1 )) * (SeaTerrain.Area >= 3 ? 1.3f : 1f);
 	public const int Arms = 8;
 	public float RevealRange = 3.4f;
 	public float Speed = 1.7f;
@@ -66,7 +70,7 @@ public partial class MimicOctopus : Creature
 	/// <summary> A mimic in a disguise, its anchor on the floor at `floor`. </summary>
 	public static MimicOctopus Disguised( Node3D level, Vector3 floor, Disguise look, float height )
 	{
-		var m = Spawn( level, floor, BaseHealth * (SeaTerrain.Area >= 3 ? 1.3f : 1f) );
+		var m = Spawn( level, floor, HealthAt( WaveDirector.Current?.Wave ?? 1 ) );
 		m.Look = look;
 		m.DisguiseHeight = height;
 		m.RotationDegrees = new Vector3( 0f, Rng.Float( 0f, 360f ), 0f );
@@ -282,6 +286,13 @@ public partial class MimicOctopus : Creature
 		{
 			case Act.Reveal:
 				Reveals++;
+				// Grown to this wave (every machine: the wave follows the host), keeping any share already lost.
+				if ( health is not null && WaveDirector.Current is { } d )
+				{
+					var share = health.Fraction;
+					health.MaxHealth = MathF.Max( health.MaxHealth, HealthAt( d.Wave ) );
+					health.Current = health.MaxHealth * share;
+				}
 				RevealFx();
 				break;
 			case Act.Windup:

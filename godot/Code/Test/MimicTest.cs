@@ -72,6 +72,7 @@ public partial class AutoTest
 		var revealed = false;
 		for ( var t = 0f; t < 3f && !revealed; t += 0.02f ) { revealed = !mimic.Hidden; await Wait( 0.02f ); }
 		Check( revealed && mimic.IsEnemy && MimicOctopus.Reveals > 0, "walking up to the mimic did not give it away" );
+		Check( mimic.Health.MaxHealth >= MimicOctopus.HealthAt( WaveDirector.Current.Wave ) - 0.5f && MimicOctopus.HealthAt( 20 ) > MimicOctopus.HealthAt( 1 ) + 400f, $"the mimic does not grow with the waves ({mimic.Health.MaxHealth:0} on wave {WaveDirector.Current.Wave})" );
 		DevFlags.FreezeEnemies = true;
 		await Wait( 0.25f );
 		await From( "mimic_reveal", near + side * 2.2f + Vector3.Up * 1.4f, mimic.DisguiseAt with { Y = mimic.GlobalPosition.Y + 1f } );

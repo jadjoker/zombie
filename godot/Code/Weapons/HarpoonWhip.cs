@@ -73,7 +73,7 @@ public partial class HarpoonWhip : Node3D
 			h.Head = new Node3D { Name = $"Whip Hook {i}" };
 			AddChild( h.Head );
 			h.Head.GlobalPosition = GlobalPosition;
-			HarpoonModel.BuildHead( h.Head, 1f );
+			HarpoonModel.BuildHead( h.Head, 1f, true );
 			h.Line = GunKit.Line( this, Rope, 0.008f );
 			if ( targets.Count > 0 )
 			{

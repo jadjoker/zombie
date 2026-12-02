@@ -16,8 +16,8 @@ public static class Flank
 	public const float Radius = 9f;
 	/// <summary> How much of its distance the ring is: it closes in over a few steps rather than at once. </summary>
 	public const float RingShare = 0.6f;
-	/// <summary> The most (radians) a chaser is sent round from where it is (about 100 degrees). </summary>
-	public const float MaxTurn = 1.75f;
+	/// <summary> The most (radians) a chaser is sent round from where it is (about 115 degrees; 100 left a bunch on one side). </summary>
+	public const float MaxTurn = 2f;
 	const float Every = 0.5f, Forget = 1f;
 
 	sealed class Seat { public float Bearing, Asked; public PlayerSurvivor Prey; public bool Set; }

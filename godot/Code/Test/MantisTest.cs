@@ -88,7 +88,7 @@ public partial class AutoTest
 		var before = player.GlobalPosition;
 		var thrown = 0f;
 		champ.Force( MantisShrimp.Act.Haymaker );
-		for ( var t = 0f; t < champ.HaymakerWindup; t += 0.05f ) { Stand(); await Wait( 0.05f ); }
+		for ( var t = 0f; t < champ.HaymakerWindup - 0.15f; t += 0.05f ) { Stand(); await Wait( 0.05f ); }
 		before = player.GlobalPosition;
 		for ( var t = 0f; t < 0.9f; t += 0.05f ) { thrown = MathF.Max( thrown, (player.GlobalPosition - before).Flat().Length() ); await Wait( 0.05f ); }
 		GD.Print( $"[autotest] mantis: haymaker, hits {MantisShrimp.HaymakerHits - hayHits}, thrown {thrown:0.0} m" );

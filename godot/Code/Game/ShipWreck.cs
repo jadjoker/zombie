@@ -404,7 +404,9 @@ public static class ShipWreck
 		}
 		// The grand staircase: from the end of the deck B hallway up toward the bow to the dining deck, and from the
 		// back of the kitchen up toward the stern to the main deck.
-		Ramp( kit, new Vector3( 26f, FloorB, 0f ), new Vector3( 37.5f, FloorA, 0f ) );
+		// Each ramp ends at the upper slab's edge (a segment edge): ending inside it left a lip that, at 2.16x, was
+		// past the navmesh's climb and cut the upper decks off.
+		Ramp( kit, new Vector3( 26f, FloorB, 0f ), new Vector3( 36.98f, FloorA, 0f ) );
 		Ramp( kit, new Vector3( -26f, FloorA, 0f ), new Vector3( -37.98f, DeckMain, 0f ) );
 	}
 

@@ -503,7 +503,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   picker's Name box (`GameSettings.PlayerName`). Emotes (`Player/PlayerRigEmotes.cs`, `EmoteWheel`; T or hold the pad's
   D-pad down): the Griddy, Wave hi, Wanker, rig poses in the move-pose style with a camera in front; moving or firing
   ends one; online the others see it (`Net.EmoteNow`). Test: `--emotes` (shots need a window).
-  Coral walls hold enemies back by pushing them out of their footprint (`CoralWall.HoldBack`; enemies don't move by physics).
+  Coral walls hold enemies back by pushing them out of their footprint, back out the side they came from (`CoralWall.HoldBack`; enemies don't move by physics).
   Enemy attacks online: a creature's `NetWrite`/`NetRead` add its attack state (move, timer, aim, a shot counter) to each
   snapshot so a joiner's puppet draws it; puppet projectiles (mermaid arrows, Squilien ink, Kraken ink, Poseidon's
   tridents, Davey's cannons) are harmless copies (damage 0). Done for the angler, MC-51, crab, spider, Bloober, Rocky

@@ -175,6 +175,8 @@ public partial class PistolShrimp : Creature
 
 	void Begin( Act next )
 	{
+		// No claw, no gun: a draw, fan or blast turns into walking in to pinch.
+		if ( ClawGone && next is Act.Draw or Act.Fan or Act.Blast ) next = Act.Walk;
 		act = next;
 		sinceAct = 0f;
 		fired = 0;
@@ -208,6 +210,7 @@ public partial class PistolShrimp : Creature
 	/// <summary> The snap: a cavitation bubble out of the big claw, a flash and a crack. </summary>
 	void Snap( float damage, float wild )
 	{
+		if ( ClawGone ) return;
 		Snaps++;
 		var from = MuzzleAt;
 		var dir = (aim - from).SafeNormal();

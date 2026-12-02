@@ -201,9 +201,9 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   bite; shooting a hook, part 9, snaps its line, so does `HookBreakShare` of her health). At half health she is Unveiled (veils torn off,
   a second lure, part 10, shorter rests, longer dark). Dead, every lamp comes back on at once and she bursts (`BossBurst`). Sounds
   `mother_*`. Joiners get her move, the dark and the unveil in the snapshot; their hooks are harmless copies. Test: `--lanternmother`.
-  The Cave Warden (`Creatures/CaveWarden.cs`, the Blind Warden made an Abyss mob at half size, user's ask; `EnemyKind.Warden`,
+  The Cave Warden (`Creatures/CaveWarden.cs`, the Blind Warden made an Abyss mob at half size then 5% up, feelers half as long, user's asks; `EnemyKind.Warden`,
   `WaveDirector.WardenChance` 10% of Abyss waves, at most `MaxWardens` 2, health `WardenBaseHealth` + `WardenHealthPerWave`): the old
-  boss's model drawn at `Size` 0.5 under a "Rig" node, with two glowing alien eyes now (part 7) instead of the sealed ones; no hearing.
+  boss's model drawn at `Size` 0.525 under a "Rig" node, with two glowing alien eyes now (part 7) instead of the sealed ones; no hearing.
   It stalks the nearest player along the navmesh (`PathStep`), braces and charges one it sees between `ChargeMin` and `ChargeMax`
   (into rock it crashes and is dazed, gills open, triple damage), claps a stunning `ShockRing` at a player in front, flicks
   `WardenRubble` at one behind, and Shell Up: `HeavyShare` of its health taken inside `HeavyWindow` makes it tuck in behind its claws for

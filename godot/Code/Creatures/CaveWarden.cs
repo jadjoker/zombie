@@ -13,7 +13,8 @@ public partial class CaveWarden : Creature
 {
 	public static readonly List<CaveWarden> All = new();
 	/// <summary> Drawn this much of the old boss's model (user's ask: half). Distances in the model's units are times this. </summary>
-	public const float Size = 0.5f;
+	public const float Size = 0.525f;               // half the old boss, then 5% up (user's asks)
+	const float FeelerLength = 0.5f;               // the feelers at half their old length (user's ask)
 	public override Color Blood => new( 0.35f, 0.62f, 1f );
 	public override float AreaDamageScale => 0.8f;
 	public override GibRecipe Gibs => GibRecipes.Crab( ShellColour, BellyColour, Blood );
@@ -193,7 +194,7 @@ void fragment() {
 			var dir = new Vector3( x * 0.6f, 0.3f, -0.8f ).Normalized();
 			for ( var k = 0; k < FeelerPieces; k++ )
 			{
-				var step = dir * (1.3f - k * 0.08f);
+				var step = dir * (1.3f - k * 0.08f) * FeelerLength;
 				SmoothKit.Tube( parent, Vector3.Zero, step, 0.055f - k * 0.0045f, 0.05f - k * 0.0045f, feelerGlow, "Feeler Piece" );
 				var next = Sculpt.Joint( parent, step, "Feeler Joint" );
 				antennae.Add( next );

@@ -2872,7 +2872,7 @@ public partial class AutoTest : Node
 			var want = new Vector3( MathF.Cos( a ) * 75f, 0f, MathF.Sin( a ) * 75f );
 			want.Y = SeaTerrain.HeightAt( want );
 			var got = Nav.Closest( player, want );
-			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), Vector3.Zero, got, true );
+			var path = Nav.Path( player, Vector3.Zero, got );
 			if ( got.DistanceTo( want ) < 2f && path.Length > 1 && path[^1].DistanceTo( got ) < 1f ) far++;
 			else GD.Print( $"[autotest] terrain: spot {want} -> navmesh {got} ({got.DistanceTo( want ):0.0} m off), path ends {(path.Length > 0 ? path[^1] : Vector3.Zero)}" );
 		}
@@ -4189,7 +4189,7 @@ public partial class AutoTest : Node
 		foreach ( var (name, want) in Atlantis.Places )
 		{
 			var got = Nav.Closest( player, want );
-			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), from, got, true );
+			var path = Nav.Path( player, from, got );
 			var reached = got.DistanceTo( want ) < 1.5f && path.Length > 1 && path[^1].DistanceTo( got ) < 1f;
 			player.GlobalPosition = want + Vector3.Up * 0.3f;
 			player.Velocity = Vector3.Zero;
@@ -4272,7 +4272,7 @@ public partial class AutoTest : Node
 		{
 			var want = ShipWreck.World( local );
 			var got = Nav.Closest( player, want );
-			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), from, got, true );
+			var path = Nav.Path( player, from, got );
 			var end = path.Length > 0 ? inv * path[^1] : Vector3.Zero;
 			var inv2 = Nav.Region is { } r ? (r.IsInsideTree() ? r.GlobalTransform : r.Transform).AffineInverse() : Transform3D.Identity;
 			GD.Print( $"[autotest] stair probe {local}: baked mesh joined to the start {Nav.SameIsland( inv2 * from, inv2 * got )}" );
@@ -4297,7 +4297,7 @@ public partial class AutoTest : Node
 				}
 				if ( l.X > 37f && l.X < 41f && MathF.Abs( l.Y - (up - 0.6f) ) < 0.4f ) top++;
 			}
-			GD.Print( $"[autotest] stair probe: {ramp} navmesh polygons on the bow ramp (ship x {minX:0.0} to {maxX:0.0}), {top} on deck A past its top" );
+			GD.Print( $"[autotest] stair probe: {ramp} navmesh polygons on the bow ramp (ship x {minX:0.0} to {maxX:0.0}), {top} on deck A past its top; {Nav.Region.NavigationMesh.GetPolygonCount()} in the whole navmesh (path search cap {Nav.SearchPolygons})" );
 			foreach ( var e in Nav.BadEdges )
 			{
 				var l = inv * e;
@@ -4363,7 +4363,7 @@ public partial class AutoTest : Node
 		{
 			var want = ShipWreck.World( local );
 			var got = Nav.Closest( player, want );
-			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), from, got, true );
+			var path = Nav.Path( player, from, got );
 			var reached = got.DistanceTo( want ) < 1.5f && path.Length > 1 && path[^1].DistanceTo( got ) < 1f;
 			player.GlobalPosition = want + Vector3.Up * 0.3f;
 			player.Velocity = Vector3.Zero;

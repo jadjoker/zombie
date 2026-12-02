@@ -199,7 +199,8 @@ public static class Nav
 	/// <summary>
 	/// How many navmesh polygons a path search may look through. Godot's default (4096) gave up partway on long walks
 	/// through the Abyss's cave maze (its rough walls make many small polygons): the enemies' paths and the test's
-	/// "reachable" checks stopped short of places that were joined up.
+	/// "reachable" checks stopped short of places that were joined up. Tests use this too, never MapGetPath (which kept
+	/// the 4096 cap and stopped at x 8 on the way along the wreck's saloon).
 	/// </summary>
 	public const int SearchPolygons = 60000;
 

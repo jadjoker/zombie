@@ -277,6 +277,7 @@ public partial class Net : Node
 	{
 		if ( local is null || !IsInstanceValid( local ) || local.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" ) is not { } a ) return;
 		if ( kind == 0 ) a.Bitten();
+		else if ( kind >= 10 ) a.Cursed( (PlayerAfflictions.Curse)(kind - 10) );
 		else a.Irradiate( seconds, poison );
 	}
 

@@ -509,6 +509,12 @@ public partial class DevMenu : CanvasLayer
 				Action( $"Pistol shrimp: {move}", () => { foreach ( var s in PistolShrimp.All ) if ( !s.IsDead ) s.Force( move ); } );
 			foreach ( var move in new[] { MantisShrimp.Act.Combo, MantisShrimp.Act.Haymaker, MantisShrimp.Act.Guard, MantisShrimp.Act.Taunt } )
 				Action( $"The Champ: {move}", () => { foreach ( var m in MantisShrimp.All ) if ( !m.IsDead ) m.Force( move ); } );
+			foreach ( var move in new[] { Charioteer.Act.LineUp, Charioteer.Act.Whip, Charioteer.Act.Victory } )
+				Action( $"Charioteer: {move}", () => { foreach ( var c in Charioteer.All ) if ( !c.IsDead ) c.Force( move ); } );
+			foreach ( var move in new[] { PhilosopherSquid.Act.Question, PhilosopherSquid.Act.Scrolls, PhilosopherSquid.Act.Eureka } )
+				Action( $"Philosopher Squid: {move}", () => { foreach ( var q in PhilosopherSquid.All ) if ( !q.IsDead ) q.Force( move ); } );
+			foreach ( var move in new[] { OlympianTurtle.Act.Discus, OlympianTurtle.Act.Torch, OlympianTurtle.Act.ShotPut } )
+				Action( $"Olympian Turtle: {move}", () => { foreach ( var t in OlympianTurtle.All ) if ( !t.IsDead ) t.Force( move ); } );
 			foreach ( var move in new[] { LanternMother.Act.LightsOut, LanternMother.Act.Lure, LanternMother.Act.Lunge, LanternMother.Act.Brood, LanternMother.Act.Hooks, LanternMother.Act.Unveil } )
 				Action( $"Lantern Mother: {move}", () => { foreach ( var m in LanternMother.All ) if ( !m.IsDead ) m.Force( move ); } );
 			foreach ( var move in new[] { Leviathan.Act.Dive, Leviathan.Act.Sweep, Leviathan.Act.Song, Leviathan.Act.Swallow, Leviathan.Act.Brood } )
@@ -749,6 +755,9 @@ public partial class DevMenu : CanvasLayer
 		new( "Puffer bomber", WaveDirector.EnemyKind.Puffer ),
 		new( "Pistol shrimp (cowboy)", WaveDirector.EnemyKind.Shrimp ),
 		new( "The Champ (mantis shrimp boxer)", WaveDirector.EnemyKind.Mantis ),
+		new( "The Charioteer (Atlantis)", WaveDirector.EnemyKind.Charioteer ),
+		new( "The Philosopher Squid (Atlantis)", WaveDirector.EnemyKind.Philosopher ),
+		new( "The Olympian Turtle (Atlantis)", WaveDirector.EnemyKind.Turtle ),
 		new( "Hermit crab (random shell)", WaveDirector.EnemyKind.HermitCrab ),
 		new( "Cleaner wrasse (healer)", WaveDirector.EnemyKind.Cleaner ),
 	};

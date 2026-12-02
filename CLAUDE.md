@@ -517,8 +517,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   switches weapons on this machine's keys. A host creature that holds a robot (Scripted) and lets it go far away (the
   Leviathan's spit) moves the owner there (`NetPlayer.Held`), and the let-go carries the speed it was let go at (the spit's fling; an
   impulse sent apart was dropped while the joiner was still held); the host doesn't snap a held or just-released robot to
-  its owner's packets. Bulb mimics are picked by key, so the layout matches. Bite venom and radiation the host gives
-  another robot go to its owner (`Net.SendAffliction`). Prompts, rumble and 2D sounds for a held or hit robot are only
+  its owner's packets. Bulb mimics are picked by key, so the layout matches. Bite venom, radiation and curses (`PlayerAfflictions.Cursed`) the host gives
+  another robot go to its owner (`Net.SendAffliction`; curses are kinds 10 and up). Prompts, rumble and 2D sounds for a held or hit robot are only
   for its owner (`CameraJuice.Shake` rumbles only the local robot). `--nettest` also checks the Leviathan's swallow
   and spit and the venom.
   Peer ids in snapshots go through `NetCreatures.WritePeer`/`ReadPeer` (two 16 bit halves: a float rounds ids past 2^24,
@@ -628,8 +628,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   the lantern is shot off its stalk (no more swings), the jaw is torn off (no bites or hooks), fins rip, and mouth hits
   knock teeth out (every third, plus `ToothChance`); on death it comes apart (`FallApart`: jaw, lantern, fins, eyes,
   tail and the oozing carcass as loose gibs, with a burst).
-- The sting ray (`Creatures/Stingray.cs`, `StingrayLook.cs`, `StingrayGore.cs`, `EnemyKind.Stingray`, user's design): from wave 15 on
-  (`WaveDirector.StingrayFromWave`, user's ask; `StingrayChance` of each wave, at most `MaxStingrays` (4) alive, the angler's
+- The sting ray (`Creatures/Stingray.cs`, `StingrayLook.cs`, `StingrayGore.cs`, `EnemyKind.Stingray`, user's design): waves 15 to 30
+  (`WaveDirector.StingrayFromWave`, `StingrayToWave`, user's asks: none after the Abyss; `StingrayChance` of each wave, at most `MaxStingrays` (4) alive, the angler's
   health). One flat disc mesh built in code; its top draws the sea bed's own sand texture at its world position (camouflage), with a
   slightly darker rim and dim alien spots (sneaky, not invisible); a pale belly with glowing gill slits and a smiling mouth; the
   classic alien eyes on its head; a whip tail with a glowing barb. The wings move in the vertex shader (`DiscShader`: a wave nose to
@@ -722,6 +722,29 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   up: shots from in front take `GuardScale`, then it counters), the taunt after a landed punch (a line over it, a crowd cheers, it
   takes `TauntMultiplier` 0.6, 40% resist, user's ask). `GloveShare` into a glove knocks it off; that arm only slaps. Sounds `mantis_*`. Dev menu: Enemies,
   Spawn an enemy, The Champ; its moves. Test: `--mantis` (shots need a window).
+- Atlantis's own mobs (user's design, waves 31 to 40 only, scaled for the late game like the mermaids; `WaveDirector.SpawnAtlanteans`,
+  rolled after the mermaids, each with its chance, cap and health base + per wave). Dev menu: Enemies, Spawn an enemy (each); their moves.
+  Sounds `chariot_*`, `squid_*`, `turtle_grunt`, `discus_spin`, `shotput_land`, `torch_roar`. Tests: `--charioteer`, `--philosopher`, `--turtle`
+  (`Test/AtlanteanTest.cs`).
+  The Charioteer (`Creatures/Charioteer.cs`, `CharioteerLook.cs`, `EnemyKind.Charioteer`, at most `MaxCharioteer` 1, health 700 + 75 a wave): a
+  red crab in a gold Greek helmet in a gold and marble chariot pulled by two seahorses. Chariot Charge: it lines up (a strip on the sand,
+  locks `LockBefore`), thunders `ChargeLength` along it, a player in the way takes `ChargeDamage` and is knocked flying (`ChargeKnock`,
+  user's ask); into a wall or off the navmesh it crashes, dazed (`DazedMultiplier`). Whip Crack pulls a close player in. After a hit, a
+  Victory Lap (a line over it, `VictoryMultiplier`). A seahorse (parts 2, 3) shot for `HorseShare` swims off; with both gone the chariot
+  crashes and the crab fights on foot (pinches, `OnFootMultiplier`). Head weak (0), chariot armour (4).
+  The Philosopher Squid (`Creatures/PhilosopherSquid.cs`, `PhilosopherSquidLook.cs`, `EnemyKind.Philosopher`, at most `MaxPhilosopher` 1, health
+  450 + 45 a wave): a purple squid in a toga, laurel wreath and gold spectacles with a tentacle beard and a scroll. It hovers 3 to 5 m up
+  (no navmesh, `Sculpt.InBounds`), keeps 10 to 16 m off and jets away from anyone within `JetRange`. The Question: a "?" hangs `QuestionSide`
+  (60 degrees) off the player's view; looking at it for `AnswerTime` answers it, left `QuestionTime` it hurts and curses Slow. Scroll Volley:
+  three `InkScroll`s lobbed in arcs (damage and ink). Eureka!: a bulb (part 3) lights for `EurekaTime`; `EurekaShare` shot into it stuns it
+  (`EurekaMultiplier`), else every enemy within `EurekaRange` that a wrasse would treat (`CleanerWrasse.Treats`) heals `EurekaHeal` (15%).
+  Eyes (2) and head (0) weak, the scroll (4) half armour. Joiners get the "?" position and the answer progress.
+  The Olympian Turtle (`Creatures/OlympianTurtle.cs`, `OlympianTurtleLook.cs`, `EnemyKind.Turtle`, at most `MaxTurtle` 2, health 550 + 55 a
+  wave): a sea turtle athlete on its hind flippers, laurel wreath, gold medal, a torch. Discus Throw: it spins and throws its own shell
+  straight out past the player and back on a curve (`DiscusAt`, drawn from the synced timer on every machine), hitting and shoving; while
+  the shell is off it takes `ShellOffMultiplier`. Torch Run: a sprint through the player (`TorchDamage`, a shove, the Burn curse) leaving
+  `GreekFire` patches that burn `FlameBurn` a second. Shot Put: a ring marks the landing (locks `LockBefore`), the ball is lobbed and lands
+  in a shockwave. A slap close up. Head weak (0), shell armour (1).
 - Flanking (`Creatures/Flank.cs`, user's ask: enemies bunched up in one spot): chasers of the same player ask
   `Creature.Approach`, and twice a second `Flank` sorts them round the player and gives them bearings spread evenly round
   the circle (none sent more than `MaxTurn` round); further off than `Near` (4 m) they head for a ring on their bearing
@@ -748,7 +771,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Desktop shortcut: run `Tools/godot/make_desktop_shortcut.bat` once; the shortcut runs `play_latest.bat` (pulls main, builds, plays through `play_dev.bat`; it imports assets on every run, since a never-imported model shows up missing).
 - Release: `bash Tools/godot/release.sh` builds, smoke-tests and pushes to itch.io (`jadjoker/risk-of-copyright:windows`).
   Every push to `main` also publishes (a push to a `claude/**` branch is built and tested, not uploaded):
-  `.github/workflows/itch.yml` builds, exports, runs the headless tests and `butler push`es the Windows build (channel
+  `.github/workflows/itch.yml` (the job may run 210 minutes, user's ask) builds, exports, runs the headless tests and `butler push`es the Windows build (channel
   `windows`) and the tested Linux build (channel `linux`, for the Steam Machine) (needs the `BUTLER_API_KEY` repo secret; the
   page is `Tools/godot/itch_target.txt` unless the `ITCH_TARGET` repo variable is set).
 - Blender scripts for Godot assets write to `godot/assets` (`buy_station.py`, `dock_house.py`, `fps_rifle.py` with

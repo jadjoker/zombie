@@ -349,6 +349,7 @@ public partial class PlayerAfflictions : Node
 	public void Cursed( Curse kind )
 	{
 		if ( Health is null || Health.IsDead ) return;
+		if ( Net.IsHost && Remote is { } other ) { Net.Instance?.SendAffliction( other.PeerId, 10 + (int)kind, 0f, false ); return; }
 		TimeSinceCursed = 0f;
 		switch ( kind )
 		{

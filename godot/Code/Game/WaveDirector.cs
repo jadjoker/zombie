@@ -217,7 +217,7 @@ public partial class WaveDirector : Node3D
 	public bool SpawnSharks = true;
 	public bool SpawnBossWaves = true;
 
-	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis }
+	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
 	public bool SpawnMermaids = true;
@@ -236,6 +236,7 @@ public partial class WaveDirector : Node3D
 	public bool SpawnStingrays = true;
 	public float StingrayChance = 0.13f;
 	public int StingrayFromWave = 15;     // user's ask (was the whole wreck site)
+	public int StingrayToWave = 30;       // user's ask: none after the Abyss
 	public int MaxStingrays = 4;
 	public float StingrayBaseHealth = 370f;
 	public float StingrayHealthPerWave = 38f;
@@ -255,6 +256,17 @@ public partial class WaveDirector : Node3D
 	public int MaxMantis = 2;
 	public float MantisBaseHealth = 280f;
 	public float MantisHealthPerWave = 28f;
+
+	/// <summary>
+	/// Atlantis's own mobs (user's design, waves 31 to 40, scaled for the late game like the mermaids): the Charioteer
+	/// (`MaxCharioteer` 1), the Philosopher Squid (`MaxPhilosopher` 1) and the Olympian Turtle (`MaxTurtle` 2).
+	/// </summary>
+	public bool SpawnAtlanteans = true;
+	public float CharioteerChance = 0.06f, PhilosopherChance = 0.07f, TurtleChance = 0.09f;
+	public int MaxCharioteer = 1, MaxPhilosopher = 1, MaxTurtle = 2;
+	public float CharioteerBaseHealth = 700f, CharioteerHealthPerWave = 75f;
+	public float PhilosopherBaseHealth = 450f, PhilosopherHealthPerWave = 45f;
+	public float TurtleBaseHealth = 550f, TurtleHealthPerWave = 55f;
 
 	/// <summary> Cave Wardens (user's ask: the old wave 25 boss as a mob at half size): the Abyss only, at most `MaxWardens` alive. About three anglers' health; the shell turns some of every shot. </summary>
 	public bool SpawnWardens = true;
@@ -446,6 +458,28 @@ public partial class WaveDirector : Node3D
 			if ( !toPlayer.IsNearlyZero() ) s.GlobalBasis = Shapes.LookAt( toPlayer );
 			s.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return s;
+		},
+		[EnemyKind.Charioteer] = ( d, at, health ) =>
+		{
+			var c = Charioteer.Spawn( d.GetTree().CurrentScene, at, health );
+			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
+			if ( !toPlayer.IsNearlyZero() ) c.GlobalBasis = Shapes.LookAt( toPlayer );
+			c.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return c;
+		},
+		[EnemyKind.Philosopher] = ( d, at, health ) =>
+		{
+			var q = PhilosopherSquid.Spawn( d.GetTree().CurrentScene, at + Vector3.Up * 4f, health );
+			q.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return q;
+		},
+		[EnemyKind.Turtle] = ( d, at, health ) =>
+		{
+			var t = OlympianTurtle.Spawn( d.GetTree().CurrentScene, at, health );
+			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
+			if ( !toPlayer.IsNearlyZero() ) t.GlobalBasis = Shapes.LookAt( toPlayer );
+			t.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return t;
 		},
 		[EnemyKind.Mantis] = ( d, at, health ) =>
 		{
@@ -833,6 +867,9 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Lighthouse => LighthouseHealth,
 			EnemyKind.Shrimp => ShrimpBaseHealth + ShrimpHealthPerWave * (Wave - 1),
 			EnemyKind.Mantis => MantisBaseHealth + MantisHealthPerWave * (Wave - 1),
+			EnemyKind.Charioteer => CharioteerBaseHealth + CharioteerHealthPerWave * (Wave - 1),
+			EnemyKind.Philosopher => PhilosopherBaseHealth + PhilosopherHealthPerWave * (Wave - 1),
+			EnemyKind.Turtle => TurtleBaseHealth + TurtleHealthPerWave * (Wave - 1),
 			EnemyKind.Warden => WardenBaseHealth + WardenHealthPerWave * (Wave - 1),
 			EnemyKind.Leviathan => LeviathanHealth,
 			EnemyKind.LanternMother => LanternHealth,
@@ -996,6 +1033,14 @@ public partial class WaveDirector : Node3D
 		return n;
 	}
 
+	int AliveOf<T>() where T : Creature
+	{
+		var n = 0;
+		foreach ( var e in alive )
+			if ( e is T c && IsInstanceValid( c ) && !c.IsDead ) n++;
+		return n;
+	}
+
 	int MantisAlive()
 	{
 		var n = 0;
@@ -1054,6 +1099,25 @@ public partial class WaveDirector : Node3D
 			if ( roll < MermaidChance ) return Spawn( EnemyKind.Mermaid );
 			roll = (roll - MermaidChance) / (1f - MermaidChance);
 		}
+		// Atlantis's own mobs: the Charioteer, the Philosopher Squid, the Olympian Turtle.
+		if ( SpawnAtlanteans && SeaTerrain.Area == SeaTerrain.Globe )
+		{
+			if ( has( EnemyKind.Charioteer ) && AliveOf<Charioteer>() < MaxCharioteer )
+			{
+				if ( roll < CharioteerChance ) return Spawn( EnemyKind.Charioteer );
+				roll = (roll - CharioteerChance) / (1f - CharioteerChance);
+			}
+			if ( has( EnemyKind.Philosopher ) && AliveOf<PhilosopherSquid>() < MaxPhilosopher )
+			{
+				if ( roll < PhilosopherChance ) return Spawn( EnemyKind.Philosopher );
+				roll = (roll - PhilosopherChance) / (1f - PhilosopherChance);
+			}
+			if ( has( EnemyKind.Turtle ) && AliveOf<OlympianTurtle>() < MaxTurtle )
+			{
+				if ( roll < TurtleChance ) return Spawn( EnemyKind.Turtle );
+				roll = (roll - TurtleChance) / (1f - TurtleChance);
+			}
+		}
 		// The wreck site and Atlantis: a share are deep sea anglers.
 		// At most MaxAnglers alive at once: past that, the roll goes to the usual mix.
 		if ( SpawnAnglers && SeaTerrain.Area >= SeaTerrain.Caves && has( EnemyKind.Angler ) && AnglersAlive() < MaxAnglers )
@@ -1061,8 +1125,8 @@ public partial class WaveDirector : Node3D
 			if ( roll < AnglerChance ) return Spawn( EnemyKind.Angler );
 			roll = (roll - AnglerChance) / (1f - AnglerChance);
 		}
-		// Sting rays: from wave StingrayFromWave on, at most MaxStingrays alive.
-		if ( SpawnStingrays && Wave >= StingrayFromWave && has( EnemyKind.Stingray ) && StingraysAlive() < MaxStingrays )
+		// Sting rays: waves StingrayFromWave to StingrayToWave, at most MaxStingrays alive.
+		if ( SpawnStingrays && Wave >= StingrayFromWave && Wave <= StingrayToWave && has( EnemyKind.Stingray ) && StingraysAlive() < MaxStingrays )
 		{
 			if ( roll < StingrayChance ) return Spawn( EnemyKind.Stingray );
 			roll = (roll - StingrayChance) / (1f - StingrayChance);

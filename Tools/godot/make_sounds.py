@@ -852,6 +852,32 @@ def build():
     crowd = spectral(noise(1.6), lo=300, hi=3200) * (0.7 + 0.3 * np.sin(2 * np.pi * 3.1 * t(1.6))) * bell(n, 0.25) * 0.8
     whistles = [(tone(0.35, f, f * 1.25) * env(int(SR * 0.35), 0.03, 0.2) * 0.25, rng.uniform(0.1, 1.0), 1.0) for f in rng.uniform(1400, 2400, 3)]
     s["mantis_cheer"] = reverb(mix((crowd, 0, 1.0), *whistles), room=0.7, wet=0.4)
+    # The Charioteer (Atlantis): a brass fanfare when it spots you, hooves galloping in the charge, the kelp whip's crack,
+    # the crash when its seahorses break loose, and its seahorses' whinny.
+    def horn(f, seconds):
+        n_ = int(SR * seconds)
+        return sum(tone(seconds, f * k, shape="saw" if k == 1 else "sine") / k for k in (1, 2, 3)) * env(n_, 0.03, seconds * 0.7, seconds * 0.3) * 0.35
+    s["chariot_horn"] = reverb(mix((horn(392, 0.18), 0, 1.0), (horn(392, 0.18), 0.2, 1.0), (horn(523, 0.55), 0.4, 1.0)), room=0.6, wet=0.35)
+    s["chariot_hooves"] = reverb(mix(*[(mix((thump(0.08, rng.uniform(160, 220), 70, 0.04), 0, 1.0), (click(1400, 0.02, 0.006), 0, 0.3)), i * 0.11 + (0.035 if i % 2 else 0), rng.uniform(0.7, 1.0)) for i in range(10)]), room=0.35, wet=0.2)
+    s["chariot_whip"] = reverb(mix((bandsweep(noise(0.22), 900, 5200, 0.4) * np.linspace(0, 1, int(SR * 0.22)) ** 2 * 0.6, 0, 1.0),
+                                   (click(5600, 0.02, 0.003), 0.22, 1.5), (spectral(noise(0.06), lo=2500, hi=10000) * env(int(SR * 0.06), 0.0002, 0.02), 0.22, 1.0)), room=0.3, wet=0.2)
+    s["chariot_crash"] = reverb(drive(mix((thump(0.5, 140, 40, 0.3), 0, 1.0), (crackle(0.6, 400, 800, 5000) * env(int(SR * 0.6), 0.002, 0.35), 0, 0.9),
+                                          *[(steel(rng.uniform(900, 1800), 0.3) * 0.35, rng.uniform(0, 0.3), 1.0) for _ in range(4)]), 2.2), room=0.55, wet=0.35)
+    n = int(SR * 0.9)
+    s["chariot_neigh"] = reverb(warble(0.9, 900, 520, 14, 0.18) * env(n, 0.03, 0.7) * 0.5, room=0.5, wet=0.3)
+    # The Philosopher Squid: a thoughtful hum when it spots you, the question popping up, the "eureka" ding, scrolls flung.
+    n = int(SR * 0.8)
+    s["squid_hmm"] = reverb(warble(0.8, 150, 135, 4, 0.05) * bell(n, 0.4) * 0.6 + tone(0.8, 300, 270) * bell(n, 0.4) * 0.15, room=0.6, wet=0.35)
+    s["squid_question"] = reverb(mix((tone(0.18, 500, 760) * env(int(SR * 0.18), 0.01, 0.12) * 0.5, 0, 1.0), (tone(0.3, 760, 1150) * env(int(SR * 0.3), 0.01, 0.2) * 0.5, 0.17, 1.0)), room=0.5, wet=0.3)
+    s["squid_eureka"] = reverb(mix((chime((1320, 1760, 2640), 0.07, 0.8), 0, 0.9), (click(3000, 0.02, 0.005), 0, 0.4)), room=0.6, wet=0.4)
+    s["squid_scroll"] = mix((bandsweep(noise(0.3), 700, 3600, 0.5) * env(int(SR * 0.3), 0.01, 0.2) * 0.6, 0, 1.0), (crackle(0.2, 600, 1500, 6000) * env(int(SR * 0.2), 0.002, 0.1), 0, 0.5))
+    # The Olympian Turtle: a sporty grunt when it spots you, the discus spinning, the shot put landing, the torch roaring.
+    n = int(SR * 0.45)
+    s["turtle_grunt"] = reverb(drive(warble(0.45, 170, 120, 9, 0.12) * env(n, 0.02, 0.35) * 0.7, 1.8), room=0.4, wet=0.25)
+    s["discus_spin"] = whoosh(0.9, 300, 1400, 0.6, 0.45) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 9 * t(0.9))))
+    s["shotput_land"] = reverb(drive(mix((thump(0.45, 120, 35, 0.3), 0, 1.0), (crackle(0.4, 300, 300, 2500) * env(int(SR * 0.4), 0.002, 0.25), 0, 0.6)), 2.0), room=0.6, wet=0.35)
+    n = int(SR * 1.0)
+    s["torch_roar"] = reverb(spectral(noise(1.0), lo=150, hi=2400) * bell(n, 0.3) * (0.7 + 0.3 * np.sin(2 * np.pi * 6 * t(1.0))) * 0.7, room=0.4, wet=0.25)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

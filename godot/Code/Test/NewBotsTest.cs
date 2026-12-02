@@ -295,8 +295,8 @@ public partial class AutoTest
 		}
 		await Full();
 		// One behind the other down the clear lane (OpenLane only clears a strip 1 m wide; 2 m to the side a rock hid one).
-		var left = Crab( spot + ahead * 7.5f - side * 0.3f, 600f );
-		var right = Crab( spot + ahead * 11f + side * 0.3f, 600f );
+		var left = Crab( spot + ahead * 7f - side * 0.3f, 600f );
+		var right = Crab( spot + ahead * 11.8f + side * 0.3f, 600f );   // 4.8 m apart: they meet body to body about 2.5 m apart
 		await Wait( 0.8f );
 		Stand();
 		AimAt( (left.GlobalPosition + right.GlobalPosition) * 0.5f + Vector3.Up * 0.35f );

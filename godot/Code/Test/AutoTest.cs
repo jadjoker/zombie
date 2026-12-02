@@ -4256,6 +4256,47 @@ public partial class AutoTest : Node
 		GetTree().Quit();
 	}
 
+	/// <summary> CI help: where the navmesh and paths stop along the bow staircase (ship space). </summary>
+	void ProbeStairs( Vector3 from )
+	{
+		var inv = ShipWreck.Frame.AffineInverse();
+		var low = ShipWreck.FloorB + ShipWreck.Slab * 0.5f;
+		var rise = ShipWreck.FloorA - ShipWreck.FloorB;
+		var probes = new List<Vector3> { new( 22f, low + 0.6f, 0f ), new( 25.5f, low + 0.6f, 0f ) };
+		foreach ( var x in new[] { 27f, 29f, 31f, 33f, 35f, 36.5f } ) probes.Add( new Vector3( x, low + (x - 26f) / 10.98f * rise + 0.6f, 0f ) );
+		var up = ShipWreck.FloorA + ShipWreck.Slab * 0.5f + 0.6f;
+		probes.AddRange( new Vector3[] { new( 38.5f, up, 0f ), new( 32f, up, 4.5f ), new( 32f, up, -4.5f ), new( 25f, up, 0f ) } );
+		foreach ( var local in probes )
+		{
+			var want = ShipWreck.World( local );
+			var got = Nav.Closest( player, want );
+			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), from, got, true );
+			var end = path.Length > 0 ? inv * path[^1] : Vector3.Zero;
+			GD.Print( $"[autotest] stair probe {local}: navmesh at {inv * got} ({got.DistanceTo( want ):0.00} m off), path ends at {end} ({(path.Length > 0 ? path[^1].DistanceTo( got ) : -1):0.00} m short)" );
+		}
+		if ( Nav.Region?.NavigationMesh is { } mesh )
+		{
+			var verts = mesh.GetVertices();
+			int ramp = 0, top = 0;
+			float minX = 99f, maxX = -99f;
+			for ( var i = 0; i < mesh.GetPolygonCount(); i++ )
+			{
+				var poly = mesh.GetPolygon( i );
+				var c = Vector3.Zero;
+				foreach ( var k in poly ) c += verts[k];
+				var l = inv * (Nav.Region.GlobalTransform * (c / poly.Length));
+				if ( l.X > 25f && l.X < 37.5f && MathF.Abs( l.Z ) < 2.6f && l.Y > low - 0.3f && l.Y < up )
+				{
+					ramp++;
+					minX = MathF.Min( minX, l.X );
+					maxX = MathF.Max( maxX, l.X );
+				}
+				if ( l.X > 37f && l.X < 41f && MathF.Abs( l.Y - (up - 0.6f) ) < 0.4f ) top++;
+			}
+			GD.Print( $"[autotest] stair probe: {ramp} navmesh polygons on the bow ramp (ship x {minX:0.0} to {maxX:0.0}), {top} on deck A past its top" );
+		}
+	}
+
 	async Task TeleportTest()
 	{
 		DevFlags.FreezeEnemies = true;
@@ -4322,6 +4363,7 @@ public partial class AutoTest : Node
 			GD.Print( $"[autotest] ship {name}: navmesh {(reached ? "reaches it" : $"stops {got.DistanceTo( want ):0.0} m off, path ends {(path.Length > 0 ? path[^1].DistanceTo( want ) : -1):0.0} m off")}, player stands there {stood} (at {player.GlobalPosition.DistanceTo( want ):0.0} m)" );
 			Check( stood, $"the player cannot stand in the ship's {name}" );
 			Check( reached, $"the ship's {name} is not reachable on foot" );
+			if ( !reached && name == "dining" ) ProbeStairs( from );
 			if ( reached ) from = got;
 		}
 

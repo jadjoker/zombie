@@ -748,7 +748,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Flanking (`Creatures/Flank.cs`, user's ask: enemies bunched up in one spot): chasers of the same player ask
   `Creature.Approach`, and twice a second `Flank` sorts them round the player and gives them bearings spread evenly round
   the circle (none sent more than `MaxTurn` round); further off than `Near` (4 m) they head for a ring on their bearing
-  (`RingShare` of the distance, at most `Radius` 9 m), so they spiral in from all sides; close up they go straight in.
+  (`RingShare` of the distance, at most `Radius` 9 m; one still far round from its bearing keeps its distance and circles), so they spiral in from all sides; close up they go straight in.
   Used by crabs and hermit crabs, spiders, Bloobers, Rocky Sharks and the pistol shrimp (the others already circle or
   ambush). Test: `--flank`.
 - The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).

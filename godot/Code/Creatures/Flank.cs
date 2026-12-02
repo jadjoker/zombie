@@ -4,7 +4,8 @@ using Godot;
 /// Flanking (user's ask: enemies were all bunching up in one spot). Enemies chasing the same player share out bearings
 /// round them: twice a second the chasers of each player are sorted by where they are round it and given bearings
 /// spread evenly round the circle (turned to need the least swing, none more than <see cref="MaxTurn"/> from where it is).
-/// A chaser further off than <see cref="Near"/> heads for a point on its bearing on a ring that shrinks as it closes, so
+/// A chaser further off than <see cref="Near"/> heads for a point on its bearing on a ring that shrinks as it closes (barely while
+/// it is still far round from its bearing), so
 /// they spiral in from all sides; inside <see cref="Near"/> they go straight for the player, so attack ranges are as before.
 /// Only creatures asking for a point (<see cref="Creature.Approach"/>) take part.
 /// </summary>
@@ -40,7 +41,10 @@ public static class Flank
 		var flat = (c.GlobalPosition - at).Flat();
 		var d = flat.Length();
 		if ( !seat.Set || d < Near ) return at;
-		var r = MathF.Min( Radius, MathF.Max( Near * 0.75f, d * RingShare ) );
+		// Far from its bearing it keeps its distance and goes round; on its bearing it closes in.
+		var off = MathF.Abs( Mathf.Wrap( seat.Bearing - MathF.Atan2( flat.Z, flat.X ), -MathF.PI, MathF.PI ) );
+		var share = Mathf.Lerp( RingShare, 0.95f, Math.Clamp( off / 1.2f, 0f, 1f ) );
+		var r = MathF.Min( Radius, MathF.Max( Near * 0.75f, d * share ) );
 		return at + new Vector3( MathF.Cos( seat.Bearing ), 0f, MathF.Sin( seat.Bearing ) ) * r;
 	}
 

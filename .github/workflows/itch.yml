@@ -165,7 +165,7 @@ jobs:
       - name: Screenshots
         if: always()
         continue-on-error: true
-        timeout-minutes: 40   # never lets the pictures run the job out of time (that throws away the test log)
+        timeout-minutes: 60   # never lets the pictures run the job out of time (that throws away the test log)
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p build/shots

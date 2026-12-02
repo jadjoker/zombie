@@ -611,13 +611,13 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Draw signal) for panels and `UiStyle.Menu` as a menu's theme; colours are `UiStyle.Teal`, `Gold`, `Ink` and
   friends (theme properties), not inline hex. Test: `--hudshots` (firing, a boss bar, the pause menu; needs a
   window); add `--allthemes` for one shot per theme, switched live.
-- The deep sea angler (`Creatures/Angler.cs`, `EnemyKind.Angler`): from the second stage on (`WaveDirector.AnglerChance` of
-  each wave on the wreck site and in Atlantis, at most `MaxAnglers` (3) alive at once, base health 370, `Speed` 3.39 m/s: 8% faster, user's ask). Tall round body (a `SmoothKit` loft) in
+- The deep sea angler (`Creatures/Angler.cs`, `EnemyKind.Angler`): from the Abyss on (user's ask; `WaveDirector.AnglerChance` of
+  each wave in the Abyss and Atlantis, at most `MaxAnglers` (3) alive at once, base health 370, `Speed` 3.39 m/s: 8% faster, user's ask). Tall round body (a `SmoothKit` loft) in
   blue and green scales, about 30% yellow, with purple spots (its own `SkinShader`, after Poseidon's tail), a jutting underbite of huge needle
   teeth on a hinged `Jaw`, two black almond alien eyes on green rims like the other enemies' (the weak spots), and a whole lantern glowing
   green on a jointed stalk off its brow. Attacks: a lantern swing (wind-up, whip; `SwingRange`), a chomp (jaw wide,
   lunge, snap; `ChompRange`; the two take turns), and the hook (`HookThink`: the jaw gapes, a barbed bone claw on a line
-  shoots up to `HookRange` 8 m, pierces the player, reels them in at `ReelSpeed` (2.27 m/s, 20% up, user's ask) with `Scripted` set, then bites; shooting off
+  shoots up to `HookRange` 9.5 m, pierces the player, reels them in at `ReelSpeed` (2.95 m/s, 20% then 30% up, user's asks) with `Scripted` set, then bites; shooting off
   `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window).
   The angler pass: a deep sea hide (`SkinShader`, user's redesign: navy back to teal flanks and a pale belly, fine
   tone-on-tone scales, dark mottling, purple spots with glowing rims, yellow freckles, slowly pulsing green alien veins,
@@ -628,8 +628,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   the lantern is shot off its stalk (no more swings), the jaw is torn off (no bites or hooks), fins rip, and mouth hits
   knock teeth out (every third, plus `ToothChance`); on death it comes apart (`FallApart`: jaw, lantern, fins, eyes,
   tail and the oozing carcass as loose gibs, with a burst).
-- The sting ray (`Creatures/Stingray.cs`, `StingrayLook.cs`, `StingrayGore.cs`, `EnemyKind.Stingray`, user's design): from the second
-  stage (`WaveDirector.StingrayChance` of each wave on the wreck site and in Atlantis, at most `MaxStingrays` (4) alive, the angler's
+- The sting ray (`Creatures/Stingray.cs`, `StingrayLook.cs`, `StingrayGore.cs`, `EnemyKind.Stingray`, user's design): from wave 15 on
+  (`WaveDirector.StingrayFromWave`, user's ask; `StingrayChance` of each wave, at most `MaxStingrays` (4) alive, the angler's
   health). One flat disc mesh built in code; its top draws the sea bed's own sand texture at its world position (camouflage), with a
   slightly darker rim and dim alien spots (sneaky, not invisible); a pale belly with glowing gill slits and a smiling mouth; the
   classic alien eyes on its head; a whip tail with a glowing barb. The wings move in the vertex shader (`DiscShader`: a wave nose to

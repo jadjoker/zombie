@@ -225,16 +225,17 @@ public partial class WaveDirector : Node3D
 	public float MermaidBaseHealth = 208f;
 	public float MermaidHealthPerWave = 32.5f;
 
-	/// <summary> Deep sea anglers: from the second stage on (the wreck site and Atlantis), a share of each wave. Health a little over a Rocky Shark's. </summary>
+	/// <summary> Deep sea anglers: from the Abyss on (user's ask), a share of each wave. Health a little over a Rocky Shark's. </summary>
 	public bool SpawnAnglers = true;
 	public float AnglerChance = 0.14f;
 	public int MaxAnglers = 3;             // never more than this many anglers alive at once
 	public float AnglerBaseHealth = 370f;
 	public float AnglerHealthPerWave = 38f;
 
-	/// <summary> Sting rays (user's design): from the second stage on (the wreck site and Atlantis), at most `MaxStingrays` alive. Health as the angler's. </summary>
+	/// <summary> Sting rays (user's design): from wave `StingrayFromWave` (15) on, at most `MaxStingrays` alive. Health as the angler's. </summary>
 	public bool SpawnStingrays = true;
 	public float StingrayChance = 0.13f;
+	public int StingrayFromWave = 15;     // user's ask (was the whole wreck site)
 	public int MaxStingrays = 4;
 	public float StingrayBaseHealth = 370f;
 	public float StingrayHealthPerWave = 38f;
@@ -1030,13 +1031,13 @@ public partial class WaveDirector : Node3D
 		}
 		// The wreck site and Atlantis: a share are deep sea anglers.
 		// At most MaxAnglers alive at once: past that, the roll goes to the usual mix.
-		if ( SpawnAnglers && SeaTerrain.Area >= 2 && has( EnemyKind.Angler ) && AnglersAlive() < MaxAnglers )
+		if ( SpawnAnglers && SeaTerrain.Area >= SeaTerrain.Caves && has( EnemyKind.Angler ) && AnglersAlive() < MaxAnglers )
 		{
 			if ( roll < AnglerChance ) return Spawn( EnemyKind.Angler );
 			roll = (roll - AnglerChance) / (1f - AnglerChance);
 		}
-		// Sting rays: the wreck site and Atlantis, at most MaxStingrays alive.
-		if ( SpawnStingrays && SeaTerrain.Area >= 2 && has( EnemyKind.Stingray ) && StingraysAlive() < MaxStingrays )
+		// Sting rays: from wave StingrayFromWave on, at most MaxStingrays alive.
+		if ( SpawnStingrays && Wave >= StingrayFromWave && has( EnemyKind.Stingray ) && StingraysAlive() < MaxStingrays )
 		{
 			if ( roll < StingrayChance ) return Spawn( EnemyKind.Stingray );
 			roll = (roll - StingrayChance) / (1f - StingrayChance);

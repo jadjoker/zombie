@@ -27,7 +27,7 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     permissions:
       contents: write   # the screenshots branch
     steps:
@@ -88,6 +88,8 @@ jobs:
             fi
             if ! grep -q "\[autotest\] done" "$log" || grep -qE "ERROR|\[autotest\] FAIL" "$log"; then
               echo "::error::test $flags failed"; grep -E "ERROR|FAIL" "$log" | head -20; failed=1
+              # The step summary is kept even if the job is later cut off (the raw log is lost then).
+              { echo "### test $flags failed"; echo '```'; grep -E "ERROR|FAIL" "$log" | head -20; tail -25 "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
               echo "--- last lines of the log and the console:"; tail -25 "$log"; tail -40 "$log.out"
             else
               echo "test $flags passed"
@@ -163,6 +165,7 @@ jobs:
       - name: Screenshots
         if: always()
         continue-on-error: true
+        timeout-minutes: 40   # never lets the pictures run the job out of time (that throws away the test log)
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p build/shots

@@ -4274,6 +4274,8 @@ public partial class AutoTest : Node
 			var got = Nav.Closest( player, want );
 			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), from, got, true );
 			var end = path.Length > 0 ? inv * path[^1] : Vector3.Zero;
+			var inv2 = Nav.Region is { } r ? (r.IsInsideTree() ? r.GlobalTransform : r.Transform).AffineInverse() : Transform3D.Identity;
+			GD.Print( $"[autotest] stair probe {local}: baked mesh joined to the start {Nav.SameIsland( inv2 * from, inv2 * got )}" );
 			GD.Print( $"[autotest] stair probe {local}: navmesh at {inv * got} ({got.DistanceTo( want ):0.00} m off), path ends at {end} ({(path.Length > 0 ? path[^1].DistanceTo( got ) : -1):0.00} m short)" );
 		}
 		if ( Nav.Region?.NavigationMesh is { } mesh )
@@ -4296,6 +4298,11 @@ public partial class AutoTest : Node
 				if ( l.X > 37f && l.X < 41f && MathF.Abs( l.Y - (up - 0.6f) ) < 0.4f ) top++;
 			}
 			GD.Print( $"[autotest] stair probe: {ramp} navmesh polygons on the bow ramp (ship x {minX:0.0} to {maxX:0.0}), {top} on deck A past its top" );
+			foreach ( var e in Nav.BadEdges )
+			{
+				var l = inv * e;
+				if ( MathF.Abs( l.X ) < 50f && MathF.Abs( l.Z ) < 10f && l.Y > -2f && l.Y < 16f ) GD.Print( $"[autotest] stair probe: crowded navmesh edge in the ship at {l}" );
+			}
 		}
 	}
 

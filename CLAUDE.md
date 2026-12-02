@@ -7,7 +7,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Code in `godot/Code` (Core, Game, Player, Weapons, Creatures, Gore, Dock, Test). Levels are `godot/levels/*.json`,
   converted from the s&box scenes; `Level.cs` builds them at load. Main scene: `scenes/water_level.tscn`.
 - Engine: `C:/Users/smitt/Projects/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe`.
-  Build with `dotnet build` in `godot/`. The navigation map merges edges at `merge_rasterizer_cell_scale` 0.1 (project.godot): at 1.0, crowded edges (the 2.16x wreck) failed to join and split the navmesh.
+  Build with `dotnet build` in `godot/`. The navigation map merges edges at `merge_rasterizer_cell_scale` 0.1 (project.godot): at 1.0, crowded edges (the 2.16x wreck) failed to join and split the navmesh. After each bake `Nav.Mend` drops degenerate, duplicate and sliver polygons on edges three or more polygons claim (logged as `[nav] ... crowded edges`; `Nav.BadEdges`, printed in ship space by the `--teleport` stair probe).
 - Tests: `<godot> --headless --path godot res://scenes/water_level.tscn -- --autotest <flag>`. Flags: `--creatures`,
   `--boss`, `--robot`, `--float`, `--devmenu`, `--stations`, `--playtest1`, `--dive-edge`, `--devclick` and `--pause` (both need a window), and
   `--waves --waveflow` (the real start of a run: dive in, enemies must come), `--sea` (the sea floor dressing). `--hitframes` (on `test_range.tscn`)

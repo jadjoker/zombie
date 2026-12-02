@@ -8,7 +8,7 @@ using Godot;
 ///   (`HaymakerBreakShare` of its health) to knock it off balance and cancel it.
 /// - Rope-a-Dope: shot at, it sometimes covers up behind its gloves (shots from in front take `GuardScale`) and
 ///   counter-punches when it drops them. Get round its back.
-/// - Taunt: after landing a punch it flexes while a crowd cheers; it takes `TauntMultiplier` while showing off.
+/// - Taunt: after landing a punch it flexes while a crowd cheers, shrugging off 40% of each hit (`TauntMultiplier`, user's ask).
 /// The eyes take double. A glove shot off (`GloveShare`) leaves that arm a weak slap. Built in code (`MantisShrimpLook.cs`).
 /// </summary>
 public partial class MantisShrimp : Creature
@@ -24,7 +24,7 @@ public partial class MantisShrimp : Creature
 	public float HaymakerRange = 4.5f, HaymakerWindup = 0.9f, HaymakerDamage = 26f, HaymakerLaunch = 13f, HaymakerCooldown = 6f;
 	public float HaymakerBreakShare = 0.06f;  // this much of its health shot into a glove during the wind-up cancels it
 	public float GuardTime = 1.6f, GuardScale = 0.15f, GuardChance = 0.35f, GuardCooldown = 5f;
-	public float TauntTime = 1.4f, TauntMultiplier = 1.5f, TauntChance = 0.5f, TauntCooldown = 6f;
+	public float TauntTime = 1.4f, TauntMultiplier = 0.6f, TauntChance = 0.5f, TauntCooldown = 6f;
 	public float GloveShare = 0.2f;           // this much of its health shot into a glove knocks it off
 	public float EyeMultiplier = 2f, GloveMultiplier = 0.8f;
 

@@ -720,7 +720,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   fights close: the one-two (a dash, jab and cross; each punch a `MantisFlash` cavitation pop), the haymaker (a wind-up, then a
   punch that launches; `HaymakerBreakShare` shot into a glove during the wind-up staggers it), Rope-a-Dope (under fire it may cover
   up: shots from in front take `GuardScale`, then it counters), the taunt after a landed punch (a line over it, a crowd cheers, it
-  takes `TauntMultiplier`). `GloveShare` into a glove knocks it off; that arm only slaps. Sounds `mantis_*`. Dev menu: Enemies,
+  takes `TauntMultiplier` 0.6, 40% resist, user's ask). `GloveShare` into a glove knocks it off; that arm only slaps. Sounds `mantis_*`. Dev menu: Enemies,
   Spawn an enemy, The Champ; its moves. Test: `--mantis` (shots need a window).
 - Flanking (`Creatures/Flank.cs`, user's ask: enemies bunched up in one spot): chasers of the same player ask
   `Creature.Approach`, and twice a second `Flank` sorts them round the player and gives them bearings spread evenly round

@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// The Champ, the mantis shrimp boxer (--mantis): it comes in the wave mix from wave 11, at most two; the one-two lands on
 /// a close player; the haymaker launches them; a glove shot during the wind-up cancels it; Rope-a-Dope's guard stops shots
-/// from in front but not behind; the taunt takes extra; its eyes take double; a glove shot off leaves a slap; it dies.
+/// from in front but not behind; the taunt resists 40%; its eyes take double; a glove shot off leaves a slap; it dies.
 /// With --shots (a window): front, side, back, the punch and the taunt.
 /// </summary>
 public partial class AutoTest
@@ -123,7 +123,7 @@ public partial class AutoTest
 		Check( champ.Doing == MantisShrimp.Act.Guard && front < back * 0.4f && back > 15f, "the Champ's guard did not stop shots from in front only" );
 		await Wait( champ.GuardTime + 0.5f );
 
-		// The taunt: it takes extra; the eyes take double.
+		// The taunt: it resists 40%; the eyes take double.
 		champ.Force( MantisShrimp.Act.Taunt );
 		await Wait( 0.1f );
 		var taunt = Took( 1, -ahead );
@@ -134,7 +134,7 @@ public partial class AutoTest
 		var eyes = Took( 2, -ahead );
 		GD.Print( $"[autotest] mantis: taunt \"{sign}\" took {taunt:0.0}, plain {plain:0.0}, eyes {eyes:0.0}" );
 		Check( sign.Length > 0, "no line over the Champ while it taunted" );
-		Check( taunt > plain * 1.3f, "the Champ did not take extra while it taunted" );
+		Check( taunt < plain * 0.75f && taunt > 0f, "the Champ did not resist 40% while it taunted" );
 		Check( eyes > plain * 1.5f, "the Champ's eyes are not a weak spot" );
 		await Wait( 1f );
 

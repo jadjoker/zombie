@@ -12,6 +12,9 @@ public partial class PlayerWeapon
 {
 	public bool HarpoonGun;
 	HarpoonLine harpoon;
+	HarpoonWhip whip;
+	/// <summary> Whiplash under way (every harpoon out at once), or null. </summary>
+	public HarpoonWhip ActiveWhip => whip is not null && IsInstanceValid( whip ) && !whip.IsQueuedForDeletion() ? whip : null;
 	/// <summary>
 	/// The cutlass: which swing is going (0 swipe, 1 swipe back, 2 jab; -1 none) and how far in it is. Clicks swipe left and
 	/// right; holding left click runs the whole combo (swipe, swipe back, jab) over and over (playtest 11/30).
@@ -51,7 +54,7 @@ public partial class PlayerWeapon
 	void UpdateHarpoonGun( float dt, bool free )
 	{
 		ReloadCues();
-		if ( free && controller.In.JustPressed( "reload" ) && ActiveHarpoon is null ) StartReload();
+		if ( free && controller.In.JustPressed( "reload" ) && ActiveHarpoon is null && ActiveWhip is null ) StartReload();
 
 		// The cutlass. A click during the reload stops it (with a harpoon still in), so the sword is never locked away.
 		var swing = forceSwing || (free && controller.In.JustPressed( "attack1" ));
@@ -66,13 +69,14 @@ public partial class PlayerWeapon
 		forceHarpoon = false;
 		if ( fire && !IsReloading && TimeSinceShot >= 1f / CurrentFireRate )
 		{
-			if ( ActiveHarpoon is not null ) Sfx.Play2D( "dry_fire", 0.3f, 1.5f );
+			if ( ActiveHarpoon is not null || ActiveWhip is not null ) Sfx.Play2D( "dry_fire", 0.3f, 1.5f );
+			else if ( Ammo >= MagazineSize && Skill( SkillId.Whiplash ) > 0 ) FireWhip();
 			else if ( Ammo > 0 ) FireHarpoon();
 			else if ( Reserve > 0 ) StartReload();
 			else Sfx.Play2D( "dry_fire" );
 		}
 		// Every barrel spent and the line home: break it open.
-		if ( !IsReloading && Ammo == 0 && Reserve > 0 && ActiveHarpoon is null && TimeSinceShot > 0.35f && !Swinging ) StartReload();
+		if ( !IsReloading && Ammo == 0 && Reserve > 0 && ActiveHarpoon is null && ActiveWhip is null && TimeSinceShot > 0.35f && !Swinging ) StartReload();
 		if ( ViewModel is not null ) HarpoonModel.PoseView( ViewModel, this, dt );
 	}
 
@@ -105,9 +109,35 @@ public partial class PlayerWeapon
 		controller.EyeAngles += new Angles( -Recoil, Rng.Float( -Recoil, Recoil ) * 0.3f, 0f );
 	}
 
+	/// <summary> Whiplash: all four barrels at once, every harpoon seeking its own enemy (`HarpoonWhip`). </summary>
+	void FireWhip()
+	{
+		TimeSinceShot = 0f;
+		if ( !InfiniteAmmo ) Ammo = 0;
+		HookFx.Harpoons += HarpoonModel.Barrels;
+		Sfx.Play2D( ShootSound, 1f, 0.82f, Sfx.GunBus );
+		Sfx.Play2D( ShootSound, 0.7f, 0.95f, Sfx.GunBus );
+		Controls.Rumble( 0.7f );
+		var eye = controller.Camera?.GlobalPosition ?? controller.EyeTransform.Origin;
+		var forward = -(controller.Camera?.GlobalBasis ?? controller.EyeTransform.Basis).Z;
+		SeaStir.Shot( eye, 2f );
+		if ( ViewModel is not null && ViewModel.Visible )
+		{
+			ViewModel.Fire();
+			var barrel = ViewModel.Muzzle();
+			Fx.MuzzleFlash( barrel.Origin, barrel.Basis.Y, MuzzleFlashScale * 2f, ViewModel, new Color( 0.5f, 0.75f, 1f ) );
+		}
+		whip = HarpoonWhip.Fire( this, controller, eye, forward );
+		juice?.Shake( ShakePerShot * 2f );
+		juice?.KickFov( FovKickPerShot * 2f );
+		controller.EyeAngles += new Angles( -Recoil * 2f, Rng.Float( -Recoil, Recoil ) * 0.3f, 0f );
+	}
+
 	/// <summary> Put away or dropped: the line is cut and whatever was on it drops. </summary>
 	void DropHarpoon()
 	{
+		ActiveWhip?.QueueFree();
+		whip = null;
 		ActiveHarpoon?.Cut();
 		harpoon = null;
 		swingStep = -1;
@@ -190,7 +220,7 @@ public partial class PlayerWeapon
 /// A harpoon on its line: it flies from the gun's mouth, and the line is drawn from the gun to its tail all the while.
 /// Into a light enemy it hooks and reels it in (`GrabbedBody` on the line, toward the player's chest at the reel's speed),
 /// letting it go dazed at `ReelStop`; into a heavy enemy, a puppet (online, the host reels the real one) or the world it
-/// lodges a moment; then it comes back to the gun. Depth Charge makes it burst on what it hits.
+/// lodges a moment; then it comes back to the gun. Whiplash (`HarpoonWhip`) fires all four at once.
 /// </summary>
 public partial class HarpoonLine : Node3D
 {
@@ -295,7 +325,6 @@ public partial class HarpoonLine : Node3D
 		var shootable = Shootables.Find( tr.Node );
 		var damage = weapon.HarpoonDamage;
 		if ( shootable is GlowBulb bulb ) { bulb.ReceiveShot( damage, tr.Node, dir, tr.HitPosition, eye, owner, true ); Return(); return; }
-		var depth = Skills.Rank( owner, SkillId.DepthCharge );
 		if ( shootable is not null && shootable.ShotOwner is not null )
 		{
 			HookFx.HarpoonHits++;
@@ -306,7 +335,6 @@ public partial class HarpoonLine : Node3D
 			Sfx.Play2D( "trident_pierce", 0.3f, Rng.Float( 0.95f, 1.1f ) );
 			shootable.ReceiveShot( damage, tr.Node, dir, tr.HitPosition, eye, owner, true );
 			if ( wasAlive ) { weapon.MarkHit(); if ( shootable.IsDead ) weapon.MarkKill(); }
-			if ( depth > 0 ) DepthCharge( tr.HitPosition, depth );
 			if ( shootable.ShotOwner is Creature c && c.IsEnemy && !c.IsDead && c.Pullable && !c.Puppet && !c.Grabbed )
 			{
 				// Hooked: reel it in.
@@ -337,7 +365,6 @@ public partial class HarpoonLine : Node3D
 		// The world (or a gib, a mine): it sticks in a moment.
 		Fx.ImpactWorld( tr.HitPosition, tr.Normal );
 		Sfx.Play( "hit_world", tr.HitPosition, 0.7f, 1.2f );
-		if ( depth > 0 ) DepthCharge( tr.HitPosition, depth );
 		Lodge( null, tr.HitPosition );
 	}
 
@@ -347,14 +374,6 @@ public partial class HarpoonLine : Node3D
 		lodged = 0f;
 		stuckTo = on;
 		if ( on is not null ) stuckLocal = on.GlobalTransform.AffineInverse() * at;
-	}
-
-	/// <summary> Depth Charge: the harpoon bursts on what it hits. </summary>
-	void DepthCharge( Vector3 at, int rank )
-	{
-		HookFx.DepthCharges++;
-		PlayerPerks.HurtCreatures( at, HookFx.DepthRadius, HookFx.DepthDamage( rank ) * weapon.UpgradeScale, owner );
-		BlueBlast.Spawn( GetTree().CurrentScene, at, HookFx.DepthRadius );
 	}
 
 	Vector3 Chest() => (owner.Camera is { } cam && !owner.IsRemote ? cam.GlobalPosition : owner.EyeTransform.Origin) + Vector3.Down * 0.55f;

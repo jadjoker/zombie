@@ -22,7 +22,7 @@ public enum SkillId
 	// Vac-Bot: core
 	VacShield, LightFrame, EfficientJets, Afterburner, ToxicTrail, Slipstream, PhaseShift,
 	// Hook-Bot: Harpoon Reel
-	HeavyHands, LongArm, StrongArm, Crusher, Bowling, DeepQuiver, DepthCharge,
+	HeavyHands, LongArm, StrongArm, Crusher, Bowling, DeepQuiver, Whiplash,
 	// Hook-Bot: Lantern Lure
 	BrighterBulb, LongGlow, ShockLantern, DeepPockets, ChumBucket, BaitAndSwitch, AbyssalBloom,
 	// Hook-Bot: core
@@ -228,7 +228,7 @@ public static class Skills
 			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line, and +{Pct( HookFx.TenderPer * n )} cutlass damage on it and for {HookFx.TenderTime:0} s after" ),
 			S( SkillId.Bowling, hook, 0, 2, "Bowling", "towline", Gold, n => $"+{Pct( HookFx.BowlingPer * n )} damage to enemies a reeled one hits" ),
 			S( SkillId.DeepQuiver, hook, 0, 2, "Quick Break", "deepmag", Steel, n => $"-{Pct( HookFx.QuickBreakPer * n )} reload time" ),
-			S( SkillId.DepthCharge, hook, 0, 3, "Depth Charge", "cluster", Lime, n => $"A harpoon bursts on what it hits: {HookFx.DepthDamage( n ):0} to everything within {HookFx.DepthRadius:0.0} m", max: 3 ),
+			S( SkillId.Whiplash, hook, 0, 3, "Whiplash", "cluster", Lime, n => $"With all 4 loaded, right click fires every harpoon: they seek up to 4 enemies in front and whip them into each other, a shockwave of {HookFx.WhipDamage( n ):0} within {HookFx.WhipRadius:0} m that flings them back out (one alone is slammed into the floor)", max: 3 ),
 			// ---- Hook-Bot: Lantern Lure ----
 			S( SkillId.BrighterBulb, hook, 1, 0, "Brighter Bulb", "bulb", Gold, n => $"+{Pct( HookFx.BrighterPer * n )} lure zap and burst radius" ),
 			S( SkillId.LongGlow, hook, 1, 0, "Long Glow", "lasting", Sky, n => $"The lure glows {HookFx.LongGlowPer * n:0.0} s longer" ),

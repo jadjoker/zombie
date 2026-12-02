@@ -2,7 +2,7 @@ using Godot;
 
 /// <summary>
 /// --hookbot and --coralbot: the two newer robots. Hook-Bot: the grab reel lifts, slams and throws a light crab (a heavy
-/// one only takes the beam), Deep Quiver, Depth Charge, the lure as the decoy (zaps, bursts, Abyssal Bloom's jaw), the
+/// one only takes the beam), Deep Quiver, Whiplash, the lure as the decoy (zaps, bursts, Abyssal Bloom's jaw), the
 /// grapple zip and its boot, Leviathan Pull. Coral-Bot: spines grow coral that shatters, Bleach, Fast Growth, a turret
 /// that shoots, a wall that blocks shots, Living Reef's veins, Healing Reef, the burrow (untouchable, eye at the sand,
 /// the eruption) and Great Barrier. Both print what single hits do to early and late crabs, to keep an eye on balance.
@@ -278,28 +278,67 @@ public partial class AutoTest
 		}
 		ClearCrabs();
 
-		// ---- Skills: Quick Break, Depth Charge ----
+		// ---- Skills: Quick Break, Whiplash (issue #51: all four seek, whip together, a gory blast, fling back out) ----
 		skills.Set( SkillId.DeepQuiver, 3 );
-		skills.Set( SkillId.DepthCharge, 3 );
+		skills.Set( SkillId.Whiplash, 3 );
 		await Wait( 0.3f );
 		Check( MathF.Abs( gun.CurrentReloadTime - gun.ReloadTime * 0.7f ) < 0.01f, $"Quick Break 3 left the reload at {gun.CurrentReloadTime:0.00} s" );
-		var target = Crab( spot + ahead * 10f, 3000f );
-		var nextTo = Crab( spot + ahead * 10f + side * 1.6f, 2000f );
+		async Task Full()
+		{
+			for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
+			if ( gun.Ammo < gun.MagazineSize && !gun.IsReloading ) gun.TestReload();
+			for ( var i = 0; i < 80 && (gun.IsReloading || gun.Ammo < gun.MagazineSize); i++ ) await Wait( 0.05f );
+		}
+		await Full();
+		var left = Crab( spot + ahead * 9f - side * 2f, 600f );
+		var right = Crab( spot + ahead * 9f + side * 2f, 600f );
 		await Wait( 0.8f );
 		Stand();
-		AimAt( target.GlobalPosition + Vector3.Up * 0.35f );
+		AimAt( (left.GlobalPosition + right.GlobalPosition) * 0.5f + Vector3.Up * 0.35f );
 		await Wait( 0.2f );
-		AimAt( target.GlobalPosition + Vector3.Up * 0.35f );
+		AimAt( (left.GlobalPosition + right.GlobalPosition) * 0.5f + Vector3.Up * 0.35f );
 		await Wait( 0.1f );
-		for ( var i = 0; i < 60 && gun.IsReloading; i++ ) await Wait( 0.05f );
-		var nextBefore = nextTo.Health.Current;
+		var leftBefore = left.Health.Current;
+		var rightBefore = right.Health.Current;
+		var whipGap0 = left.GlobalPosition.DistanceTo( right.GlobalPosition );
+		Check( gun.Ammo == 4, $"the gun had {gun.Ammo} in before Whiplash, not 4" );
 		gun.TestHarpoon();
-		for ( var i = 0; i < 40 && HookFx.DepthCharges == 0; i++ ) await Wait( 0.03f );
-		await Wait( 0.2f );
-		GD.Print( $"[autotest] hookbot: depth charges {HookFx.DepthCharges}; the crab beside the target lost {nextBefore - nextTo.Health.Current:0}" );
-		Check( HookFx.DepthCharges == 1 && nextTo.Health.Current < nextBefore, "Depth Charge did not burst where the harpoon hit" );
+		var closest = whipGap0;
+		for ( var i = 0; i < 80 && HookFx.WhipSlams == 0; i++ )
+		{
+			await Wait( 0.02f );
+			if ( IsInstanceValid( left ) && IsInstanceValid( right ) ) closest = MathF.Min( closest, left.GlobalPosition.DistanceTo( right.GlobalPosition ) );
+		}
+		await Wait( 0.5f );
+		var whipGap1 = IsInstanceValid( left ) && IsInstanceValid( right ) ? left.GlobalPosition.DistanceTo( right.GlobalPosition ) : -1f;
+		GD.Print( $"[autotest] hookbot: whiplash {HookFx.Whips} fired, {HookFx.WhipTargets} hooked, {HookFx.WhipHooks} hooks in, {HookFx.WhipSlams} slams, gore on {HookFx.WhipGore}; gap {whipGap0:0.0} m, closest {closest:0.0} m, after {whipGap1:0.0} m; ammo {gun.Ammo}; lost {leftBefore - left.Health.Current:0} and {rightBefore - right.Health.Current:0}" );
+		Check( HookFx.Whips == 1 && HookFx.WhipTargets == 2 && HookFx.WhipHooks == 4, "Whiplash did not send all four harpoons into the two crabs" );
+		Check( gun.Ammo == 0, $"Whiplash left {gun.Ammo} in the barrels (it spends all four)" );
+		Check( HookFx.WhipSlams == 1 && HookFx.WhipGore == 2, "the two whipped crabs did not slam together in a gory blast" );
+		Check( closest < whipGap0 - 1.5f, $"the whip did not drag the crabs together (closest {closest:0.0} m from {whipGap0:0.0} m)" );
+		Check( whipGap1 > closest + 1f, $"the crabs did not ricochet back apart ({closest:0.0} m, then {whipGap1:0.0} m)" );
+		Check( left.Health.Current < leftBefore - 150f && right.Health.Current < rightBefore - 150f, "the whip slam did not hurt both crabs" );
 		ClearCrabs();
-		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
+		for ( var i = 0; i < 60 && gun.ActiveWhip is not null; i++ ) await Wait( 0.05f );
+		Check( gun.ActiveWhip is null, "the whip's hooks never came home" );
+
+		// One alone is slammed into the floor.
+		await Full();
+		var lone = Crab( spot + ahead * 8f, 600f );
+		await Wait( 0.8f );
+		Stand();
+		AimAt( lone.GlobalPosition + Vector3.Up * 0.35f );
+		await Wait( 0.2f );
+		AimAt( lone.GlobalPosition + Vector3.Up * 0.35f );
+		await Wait( 0.1f );
+		var loneBefore = lone.Health.Current;
+		gun.TestHarpoon();
+		for ( var i = 0; i < 80 && HookFx.WhipSlams < 2; i++ ) await Wait( 0.02f );
+		GD.Print( $"[autotest] hookbot: whiplash alone: {HookFx.WhipTargets} hooked, slams {HookFx.WhipSlams}, lost {loneBefore - lone.Health.Current:0}" );
+		Check( HookFx.WhipTargets == 1 && HookFx.WhipSlams == 2 && lone.Health.Current < loneBefore - 150f, "Whiplash on one crab did not slam it into the floor" );
+		skills.Set( SkillId.Whiplash, 0 );
+		ClearCrabs();
+		for ( var i = 0; i < 60 && gun.ActiveWhip is not null; i++ ) await Wait( 0.05f );
 
 		// ---- The lure: the decoy, its zaps, the burst, Abyssal Bloom ----
 		inventory.Select( lure, force: true );

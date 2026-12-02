@@ -38,8 +38,12 @@ public static class HookFx
 		return false;
 	}
 	public static float SwordScale( PlayerController player, Creature c ) => Tender( c ) ? 1f + TenderPer * Skills.Rank( player, SkillId.Crusher ) : 1f;
-	public static float DepthDamage( int n ) => 80f + 50f * n;
-	public const float DepthRadius = 4.5f; // 3.5 before, playtest 11/30
+	// Whiplash (the capstone, issue #51; replaced Depth Charge): with four in, all four seek up to four enemies in a WhipCone
+	// (degrees off the aim) out to the harpoon's range, whip them together into a blue shockwave and fling them back out.
+	public const float WhipCone = 32f, WhipFlyTime = 0.22f, WhipTautTime = 0.12f, WhipLiftTime = 0.22f, WhipTime = 0.6f;
+	public const float WhipRadius = 4f, WhipFling = 13f, WhipBlastSize = 2.2f;
+	public const int WhipGibs = 9;
+	public static float WhipDamage( int n ) => 90f + 55f * n;
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
 	public const float LureLife = 4f, ZapRadius = 1.6f /* 1 m less, user's ask */, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;
 	public const float BrighterPer = 0.12f, LongGlowPer = 0.3f, ShockPer = 4f, ChumPer = 0.2f, BaitHealPer = 4f, BloomRadius = 4.5f;
@@ -51,7 +55,7 @@ public static class HookFx
 	public static float LeviathanDamage( int n ) => 100f + 60f * n;
 
 	/// <summary> Tests: how often each thing happened. </summary>
-	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, DepthCharges;
+	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, Whips, WhipTargets, WhipHooks, WhipSlams, WhipGore;
 	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals, BossPulls;
 }
 

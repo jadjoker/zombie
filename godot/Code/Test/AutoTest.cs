@@ -82,6 +82,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--warden" ) ) { await WardenTest(); return; }
 		if ( args.Contains( "--lanternmother" ) ) { await LanternMotherTest(); return; }
 		if ( args.Contains( "--shrimp" ) ) { await ShrimpTest(); return; }
+		if ( args.Contains( "--mantis" ) ) { await MantisTest(); return; }
 		if ( args.Contains( "--flank" ) ) { await FlankTest(); return; }
 		if ( args.Contains( "--wardenplace" ) ) { await WardenPlaceTest(); return; }
 		if ( args.Contains( "--statue" ) ) { await StatueShots(); return; }

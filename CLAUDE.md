@@ -713,6 +713,15 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Fan the Hammer: `FanShots` quick snaps. Snap Blast: a player within `BlastRange` is thrown back. Eyes take double; `ClawShare`
   of its health into the claw shoots it off and it can only come in and pinch. Sounds `shrimp_*`, `spur_jingle`. Dev menu:
   Enemies, Spawn an enemy, Pistol shrimp; its moves. Test: `--shrimp` (shots need a window).
+- The Champ, the mantis shrimp boxer (`Creatures/MantisShrimp.cs`, `MantisShrimpLook.cs`, `EnemyKind.Mantis`, user's pick): a wave
+  mob from `WaveDirector.MantisFromWave` (11) on, `MantisChance` of each wave, at most `MaxMantis` (2), health `MantisBaseHealth` +
+  `MantisHealthPerWave`. A peacock mantis shrimp standing on its curled tail: red boxing gloves (parts 5, 6), purple satin shorts, a
+  gold title belt, a gum shield, alien eyes on stalks that swivel on their own (2, 3, double damage). It bounces like a boxer and
+  fights close: the one-two (a dash, jab and cross; each punch a `MantisFlash` cavitation pop), the haymaker (a wind-up, then a
+  punch that launches; `HaymakerBreakShare` shot into a glove during the wind-up staggers it), Rope-a-Dope (under fire it may cover
+  up: shots from in front take `GuardScale`, then it counters), the taunt after a landed punch (a line over it, a crowd cheers, it
+  takes `TauntMultiplier`). `GloveShare` into a glove knocks it off; that arm only slaps. Sounds `mantis_*`. Dev menu: Enemies,
+  Spawn an enemy, The Champ; its moves. Test: `--mantis` (shots need a window).
 - Flanking (`Creatures/Flank.cs`, user's ask: enemies bunched up in one spot): chasers of the same player ask
   `Creature.Approach`, and twice a second `Flank` sorts them round the player and gives them bearings spread evenly round
   the circle (none sent more than `MaxTurn` round); further off than `Near` (4 m) they head for a ring on their bearing

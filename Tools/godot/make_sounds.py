@@ -837,6 +837,21 @@ def build():
     s["spur_jingle"] = mix(*[(steel(rng.uniform(3200, 4600), 0.12) * 0.4, rng.uniform(0, 0.08), rng.uniform(0.5, 1.0)) for _ in range(4)])
     n1, n2 = int(SR * 0.22), int(SR * 0.4)
     s["shrimp_whistle"] = reverb(mix((tone(0.22, 1500, 2300) * env(n1, 0.02, 0.15) * 0.5, 0, 1.0), (tone(0.4, 2300, 1400) * env(n2, 0.02, 0.3) * 0.5, 0.26, 1.0)), room=0.4, wet=0.3)
+    # The Champ, the mantis shrimp boxer: the punch (a glove thud and the cavitation crack and pop of the water boiling), the
+    # wind-up whoosh of a haymaker, a glove block, the ring bell it rings when it spots you, and a small crowd cheering its taunt.
+    s["mantis_punch"] = reverb(drive(mix((thump(0.18, 200, 70, 0.07), 0, 1.3), (spectral(noise(0.04), lo=400, hi=3000) * env(int(SR * 0.04), 0.0003, 0.012), 0, 1.0),
+                                         (click(4800, 0.02, 0.004), 0.025, 1.2), (blub(600, 2200, 0.05), 0.035, 0.8),
+                                         (spectral(noise(0.25), lo=2000, hi=9000) * env(int(SR * 0.25), 0.001, 0.1), 0.03, 0.4)), 2.6), room=0.3, wet=0.2)
+    s["mantis_windup"] = whoosh(0.7, 150, 900, 0.85, 0.5) + tone(0.7, 90, 160) * bell(int(SR * 0.7), 0.85) * 0.25
+    s["mantis_block"] = reverb(mix((thump(0.12, 240, 110, 0.05), 0, 1.0), (spectral(noise(0.05), lo=300, hi=1800) * env(int(SR * 0.05), 0.0005, 0.02), 0, 0.8)), room=0.25, wet=0.15)
+    def ringbell(f, ring=1.1):
+        s_ = ring + 0.05
+        return (tone(s_, f) + 0.5 * tone(s_, f * 2.41) + 0.3 * tone(s_, f * 3.9) + 0.15 * tone(s_, f * 6.1)) * env(int(SR * s_), 0.0008, ring)
+    s["mantis_bell"] = reverb(mix((ringbell(1180), 0, 0.8), (click(3000, 0.02, 0.005), 0, 0.5), (ringbell(1180), 0.32, 0.7), (click(3000, 0.02, 0.005), 0.32, 0.4)), room=0.5, wet=0.3)
+    n = int(SR * 1.6)
+    crowd = spectral(noise(1.6), lo=300, hi=3200) * (0.7 + 0.3 * np.sin(2 * np.pi * 3.1 * t(1.6))) * bell(n, 0.25) * 0.8
+    whistles = [(tone(0.35, f, f * 1.25) * env(int(SR * 0.35), 0.03, 0.2) * 0.25, rng.uniform(0.1, 1.0), 1.0) for f in rng.uniform(1400, 2400, 3)]
+    s["mantis_cheer"] = reverb(mix((crowd, 0, 1.0), *whistles), room=0.7, wet=0.4)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

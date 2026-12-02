@@ -217,7 +217,7 @@ public partial class WaveDirector : Node3D
 	public bool SpawnSharks = true;
 	public bool SpawnBossWaves = true;
 
-	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp }
+	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
 	public bool SpawnMermaids = true;
@@ -247,6 +247,14 @@ public partial class WaveDirector : Node3D
 	public int MaxShrimp = 3;
 	public float ShrimpBaseHealth = 200f;
 	public float ShrimpHealthPerWave = 22f;
+
+	/// <summary> The Champ, the mantis shrimp boxer (user's pick): from wave `MantisFromWave` (11) on, one or two at a time (`MaxMantis`). </summary>
+	public bool SpawnMantis = true;
+	public float MantisChance = 0.1f;
+	public int MantisFromWave = 11;
+	public int MaxMantis = 2;
+	public float MantisBaseHealth = 280f;
+	public float MantisHealthPerWave = 28f;
 
 	/// <summary> Cave Wardens (user's ask: the old wave 25 boss as a mob at half size): the Abyss only, at most `MaxWardens` alive. About three anglers' health; the shell turns some of every shot. </summary>
 	public bool SpawnWardens = true;
@@ -438,6 +446,14 @@ public partial class WaveDirector : Node3D
 			if ( !toPlayer.IsNearlyZero() ) s.GlobalBasis = Shapes.LookAt( toPlayer );
 			s.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return s;
+		},
+		[EnemyKind.Mantis] = ( d, at, health ) =>
+		{
+			var m = MantisShrimp.Spawn( d.GetTree().CurrentScene, at, health );
+			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
+			if ( !toPlayer.IsNearlyZero() ) m.GlobalBasis = Shapes.LookAt( toPlayer );
+			m.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return m;
 		},
 		[EnemyKind.Puffer] = ( d, at, health ) =>
 		{
@@ -816,6 +832,7 @@ public partial class WaveDirector : Node3D
 			EnemyKind.KingRaymond => KingRaymondHealth,
 			EnemyKind.Lighthouse => LighthouseHealth,
 			EnemyKind.Shrimp => ShrimpBaseHealth + ShrimpHealthPerWave * (Wave - 1),
+			EnemyKind.Mantis => MantisBaseHealth + MantisHealthPerWave * (Wave - 1),
 			EnemyKind.Warden => WardenBaseHealth + WardenHealthPerWave * (Wave - 1),
 			EnemyKind.Leviathan => LeviathanHealth,
 			EnemyKind.LanternMother => LanternHealth,
@@ -979,6 +996,14 @@ public partial class WaveDirector : Node3D
 		return n;
 	}
 
+	int MantisAlive()
+	{
+		var n = 0;
+		foreach ( var e in alive )
+			if ( e is MantisShrimp m && IsInstanceValid( m ) && !m.IsDead ) n++;
+		return n;
+	}
+
 	int WardensAlive()
 	{
 		var n = 0;
@@ -1047,6 +1072,12 @@ public partial class WaveDirector : Node3D
 		{
 			if ( roll < ShrimpChance ) return Spawn( EnemyKind.Shrimp );
 			roll = (roll - ShrimpChance) / (1f - ShrimpChance);
+		}
+		// The Champ: from wave MantisFromWave on, at most MaxMantis alive.
+		if ( SpawnMantis && Wave >= MantisFromWave && has( EnemyKind.Mantis ) && MantisAlive() < MaxMantis )
+		{
+			if ( roll < MantisChance ) return Spawn( EnemyKind.Mantis );
+			roll = (roll - MantisChance) / (1f - MantisChance);
 		}
 		// Cave Wardens: the Abyss only, at most MaxWardens alive.
 		if ( SpawnWardens && SeaTerrain.Area == SeaTerrain.Caves && has( EnemyKind.Warden ) && WardensAlive() < MaxWardens )

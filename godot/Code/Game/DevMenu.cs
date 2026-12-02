@@ -507,6 +507,8 @@ public partial class DevMenu : CanvasLayer
 				Action( $"Warden: {move}", () => { foreach ( var w in CaveWarden.All ) if ( !w.IsDead ) w.Force( move, PlayerSurvivor.Local?.RealPosition ); } );
 			foreach ( var move in new[] { PistolShrimp.Act.Draw, PistolShrimp.Act.Fan, PistolShrimp.Act.Blast } )
 				Action( $"Pistol shrimp: {move}", () => { foreach ( var s in PistolShrimp.All ) if ( !s.IsDead ) s.Force( move ); } );
+			foreach ( var move in new[] { MantisShrimp.Act.Combo, MantisShrimp.Act.Haymaker, MantisShrimp.Act.Guard, MantisShrimp.Act.Taunt } )
+				Action( $"The Champ: {move}", () => { foreach ( var m in MantisShrimp.All ) if ( !m.IsDead ) m.Force( move ); } );
 			foreach ( var move in new[] { LanternMother.Act.LightsOut, LanternMother.Act.Lure, LanternMother.Act.Lunge, LanternMother.Act.Brood, LanternMother.Act.Hooks, LanternMother.Act.Unveil } )
 				Action( $"Lantern Mother: {move}", () => { foreach ( var m in LanternMother.All ) if ( !m.IsDead ) m.Force( move ); } );
 			foreach ( var move in new[] { Leviathan.Act.Dive, Leviathan.Act.Sweep, Leviathan.Act.Song, Leviathan.Act.Swallow, Leviathan.Act.Brood } )
@@ -746,6 +748,7 @@ public partial class DevMenu : CanvasLayer
 		new( "Fish swarm", WaveDirector.EnemyKind.FishSwarm ),
 		new( "Puffer bomber", WaveDirector.EnemyKind.Puffer ),
 		new( "Pistol shrimp (cowboy)", WaveDirector.EnemyKind.Shrimp ),
+		new( "The Champ (mantis shrimp boxer)", WaveDirector.EnemyKind.Mantis ),
 		new( "Hermit crab (random shell)", WaveDirector.EnemyKind.HermitCrab ),
 		new( "Cleaner wrasse (healer)", WaveDirector.EnemyKind.Cleaner ),
 	};

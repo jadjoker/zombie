@@ -12,7 +12,7 @@ using System.Collections.Generic;
 /// </summary>
 public partial class HarpoonWhip : Node3D
 {
-	enum Phase { Fly, Taut, Whip, Back }
+	enum Phase { Fly, Taut, Swing, Whip, Back }
 	Phase phase;
 	float clock;
 	PlayerWeapon weapon;
@@ -22,6 +22,10 @@ public partial class HarpoonWhip : Node3D
 	readonly List<Hook> hooks = new();
 	readonly List<Creature> targets = new();
 	readonly List<GrabbedBody> pulled = new();
+	// The swing out: each pulled one's enemy to swat (or none) and where it swings to.
+	readonly Dictionary<GrabbedBody, Creature> swatAt = new();
+	readonly Dictionary<GrabbedBody, Vector3> swingTo = new();
+	readonly HashSet<Creature> swatted = new();
 
 	class Hook
 	{
@@ -129,7 +133,10 @@ public partial class HarpoonWhip : Node3D
 			case Phase.Taut:
 				// The lines snap taut and quiver.
 				foreach ( var h in hooks ) PlaceHead( h, Aim( h ) + Rng.OnSphere() * 0.04f, (Aim( h ) - weapon.LinePoint()).SafeNormal() );
-				if ( clock * Quick >= HookFx.WhipTautTime ) BeginWhip();
+				if ( clock * Quick >= HookFx.WhipTautTime ) BeginSwing();
+				break;
+			case Phase.Swing:
+				Swing( dt );
 				break;
 			case Phase.Whip:
 				Whip( dt );
@@ -188,13 +195,14 @@ public partial class HarpoonWhip : Node3D
 
 	static bool CanMove( Creature c ) => c.Pullable && !c.Puppet && !c.Grabbed && !HookFx.IsBoss( c );
 
-	/// <summary> The lines whip: the light enemies are dragged together (or one up and over into the floor). </summary>
-	void BeginWhip()
+	/// <summary>
+	/// The lines catch and swing out (user's ask): each light one is swung at another enemy within `WhipSwingReach` of it
+	/// and swats it for a little, or a little out from the middle if none is near. Then the whip.
+	/// </summary>
+	void BeginSwing()
 	{
-		phase = Phase.Whip;
+		phase = Phase.Swing;
 		clock = 0f;
-		Sfx.Play2D( "sword_swish", 1f, 0.7f );
-		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.25f );
 		// Where they meet: a heavy one stays put and the rest are slammed into it; else the middle of them.
 		var anchor = targets.Find( c => !CanMove( c ) );
 		if ( anchor is not null ) meet = SkillFx.NearestPart( anchor, weapon.LinePoint() );
@@ -211,6 +219,62 @@ public partial class HarpoonWhip : Node3D
 			g.StunOnLand = HookFx.ReelStun;
 			pulled.Add( g );
 		}
+		foreach ( var g in pulled )
+		{
+			Creature best = null;
+			var bestD = HookFx.WhipSwingReach;
+			foreach ( var c in Creature.Everyone )
+			{
+				if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || targets.Contains( c ) ) continue;
+				var d = SkillFx.NearestPart( c, g.Centre ).DistanceTo( g.Centre );
+				if ( d < bestD ) { bestD = d; best = c; }
+			}
+			swatAt[g] = best;
+			var away = (g.Centre - meet).Flat().SafeNormal();
+			if ( away == Vector3.Zero ) away = (g.Centre - owner.GlobalPosition).Flat().SafeNormal();
+			swingTo[g] = best is not null ? SkillFx.NearestPart( best, g.Centre ) : g.Centre + away * HookFx.WhipSwingOut + Vector3.Up * 0.6f;
+		}
+		Sfx.Play2D( "sword_swish", 0.8f, 0.55f );
+	}
+
+	void Swing( float dt )
+	{
+		pulled.RemoveAll( g => !IsInstanceValid( g ) || !g.IsHeld );
+		var over = clock * Quick >= HookFx.WhipSwingTime;
+		foreach ( var g in pulled )
+		{
+			if ( !swingTo.TryGetValue( g, out var goal ) ) continue;
+			var victim = swatAt.GetValueOrDefault( g );
+			if ( victim is not null && IsInstanceValid( victim ) && !victim.IsDead ) goal = SkillFx.NearestPart( victim, g.Centre );
+			g.HoldAt( goal, dt * Quick * 1.6f );
+			if ( !IsInstanceValid( g ) || !g.IsHeld ) continue;
+			// It lands on the swing's enemy when they touch (or as the swing ends).
+			if ( victim is not null && IsInstanceValid( victim ) && !victim.IsDead && !swatted.Contains( victim )
+				&& (over || g.Centre.DistanceTo( goal ) < 1.3f) )
+				Swat( g, victim );
+		}
+		foreach ( var h in hooks ) PlaceHead( h, Aim( h ), (Aim( h ) - weapon.LinePoint()).SafeNormal() );
+		if ( over || pulled.Count == 0 ) BeginWhip();
+	}
+
+	void Swat( GrabbedBody g, Creature victim )
+	{
+		swatted.Add( victim );
+		HookFx.WhipSwats++;
+		var at = SkillFx.NearestPart( victim, g.Centre );
+		PlayerPerks.Hurt( victim, HookFx.WhipSwatDamage * weapon.UpgradeScale, at, g.Centre, owner );
+		if ( victim.Gibs is { } recipe ) GibKit.Chips( recipe, at, (at - g.Centre).SafeNormal(), (g.Centre - at).SafeNormal(), 0.15f, 2, 1.2f );
+		Sfx.Play( "dive_impact", at, 0.6f, Rng.Float( 1.1f, 1.3f ) );
+		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.15f );
+	}
+
+	/// <summary> The lines whip: the light enemies are dragged together (or one up and over into the floor). </summary>
+	void BeginWhip()
+	{
+		phase = Phase.Whip;
+		clock = 0f;
+		Sfx.Play2D( "sword_swish", 1f, 0.7f );
+		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.25f );
 		if ( targets.Count == 1 )
 		{
 			// Alone: lifted up, then over into the floor.
@@ -236,7 +300,7 @@ public partial class HarpoonWhip : Node3D
 			if ( IsInstanceValid( g ) && g.IsHeld && g.Centre.DistanceTo( goal ) > (single ? 1.2f : 0.6f) ) arrived = false;
 		}
 		foreach ( var h in hooks ) PlaceHead( h, Aim( h ), (Aim( h ) - weapon.LinePoint()).SafeNormal() );
-				Barbs( dt );
+		Barbs( dt );
 		if ( (!lift && arrived) || clock * Quick >= HookFx.WhipTime ) Slam();
 	}
 

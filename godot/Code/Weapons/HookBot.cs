@@ -43,9 +43,12 @@ public static class HookFx
 	public const float WhipCone = 32f, WhipFlyTime = 0.22f, WhipTautTime = 0.12f, WhipLiftTime = 0.22f, WhipTime = 0.6f;
 	public const float WhipRadius = 4f, WhipFling = 13f, WhipBlastSize = 2.2f;
 	public const int WhipGibs = 9;
-	public const float WhipBowlPer = 0.1f;
+	public const float WhipBowlPer = 0.1f;   // Bowling: each point flings the whipped ones 10% further back out
+	// The swing out (user's ask): before they whip in, each hooked one swings at another enemy within WhipSwingReach of it
+	// (or a little out from the middle if none) and swats it for WhipSwatDamage.
+	public const float WhipSwingTime = 0.3f, WhipSwingReach = 3.5f, WhipSwatDamage = 30f, WhipSwingOut = 1.5f;
 	/// <summary> Why the last Whiplash passed over enemies (for tests). </summary>
-	public static string WhipSkipped = "";   // Bowling: each point flings the whipped ones 10% further back out
+	public static string WhipSkipped = "";
 	public static float WhipDamage( int n ) => 90f + 55f * n;
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
 	public const float LureLife = 4f, ZapRadius = 1.6f /* 1 m less, user's ask */, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;
@@ -58,7 +61,7 @@ public static class HookFx
 	public static float LeviathanDamage( int n ) => 100f + 60f * n;
 
 	/// <summary> Tests: how often each thing happened. </summary>
-	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, Whips, WhipTargets, WhipHooks, WhipSlams, WhipGore, WhipBarbs;
+	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, Whips, WhipTargets, WhipHooks, WhipSlams, WhipGore, WhipBarbs, WhipSwats;
 	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals, BossPulls;
 }
 

@@ -341,6 +341,28 @@ public partial class AutoTest
 		for ( var i = 0; i < 80 && HookFx.WhipSlams < 2; i++ ) await Wait( 0.02f );
 		GD.Print( $"[autotest] hookbot: whiplash alone: {HookFx.WhipTargets} hooked, slams {HookFx.WhipSlams}, lost {loneBefore - lone.Health.Current:0}" );
 		Check( HookFx.WhipTargets == 1 && HookFx.WhipSlams == 2 && lone.Health.Current < loneBefore - 150f, "Whiplash on one crab did not slam it into the floor" );
+		ClearCrabs();
+		for ( var i = 0; i < 60 && gun.ActiveWhip is not null; i++ ) await Wait( 0.05f );
+
+		// The swing out (user's ask): a hooked one swings at another enemy within 3.5 m of it and swats it first.
+		await Full();
+		var swung = Crab( spot + ahead * 4f, 600f );
+		var bystander = Crab( spot + ahead * 3.2f + side * 2.6f, 600f );   // off the cone, so it is not hooked
+		await Wait( 0.8f );
+		Stand();
+		AimAt( swung.GlobalPosition + Vector3.Up * 0.35f );
+		await Wait( 0.2f );
+		AimAt( swung.GlobalPosition + Vector3.Up * 0.35f );
+		await Wait( 0.1f );
+		var swats0 = HookFx.WhipSwats;
+		var standerBefore = bystander.Health.Current;
+		var standerGap = swung.GlobalPosition.DistanceTo( bystander.GlobalPosition );
+		gun.TestHarpoon();
+		for ( var i = 0; i < 80 && HookFx.WhipSwats == swats0; i++ ) await Wait( 0.02f );
+		var standerLost = IsInstanceValid( bystander ) ? standerBefore - bystander.Health.Current : -1f;
+		GD.Print( $"[autotest] hookbot: whiplash swing out: {HookFx.WhipTargets} hooked, swats {HookFx.WhipSwats - swats0}, bystander {standerGap:0.0} m off lost {standerLost:0}" );
+		Check( HookFx.WhipTargets == 1 && HookFx.WhipSwats - swats0 == 1 && standerLost > 0f, "the whipped crab did not swing out and swat the crab beside it" );
+		for ( var i = 0; i < 80 && HookFx.WhipSlams < 3; i++ ) await Wait( 0.02f );
 		skills.Set( SkillId.Whiplash, 0 );
 		skills.Set( SkillId.StrongArm, 0 );
 		skills.Set( SkillId.Crusher, 0 );

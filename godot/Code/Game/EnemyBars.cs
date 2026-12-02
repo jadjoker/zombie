@@ -176,7 +176,7 @@ public partial class EnemyBars : Control
 
 		foreach ( var bar in bars.Values )
 		{
-			if ( !bar.InSight || !OnScreen( camera, bar.Anchor, out var at, out var scale ) ) continue;
+			if ( !IsInstanceValid( bar.Creature ) || !bar.InSight || !OnScreen( camera, bar.Anchor, out var at, out var scale ) ) continue;   // (freed this frame: its bar goes next update)
 			// A glossy pill bar with an ink edge (pale where health was just lost), the number over it in the HUD's
 			// chunky outlined numbers.
 			var width = 58f * scale;

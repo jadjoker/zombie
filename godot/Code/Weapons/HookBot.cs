@@ -43,7 +43,9 @@ public static class HookFx
 	public const float WhipCone = 32f, WhipFlyTime = 0.22f, WhipTautTime = 0.12f, WhipLiftTime = 0.22f, WhipTime = 0.6f;
 	public const float WhipRadius = 4f, WhipFling = 13f, WhipBlastSize = 2.2f;
 	public const int WhipGibs = 9;
-	public const float WhipBowlPer = 0.1f;   // Bowling: each point flings the whipped ones 10% further back out
+	public const float WhipBowlPer = 0.1f;
+	/// <summary> Why the last Whiplash passed over enemies (for tests). </summary>
+	public static string WhipSkipped = "";   // Bowling: each point flings the whipped ones 10% further back out
 	public static float WhipDamage( int n ) => 90f + 55f * n;
 	// The Lantern Lure: enemies go for it while it glows (it is the player's decoy), it zaps what is near, then bursts.
 	public const float LureLife = 4f, ZapRadius = 1.6f /* 1 m less, user's ask */, ZapDamage = 20f, ZapEvery = 0.5f, BurstRadius = 4f;

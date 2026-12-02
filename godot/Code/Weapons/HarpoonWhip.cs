@@ -55,16 +55,19 @@ public partial class HarpoonWhip : Node3D
 		var cos = MathF.Cos( MathX.Rad( HookFx.WhipCone ) );
 		var found = new List<(Creature c, float score)>();
 		var exclude = new Godot.Collections.Array<Rid> { owner.GetRid() };
+		HookFx.WhipSkipped = "";
 		foreach ( var c in Creature.Everyone )
 		{
 			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || c.Grabbed ) continue;
 			var at = SkillFx.NearestPart( c, eye );
 			var to = at - eye;
 			var d = to.Length();
-			if ( d > reach || d < 0.3f ) continue;
+			if ( d > reach || d < 0.3f ) { HookFx.WhipSkipped += $" {c.Name}: {d:0.0} m;"; continue; }
 			var along = to.Dot( forward ) / d;
-			if ( along < cos ) continue;
-			if ( Trace.Ray( owner, eye, at, Layers.World, exclude ).Hit ) continue;
+			if ( along < cos ) { HookFx.WhipSkipped += $" {c.Name}: off the cone;"; continue; }
+			// A leg on the sand traces into the ground: clear if the ray reaches near the part, or the body's middle is in sight.
+			var tr = Trace.Ray( owner, eye, at, Layers.World, exclude );
+			if ( tr.Hit && tr.HitPosition.DistanceTo( at ) > 0.6f && Trace.Ray( owner, eye, c.GlobalPosition + Vector3.Up * 0.5f, Layers.World, exclude ).Hit ) { HookFx.WhipSkipped += $" {c.Name}: blocked by {tr.Node?.Name};"; continue; }
 			found.Add( (c, (1f - along) * 40f + d * 0.05f) );
 		}
 		found.Sort( ( a, b ) => a.score.CompareTo( b.score ) );

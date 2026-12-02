@@ -316,7 +316,7 @@ public partial class AutoTest
 		Check( !IsInstanceValid( left ) || left.IsDead || HookFx.Tender( left ), "Whiplash's hooks did not tenderise the crab (Barbed Hooks)" );
 		await Wait( 0.5f );
 		var whipGap1 = IsInstanceValid( left ) && IsInstanceValid( right ) ? left.GlobalPosition.DistanceTo( right.GlobalPosition ) : -1f;
-		GD.Print( $"[autotest] hookbot: whiplash {HookFx.Whips} fired, {HookFx.WhipTargets} hooked, {HookFx.WhipHooks} hooks in, {HookFx.WhipSlams} slams, gore on {HookFx.WhipGore}; gap {whipGap0:0.0} m, closest {closest:0.0} m, after {whipGap1:0.0} m; ammo {gun.Ammo}; lost {leftBefore - left.Health.Current:0} and {rightBefore - right.Health.Current:0}" );
+		GD.Print( $"[autotest] hookbot: whiplash {HookFx.Whips} fired, {HookFx.WhipTargets} hooked, {HookFx.WhipHooks} hooks in, {HookFx.WhipSlams} slams, gore on {HookFx.WhipGore}; gap {whipGap0:0.0} m, closest {closest:0.0} m, after {whipGap1:0.0} m; ammo {gun.Ammo}; lost {leftBefore - left.Health.Current:0} and {rightBefore - right.Health.Current:0}; passed over:{HookFx.WhipSkipped}" );
 		Check( HookFx.Whips == 1 && HookFx.WhipTargets == 2 && HookFx.WhipHooks == 4, "Whiplash did not send all four harpoons into the two crabs" );
 		Check( gun.Ammo == 0, $"Whiplash left {gun.Ammo} in the barrels (it spends all four)" );
 		Check( HookFx.WhipSlams == 1 && HookFx.WhipGore == 2, "the two whipped crabs did not slam together in a gory blast" );

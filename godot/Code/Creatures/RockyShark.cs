@@ -467,7 +467,7 @@ public partial class RockyShark : PartCreature
 		if ( target is null ) desired = heading;
 		else
 		{
-			var aim = Seen( target ) + Vector3.Up * AimHeight * U.In;
+			var aim = Approach( target ) + Vector3.Up * AimHeight * U.In;
 			desired = (aim - GlobalPosition).SafeNormal();
 			// Blind: it can still smell the player, but the aim wanders.
 			if ( Blind ) desired = (desired + Rng.InSphere( 0.45f )).SafeNormal();

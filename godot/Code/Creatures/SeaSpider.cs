@@ -738,7 +738,7 @@ public partial class SeaSpider : PartCreature
 					agent.MoveTo( wanderGoal );
 					if ( distance <= AttackRange * S && rise <= ReachHeight * S && timeSinceAttack > AttackCooldown * 2f ) { timeSinceAttack = 0f; timeSinceStab = 0f; Stab( target ); }
 				}
-				else agent.MoveTo( target.WorldPosition );
+				else agent.MoveTo( Approach( target ) );
 			}
 			var velocity = agent.Velocity.Flat();
 			if ( !Blind ) Face( toTarget, 8f, dt );

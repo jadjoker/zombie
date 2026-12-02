@@ -109,7 +109,8 @@ public partial class PistolShrimp : Creature
 				}
 				// Keep its distance: in when far, back off when close, else edge sideways.
 				agent.MaxSpeed = WalkSpeed;
-				if ( d > KeepMax || !Sees( chest ) ) agent.MoveTo( prey.RealPosition );
+				if ( d > KeepMax ) agent.MoveTo( Approach( prey ) );
+				else if ( !Sees( chest ) ) agent.MoveTo( prey.RealPosition );
 				else if ( d < KeepMin ) agent.MoveTo( Nav.Closest( this, GlobalPosition - to.SafeNormal() * 4f ) );
 				else agent.MoveTo( Nav.Closest( this, GlobalPosition + to.SafeNormal().Cross( Vector3.Up ) * 2f ) );
 				break;

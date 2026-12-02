@@ -542,7 +542,7 @@ public partial class JunkCrab : PartCreature
 					agent.MoveTo( wanderGoal );
 					if ( distance <= AttackRange * Size && timeSinceAttack > AttackCooldown * 2f ) { timeSinceAttack = 0f; timeSinceSnap = 0f; Pinch( target ); }
 				}
-				else agent.MoveTo( target.WorldPosition );
+				else agent.MoveTo( Approach( target ) );
 			}
 			var velocity = agent.Velocity.Flat();
 			if ( !Blind ) Face( toTarget, 8f, dt );

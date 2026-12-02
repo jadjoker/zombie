@@ -694,6 +694,12 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Fan the Hammer: `FanShots` quick snaps. Snap Blast: a player within `BlastRange` is thrown back. Eyes take double; `ClawShare`
   of its health into the claw shoots it off and it can only come in and pinch. Sounds `shrimp_*`, `spur_jingle`. Dev menu:
   Enemies, Spawn an enemy, Pistol shrimp; its moves. Test: `--shrimp` (shots need a window).
+- Flanking (`Creatures/Flank.cs`, user's ask: enemies bunched up in one spot): chasers of the same player ask
+  `Creature.Approach`, and twice a second `Flank` sorts them round the player and gives them bearings spread evenly round
+  the circle (none sent more than `MaxTurn` round); further off than `Near` (4 m) they head for a ring on their bearing
+  (`RingShare` of the distance, at most `Radius` 9 m), so they spiral in from all sides; close up they go straight in.
+  Used by crabs and hermit crabs, spiders, Bloobers, Rocky Sharks and the pistol shrimp (the others already circle or
+  ambush). Test: `--flank`.
 - The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).
 - The Squilien swims like a jellyfish (user's reference video): each stroke the bell squeezes narrow and tall, then
   relaxes wide and flat on an underdamped spring (the jelly wobble), and the tentacles trail and sway slowly instead of

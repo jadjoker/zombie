@@ -548,7 +548,8 @@ public partial class Bloober : Creature
 		{
 			case Mode.Chase:
 			{
-				var desired = toAim.SafeNormal();
+				// Steer round its flank while further off (Flank); the bite still goes by the player itself.
+				var desired = target is null ? toAim.SafeNormal() : (Approach( target ) + Vector3.Up * AimHeight * U.In - GlobalPosition).SafeNormal();
 				var wiggle = MathF.Sin( now * WiggleRate + wigglePhase );
 				var bob = MathF.Sin( now * WiggleRate * 0.5f + wigglePhase * 1.7f );
 				desired = desired.Rotated( Vector3.Up, MathX.Rad( wiggle * WiggleDegrees ) );

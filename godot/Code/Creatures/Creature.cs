@@ -53,6 +53,8 @@ public abstract partial class Creature : Node3D, ICreature
 
 	/// <summary> Where it sees this player: the player, or while scared the point it is running to. </summary>
 	protected Vector3 Seen( PlayerSurvivor p ) => Scared ? fleeTo : p.WorldPosition;
+	/// <summary> Where to head for to reach this player: round its flank while further off (<see cref="Flank"/>), the player close up. </summary>
+	public Vector3 Approach( PlayerSurvivor p ) => Scared ? fleeTo : Flank.Point( this, p );
 	/// <summary> The colour of its goo (the haze a big one leaves when it dies). </summary>
 	public virtual Color Blood => new( 0.35f, 0.8f, 0.3f );
 	/// <summary>

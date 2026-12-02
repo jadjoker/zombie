@@ -170,14 +170,17 @@ public static class Pings
 		var at = tr.Hit ? tr.HitPosition : from + forward * 30f;
 		var creature = tr.Hit && Shootables.Find( tr.Node ) is CreaturePart part && part.Creature is Creature { IsEnemy: true } c ? c : null;
 		var id = creature?.NetId ?? 0;
-		Show( Net.Online ? Net.Me : 0, at, id, creature );
-		if ( Net.Online ) Net.Instance?.SendPing( at, id );
+		var lens = creature is not null && Relics.Has( RelicId.LighthouseLens );
+		Show( Net.Online ? Net.Me : 0, at, id, creature, lens );
+		if ( Net.Online ) Net.Instance?.SendPing( at, id, lens );
 	}
 
 	/// <summary> A ping arrives (or is placed here). </summary>
-	public static void Show( long peer, Vector3 at, int creatureId, Creature local = null )
+	public static void Show( long peer, Vector3 at, int creatureId, Creature local = null, bool lens = false )
 	{
 		Seen++;
+		// The Lighthouse Lens: the pinged enemy takes more from the pinger's teammates for a while.
+		if ( lens && (local ?? NetCreatures.Find( creatureId )) is { } marked ) Relics.Mark( marked, peer );
 		marks[peer] = new Mark { Peer = peer, At = at, Creature = creatureId, Until = Clock.Real + Life };
 		if ( local is not null && creatureId == 0 ) marks[peer].At = local.GlobalPosition + Vector3.Up * 1f;
 		Sfx.Play2D( "pinball_ding", 0.55f, creatureId != 0 ? 1.5f : 1.2f );

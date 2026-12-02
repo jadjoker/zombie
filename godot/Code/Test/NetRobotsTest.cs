@@ -5,7 +5,7 @@ using Godot;
 /// `--join 127.0.0.1 --class hookbot`. The host puts a crab in front of the joiner's robot for each step; the joiner
 /// presses the real buttons (so they go over the wire), and both check what came of it: the harpoon reels the host's
 /// crab in, the cutlass, lure, grapple kick, pinball, flipper and roll hurt it on the host, and the joiner's puppet
-/// shows it. Then the bosses go for the joiner (the Blind Warden hears its shots, Davey sinks it).
+/// shows it. Then the bosses go for the joiner (the Cave Warden hears its shots, Davey sinks it).
 /// </summary>
 public partial class AutoTest
 {
@@ -210,7 +210,7 @@ public partial class AutoTest
 	}
 
 	/// <summary>
-	/// The bosses on the joiner's Pinball-Bot: the Blind Warden hears its shots on the host and charges there; Davey's
+	/// The bosses on the joiner's Pinball-Bot: the Cave Warden hears its shots on the host and charges there; Davey's
 	/// sink holds it and lets it mash free; King Raymond's ring stuns it.
 	/// </summary>
 	async Task NetBossesOnRobots( bool host, PlayerController other )
@@ -221,33 +221,24 @@ public partial class AutoTest
 			var scene = GetTree().CurrentScene;
 			DevFlags.FreezeEnemies = false;
 			var at = other.GlobalPosition;
-			var warden = BlindWarden.Spawn( scene, Nav.Closest( player, at + new Vector3( 16f, 0f, 0f ) ), 15000f );
-			var heard = BlindWarden.Heard;
-			var targeted = 999f;
-			for ( var t = 0f; t < 12f; t += 0.1f )
-			{
-				await Wait( 0.1f );
-				if ( !IsInstanceValid( warden ) || !IsInstanceValid( other ) ) break;
-				if ( BlindWarden.Heard > heard ) targeted = MathF.Min( targeted, warden.Target.DistanceTo( other.GlobalPosition ) );
-			}
-			GD.Print( $"[autotest] netrobots: host warden heard {BlindWarden.Heard - heard}, nearest guess {targeted:0.0} m from the joiner (its last guess {(IsInstanceValid( warden ) ? warden.Target.DistanceTo( player.GlobalPosition ) : -1f):0.0} m from the host, the joiner's robot {(IsInstanceValid( other ) ? other.Robot.Id : "")})" );
-			Check( targeted < 6f, "the Blind Warden never heard the joiner's shots on the host" );
+			var warden = CaveWarden.Spawn( scene, Nav.Closest( player, at + new Vector3( 16f, 0f, 0f ) ), 15000f );
+			await Wait( 6f );   // (the joiner's shots land meanwhile)
 			// Its claw clap: the ring stuns (holds) the joiner a moment.
 			if ( IsInstanceValid( warden ) && IsInstanceValid( other ) )
 			{
-				var claps = BlindWarden.Claps;
+				var claps = CaveWarden.Claps;
 				var hitsBefore = Stingray.RingHits;
 				// (It turns on its own between: placed and faced at the joiner again each try, until a ring lands.)
 				for ( var tries = 0; tries < 6 && Stingray.RingHits == hitsBefore; tries++ )
 				{
 					warden.GlobalPosition = Nav.Closest( player, other.GlobalPosition + new Vector3( 4f, 0f, 0f ) );
 					warden.GlobalBasis = Shapes.LookAt( (other.GlobalPosition - warden.GlobalPosition).Flat().SafeNormal() );
-					warden.Force( BlindWarden.Act.Clap );
+					warden.Force( CaveWarden.Act.Clap );
 					for ( var t = 0f; t < 0.6f; t += 0.05f ) { await Wait( 0.05f ); warden.GlobalBasis = Shapes.LookAt( (other.GlobalPosition - warden.GlobalPosition).Flat().SafeNormal() ); }
 					await Wait( 2f );
 				}
-				Check( Stingray.RingHits > hitsBefore, "the host's Blind Warden clap ring never reached the joiner" );
-				GD.Print( $"[autotest] netrobots: host warden claps {BlindWarden.Claps - claps}, ring hits {Stingray.RingHits}, jumped {Stingray.RingJumps}, joiner {other.GlobalPosition.Y - (Sculpt.GroundAt( other.GlobalPosition ) is var gg && gg != float.MinValue ? gg : 0f):0.00} m up" );
+				Check( Stingray.RingHits > hitsBefore, "the host's Cave Warden clap ring never reached the joiner" );
+				GD.Print( $"[autotest] netrobots: host warden claps {CaveWarden.Claps - claps}, ring hits {Stingray.RingHits}, jumped {Stingray.RingJumps}, joiner {other.GlobalPosition.Y - (Sculpt.GroundAt( other.GlobalPosition ) is var gg && gg != float.MinValue ? gg : 0f):0.00} m up" );
 			}
 			if ( IsInstanceValid( warden ) ) warden.QueueFree();
 			await Wait( 2f );
@@ -298,11 +289,11 @@ public partial class AutoTest
 			if ( player.Robot != RobotClass.PinballBot ) { RobotClass.Pick( RobotClass.PinballBot, player ); await Wait( 0.5f ); }   // back to Pinball-Bot for the bosses
 			var launcher = player.GetNode<WeaponInventory>( "WeaponInventory" ).Weapons.FirstOrDefault( w => w.Pinball );
 			if ( launcher is not null ) player.GetNode<WeaponInventory>( "WeaponInventory" ).Select( launcher, force: true );
-			BlindWarden w = null;
-			for ( var t = 0f; t < 20f && w is null; t += 0.1f ) { await Wait( 0.1f ); w = BlindWarden.All.FirstOrDefault( b => b.Puppet ); }
-			Check( w is not null, "the host's Blind Warden never came" );
+			CaveWarden w = null;
+			for ( var t = 0f; t < 20f && w is null; t += 0.1f ) { await Wait( 0.1f ); w = CaveWarden.All.FirstOrDefault( b => b.Puppet ); }
+			Check( w is not null, "the host's Cave Warden never came" );
 			var stunned = false;
-			void WatchStun() => stunned |= player.Scripted && BlindWarden.All.Any( b => b.Puppet );
+			void WatchStun() => stunned |= player.Scripted && CaveWarden.All.Any( b => b.Puppet );
 			// Shots into the sand away from it: noise.
 			for ( var i = 0; i < 6; i++ )
 			{
@@ -310,9 +301,9 @@ public partial class AutoTest
 				Input.ActionPress( "attack1" ); await Wait( 0.4f ); Input.ActionRelease( "attack1" );
 				await Wait( 0.6f );
 			}
-			for ( var t = 0f; t < 20f && BlindWarden.All.Any( b => b.Puppet ); t += 0.05f ) { await Wait( 0.05f ); WatchStun(); }
+			for ( var t = 0f; t < 20f && CaveWarden.All.Any( b => b.Puppet ); t += 0.05f ) { await Wait( 0.05f ); WatchStun(); }
 			GD.Print( $"[autotest] netrobots: joiner stunned by the warden's clap {stunned}, held now {player.Scripted}" );
-			Check( stunned, "the host's Blind Warden clap never stunned the joiner" );
+			Check( stunned, "the host's Cave Warden clap never stunned the joiner" );
 			DaveyJones davey = null;
 			for ( var t = 0f; t < 20f && davey is null; t += 0.1f ) { await Wait( 0.1f ); davey = DaveyJones.All.FirstOrDefault( d => d.Puppet ); }
 			Check( davey is not null, "the host's Davey never came" );

@@ -224,6 +224,7 @@ public partial class PlayerPerks : Node
 		if ( damage.Attacker is not PlayerAfflictions && Skills.Rank( controller, SkillId.Calcify ) is var calcify && calcify > 0
 			&& controller.GetNodeOrNull<Jetpack>( "Jetpack" ) is { StillFor: >= CoralFx.CalcifyAfter } )
 			damage.Damage *= 1f - CoralFx.CalcifyPer * calcify;
+		damage.Damage = Relics.Absorb( controller, survivor, damage );
 		// The Trident-Bot's energy shield, raised: it takes 40% of the hit (more with Shield Bulwark) before anything else.
 		if ( damage.Attacker is not PlayerAfflictions && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )
 		{

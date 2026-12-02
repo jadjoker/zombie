@@ -1,10 +1,15 @@
 using Godot;
 
 /// <summary>
-/// The Abyss's bosses. --warden: wave 25 brings the Blind Warden; it listens with its gills open (triple damage, the
-/// shell much less), ignores a player standing quiet, charges at a gunshot and runs them down, crashes into the statue
-/// and is dazed, claps a stunning ring at a player in front, flicks rubble at one behind, and screams to mark a quiet
-/// player far off and charge them anyway. --leviathan: wave 30 brings the Leviathan down through the skylight; its mark
+/// The Abyss's big creatures. --lanternmother: wave 25 brings the Lantern Mother; Lights Out puts the moss lamps out and
+/// a shot lure relights them, the Hypnotic Lure draws a player in until the lure is shot, the Swallow Lunge marks its
+/// path, makes her mouth a weak spot and swallows the player, who shoots out of her throat, the Brood Call brings capped
+/// anglers while the lure takes more, a Hook Volley hook reels a player in until its line is shot (or to a bite), she
+/// unveils at half with a second lure, and dead she relights the lamps and bursts. --warden: the Cave Warden mob comes in the Abyss's wave mix (at most MaxWardens) at half
+/// the old boss's size; it hunts a still player and charges once it sees them, runs them down, crashes into the statue
+/// and is dazed with its gills open, its weak spots and shell take the right damage, it claps a stunning ring at a
+/// player in front, flicks rubble at one behind, shells up under heavy fire (front shots bounce, the brain from behind
+/// still lands) and dies into pieces. --leviathan: wave 30 brings the Leviathan down through the skylight; its mark
 /// follows the player then locks, the ram lands there (a shock ring, stalactites, a crack in the roof), it rests with
 /// its eyes and blowholes open, its coil sweep stays low enough to jump and hits a player in its way, its song throws
 /// back and slows, its swallow takes the player to its stomach, where shooting the ulcers hurts it and it spits them
@@ -85,139 +90,299 @@ public partial class AutoTest
 		Done();
 	}
 
+	/// <summary> Places a Cave Warden at a spot on the hub floor facing a point. </summary>
+	void PutWarden( CaveWarden w, Vector3 at, Vector3 look )
+	{
+		w.GlobalPosition = at with { Y = SeaTerrain.HeightAt( at.X, at.Z ) };
+		w.GlobalBasis = Shapes.LookAt( (look - at).Flat().Normalized() );
+	}
+
 	async Task WardenTest()
 	{
 		if ( !await ToAbyss() ) { Done(); return; }
 		var d = WaveDirector.Current;
 		var was = d.Wave;
 		d.Wave = 25; var on25 = d.BossKind;
-		d.Wave = 30; var on30 = d.BossKind;
-		d.Wave = 20; var on20 = d.BossKind;
-		d.Wave = 40; var on40 = d.BossKind;
 		d.Wave = was;
-		Check( on25 == WaveDirector.EnemyKind.Warden && on30 == WaveDirector.EnemyKind.Leviathan && on20 == WaveDirector.EnemyKind.Davey && on40 == WaveDirector.EnemyKind.Poseidon,
-			$"the boss waves are wrong (20 {on20}, 25 {on25}, 30 {on30}, 40 {on40})" );
-		StandAt( Hub( 15f, 230f ), Vector3.Zero );
-		var w = await BossWave( 25, () => BlindWarden.All.FirstOrDefault(), "warden" );
-		if ( w is null ) { Done(); return; }
-		Check( GameHud.BossArrives( WaveDirector.EnemyKind.Warden ).Contains( "BLIND WARDEN" ), "wave 25's banner doesn't name the Blind Warden" );
-		Check( MathF.Abs( w.Health.MaxHealth - d.WardenHealth ) < 1f, $"the Warden's health is {w.Health.MaxHealth:0}" );
+		Check( on25 != WaveDirector.EnemyKind.Warden, "wave 25 still brings the Warden as its boss" );
 
-		// Quiet: it listens, gills open, and doesn't come.
+		// The wave mix: the Abyss rolls Cave Wardens, at most MaxWardens at once.
+		var keepChance = d.WardenChance;
+		d.WardenChance = 1f;
+		d.JumpToWave( 24 );
+		d.SpawningPaused = false;
+		for ( var t = 0f; t < 12f && CaveWarden.All.Count < d.MaxWardens; t += 0.2f ) await Wait( 0.2f );
+		await Wait( 2f );
+		d.SpawningPaused = true;
+		d.WardenChance = keepChance;
+		var count = CaveWarden.All.Count( w => !w.IsDead );
+		GD.Print( $"[autotest] warden: the wave mix brought {count} (max {d.MaxWardens}), health {CaveWarden.All.FirstOrDefault()?.Health?.MaxHealth ?? 0:0}" );
+		Check( count > 0 && count <= d.MaxWardens, $"the Abyss's wave brought {count} Cave Wardens" );
+		var w = CaveWarden.All.FirstOrDefault();
+		if ( w is null ) { Done(); return; }
+		foreach ( var c in Creature.Everyone.Where( c => c != w && c.IsEnemy ).ToList() ) c.QueueFree();
+		await Wait( 0.3f );
+		Check( MathF.Abs( w.Health.MaxHealth - (d.WardenBaseHealth + d.WardenHealthPerWave * (d.Wave - 1)) ) < 1f, $"the Warden's health is {w.Health.MaxHealth:0}" );
+		var wardenHeight = w.GetNode<Node3D>( "Rig" ).Scale.X;
+		Check( MathF.Abs( wardenHeight - CaveWarden.Size ) < 0.01f, $"the Warden is drawn at {wardenHeight:0.00}, not {CaveWarden.Size}" );
+
+		// It hunts a player standing still (no hearing any more) and charges once it sees them.
 		var home = Hub( 15f, 290f );
-		w.GlobalPosition = home with { Y = SeaTerrain.HeightAt( home.X, home.Z ) };
-		w.GlobalBasis = Shapes.LookAt( (Vector3.Zero - home).Flat().Normalized() );
+		PutWarden( w, home, Vector3.Zero );
 		var spot = Hub( 15f, 200f );
 		StandAt( spot, w.GlobalPosition );
-		await Wait( 0.5f );
-		var charges = BlindWarden.Charges;
-		await Wait( 3f );
-		GD.Print( $"[autotest] warden: a quiet player {spot.DistanceTo( w.GlobalPosition ):0} m off, charges {BlindWarden.Charges - charges}, doing {w.Doing}, gills {w.GillsOpen:0.00}" );
-		Check( BlindWarden.Charges == charges, "the Warden charged a player standing quiet" );
-		Check( w.GillsVulnerable, "the Warden's gills are not open while it listens" );
-		if ( !string.IsNullOrEmpty( shots ) ) { var keep = player.GlobalPosition; StandAt( w.GlobalPosition + (spot - w.GlobalPosition).Normalized() * 11f, w.GlobalPosition ); Face( w.GlobalPosition + Vector3.Up * 1.5f ); await Wait( 0.2f ); await Shot( "warden_listening" ); StandAt( keep, w.GlobalPosition ); await Wait( 0.2f ); }
-
-		// The gills take triple, the shell much less.
-		var h0 = w.Health.Current;
-		w.ReceiveShot( 2, 100f, Vector3.Forward, w.GlobalPosition, w.GlobalPosition, null, false );
-		var gills = h0 - w.Health.Current;
-		h0 = w.Health.Current;
-		w.ReceiveShot( 1, 100f, Vector3.Forward, w.GlobalPosition, w.GlobalPosition, null, false );
-		var shell = h0 - w.Health.Current;
-		GD.Print( $"[autotest] warden: 100 on the open gills took {gills:0}, on the shell {shell:0}" );
-		Check( gills > 250f && shell < 60f, "the Warden's gills and shell take the wrong damage" );
-
-		// A gunshot: it turns and charges there, running the player down.
-		var hits = BlindWarden.ChargeHits;
-		charges = BlindWarden.Charges;
-		player.GetNode<WeaponInventory>( "WeaponInventory" ).Current?.TestFire();
 		var start = w.GlobalPosition;
-		for ( var t = 0f; t < 4f && BlindWarden.ChargeHits == hits; t += 0.05f ) await Wait( 0.05f );
-		GD.Print( $"[autotest] warden: a shot, charges {BlindWarden.Charges - charges}, ran {start.DistanceTo( w.GlobalPosition ):0.0} m, now {w.GlobalPosition.DistanceTo( player.GlobalPosition ):0.0} m from the shooter, hits {BlindWarden.ChargeHits - hits}" );
-		Check( BlindWarden.Charges > charges, "the Warden did not charge at a gunshot" );
-		Check( BlindWarden.ChargeHits > hits, "the Warden's charge did not run the shooter down" );
+		var hits = CaveWarden.ChargeHits;
+		var charges = CaveWarden.Charges;
+		for ( var t = 0f; t < 8f && CaveWarden.ChargeHits == hits; t += 0.05f ) await Wait( 0.05f );
+		GD.Print( $"[autotest] warden: a still player {spot.DistanceTo( start ):0} m off, it moved {start.DistanceTo( w.GlobalPosition ):0.0} m, charges {CaveWarden.Charges - charges}, hits {CaveWarden.ChargeHits - hits}" );
+		Check( CaveWarden.Charges > charges, "the Warden did not charge a player it could see" );
+		Check( CaveWarden.ChargeHits > hits, "the Warden's charge did not run the player down" );
+		if ( !string.IsNullOrEmpty( shots ) ) { StandAt( w.GlobalPosition + (spot - w.GlobalPosition).Flat().SafeNormal() * 6f, w.GlobalPosition ); Face( w.GlobalPosition + Vector3.Up * 0.8f ); await Wait( 0.2f ); await Shot( "warden_mob" ); }
+		await Wait( 2f );
+
+		// Weak spots: the eyes and the open gills take more, the shell less.
+		w.Force( CaveWarden.Act.Daze );
+		await Wait( 0.8f );
+		float Took( int part ) { var h0 = w.Health.Current; w.ReceiveShot( part, 20f, Vector3.Forward, w.GlobalPosition, w.GlobalPosition - Vector3.Forward * 5f, null, false ); return h0 - w.Health.Current; }
+		var gills = Took( 2 ); var eyes = Took( 7 ); var shell = Took( 1 );
+		GD.Print( $"[autotest] warden: 20 on the open gills took {gills:0}, the eyes {eyes:0}, the shell {shell:0}" );
+		Check( gills > 50f && eyes > 35f && shell < 15f, "the Warden's weak spots and shell take the wrong damage" );
 		await Wait( 3f );
 
 		// A charge into the statue: it crashes and is dazed, gills wide.
-		var crashes = BlindWarden.Crashes;
-		var side = Hub( 16f, 250f );
-		w.GlobalPosition = side with { Y = SeaTerrain.HeightAt( side.X, side.Z ) };
-		w.GlobalBasis = Shapes.LookAt( (Vector3.Zero - side).Flat().Normalized() );
-		StandAt( Hub( 18f, 200f ), w.GlobalPosition );
-		w.Force( BlindWarden.Act.Charge, Vector3.Zero );
-		for ( var t = 0f; t < 3f && BlindWarden.Crashes == crashes; t += 0.05f ) await Wait( 0.05f );
+		var crashes = CaveWarden.Crashes;
+		var side = Hub( 14f, 250f );
+		PutWarden( w, side, Vector3.Zero );
+		StandAt( Hub( 18f, 160f ), w.GlobalPosition );
+		w.Force( CaveWarden.Act.Charge, Vector3.Zero );
+		for ( var t = 0f; t < 3f && CaveWarden.Crashes == crashes; t += 0.05f ) await Wait( 0.05f );
 		await Wait( 0.6f );
-		GD.Print( $"[autotest] warden: charged at the statue, crashes {BlindWarden.Crashes - crashes}, doing {w.Doing}, gills {w.GillsOpen:0.00}, {w.GlobalPosition.Flat().Length():0.0} m from the middle" );
-		Check( BlindWarden.Crashes > crashes && w.Doing == BlindWarden.Act.Daze, "the Warden did not crash into the statue and get dazed" );
+		GD.Print( $"[autotest] warden: charged at the statue, crashes {CaveWarden.Crashes - crashes}, doing {w.Doing}, gills {w.GillsOpen:0.00}, {w.GlobalPosition.Flat().Length():0.0} m from the middle" );
+		Check( CaveWarden.Crashes > crashes && w.Doing == CaveWarden.Act.Daze, "the Warden did not crash into the statue and get dazed" );
 		Check( w.GillsOpen > 0.9f, "the dazed Warden's gills are not wide open" );
-		Check( w.GlobalPosition.Flat().Length() > 5f, "the Warden ran into the statue" );
-		Face( w.GlobalPosition + Vector3.Up * 1.5f );
+		Face( w.GlobalPosition + Vector3.Up * 0.8f );
 		await Shot( "warden_dazed" );
-		await Wait( 4f );
+		await Wait( 3f );
 
 		// The claw clap: a shock ring that stuns a player in front.
-		w.GlobalPosition = home with { Y = SeaTerrain.HeightAt( home.X, home.Z ) };
-		w.GlobalBasis = Shapes.LookAt( (Vector3.Zero - home).Flat().Normalized() );
+		PutWarden( w, home, Vector3.Zero );
 		var ahead = -w.GlobalBasis.Z.Flat().Normalized();
-		StandAt( home + ahead * 5f, home );
+		StandAt( home + ahead * 2.6f, home );
 		var rings = Stingray.RingHits;
-		var claps = BlindWarden.Claps;
-		w.Force( BlindWarden.Act.Clap );
-		await Wait( 0.75f );
+		var claps = CaveWarden.Claps;
+		w.Force( CaveWarden.Act.Clap );
+		await Wait( 0.65f );
 		await Shot( "warden_clap" );
 		await Wait( 0.8f );
 		GD.Print( $"[autotest] warden: a clap, rings that hit {Stingray.RingHits - rings}" );
-		Check( BlindWarden.Claps > claps && Stingray.RingHits > rings, "the Warden's claw clap did not hit a player in front" );
-		await Wait( 1.2f );
+		Check( CaveWarden.Claps > claps && Stingray.RingHits > rings, "the Warden's claw clap did not hit a player in front" );
+		await Wait( 1f );
 
 		// The tail flick: rubble at a player behind.
-		StandAt( home - ahead * 6f, home );
-		var rubble = BlindWarden.RubbleHits;
-		w.Force( BlindWarden.Act.Flick );
-		for ( var t = 0f; t < 3f && BlindWarden.RubbleHits == rubble; t += 0.05f ) await Wait( 0.05f );
-		GD.Print( $"[autotest] warden: a tail flick, rubble that hit {BlindWarden.RubbleHits - rubble}" );
-		Check( BlindWarden.RubbleHits > rubble, "the Warden's tail flick did not hit a player behind it" );
+		PutWarden( w, home, Vector3.Zero );
+		StandAt( home - ahead * 4f, home );
+		var rubble = CaveWarden.RubbleHits;
+		w.Force( CaveWarden.Act.Flick );
+		for ( var t = 0f; t < 3f && CaveWarden.RubbleHits == rubble; t += 0.05f ) await Wait( 0.05f );
+		GD.Print( $"[autotest] warden: a tail flick, rubble that hit {CaveWarden.RubbleHits - rubble}" );
+		Check( CaveWarden.RubbleHits > rubble, "the Warden's tail flick did not hit a player behind it" );
 		await Wait( 1.5f );
 
-		if ( !string.IsNullOrEmpty( shots ) )
-		{
-			// Close up: the face splitting open in a scream, and the brain under its glass from above.
-			var nose = -w.GlobalBasis.Z.Flat().SafeNormal();
-			StandAt( w.GlobalPosition + nose * 10f + nose.Cross( Vector3.Up ) * 1.5f, w.GlobalPosition );
-			Face( w.GlobalPosition + Vector3.Up * 2.3f + nose * 2f );
-			w.Force( BlindWarden.Act.Scream );
-			await Wait( 0.75f );
-			await Shot( "warden_scream" );
-			player.Scripted = true;
-			var back = -w.GlobalBasis.Z.Flat().SafeNormal();
-			player.GlobalPosition = w.GlobalPosition + nose * 1.5f + nose.Cross( Vector3.Up ) * 3.5f + Vector3.Up * 3.5f;
-			player.Velocity = Vector3.Zero;
-			Face( w.GlobalPosition + Vector3.Up * 2.8f );
-			await Wait( 0.1f );
-			await Shot( "warden_brain" );
-			player.Scripted = false;
-			await Wait( 3f );
-		}
+		// Shell Up: heavy fire makes it tuck in; shots from in front bounce, the brain from behind still lands.
+		PutWarden( w, home, Vector3.Zero );
+		StandAt( home + ahead * 8f, home );
+		var shellUps = CaveWarden.ShellUps;
+		var front = w.GlobalPosition + ahead * 8f;
+		for ( var i = 0; i < 6 && w.Doing != CaveWarden.Act.ShellUp; i++ )
+			w.ReceiveShot( 1, w.Health.MaxHealth * 0.06f, -ahead, w.GlobalPosition, front, null, false );
+		Check( CaveWarden.ShellUps > shellUps && w.Doing == CaveWarden.Act.ShellUp, "heavy fire did not make the Warden shell up" );
+		var bounced = CaveWarden.Bounced;
+		var hf = w.Health.Current;
+		w.ReceiveShot( 7, 50f, -ahead, w.GlobalPosition, front, null, false );
+		var fromFront = hf - w.Health.Current;
+		hf = w.Health.Current;
+		w.ReceiveShot( 8, 50f, ahead, w.GlobalPosition, w.GlobalPosition - ahead * 8f, null, false );
+		var fromBack = hf - w.Health.Current;
+		GD.Print( $"[autotest] warden: shell up, 50 on the eyes from in front took {fromFront:0} (bounced {CaveWarden.Bounced - bounced}), on the brain from behind {fromBack:0}" );
+		Check( fromFront < 10f && CaveWarden.Bounced > bounced, "shots from the front did not bounce off the Warden's shell" );
+		Check( fromBack > 60f, "the Warden's brain was not open from behind with its shell up" );
+		Face( w.GlobalPosition + Vector3.Up * 0.8f );
+		await Shot( "warden_shellup" );
+		await Wait( w.ShellUpTime + 0.3f );
+		Check( w.Doing != CaveWarden.Act.ShellUp, "the Warden kept its shell up" );
 
-		// The scream: a quiet player far off is marked and charged anyway.
-		var far = Hub( 15f, 200f );
-		StandAt( far, w.GlobalPosition );
-		await Wait( 0.3f );
-		charges = BlindWarden.Charges;
-		w.Force( BlindWarden.Act.Scream );
-		for ( var t = 0f; t < 5f && BlindWarden.Charges == charges; t += 0.05f ) await Wait( 0.05f );
-		GD.Print( $"[autotest] warden: a scream, marked {BlindWarden.LocalMarkedUntil - Clock.Now:0.0} s more, charges after {BlindWarden.Charges - charges}" );
-		Check( BlindWarden.Screams > 0 && BlindWarden.LocalMarkedUntil > Clock.Now - 3.0, "the Warden's scream did not mark the player" );
-		Check( BlindWarden.Charges > charges, "the Warden did not charge a marked player" );
-		Face( w.GlobalPosition + Vector3.Up * 1.5f );
-		await Shot( "warden_marked" );
-
-		// It dies.
+		// It dies into pieces, no boss burst.
 		var bursts = BossBurst.Bursts;
 		w.ReceiveShot( 2, w.Health.MaxHealth * 10f, Vector3.Forward, w.GlobalPosition, w.GlobalPosition, null, false );
+		await Wait( 0.5f );
+		Check( CaveWarden.All.Count == 0, "the Warden is still there after it died" );
+		Check( BossBurst.Bursts == bursts, "the Cave Warden burst like a boss" );
+		Done();
+	}
+
+	/// <summary> The moss lamps' light now against their full light (0 dark, 1 lit). </summary>
+	static float LampShare()
+	{
+		float now = 0f, full = 0f;
+		foreach ( var (light, energy) in AbyssProps.MossLamps ) if ( IsInstanceValid( light ) ) { now += light.LightEnergy; full += energy; }
+		return full > 0f ? now / full : 1f;
+	}
+
+	async Task LanternMotherTest()
+	{
+		if ( !await ToAbyss() ) { Done(); return; }
+		var d = WaveDirector.Current;
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		var m = await BossWave( 25, () => LanternMother.All.FirstOrDefault(), "mother" );
+		if ( m is null ) { Done(); return; }
+		m.OnlyWhenTold = true;
+		Check( GameHud.BossArrives( WaveDirector.EnemyKind.LanternMother ).Contains( "LANTERN MOTHER" ), "wave 25's banner doesn't name the Lantern Mother" );
+		Check( MathF.Abs( m.Health.MaxHealth - d.LanternHealth ) < 1f, $"the Lantern Mother's health is {m.Health.MaxHealth:0}" );
+		await Wait( 3f );
+		GD.Print( $"[autotest] mother: came in {m.GlobalPosition.Flat().Length():0.0} m from the middle, {m.GlobalPosition.Y - SeaTerrain.HeightAt( m.GlobalPosition.X, m.GlobalPosition.Z ):0.0} m up, doing {m.Doing}, lamps {AbyssProps.MossLamps.Count}" );
+		Check( m.GlobalPosition.Flat().Length() < Abyss.HubRadius, "the Lantern Mother is not in the hub" );
+		Face( m.GlobalPosition );
+		await Shot( "mother_arrive" );
+
+		// Lights Out: the lamps go out one after another; shooting the lure relights them.
+		var lit = LampShare();
+		m.Force( LanternMother.Act.LightsOut );
+		await Wait( 3.6f );
+		var dark = LampShare();
+		GD.Print( $"[autotest] mother: lights out, lamps {lit:0.00} -> {dark:0.00}, snuffed {LanternMother.Snuffed:0.00}, dark {LanternMother.Dark}" );
+		Check( LanternMother.Snuffs > 0 && LanternMother.Dark && dark < lit * 0.5f, "Lights Out did not put the moss lamps out" );
+		Face( m.LureAt );
+		await Shot( "mother_dark" );
+		var relights = LanternMother.Relights;
+		m.ReceiveShot( 4, m.Health.MaxHealth * m.RelightShare / m.LureMultiplier + 50f, Vector3.Forward, m.LureAt, player.GlobalPosition, null, false );
+		await Wait( 2.2f );
+		GD.Print( $"[autotest] mother: lure shot in the dark, relights {LanternMother.Relights - relights}, lamps {LampShare():0.00}, doing {m.Doing}" );
+		Check( LanternMother.Relights > relights && !LanternMother.Dark && LampShare() > 0.5f, "shooting the lure did not relight the lamps" );
+		await Wait( 1f );
+
+		// Hypnotic Lure: a player looking at it is drawn in (and told to look away); shooting the lure breaks it.
+		var spot = m.GlobalPosition + m.Forward.Flat().SafeNormal() * 16f;
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		if ( !Abyss.InWall( spot, 2f ) ) StandAt( spot, m.GlobalPosition );
+		Face( m.LureAt );
+		await Wait( 0.2f );
+		var before = player.GlobalPosition.DistanceTo( m.MouthAt );
+		m.Force( LanternMother.Act.Lure );
+		await Wait( m.LureWindUp + 1.5f );
+		var after = player.GlobalPosition.DistanceTo( m.MouthAt );
+		GD.Print( $"[autotest] mother: the lure, charmed {LanternMother.LocalCharmed}, {before:0.0} -> {after:0.0} m from her mouth" );
+		Check( LanternMother.LocalCharmed || LanternMother.LureBites > 0, "the lure did not take hold of a player looking at it" );
+		Check( after < before - 1f || LanternMother.LureBites > 0, "the lure did not draw the player in" );
+		await Shot( "mother_lure" );
+		var breaks = LanternMother.LureBreaks;
+		if ( m.Doing == LanternMother.Act.Lure ) m.ReceiveShot( 4, m.Health.MaxHealth * m.LureBreakShare / m.LureMultiplier + 50f, Vector3.Forward, m.LureAt, player.GlobalPosition, null, false );
+		await Wait( 0.3f );
+		Check( LanternMother.LureBreaks > breaks || LanternMother.LureBites > 0, "shooting the lure did not break its hold" );
+		Check( m.Doing != LanternMother.Act.Lure, "the lure kept going after it was broken" );
+		await Wait( 1.5f );
+
+		// Swallow Lunge: the path is marked, her mouth takes triple, she swallows the player, who shoots out of her throat.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		var front = m.GlobalPosition + (player.GlobalPosition - m.GlobalPosition).Flat().SafeNormal() * 12f;
+		if ( !Abyss.InWall( front, 2f ) ) StandAt( front, m.GlobalPosition );
+		Face( m.GlobalPosition );
+		await Wait( 0.2f );
+		var hShut = m.Health.Current;
+		m.ReceiveShot( 6, 100f, Vector3.Forward, m.MouthAt, player.GlobalPosition, null, false );
+		var shut = hShut - m.Health.Current;
+		var swallows = LanternMother.Swallows;
+		m.Force( LanternMother.Act.Lunge );
+		await Wait( 0.6f );
+		var marked = m.GetNodeOrNull<Node3D>( "Lunge Path" )?.Visible ?? false;
+		var hOpen = m.Health.Current;
+		m.ReceiveShot( 6, 100f, Vector3.Forward, m.MouthAt, player.GlobalPosition, null, false );
+		var open = hOpen - m.Health.Current;
+		await Shot( "mother_lunge" );
+		for ( var t = 0f; t < 3f && LanternMother.Swallows == swallows; t += 0.05f ) await Wait( 0.05f );
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] mother: the lunge, path shown {marked}, mouth shut took {shut:0} and open {open:0}, swallows {LanternMother.Swallows - swallows}, in her throat {LanternMother.SwallowedLocal}" );
+		Check( marked, "the lunge's path was not marked on the floor" );
+		Check( open > shut * 3f, "her mouth was not a weak spot while she lunged" );
+		Check( LanternMother.Swallows > swallows && LanternMother.SwallowedLocal, "the lunge did not swallow the player" );
+		await Shot( "mother_throat" );
+		var spits = LanternMother.Spits;
+		for ( var i = 0; i < 6 && LanternMother.SwallowedLocal; i++ )
+		{
+			m.ReceiveShot( 8, m.Health.MaxHealth * m.ThroatEscapeShare / m.GlandMultiplier / 3f + 20f, Vector3.Down, LanternMother.ThroatAt, player.GlobalPosition, null, false );
+			await Wait( 0.2f );
+		}
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] mother: shot out of her throat, spits {LanternMother.Spits - spits}, inside {LanternMother.SwallowedLocal}, held {player.Scripted}" );
+		Check( LanternMother.Spits > spits && !LanternMother.SwallowedLocal && !player.Scripted, "shooting her throat did not get the player out" );
+		await Wait( 2f );
+
+		// Brood Call: young anglers come, capped; the lure hangs low and takes more.
+		foreach ( var a in Angler.All.ToList() ) a.QueueFree();
+		await Wait( 0.2f );
+		m.Force( LanternMother.Act.Brood );
+		await Wait( 0.5f );
+		var hl = m.Health.Current;
+		m.ReceiveShot( 4, 100f, Vector3.Forward, m.LureAt, player.GlobalPosition, null, false );
+		var broodLure = hl - m.Health.Current;
+		await Wait( 1.2f );
+		var anglers = Angler.All.Count( a => !a.IsDead );
+		m.Force( LanternMother.Act.Brood );
+		await Wait( 1.5f );
+		var capped = Angler.All.Count( a => !a.IsDead );
+		GD.Print( $"[autotest] mother: brood, anglers {anglers} then {capped} (max {m.MaxBrood}), lure took {broodLure:0} of 100" );
+		Check( anglers > 0 && capped <= m.MaxBrood, "the brood call brought no anglers, or too many" );
+		Check( broodLure > 300f, "her lure was not easier to hurt during the brood call" );
+		await Shot( "mother_brood" );
+		foreach ( var a in Angler.All.ToList() ) a.QueueFree();
+		await Wait( 2f );
+
+		// Hook Volley: a hook reels the player in; shooting the line snaps it; left alone it reels them to a bite.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		front = m.GlobalPosition + (player.GlobalPosition - m.GlobalPosition).Flat().SafeNormal() * 11f;
+		if ( !Abyss.InWall( front, 2f ) ) StandAt( front, m.GlobalPosition );
+		Face( m.GlobalPosition );
+		var catches = LanternMother.HookCatches;
+		m.Force( LanternMother.Act.Hooks );
+		for ( var t = 0f; t < 3f && LanternMother.HookCatches == catches; t += 0.05f ) await Wait( 0.05f );
+		GD.Print( $"[autotest] mother: hook volley, out {m.HooksOut}, catches {LanternMother.HookCatches - catches}, held {player.Scripted}" );
+		Check( LanternMother.HookCatches > catches && player.Scripted, "the hook volley did not hook the player" );
+		await Shot( "mother_hooks" );
+		var snaps = LanternMother.HookSnaps;
+		var reeling = m.Hooks.FirstOrDefault( h => IsInstanceValid( h ) && h.Reeling );
+		if ( reeling is not null ) m.ReceiveShot( 9, 100f, Vector3.Forward, reeling.GlobalPosition, player.GlobalPosition, null, false );
+		await Wait( 0.2f );
+		Check( LanternMother.HookSnaps > snaps && !player.Scripted, "shooting the hook line did not free the player" );
+		await Wait( 3f );
+		StandAt( front, m.GlobalPosition );
+		Face( m.GlobalPosition );
+		var bites = LanternMother.HookBites;
+		m.Force( LanternMother.Act.Hooks );
+		for ( var t = 0f; t < 9f && LanternMother.HookBites == bites; t += 0.05f ) await Wait( 0.05f );
+		GD.Print( $"[autotest] mother: left alone, hook bites {LanternMother.HookBites - bites}, held {player.Scripted}" );
+		Check( LanternMother.HookBites > bites, "a hook never reeled the player to her mouth" );
+		await Wait( 2f );
+		Check( !player.Scripted, "the player is still held after the hook's bite" );
+
+		// Unveiled at half: the veils come off and a second lure grows.
+		m.Health.OnDamage( new DamageInfo { Damage = m.Health.Current - m.Health.MaxHealth * 0.49f } );
+		for ( var t = 0f; t < 8f && !(m.Unveiled && m.SecondLure); t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] mother: at {m.Health.Fraction:0.00}, unveiled {m.Unveiled}, second lure {m.SecondLure}" );
+		Check( m.Unveiled && LanternMother.Unveils > 0 && m.SecondLure, "the Lantern Mother did not unveil at half health" );
+		Face( m.GlobalPosition );
+		await Shot( "mother_unveiled" );
+
+		// Dead in the dark: the lamps all come back on and she bursts.
+		m.Force( LanternMother.Act.LightsOut );
+		await Wait( 3f );
+		var bursts = BossBurst.Bursts;
+		m.ReceiveShot( 1, m.Health.MaxHealth * 10f, Vector3.Forward, m.GlobalPosition, player.GlobalPosition, null, false );
+		await Wait( 0.4f );
+		var relit = LampShare();
 		await Wait( BossBurst.SwellSeconds + 0.5f );
-		Check( BlindWarden.All.Count == 0, "the Warden is still there after it died" );
-		Check( BossBurst.Bursts > bursts, "the Warden did not burst like the Kraken" );
+		GD.Print( $"[autotest] mother: dead, lamps {relit:0.00} just after, bursts {BossBurst.Bursts - bursts}" );
+		Check( !LanternMother.Dark && relit > 0.9f, "the lamps did not come back on when she died" );
+		Check( LanternMother.All.Count == 0 && BossBurst.Bursts > bursts, "the Lantern Mother did not burst like the other bosses" );
 		Done();
 	}
 

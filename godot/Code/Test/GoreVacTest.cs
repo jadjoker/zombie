@@ -275,6 +275,10 @@ public partial class AutoTest
 		GD.Print( $"[autotest] gorevac: the huge spit hurt {hurt} of {group.Count} crabs" );
 		Check( hurt >= 2, $"the huge spit hurt only {hurt} of the {group.Count} crabs round where it burst" );
 
+		// ---- The huge shot's cost: 100 a shot (two from a 200 tank), the whole tank with the Black Hole ----
+		Check( PlayerWeapon.BigShotCost( 200, false ) == 100 && PlayerWeapon.BigShotCost( 100, false ) == 100, "the huge shot does not take a flat 100" );
+		Check( PlayerWeapon.BigShotCost( 200, true ) == 200 && PlayerWeapon.BigShotCost( 140, true ) == 140 && PlayerWeapon.BigShotCost( 100, true ) == 100, "with the Black Hole the huge shot does not take the whole tank (100 to 200)" );
+
 		// ---- Blowing shoves the player back ----
 		Stand();
 		await Wait( 0.3f );

@@ -27,7 +27,7 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 210
     permissions:
       contents: write   # the screenshots branch
     steps:
@@ -75,7 +75,8 @@ jobs:
         run: |
           chmod +x build/linux/RiskOfCopyright.x86_64
           failed=0
-          for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--mainmenu" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--stingray" "--kingray" "--warden" "--wardenplace" "--leviathan" "--queen" "--lighthouse" "--eels" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--tridentseek" "--playtest44" "--skills" "--hookbot" "--coralbot" "--emotes" "--goobot" "--eelbot" "--chefbot" "--pinballbot" "--moveposes"; do
+
+          for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--mainmenu" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--stingray" "--kingray" "--warden" "--wardenplace" "--lanternmother" "--shrimp" "--mantis" "--charioteer" "--philosopher" "--turtle" "--flank" "--leviathan" "--queen" "--lighthouse" "--eels" "--lootrooms" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--tridentseek" "--playtest44" "--skills" "--hookbot" "--coralbot" "--emotes" "--goobot" "--eelbot" "--chefbot" "--pinballbot" "--moveposes"; do
             name=$(echo "$flags" | tr -d '-' | tr ' ' '_')
             log="$PWD/build/test_$name.log"
             timeout 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
@@ -88,6 +89,8 @@ jobs:
             fi
             if ! grep -q "\[autotest\] done" "$log" || grep -qE "ERROR|\[autotest\] FAIL" "$log"; then
               echo "::error::test $flags failed"; grep -E "ERROR|FAIL" "$log" | head -20; failed=1
+              # The step summary is kept even if the job is later cut off (the raw log is lost then).
+              { echo "### test $flags failed"; echo '```'; grep -E "ERROR|FAIL" "$log" | head -20; tail -25 "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
               echo "--- last lines of the log and the console:"; tail -25 "$log"; tail -40 "$log.out"
             else
               echo "test $flags passed"
@@ -163,10 +166,11 @@ jobs:
       - name: Screenshots
         if: always()
         continue-on-error: true
+        timeout-minutes: 60   # never lets the pictures run the job out of time (that throws away the test log)
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p build/shots
-          for test in abyss poseidon atlantis mermaids missiles pickups crab mc51 tridentbot davey jelly angler stingray kingray warden leviathan queen lighthouse eels puffer hermit mimic cleaner; do
+          for test in teleport lootrooms abyss poseidon atlantis mermaids missiles pickups crab mc51 tridentbot davey jelly angler stingray kingray warden lanternmother shrimp leviathan queen lighthouse eels puffer hermit mimic cleaner; do
             timeout 300 xvfb-run -a -s "-screen 0 1600x900x24" build/linux/RiskOfCopyright.x86_64 --rendering-method gl_compatibility \
               --log-file "$PWD/build/shots_$test.log" -- --autotest --$test --shots "$PWD/build/shots" > /dev/null 2>&1 || true
             # A run that crashed before its pictures gets one more go.

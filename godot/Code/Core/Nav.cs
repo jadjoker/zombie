@@ -32,6 +32,83 @@ public static class Nav
 		Region = new NavigationRegion3D { Name = "NavMesh", NavigationMesh = mesh };
 		level.AddChild( Region );
 		Region.BakeNavigationMesh( false );
+		Mend();
+	}
+
+	/// <summary> Where the last bake had edges shared by three or more polygons (world, edge middles), for tests. </summary>
+	public static readonly List<Vector3> BadEdges = new();
+
+	/// <summary>
+	/// Godot joins navmesh polygons by edges snapped to a grid (`merge_rasterizer_cell_scale` of the cell size); an edge
+	/// claimed by three or more polygons joins none of them ("edge errors"), which split the 2.16x wreck's saloon off.
+	/// Drops degenerate and duplicate polygons on such edges, then the smallest one left on each, and logs where.
+	/// </summary>
+	static void Mend()
+	{
+		BadEdges.Clear();
+		if ( Region?.NavigationMesh is not { } mesh ) return;
+		var scale = (float)ProjectSettings.GetSetting( "navigation/3d/merge_rasterizer_cell_scale", 1f ).AsDouble();
+		var cell = new Vector3( mesh.CellSize, mesh.CellHeight, mesh.CellSize ) * scale;
+		(long, long, long) Key( Vector3 v ) => ((long)MathF.Floor( v.X / cell.X ), (long)MathF.Floor( v.Y / cell.Y ), (long)MathF.Floor( v.Z / cell.Z ));
+		var verts = mesh.GetVertices();
+		var polys = new List<int[]>();
+		for ( var i = 0; i < mesh.GetPolygonCount(); i++ ) polys.Add( mesh.GetPolygon( i ) );
+		float Area( int[] p )
+		{
+			var n = Vector3.Zero;
+			for ( var j = 1; j + 1 < p.Length; j++ ) n += (verts[p[j]] - verts[p[0]]).Cross( verts[p[j + 1]] - verts[p[0]] );
+			return n.Length() * 0.5f;
+		}
+		var dropped = 0;
+		var first = -1;
+		for ( var pass = 0; pass < 4; pass++ )
+		{
+			var byEdge = new Dictionary<((long, long, long), (long, long, long)), List<int>>();
+			for ( var i = 0; i < polys.Count; i++ )
+				for ( var j = 0; j < polys[i].Length; j++ )
+				{
+					var a = Key( verts[polys[i][j]] );
+					var b = Key( verts[polys[i][(j + 1) % polys[i].Length]] );
+					if ( a == b ) continue;
+					var edge = a.CompareTo( b ) < 0 ? (a, b) : (b, a);
+					if ( !byEdge.TryGetValue( edge, out var list ) ) byEdge[edge] = list = new List<int>();
+					list.Add( i );
+				}
+			var drop = new HashSet<int>();
+			var bad = 0;
+			foreach ( var (edge, list) in byEdge )
+			{
+				if ( list.Count < 3 ) continue;
+				bad++;
+				if ( pass == 0 && BadEdges.Count < 40 )
+				{
+					var p = polys[list[0]];
+					for ( var j = 0; j < p.Length; j++ )
+						if ( Key( verts[p[j]] ) == edge.Item1 || Key( verts[p[j]] ) == edge.Item2 ) { BadEdges.Add( (Region.IsInsideTree() ? Region.GlobalTransform : Region.Transform) * verts[p[j]] ); break; }
+				}
+				// Degenerate or duplicate polygons first, else the smallest (a sliver) when it is small.
+				var seen = new HashSet<string>();
+				var any = false;
+				foreach ( var i in list )
+				{
+					var sorted = string.Join( ",", polys[i].Select( k => Key( verts[k] ) ).OrderBy( k => k ) );
+					if ( Area( polys[i] ) < 1e-4f || !seen.Add( sorted ) ) { drop.Add( i ); any = true; }
+				}
+				if ( any ) continue;
+				var small = list.OrderBy( i => Area( polys[i] ) ).First();
+				if ( Area( polys[small] ) < 0.5f ) drop.Add( small );
+			}
+			if ( pass == 0 ) first = bad;
+			if ( drop.Count == 0 ) { GD.Print( $"[nav] {first} crowded edges at {cell.X:0.###} m, {bad} left, {dropped} polygons dropped" ); break; }
+			dropped += drop.Count;
+			polys = polys.Where( ( _, i ) => !drop.Contains( i ) ).ToList();
+			if ( pass == 3 ) GD.Print( $"[nav] {first} crowded edges at {cell.X:0.###} m, {dropped} polygons dropped" );
+		}
+		if ( dropped == 0 ) return;
+		mesh.ClearPolygons();
+		foreach ( var p in polys ) mesh.AddPolygon( p );
+		Region.NavigationMesh = null;
+		Region.NavigationMesh = mesh;
 	}
 
 	/// <summary>
@@ -42,11 +119,43 @@ public static class Nav
 	public static int KeepConnected( Vector3 seed )
 	{
 		if ( Region is null || Region.NavigationMesh is not { } mesh ) return 0;
+		var keep = Joined( mesh, seed, out var polys );
+		if ( keep is null ) return 0;
+		var count = polys.Length;
+		var dropped = keep.Count( k => !k );
+		if ( dropped == 0 ) return 0;
+		mesh.ClearPolygons();
+		for ( var i = 0; i < count; i++ ) if ( keep[i] ) mesh.AddPolygon( polys[i] );
+		Region.NavigationMesh = null;
+		Region.NavigationMesh = mesh;
+		return dropped;
+	}
+
+	/// <summary> Whether two points' nearest baked polygons are joined by shared edges (centimetre keys), for tests. </summary>
+	public static bool SameIsland( Vector3 a, Vector3 b )
+	{
+		if ( Region?.NavigationMesh is not { } mesh ) return false;
+		var keep = Joined( mesh, a, out var polys );
+		var verts = mesh.GetVertices();
+		var best = -1;
+		var d0 = float.MaxValue;
+		for ( var i = 0; i < polys.Length; i++ )
+		{
+			var c = Vector3.Zero;
+			foreach ( var k in polys[i] ) c += verts[k];
+			var d = (c / polys[i].Length).DistanceSquaredTo( b );
+			if ( d < d0 ) { d0 = d; best = i; }
+		}
+		return keep is not null && best >= 0 && keep[best];
+	}
+
+	/// <summary> The baked polygons joined by shared edges (centimetre keys) to the one nearest `seed`. </summary>
+	static bool[] Joined( NavigationMesh mesh, Vector3 seed, out int[][] polys )
+	{
 		var verts = mesh.GetVertices();
 		var count = mesh.GetPolygonCount();
-		var polys = new int[count][];
+		polys = new int[count][];
 		for ( var i = 0; i < count; i++ ) polys[i] = mesh.GetPolygon( i );
-		// Polygons sharing an edge (by its two corners' positions, rounded to a centimetre) are joined.
 		(long, long, long) Key( Vector3 v ) => ((long)MathF.Round( v.X * 100f ), (long)MathF.Round( v.Y * 100f ), (long)MathF.Round( v.Z * 100f ));
 		var byEdge = new Dictionary<((long, long, long), (long, long, long)), List<int>>();
 		for ( var i = 0; i < count; i++ )
@@ -63,7 +172,6 @@ public static class Nav
 		foreach ( var list in byEdge.Values )
 			for ( var x = 0; x < list.Count; x++ )
 				for ( var y = x + 1; y < list.Count; y++ ) { near[list[x]].Add( list[y] ); near[list[y]].Add( list[x] ); }
-		// Start from the polygon nearest the seed.
 		var start = -1;
 		var best = float.MaxValue;
 		for ( var i = 0; i < count; i++ )
@@ -73,7 +181,7 @@ public static class Nav
 			var d = (c / polys[i].Length).DistanceSquaredTo( seed );
 			if ( d < best ) { best = d; start = i; }
 		}
-		if ( start < 0 ) return 0;
+		if ( start < 0 ) return null;
 		var keep = new bool[count];
 		var queue = new Queue<int>();
 		keep[start] = true;
@@ -81,13 +189,7 @@ public static class Nav
 		while ( queue.Count > 0 )
 			foreach ( var n in near[queue.Dequeue()] )
 				if ( !keep[n] ) { keep[n] = true; queue.Enqueue( n ); }
-		var dropped = keep.Count( k => !k );
-		if ( dropped == 0 ) return 0;
-		mesh.ClearPolygons();
-		for ( var i = 0; i < count; i++ ) if ( keep[i] ) mesh.AddPolygon( polys[i] );
-		Region.NavigationMesh = null;
-		Region.NavigationMesh = mesh;
-		return dropped;
+		return keep;
 	}
 
 	public static Rid Map( Node3D any ) => any.GetWorld3D().NavigationMap;
@@ -97,7 +199,8 @@ public static class Nav
 	/// <summary>
 	/// How many navmesh polygons a path search may look through. Godot's default (4096) gave up partway on long walks
 	/// through the Abyss's cave maze (its rough walls make many small polygons): the enemies' paths and the test's
-	/// "reachable" checks stopped short of places that were joined up.
+	/// "reachable" checks stopped short of places that were joined up. Tests use this too, never MapGetPath (which kept
+	/// the 4096 cap and stopped at x 8 on the way along the wreck's saloon).
 	/// </summary>
 	public const int SearchPolygons = 60000;
 

@@ -9,7 +9,11 @@ using Godot;
 public static class SeaTerrain
 {
 	/// <summary> Half the width of the sea floor; the old arena's walls were at 38 m. </summary>
-	public const float HalfSize = 112f;
+	public const float BaseHalfSize = 112f;
+	/// <summary> The wreck site's (area 2) half width: wider, so the 1.8x liner (about 207 m) has sand all round (user's ask). </summary>
+	public const float WreckHalfSize = 165f;
+	/// <summary> Half the width of this area's sea floor. </summary>
+	public static float HalfSize => Area == Wreck ? WreckHalfSize : BaseHalfSize;
 	/// <summary> Out to here from the middle the floor is a nearly flat basin (stations, dive crater, Kraken ring). </summary>
 	public const float FlatRadius = 30f;
 	/// <summary> Over this much further the basin rises into the hills. </summary>
@@ -44,8 +48,8 @@ public static class SeaTerrain
 	/// <summary> The last area (no teleporter out of it). </summary>
 	public const int LastArea = Globe;
 	/// <summary> The wreck site's flat sand plain (area 2): its middle and half sizes (metres). </summary>
-	public static readonly Vector2 PlainCentre = new( 0f, -70f );
-	public static readonly Vector2 PlainHalf = new( 64f, 18f );
+	public static readonly Vector2 PlainCentre = new( 0f, -88f );
+	public static readonly Vector2 PlainHalf = new( 64f * 1.8f, 18f * 1.8f );   // grown with the ship (user's ask: 1.8x)
 	const float PlainFeather = 12f;
 
 	/// <summary> The height of the sea floor (metres) at a point. 0 in the middle, as the old arena floor was. </summary>

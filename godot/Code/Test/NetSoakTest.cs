@@ -46,7 +46,7 @@ public partial class AutoTest
 				("Lighthouse Hermit", at => LighthouseHermit.Spawn( scene, at, 2500f )),
 				("King Raymond", at => KingRaymond.Spawn( scene, at + Vector3.Up, 2500f )),
 				("Davey", at => DaveyJones.Spawn( scene, at + Vector3.Up * 1.5f, 3000f )),
-				("Blind Warden", at => BlindWarden.Spawn( scene, at, 2500f )),
+				("Lantern Mother", at => LanternMother.Spawn( scene, at, 2500f )),
 				("Leviathan", at => Leviathan.Spawn( scene, at + Vector3.Up * 2.4f, 3500f )),
 				("Mermaid Queen", at => MermaidQueen.Spawn( scene, at + Vector3.Up * 6f, 3000f )),
 				("Poseidon", at => Poseidon.Spawn( scene, at + Vector3.Up * 2f, 3000f )),

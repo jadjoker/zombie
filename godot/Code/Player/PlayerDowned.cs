@@ -120,13 +120,13 @@ public partial class PlayerSurvivor
 		ReviveTarget = near;
 		var holding = TestHoldUse || (Controller.UseInputControls && Controller.In.Pressed( "use" ) && !PauseMenu.IsOpen && !DevMenu.IsOpen);
 		if ( near is null || !holding ) { ReviveProgress = 0f; return; }
-		ReviveProgress = MathF.Min( 1f, ReviveProgress + dt / ReviveTime );
+		ReviveProgress = MathF.Min( 1f, ReviveProgress + dt * Relics.ReviveSpeed( Controller ) / ReviveTime );
 		reviveSendTimer -= dt;
 		if ( reviveSendTimer <= 0f && near.Controller.IsRemote ) { reviveSendTimer = 0.1f; Net.Instance?.SendReviving( near.Controller.PeerId, ReviveProgress ); }
 		if ( ReviveProgress >= 1f )
 		{
 			if ( AutoTest.Requested ) GD.Print( $"[autotest] down: {Controller.Name} revived {near.Controller.Name}" );
-			near.Revive( ReviveShare );
+			near.Revive( Relics.ReviveShare( Controller, ReviveShare ) );
 			ReviveProgress = 0f;
 			AddPoints( 100 );
 		}

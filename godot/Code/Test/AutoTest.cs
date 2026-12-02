@@ -83,12 +83,20 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--stingray" ) ) { await StingrayTest(); return; }
 		if ( args.Contains( "--kingray" ) ) { await KingRaymondTest(); return; }
 		if ( args.Contains( "--warden" ) ) { await WardenTest(); return; }
+		if ( args.Contains( "--lanternmother" ) ) { await LanternMotherTest(); return; }
+		if ( args.Contains( "--shrimp" ) ) { await ShrimpTest(); return; }
+		if ( args.Contains( "--mantis" ) ) { await MantisTest(); return; }
+		if ( args.Contains( "--charioteer" ) ) { await CharioteerTest(); return; }
+		if ( args.Contains( "--philosopher" ) ) { await PhilosopherTest(); return; }
+		if ( args.Contains( "--turtle" ) ) { await TurtleTest(); return; }
+		if ( args.Contains( "--flank" ) ) { await FlankTest(); return; }
 		if ( args.Contains( "--wardenplace" ) ) { await WardenPlaceTest(); return; }
 		if ( args.Contains( "--statue" ) ) { await StatueShots(); return; }
 		if ( args.Contains( "--leviathan" ) ) { await LeviathanTest(); return; }
 		if ( args.Contains( "--queen" ) ) { await QueenTest(); return; }
 		if ( args.Contains( "--lighthouse" ) ) { await LighthouseTest(); return; }
 		if ( args.Contains( "--eels" ) ) { await GardenEelTest(); return; }
+		if ( args.Contains( "--lootrooms" ) ) { await LootRoomTest(); return; }
 		if ( args.Contains( "--puffer" ) ) { await PufferTest(); return; }
 		if ( args.Contains( "--hermit" ) ) { await HermitTest(); return; }
 		if ( args.Contains( "--mimic" ) ) { await MimicTest(); return; }
@@ -2867,7 +2875,7 @@ public partial class AutoTest : Node
 			var want = new Vector3( MathF.Cos( a ) * 75f, 0f, MathF.Sin( a ) * 75f );
 			want.Y = SeaTerrain.HeightAt( want );
 			var got = Nav.Closest( player, want );
-			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), Vector3.Zero, got, true );
+			var path = Nav.Path( player, Vector3.Zero, got );
 			if ( got.DistanceTo( want ) < 2f && path.Length > 1 && path[^1].DistanceTo( got ) < 1f ) far++;
 			else GD.Print( $"[autotest] terrain: spot {want} -> navmesh {got} ({got.DistanceTo( want ):0.0} m off), path ends {(path.Length > 0 ? path[^1] : Vector3.Zero)}" );
 		}
@@ -4184,7 +4192,7 @@ public partial class AutoTest : Node
 		foreach ( var (name, want) in Atlantis.Places )
 		{
 			var got = Nav.Closest( player, want );
-			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), from, got, true );
+			var path = Nav.Path( player, from, got );
 			var reached = got.DistanceTo( want ) < 1.5f && path.Length > 1 && path[^1].DistanceTo( got ) < 1f;
 			player.GlobalPosition = want + Vector3.Up * 0.3f;
 			player.Velocity = Vector3.Zero;
@@ -4251,6 +4259,56 @@ public partial class AutoTest : Node
 		GetTree().Quit();
 	}
 
+	/// <summary> CI help: where the navmesh and paths stop along the bow staircase (ship space). </summary>
+	void ProbeStairs( Vector3 from )
+	{
+		var inv = ShipWreck.Frame.AffineInverse();
+		var low = ShipWreck.FloorB + ShipWreck.Slab * 0.5f;
+		var rise = ShipWreck.FloorA - ShipWreck.FloorB;
+		var probes = new List<Vector3> { new( 22f, low + 0.6f, 0f ), new( 25.5f, low + 0.6f, 0f ) };
+		foreach ( var x in new[] { 27f, 29f, 31f, 33f, 35f, 36.5f } ) probes.Add( new Vector3( x, low + (x - 26f) / 10.98f * rise + 0.6f, 0f ) );
+		var up = ShipWreck.FloorA + ShipWreck.Slab * 0.5f + 0.6f;
+		probes.AddRange( new Vector3[] { new( 38.5f, up, 0f ), new( 32f, up, 4.5f ), new( 32f, up, -4.5f ), new( 25f, up, 0f ) } );
+		// Along the saloon floor from the stair top to the dining spot: where the walk breaks.
+		foreach ( var x in new[] { 22f, 19f, 16f, 13f, 10f, 7f, 4f } ) probes.Add( new Vector3( x, up, 0f ) );
+		foreach ( var local in probes )
+		{
+			var want = ShipWreck.World( local );
+			var got = Nav.Closest( player, want );
+			var path = Nav.Path( player, from, got );
+			var end = path.Length > 0 ? inv * path[^1] : Vector3.Zero;
+			var inv2 = Nav.Region is { } r ? (r.IsInsideTree() ? r.GlobalTransform : r.Transform).AffineInverse() : Transform3D.Identity;
+			GD.Print( $"[autotest] stair probe {local}: baked mesh joined to the start {Nav.SameIsland( inv2 * from, inv2 * got )}" );
+			GD.Print( $"[autotest] stair probe {local}: navmesh at {inv * got} ({got.DistanceTo( want ):0.00} m off), path ends at {end} ({(path.Length > 0 ? path[^1].DistanceTo( got ) : -1):0.00} m short)" );
+		}
+		if ( Nav.Region?.NavigationMesh is { } mesh )
+		{
+			var verts = mesh.GetVertices();
+			int ramp = 0, top = 0;
+			float minX = 99f, maxX = -99f;
+			for ( var i = 0; i < mesh.GetPolygonCount(); i++ )
+			{
+				var poly = mesh.GetPolygon( i );
+				var c = Vector3.Zero;
+				foreach ( var k in poly ) c += verts[k];
+				var l = inv * (Nav.Region.GlobalTransform * (c / poly.Length));
+				if ( l.X > 25f && l.X < 37.5f && MathF.Abs( l.Z ) < 2.6f && l.Y > low - 0.3f && l.Y < up )
+				{
+					ramp++;
+					minX = MathF.Min( minX, l.X );
+					maxX = MathF.Max( maxX, l.X );
+				}
+				if ( l.X > 37f && l.X < 41f && MathF.Abs( l.Y - (up - 0.6f) ) < 0.4f ) top++;
+			}
+			GD.Print( $"[autotest] stair probe: {ramp} navmesh polygons on the bow ramp (ship x {minX:0.0} to {maxX:0.0}), {top} on deck A past its top; {Nav.Region.NavigationMesh.GetPolygonCount()} in the whole navmesh (path search cap {Nav.SearchPolygons})" );
+			foreach ( var e in Nav.BadEdges )
+			{
+				var l = inv * e;
+				if ( MathF.Abs( l.X ) < 50f && MathF.Abs( l.Z ) < 10f && l.Y > -2f && l.Y < 16f ) GD.Print( $"[autotest] stair probe: crowded navmesh edge in the ship at {l}" );
+			}
+		}
+	}
+
 	async Task TeleportTest()
 	{
 		DevFlags.FreezeEnemies = true;
@@ -4308,7 +4366,7 @@ public partial class AutoTest : Node
 		{
 			var want = ShipWreck.World( local );
 			var got = Nav.Closest( player, want );
-			var path = NavigationServer3D.MapGetPath( Nav.Map( player ), from, got, true );
+			var path = Nav.Path( player, from, got );
 			var reached = got.DistanceTo( want ) < 1.5f && path.Length > 1 && path[^1].DistanceTo( got ) < 1f;
 			player.GlobalPosition = want + Vector3.Up * 0.3f;
 			player.Velocity = Vector3.Zero;
@@ -4317,6 +4375,7 @@ public partial class AutoTest : Node
 			GD.Print( $"[autotest] ship {name}: navmesh {(reached ? "reaches it" : $"stops {got.DistanceTo( want ):0.0} m off, path ends {(path.Length > 0 ? path[^1].DistanceTo( want ) : -1):0.0} m off")}, player stands there {stood} (at {player.GlobalPosition.DistanceTo( want ):0.0} m)" );
 			Check( stood, $"the player cannot stand in the ship's {name}" );
 			Check( reached, $"the ship's {name} is not reachable on foot" );
+			if ( !reached && name == "dining" ) ProbeStairs( from );
 			if ( reached ) from = got;
 		}
 

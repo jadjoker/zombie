@@ -503,8 +503,20 @@ public partial class DevMenu : CanvasLayer
 			Action( "Lighthouse Hermit: break the tower", () => { foreach ( var h in LighthouseHermit.All ) h.BreakTower(); } );
 			foreach ( var attack in Stingray.KingAttacks )
 				Action( $"King Raymond: {attack}", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceAttack( attack ); } );
-			foreach ( var move in new[] { BlindWarden.Act.Charge, BlindWarden.Act.Clap, BlindWarden.Act.Scream, BlindWarden.Act.Flick } )
-				Action( $"Warden: {move}", () => { foreach ( var w in BlindWarden.All ) if ( !w.IsDead ) w.Force( move, PlayerSurvivor.Local?.RealPosition ); } );
+			foreach ( var move in new[] { CaveWarden.Act.Charge, CaveWarden.Act.Clap, CaveWarden.Act.Flick, CaveWarden.Act.ShellUp } )
+				Action( $"Warden: {move}", () => { foreach ( var w in CaveWarden.All ) if ( !w.IsDead ) w.Force( move, PlayerSurvivor.Local?.RealPosition ); } );
+			foreach ( var move in new[] { PistolShrimp.Act.Draw, PistolShrimp.Act.Fan, PistolShrimp.Act.Blast } )
+				Action( $"Pistol shrimp: {move}", () => { foreach ( var s in PistolShrimp.All ) if ( !s.IsDead ) s.Force( move ); } );
+			foreach ( var move in new[] { MantisShrimp.Act.Combo, MantisShrimp.Act.Haymaker, MantisShrimp.Act.Guard, MantisShrimp.Act.Taunt } )
+				Action( $"The Champ: {move}", () => { foreach ( var m in MantisShrimp.All ) if ( !m.IsDead ) m.Force( move ); } );
+			foreach ( var move in new[] { Charioteer.Act.LineUp, Charioteer.Act.Whip, Charioteer.Act.Victory } )
+				Action( $"Charioteer: {move}", () => { foreach ( var c in Charioteer.All ) if ( !c.IsDead ) c.Force( move ); } );
+			foreach ( var move in new[] { PhilosopherSquid.Act.Question, PhilosopherSquid.Act.Scrolls, PhilosopherSquid.Act.Eureka } )
+				Action( $"Philosopher Squid: {move}", () => { foreach ( var q in PhilosopherSquid.All ) if ( !q.IsDead ) q.Force( move ); } );
+			foreach ( var move in new[] { OlympianTurtle.Act.Discus, OlympianTurtle.Act.Torch, OlympianTurtle.Act.ShotPut } )
+				Action( $"Olympian Turtle: {move}", () => { foreach ( var t in OlympianTurtle.All ) if ( !t.IsDead ) t.Force( move ); } );
+			foreach ( var move in new[] { LanternMother.Act.LightsOut, LanternMother.Act.Lure, LanternMother.Act.Lunge, LanternMother.Act.Brood, LanternMother.Act.Hooks, LanternMother.Act.Unveil } )
+				Action( $"Lantern Mother: {move}", () => { foreach ( var m in LanternMother.All ) if ( !m.IsDead ) m.Force( move ); } );
 			foreach ( var move in new[] { Leviathan.Act.Dive, Leviathan.Act.Sweep, Leviathan.Act.Song, Leviathan.Act.Swallow, Leviathan.Act.Brood } )
 				Action( $"Leviathan: {move}", () => { foreach ( var l in Leviathan.All ) if ( !l.IsDead ) l.Force( move ); } );
 			foreach ( var attack in new[] { "trident", "whirlpool", "seahorses", "vanish" } )
@@ -664,7 +676,7 @@ public partial class DevMenu : CanvasLayer
 			if ( d is { OpenWorld: false } && SeaTerrain.Area == SeaTerrain.Shore ) Action( $"Lighthouse Hermit wave ({d.LighthouseWave})", () => d.JumpToWave( d.LighthouseWave ) );
 			if ( d is { OpenWorld: false } ) Action( $"King Raymond wave ({d.KingRaymondWave})", () => d.JumpToWave( d.KingRaymondWave ) );
 			if ( d is { OpenWorld: false } ) Action( $"Davey wave ({d.DaveyWave})", () => d.JumpToWave( d.DaveyWave ) );
-			if ( d is { OpenWorld: false } ) Action( $"Blind Warden wave ({d.WardenWave})", () => d.JumpToWave( d.WardenWave ) );
+			if ( d is { OpenWorld: false } ) Action( $"Lantern Mother wave ({d.LanternWave})", () => d.JumpToWave( d.LanternWave ) );
 			if ( d is { OpenWorld: false } && SeaTerrain.Area == SeaTerrain.Caves ) Action( $"Leviathan wave ({d.LeviathanWave})", () => d.JumpToWave( d.LeviathanWave ) );
 			if ( d is { OpenWorld: false } ) Action( $"Mermaid Queen wave ({d.QueenWave})", () => d.JumpToWave( d.QueenWave ) );
 			if ( d is { OpenWorld: false } ) Action( $"Poseidon wave ({d.PoseidonWave})", () => d.JumpToWave( d.PoseidonWave ) );
@@ -736,10 +748,16 @@ public partial class DevMenu : CanvasLayer
 		new( "Angler (deep sea)", WaveDirector.EnemyKind.Angler ),
 		new( "Sting ray", WaveDirector.EnemyKind.Stingray ),
 		new( "King Raymond IV (sting ray boss)", WaveDirector.EnemyKind.KingRaymond ),
-		new( "The Blind Warden (Abyss boss)", WaveDirector.EnemyKind.Warden ),
+		new( "Cave Warden (Abyss)", WaveDirector.EnemyKind.Warden ),
+		new( "The Lantern Mother (Abyss boss)", WaveDirector.EnemyKind.LanternMother ),
 		new( "The Leviathan (Abyss boss, in the Abyss)", WaveDirector.EnemyKind.Leviathan ),
 		new( "Fish swarm", WaveDirector.EnemyKind.FishSwarm ),
 		new( "Puffer bomber", WaveDirector.EnemyKind.Puffer ),
+		new( "Pistol shrimp (cowboy)", WaveDirector.EnemyKind.Shrimp ),
+		new( "The Champ (mantis shrimp boxer)", WaveDirector.EnemyKind.Mantis ),
+		new( "The Charioteer (Atlantis)", WaveDirector.EnemyKind.Charioteer ),
+		new( "The Philosopher Squid (Atlantis)", WaveDirector.EnemyKind.Philosopher ),
+		new( "The Olympian Turtle (Atlantis)", WaveDirector.EnemyKind.Turtle ),
 		new( "Hermit crab (random shell)", WaveDirector.EnemyKind.HermitCrab ),
 		new( "Cleaner wrasse (healer)", WaveDirector.EnemyKind.Cleaner ),
 	};

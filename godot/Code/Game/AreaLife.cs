@@ -71,7 +71,7 @@ public static class AreaLife
 			var waver = MathF.Sin( now * (2f + 9f * t) + i * 1.7f ) * MathF.Sin( now * (3.1f + 13f * t) + i * 0.6f );
 			var level = 1f - (0.06f + 0.4f * t) * MathF.Max( 0f, waver );
 			if ( dropout[k] > 0f ) level *= 0.08f;
-			light.LightEnergy = energy * level;
+			light.LightEnergy = energy * level * LanternMother.LampLevel( i, lamps.Count );
 		}
 		if ( t > 0.05f ) Flickers++;
 	}

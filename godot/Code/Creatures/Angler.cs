@@ -23,10 +23,10 @@ public partial class Angler : Creature
 	public float ChompDamage = 24f;
 	public float ChompCooldown = 2.2f;
 	public const float ModelScale = 1.05f;  // the whole model (body, jaw, eyes, stalk, lantern) is drawn this much bigger
-	public float HookRange = 8f;          // the claw on its line shoots this far out of the mouth
+	public float HookRange = 9.5f;          // the claw on its line shoots this far out of the mouth
 	public float HookSpeed = 18f;         // m/s out
 	public float HookDamage = 8f;         // when it pierces
-	public float ReelSpeed = 2.27f;       // m/s: slowly in (20% up, user's ask)
+	public float ReelSpeed = 2.95f;       // m/s: slowly in (20% up, then 30% more, user's asks)
 	public float HookBiteDamage = 30f;    // the bite at the end of the reel
 	public float HookCooldown = 8f;
 	public float HookBreak = 0.1f;        // a share of its health shot off while reeling snaps the line
@@ -111,7 +111,7 @@ public partial class Angler : Creature
 	/// freckles, alien veins of green light that pulse slowly, and a row of photophores down each flank. UV.x round the
 	/// body (0.5 the belly), UV.y nose to tail. `bruise` darkens and bloodies it as it is hurt; `flash` is the hit flash.
 	/// </summary>
-	static readonly Shader SkinShader = new()
+	internal static readonly Shader SkinShader = new()
 	{
 		Code = @"shader_type spatial;
 uniform vec3 navy : source_color = vec3(0.05, 0.12, 0.3);

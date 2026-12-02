@@ -466,12 +466,20 @@ public partial class CoralWall : ReefPiece
 			if ( rel.Y > CoralFx.WallHeight || rel.Y < -1.5f ) continue;
 			var along = rel.Dot( right );
 			var across = rel.Dot( normal );
-			if ( MathF.Abs( along ) > halfW || MathF.Abs( across ) > halfT ) continue;
-			var side = across >= 0f ? 1f : -1f;
-			c.Pull( normal * side * (halfT - MathF.Abs( across ) + 0.02f) );
+			if ( MathF.Abs( along ) > halfW || MathF.Abs( across ) > halfT )
+			{
+				// Outside: note which side it is on, so once it presses in it is pushed back out that side (pushing it to
+				// whichever side its middle was on let one that crept past the middle out the far side).
+				if ( MathF.Abs( along ) < halfW + 2f && MathF.Abs( across ) < halfT + 3f ) sides[c] = across >= 0f ? 1f : -1f;
+				else sides.Remove( c );
+				continue;
+			}
+			if ( !sides.TryGetValue( c, out var side ) ) sides[c] = side = across >= 0f ? 1f : -1f;
+			c.Pull( normal * (side * halfT - across + side * 0.02f) );
 			Blocked++;
 		}
 	}
+	readonly Dictionary<Creature, float> sides = new();
 
 	public override void _Process( double delta )
 	{

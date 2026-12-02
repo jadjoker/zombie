@@ -341,7 +341,7 @@ public static class Abyss
 		var st = new SurfaceTool();
 		st.Begin( Mesh.PrimitiveType.Triangles );
 		const float step = 4f;
-		const float half = SeaTerrain.HalfSize + 8f;
+		const float half = SeaTerrain.BaseHalfSize + 8f;
 		var n = (int)(2f * half / step);
 		Vector3 At( int i, int j )
 		{

@@ -31,6 +31,6 @@ Big booms get `presence` in the script (harmonics small speakers can play): chec
 | `eel_beam`, `eel_discharge`, `eel_mine_throw`, `eel_mine_land`, `eel_pulse`, `eel_mine_blast`, `eel_ride`, `eel_overload`, `eel_thunder`, `eel_storm` | Eel-Bot: the beam (every 4 ticks), the discharge, the mines, the ride, Shock and Awe, Thunderhead, Storm Trail |
 | `fry_start`, `fry_sizzle`, `cook_ding`, `flambe`, `mallet_swing`, `mallet_smash`, `spatula_flip`, `meal_drop`, `meal_eat`, `truck_horn`, `truck_hit`, `grease_burn` | Chef-Bot: the fryer, each cook stage (pitch climbs), Flambe, the mallet and flip, Chef's Kiss, the Food Truck, Grease Trail |
 | `boss_spawn`, `beam_*`, `card_throw`, `missile_*`, `mine_tink` | MC-51, missiles, sea mines |
-| `kraken_*`, `glass_*`, `whirl*`, `cannon_*`, `ghost_*`, `ray_*`, `foghorn_*`, `hermit_*`, `lamp_focus`, `warden_*`, `leviathan_*`, `stomach_gurgle`, `queen_*`, `puffer_*`, `octo_*`, `shell_crack`, `rock_crumble`, `hull_groan` | bosses and the other creatures |
+| `kraken_*`, `glass_*`, `whirl*`, `cannon_*`, `ghost_*`, `ray_*`, `foghorn_*`, `hermit_*`, `lamp_focus`, `warden_*`, `mother_*`, `shrimp_*`, `spur_jingle`, `leviathan_*`, `stomach_gurgle`, `queen_*`, `puffer_*`, `octo_*`, `shell_crack`, `rock_crumble`, `hull_groan` | bosses and the other creatures |
 
 Creatures make wet and mechanical noises only, no voices (the `spot_*` calls are croaks, clicks and hisses).

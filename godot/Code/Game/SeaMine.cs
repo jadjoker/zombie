@@ -88,7 +88,8 @@ public partial class SeaMine : Node3D
 			{
 				// Anywhere over the sea floor, out of the middle basin, inside the edge (spread evenly over the area).
 				var angle = R( 0f, MathF.Tau );
-				var radius = MathF.Sqrt( R( KeepMiddle * KeepMiddle, 88f * 88f ) );
+				var reach = SeaTerrain.HalfSize - 24f;   // 88 m, more on the wider wreck site
+				var radius = MathF.Sqrt( R( KeepMiddle * KeepMiddle, reach * reach ) );
 				at = new Vector3( MathF.Cos( angle ) * radius, 0f, MathF.Sin( angle ) * radius );
 				if ( SeaTerrain.Area == 2 && AreaTwo.OnPlain( at, 5f ) ) continue;   // not on the wreck
 				at.Y = SeaTerrain.Active ? SeaTerrain.HeightAt( at ) : 0f;

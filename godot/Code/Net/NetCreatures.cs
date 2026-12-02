@@ -58,6 +58,11 @@ public static class NetCreatures
 		HermitCrab x => ("HermitCrab", new[] { x.Hue, x.Size, (float)x.Shell }),
 		JunkCrab x => ("JunkCrab", new[] { x.Hue, x.Size }),
 		PufferBomber => ("PufferBomber", Array.Empty<float>()),
+		PistolShrimp => ("PistolShrimp", Array.Empty<float>()),
+		MantisShrimp => ("MantisShrimp", Array.Empty<float>()),
+		Charioteer => ("Charioteer", Array.Empty<float>()),
+		PhilosopherSquid => ("PhilosopherSquid", Array.Empty<float>()),
+		OlympianTurtle => ("OlympianTurtle", Array.Empty<float>()),
 		CleanerWrasse => ("CleanerWrasse", Array.Empty<float>()),
 		MimicOctopus x => ("MimicOctopus", new[] { (float)x.Look, x.DisguiseHeight }),
 		Bloober x => ("Bloober", new[] { x.Hue, 0f }),
@@ -67,8 +72,9 @@ public static class NetCreatures
 		Mermaid x => ("Mermaid", new[] { x.Male ? 1f : 0f, x.Archer ? 1f : 0f, x.HairColour }),
 		Seahorse => ("Seahorse", Array.Empty<float>()),
 		Angler => ("Angler", Array.Empty<float>()),
-		BlindWarden => ("BlindWarden", Array.Empty<float>()),
+		CaveWarden => ("CaveWarden", Array.Empty<float>()),
 		Leviathan => ("Leviathan", Array.Empty<float>()),
+		LanternMother => ("LanternMother", Array.Empty<float>()),
 		KingRaymond => ("KingRaymond", Array.Empty<float>()),
 		GardenEel x => ("GardenEel", new[] { (float)x.Tint }),
 		Stingray => ("Stingray", Array.Empty<float>()),
@@ -92,6 +98,11 @@ public static class NetCreatures
 		{
 			"HermitCrab" => Set( HermitCrab.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); x.Shell = (HermitCrab.ShellKind)(int)L( 2 ); } ),
 			"PufferBomber" => PufferBomber.Spawn( scene, position, maxHealth ),
+			"PistolShrimp" => PistolShrimp.Spawn( scene, position, maxHealth ),
+			"MantisShrimp" => MantisShrimp.Spawn( scene, position, maxHealth ),
+			"Charioteer" => Charioteer.Spawn( scene, position, maxHealth ),
+			"PhilosopherSquid" => PhilosopherSquid.Spawn( scene, position, maxHealth ),
+			"OlympianTurtle" => OlympianTurtle.Spawn( scene, position, maxHealth ),
 			"CleanerWrasse" => CleanerWrasse.Spawn( scene, position, maxHealth ),
 			"MimicOctopus" => Set( MimicOctopus.Spawn( scene, position, maxHealth ), x => { x.Look = (MimicOctopus.Disguise)(int)L( 0 ); x.DisguiseHeight = L( 1, 1.8f ); } ),
 			"JunkCrab" => Set( JunkCrab.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); } ),
@@ -104,8 +115,9 @@ public static class NetCreatures
 			"Mermaid" => Set( Mermaid.Spawn( scene, position, maxHealth, L( 0 ) > 0.5f, L( 1 ) > 0.5f ), x => x.HairColour = (int)L( 2 ) ),
 			"Seahorse" => Seahorse.Spawn( scene, position, maxHealth ),
 			"Angler" => Angler.Spawn( scene, position, maxHealth ),
-			"BlindWarden" => BlindWarden.Spawn( scene, position, maxHealth ),
+			"CaveWarden" => CaveWarden.Spawn( scene, position, maxHealth ),
 			"Leviathan" => Leviathan.Spawn( scene, position, maxHealth ),
+			"LanternMother" => LanternMother.Spawn( scene, position, maxHealth ),
 			"Stingray" => Stingray.Spawn( scene, position, maxHealth ),
 			"KingRaymond" => KingRaymond.Spawn( scene, position, maxHealth ),
 			"GardenEel" => Set( GardenEel.Spawn( scene, position, maxHealth ), x => x.Tint = (int)L( 0 ) ),
@@ -152,6 +164,7 @@ public static class NetCreatures
 	/// </summary>
 	public static bool Intercept( Creature c, int index, ref float damage, Vector3 direction, Vector3 position, Vector3 origin, PlayerSurvivor shooter, bool scoreHit )
 	{
+		if ( !Applying && !requested ) Relics.OnHit( c, ref damage, shooter, true );   // the local robot's relics, before it lands or is sent
 		if ( !Net.Online ) return Shielded( c, ref damage, position );
 		if ( Net.IsHost )
 		{
@@ -180,6 +193,7 @@ public static class NetCreatures
 	/// </summary>
 	public static bool InterceptHealth( Creature c, ref DamageInfo damage )
 	{
+		if ( !Applying && !requested ) Relics.OnHit( c, ref damage.Damage, damage.Attacker, false );
 		if ( !Net.Online ) return Shielded( c, ref damage.Damage, damage.Position );
 		if ( Net.IsHost )
 		{

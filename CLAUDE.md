@@ -159,7 +159,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `GibGunkMin`/`Max`, `PuddleGunk`, `EnemyGunk` (fractions carry over). Shots (`GoreBall`) are made easy to
   land: aim assist picks an enemy just beside the crosshair (`NearestToLine`), they fly fast and nearly straight, home
   gently, and go off near an enemy (`Proximity`); every burst is a mini explosion (`AlienBlast`, goo, damage, a shove).
-  The huge shot (needs a full 100 gunk, `BigBallMin`, playtest 12/1) throws bomblets (`SkillFx.Bomblets`: 2, then 3, 4, 5 with Clusterfunk; Gourmet and Bigger Booms per point are `SkillFx.Gourmet` 10/15/20/25/30% and `Booms` 10/20/25/30/35%); a loaded mine goes first as a full blast. Shots kick the player back
+  The huge shot (needs 100 gunk, `BigBallMin`; it takes a flat 100, so Big Belly's 200 tank gives two, and with the Black Hole bought the whole tank, 100 to `BigBallMax` 200, so one, user's ask; `PlayerWeapon.BigShotCost`) throws bomblets (`SkillFx.Bomblets`: 2, then 3, 4, 5 with Clusterfunk; Gourmet and Bigger Booms per point are `SkillFx.Gourmet` 10/15/20/25/30% and `Booms` 10/20/25/30/35%); a loaded mine goes first as a full blast. Shots kick the player back
   (`LastKick`); a full tank slows you by `FullTankSlow` and sways the view. Lumps a burst throws are `Gib.Recycled`
   (worth 1 gunk), so there is no free ammo loop. It is Vac-Bot's only (no station sells it). Dev menu: Cheats, Give Gore Vac.
   Test: `--gorevac` (spawning paused, the level's mines cleared; with `--shots` for pictures).

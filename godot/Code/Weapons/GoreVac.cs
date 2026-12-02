@@ -24,7 +24,7 @@ public partial class PlayerWeapon
 	/// <summary> The pull weakens out to this distance (m), then stays at half strength however far away. </summary>
 	public const float FalloffReach = 25f;
 	/// <summary> Gunk a small ball costs; the least a big one takes; what the tank starts with. </summary>
-	public const int BallCost = 10, BigBallMin = 100 /* the charged shot needs a full 100, playtest 12/1 */, StartGunk = 25;
+	public const int BallCost = 10, BigBallMin = 100 /* the charged shot takes 100, playtest 12/1 */, BigBallMax = 200 /* with the Black Hole it takes up to this */, StartGunk = 25;
 	/// <summary> How wide a small ball's burst is (m). </summary>
 	public const float BallRadius = 2.6f;
 	/// <summary> The pull on an enemy is this over its weight (m/s): a crab about 3, a Rocky Shark under 2. </summary>
@@ -546,6 +546,10 @@ public partial class PlayerWeapon
 		TankColour = Color.FromHsv( mix.H, MathF.Max( mix.S, 0.75f ), MathF.Max( mix.V, 0.85f ) );
 	}
 
+	/// <summary> What the huge shot takes from a tank of `ammo` (user's ask): a flat `BigBallMin` (100, so Big Belly's 200 gives two),
+	/// or with the Black Hole bought the whole tank, `BigBallMin` to `BigBallMax`, so one before refilling. </summary>
+	public static int BigShotCost( int ammo, bool blackHole ) => blackHole ? Math.Min( ammo, BigBallMax ) : Math.Min( ammo, BigBallMin );
+
 	/// <summary> Testing aid: spits a ball (or the huge one) as if aim was tapped (or held). </summary>
 	public void TestSpit( bool big ) => Spit( big );
 
@@ -553,7 +557,7 @@ public partial class PlayerWeapon
 	{
 		var mine = HasMine;
 		if ( !mine && Ammo < BallCost ) return;
-		var cost = mine ? 0 : big ? Ammo : BallCost;
+		var cost = mine ? 0 : big ? BigShotCost( Ammo, Skills.Rank( controller, SkillId.BlackHole ) > 0 ) : BallCost;
 		Ammo -= cost;
 		TimeSinceShot = 0f;
 		var camera = controller.Camera;

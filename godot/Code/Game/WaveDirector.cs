@@ -17,6 +17,11 @@ public partial class WaveDirector : Node3D
 	public int BaseZombies = 6;
 	public int ZombiesPerWave = 4;
 	public int MaxAlive = 24;
+	/// <summary> How much of a wave's growth comes, and how many are alive at once, by players in the game (issue 47: it was the same for one as for four). </summary>
+	public static float CrowdShare( int players ) => players switch { <= 1 => 0.75f, 2 => 1f, 3 => 1.2f, _ => 1.4f };
+	static float Crowd => CrowdShare( Net.Peers.Count() + 1 );
+	public int WaveSize( int wave ) => BaseZombies + (int)MathF.Round( ZombiesPerWave * (wave - 1) * Crowd );
+	int AliveCap => (int)MathF.Round( MaxAlive * Math.Min( 1.2f, Crowd ) );
 	public float SpawnInterval = 1.0f;
 	public float MinSpawnDistance = 700f;
 	public float MaxSpawnDistance = 1600f;
@@ -678,7 +683,7 @@ public partial class WaveDirector : Node3D
 			if ( SpawnAt( EnemyKind.Kraken, spot, toward ) is not null ) krakenPending = false;
 		}
 
-		if ( toSpawn > 0 && alive.Count < MaxAlive && timeSinceSpawn >= SpawnInterval )
+		if ( toSpawn > 0 && alive.Count < AliveCap && timeSinceSpawn >= SpawnInterval )
 		{
 			if ( !SpawningPaused && !DaveyJones.InLocker )
 			{
@@ -825,7 +830,7 @@ public partial class WaveDirector : Node3D
 	void StartWave()
 	{
 		Wave++;
-		toSpawn = Math.Max( 0, BaseZombies + ZombiesPerWave * (Wave - 1) - credited );
+		toSpawn = Math.Max( 0, WaveSize( Wave ) - credited );
 		credited = 0;
 		failedSpawns = 0;
 		BossWave = BossEvery > 0 && Wave % BossEvery == 0;

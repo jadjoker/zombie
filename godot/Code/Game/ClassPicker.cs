@@ -7,7 +7,9 @@ using Godot;
 /// </summary>
 public partial class ClassPicker : CanvasLayer
 {
-	public static bool IsOpen { get; private set; }
+	static bool open;
+	/// <summary> The picker is up, or the main menu before it. </summary>
+	public static bool IsOpen => open || MainMenu.IsOpen;
 	/// <summary> Cards narrow down to fit the row on screen. </summary>
 	static int CardWidth => RobotClass.All.Length > 8 ? 250 : RobotClass.All.Length > 5 ? 300 : RobotClass.All.Length > 3 ? 286 : 380;
 	/// <summary> More than five robots: two rows of cards, with smaller text. </summary>
@@ -53,7 +55,7 @@ public partial class ClassPicker : CanvasLayer
 		hint.AddThemeColorOverride( "font_color", UiStyle.Readout with { A = 0.7f } );
 		hint.AddThemeFontOverride( "font", UiStyle.MonoWide );
 		column.AddChild( hint );
-		column.AddChild( OnlineRow() );
+		column.AddChild( BottomRow() );
 
 		// A fresh run on the dock asks first (tests pick with --class instead).
 		if ( !AutoTest.Requested ) CallDeferred( MethodName.OpenOnDock );
@@ -61,48 +63,39 @@ public partial class ClassPicker : CanvasLayer
 
 	Label netStatus;
 
-	/// <summary> Play with friends: host a game, or join one by its address (Net). </summary>
-	Control OnlineRow()
+	/// <summary> Back to the main menu, and who is here when online (hosting and joining are on the main menu). </summary>
+	Control BottomRow()
 	{
 		var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-		row.AddThemeConstantOverride( "separation", 12 );
-		var title = new Label { Text = "PLAY ONLINE", VerticalAlignment = VerticalAlignment.Center };
-		title.AddThemeColorOverride( "font_color", UiStyle.Gold );
-		row.AddChild( title );
-		var nameBox = new LineEdit { PlaceholderText = "Your name", Text = GameSettings.PlayerName, MaxLength = 16, CustomMinimumSize = new Vector2( 170, 40 ), Name = "PlayerName" };
-		nameBox.TextChanged += t => { GameSettings.PlayerName = t; };
-		nameBox.FocusExited += GameSettings.Save;
-		row.AddChild( nameBox );
-		var host = new Button { Text = "Host", CustomMinimumSize = new Vector2( 110, 40 ), Name = "Host" };
-		host.Pressed += () => Net.Instance?.HostGame( Net.DefaultPort );
-		row.AddChild( host );
-		var address = new LineEdit { PlaceholderText = "Host's address", Text = GameSettings.LastJoin, CustomMinimumSize = new Vector2( 240, 40 ), Name = "Address" };
-		row.AddChild( address );
-		var join = new Button { Text = "Join", CustomMinimumSize = new Vector2( 110, 40 ), Name = "Join" };
-		join.Pressed += () =>
-		{
-			if ( string.IsNullOrWhiteSpace( address.Text ) ) return;
-			GameSettings.LastJoin = address.Text.Trim();
-			GameSettings.Save();
-			Net.Instance?.JoinGame( address.Text, Net.DefaultPort );
-		};
-		row.AddChild( join );
-		netStatus = new Label { Text = Net.Status, VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2( 320, 0 ) };
+		row.AddThemeConstantOverride( "separation", 18 );
+		var back = new Button { Text = "Back", CustomMinimumSize = new Vector2( 130, 40 ), Name = "Back" };
+		back.Pressed += ToMenu;
+		row.AddChild( back );
+		netStatus = new Label { VerticalAlignment = VerticalAlignment.Center };
 		netStatus.AddThemeColorOverride( "font_color", UiStyle.Readout );
 		row.AddChild( netStatus );
+		ShowNetStatus();
 		Net.StatusChanged += ShowNetStatus;
 		Controls.Changed += ButtonsChanged;
 		return row;
 	}
 
+	/// <summary> Back to the main menu (an online game is left). </summary>
+	void ToMenu()
+	{
+		if ( Net.Online ) { SetOpen( false ); MainMenu.Return( GetTree() ); return; }   // (the level may hold the host's enemies and wave)
+		SetOpen( false );
+		MainMenu.Find( GetTree() )?.SetOpen( true );
+	}
+
 	void ShowNetStatus()
 	{
-		if ( IsInstanceValid( netStatus ) ) netStatus.Text = Net.Status;
+		if ( IsInstanceValid( netStatus ) ) netStatus.Text = Net.Online || Net.Status != "Offline" ? Net.Status : "";
 	}
 
 	void OpenOnDock()
 	{
-		if ( DockHouse.Current is not null && DockHouse.WeaponsHeld ) SetOpen( true );
+		if ( DockHouse.Current is not null && DockHouse.WeaponsHeld && !MainMenu.IsOpen ) SetOpen( true );
 	}
 
 	Control Card( RobotClass robot, int number )
@@ -176,7 +169,7 @@ public partial class ClassPicker : CanvasLayer
 	/// <summary> Labels whose words name buttons: set now and again whenever the device changes (keys, or a pad). </summary>
 	readonly List<(Label Label, Func<string> Text)> live = new();
 	void Live( Label label, Func<string> text ) { live.Add( (label, text) ); label.Text = text(); }
-	void ButtonsChanged( Scheme scheme ) { if ( IsOpen ) Input.MouseMode = Controls.MenuMouse; foreach ( var (label, text) in live ) if ( IsInstanceValid( label ) ) label.Text = text(); }
+	void ButtonsChanged( Scheme scheme ) { if ( open ) Input.MouseMode = Controls.MenuMouse; foreach ( var (label, text) in live ) if ( IsInstanceValid( label ) ) label.Text = text(); }
 
 	Label Line( Control parent, string text, int size, Color colour )
 	{
@@ -199,8 +192,8 @@ public partial class ClassPicker : CanvasLayer
 	public override void _Input( InputEvent e )
 	{
 		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
-		if ( IsOpen && Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
-		if ( !IsOpen ) return;
+		if ( !open ) return;
+		if ( Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
 		if ( e is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode >= Key.Key1 && key.PhysicalKeycode < Key.Key1 + RobotClass.All.Length )
 		{
 			GetViewport().SetInputAsHandled();
@@ -211,10 +204,10 @@ public partial class ClassPicker : CanvasLayer
 		if ( e.IsActionPressed( "pause" ) ) GetViewport().SetInputAsHandled();
 	}
 
-	public void SetOpen( bool open )
+	public void SetOpen( bool show )
 	{
-		if ( IsOpen == open ) return;
-		IsOpen = open;
+		if ( open == show ) return;
+		open = show;
 		window.Visible = open;
 		if ( open ) AlignRows();
 		GetTree().Paused = open && !Net.Online;   // online the game runs on behind it
@@ -226,6 +219,6 @@ public partial class ClassPicker : CanvasLayer
 	{
 		Net.StatusChanged -= ShowNetStatus;
 		Controls.Changed -= ButtonsChanged;
-		if ( IsOpen ) { IsOpen = false; GetTree().Paused = false; }
+		if ( open ) { open = false; GetTree().Paused = false; }
 	}
 }

@@ -413,7 +413,7 @@ public partial class Squilien : Creature
 				goal = seen + (around * PreferredDistance + Vector3.Up * HoverHeight) * U.In;
 				// A wall between it and the player (the Abyss's maze, the wreck's decks): swim the navmesh's way round
 				// instead of pushing into the rock (they were stuck behind walls, playtest 11/30).
-				if ( Blocked( goal ) && Detour( seen ) is { } via ) goal = via;
+				if ( Blocked( goal ) && Detour( seen ) is { } via ) goal = OffTheRock( via );
 			}
 			stroke = (goal - GlobalPosition).SafeNormal() * PulseThrust * strength;
 		}
@@ -437,10 +437,34 @@ public partial class Squilien : Creature
 
 	bool Blocked( Vector3 goal ) => Trace.Sphere( this, BellRadius * 0.6f * U.In, GlobalPosition, goal, Layers.World ).Hit;
 
+	Vector3 wasAt;
+	double wasWhen;
+
+	/// <summary>
+	/// The path's corners hug the rock, and a bell that clips it there hung on it for good: the way on from a blocked
+	/// line is out from the face it hits, and after a second without getting anywhere, straight off it.
+	/// </summary>
+	Vector3 OffTheRock( Vector3 via )
+	{
+		var tr = Trace.Sphere( this, BellRadius * 0.8f * U.In, GlobalPosition, via, Layers.World );
+		var stuck = false;
+		if ( GlobalPosition.DistanceTo( wasAt ) > 1.2f ) { wasAt = GlobalPosition; wasWhen = Clock.Now; }
+		else stuck = Clock.Now - wasWhen > 1.0;
+		if ( stuck )
+		{
+			wasWhen = Clock.Now - 0.4;   // (another try soon)
+			var off = tr.Hit && tr.Normal.LengthSquared() > 0.5f ? tr.Normal : (GlobalPosition - via).SafeNormal();
+			return GlobalPosition + off * 2.5f + (via - GlobalPosition).SafeNormal().Cross( Vector3.Up ) * Rng.Float( -3f, 3f ) + Vector3.Up * Rng.Float( 0f, 1.2f );
+		}
+		return tr.Hit && !tr.StartedSolid && tr.Normal.LengthSquared() > 0.5f ? tr.HitPosition.Lerp( via, 0.5f ) + tr.Normal * 1.4f : via;
+	}
+
 	/// <summary> The next turn of the navmesh's path to the player, raised off the floor as far as the room allows. </summary>
 	Vector3? Detour( Vector3 to )
 	{
-		var path = Nav.Path( this, Nav.Closest( this, GlobalPosition ), Nav.Closest( this, to ) );
+		// From the floor under each: the nearest navmesh to a swimmer up by a wall could be the far side of it.
+		Vector3 Floor( Vector3 p ) { var down = Trace.Ray( this, p, p + Vector3.Down * 20f, Layers.World ); return Nav.Closest( this, down.Hit ? down.HitPosition : p ); }
+		var path = Nav.Path( this, Floor( GlobalPosition ), Floor( to ) );
 		if ( path is null || path.Length < 2 ) return null;
 		foreach ( var corner in path )
 		{

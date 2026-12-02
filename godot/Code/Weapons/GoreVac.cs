@@ -923,7 +923,7 @@ public partial class SuctionCone : MeshInstance3D
 			Name = "Suction Cone", CastShadow = ShadowCastingSetting.Off, Visible = false,
 			Mesh = new CylinderMesh { TopRadius = Narrow, BottomRadius = Wide, Height = Length, RadialSegments = 40, Rings = 8, CapTop = false, CapBottom = false },
 		};
-		cone.material = new ShaderMaterial { Shader = new Shader { Code = Code } };
+		cone.material = new ShaderMaterial { Shader = ShaderPrep.Shared( Code ) };
 		cone.material.SetMeta( "no_caustics", true );
 		cone.MaterialOverride = cone.material;
 		camera.AddChild( cone );

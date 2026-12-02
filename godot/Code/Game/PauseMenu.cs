@@ -14,7 +14,7 @@ public partial class PauseMenu : CanvasLayer
 	Button resume;
 	PanelContainer panel;
 	Label title;
-	Button changeRobot;
+	Button changeRobot, restart, mainMenu, devMenu;
 	SkillTreePage skillPage;
 	CenterContainer menuPage;
 	Button backArrow;
@@ -110,8 +110,12 @@ public partial class PauseMenu : CanvasLayer
 		column.AddChild( graphics );
 
 		column.AddChild( new HSeparator() );
-		column.AddChild( MenuButton( "Restart", Restart ) );
-		if ( DevMenu.Allowed ) column.AddChild( MenuButton( "Dev menu", OpenDevMenu ) );
+		restart = MenuButton( "Restart", Restart );
+		column.AddChild( restart );
+		mainMenu = MenuButton( "Main menu", () => { SetOpen( false ); MainMenu.Return( GetTree() ); } );
+		column.AddChild( mainMenu );
+		devMenu = MenuButton( "Dev menu", OpenDevMenu );
+		if ( DevMenu.Allowed ) column.AddChild( devMenu ); else devMenu.QueueFree();
 		column.AddChild( MenuButton( "Quit to desktop", () => { GameSettings.Save(); GetTree().Quit(); } ) );
 
 		hint = new Label { Text = "Esc to resume", HorizontalAlignment = HorizontalAlignment.Center };
@@ -200,9 +204,10 @@ public partial class PauseMenu : CanvasLayer
 	/// <summary> Shows the skill trees (true) or the menu page (false). </summary>
 	public void ShowPage( bool skills )
 	{
+		if ( MainMenu.IsOpen ) skills = false;   // only the settings, from there
 		skillPage.Visible = skills;
 		menuPage.Visible = !skills;
-		backArrow.Visible = !skills;
+		backArrow.Visible = !skills && !MainMenu.IsOpen;
 		ShowHud( !skills );
 		if ( skills ) { skillPage.Open(); skillPage.ResumeButton.GrabFocus(); }
 		else { FitMenu(); menuScroll.ScrollVertical = 0; resume.GrabFocus(); }
@@ -262,7 +267,11 @@ public partial class PauseMenu : CanvasLayer
 		GetTree().Paused = open && !Net.Online;   // online the game runs on behind it
 		Input.MouseMode = open ? MenuMouse() : Input.MouseModeEnum.Captured;
 		UpdateHint();
-		changeRobot.Visible = DockHouse.Current is not null && DockHouse.WeaponsHeld;
+		changeRobot.Visible = DockHouse.Current is not null && DockHouse.WeaponsHeld && !MainMenu.IsOpen;
+		if ( IsInstanceValid( devMenu ) ) devMenu.Visible = !MainMenu.IsOpen;
+		restart.Visible = mainMenu.Visible = !MainMenu.IsOpen;
+		title.Text = MainMenu.IsOpen ? "SETTINGS" : "PAUSED";
+		resume.Text = MainMenu.IsOpen ? "Back" : "Resume";
 		if ( open ) { skillPage.Visible = true; menuPage.Visible = false; backArrow.Visible = false; skillPage.Open(); skillPage.ResumeButton.GrabFocus(); }
 		else GameSettings.Save();
 		ShowHud( !open );

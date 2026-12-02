@@ -271,7 +271,7 @@ public static class Skills
 			S( SkillId.GreatBarrier, coral, 2, 3, "Great Barrier", "barrier", Pink, n => $"An eruption throws up a ring of coral walls for {CoralFx.BarrierTime( n ):0} s and spears enemies inside it for {CoralFx.BarrierDamage( n ):0}", max: 3 ),
 			// ---- Goo-Bot: Goo Gun ----
 			S( SkillId.ThickGoo, goo, 0, 0, "Thick Goo", "thickgoo", Violet, n => $"+{Pct( GooFx.ThickPer * n )} goo blob damage" ),
-			S( SkillId.SlowSet, goo, 0, 0, "Slow Set", "slowset", Sky, n => $"Goo balls wait {GooFx.SlowSetPer * n:0.0} s longer to pop (more time to stack them)" ),
+			S( SkillId.SlowSet, goo, 0, 0, "Slow Set", "slowset", Sky, n => $"Goo on enemies and on the ground lasts {GooFx.SlowSetPer * n:0.0} s longer before it goes off by itself or dries" ),
 			S( SkillId.TarPit, goo, 0, 1, "Tar Pit", "tarpit", Ink, n => $"Each blob slows its enemy {Pct( GooFx.SlowPerBlob + GooFx.TarPitPer * n )} (from {Pct( GooFx.SlowPerBlob )}, at most {Pct( GooFx.MaxSlow )})" ),
 			S( SkillId.Splatter, goo, 0, 1, "Splatter", "splatter", Magenta, n => $"A pop throws a blob onto the {n} nearest enem{(n == 1 ? "y" : "ies")} near it" ),
 			S( SkillId.HeavyGoo, goo, 0, 2, "Heavy Goo", "heavygoo", Steel, n => $"+{Pct( GooFx.HeavyPer * n )} pop damage and size" ),

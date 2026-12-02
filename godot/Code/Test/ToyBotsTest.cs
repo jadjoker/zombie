@@ -93,36 +93,33 @@ public partial class AutoTest
 		var side = Crab( a, a.Spot + a.Ahead * 8f + a.Side * 1.8f, 3000f );
 		await Wait( 0.8f );
 		await Face( a, CrabBody( crab ) );
-		var hits = new List<float>();
-		for ( var i = 0; i < 3; i++ )
+		async Task SprayTo( int blobs )
 		{
-			var before = Hp( crab );
-			AimAt( CrabBody( crab ) );
-			await Wait( 0.05f );
-			AimAt( CrabBody( crab ) );
-			goo.TestGoo();
-			for ( var k = 0; k < 20 && GooFx.BlobHits <= i; k++ ) await Wait( 0.03f );
-			await Wait( 0.05f );
-			hits.Add( before - Hp( crab ) );
+			for ( var i = 0; i < 80 && (GooBall.Of( crab )?.Blobs ?? 0) < blobs; i++ )
+			{
+				AimAt( CrabBody( crab ) );
+				goo.TestSpray( 1f / 12f );
+				await Wait( 1f / 12f );
+			}
+			await Wait( 0.6f );   // (what is still in the air lands)
 		}
+		var sprayedHp = Hp( crab );
+		await SprayTo( 3 );
 		var ball = GooBall.Of( crab );
-		GD.Print( $"[autotest] goobot: blobs {GooFx.Blobs}, hits {GooFx.BlobHits}, ball {ball?.Blobs ?? 0}; damage {string.Join( ", ", hits.Select( h => h.ToString( "0" ) ) )}; ammo {goo.Ammo}" );
-		Check( GooFx.BlobHits == 3 && ball is { Blobs: 3 }, "three blobs did not build a 3 blob goo ball" );
-		Check( hits.Count == 3 && hits[1] > hits[0] && hits[2] > hits[1], "each blob on the ball did not hit harder than the last" );
-		Check( goo.Ammo == 20, $"three shots left {goo.Ammo} of 32 (4 a shot)" );
+		var spent = goo.MagazineSize - goo.Ammo;
+		GD.Print( $"[autotest] goobot: {spent} ammo of stream, ball {ball?.Blobs ?? 0}, the crab lost {sprayedHp - Hp( crab ):0}" );
+		Check( ball is { Blobs: >= 3 } && spent < 28, "the stream did not build a goo ball" );
+		Check( goo.BlobDamage( 3 ) > goo.BlobDamage( 1 ) && sprayedHp - Hp( crab ) > 60f, "the stream did not hurt the crab" );
 		if ( shots is not null ) await Shot( "goo_ball3" );
-		await Wait( ball?.PopTime - 1f ?? 3f );
+		await Wait( ball?.PopTime - 2f ?? 3f );
 		Check( GooFx.Pops == 0, "the ball popped before its time" );
-		AimAt( CrabBody( crab ) );
-		await Wait( 0.05f );
-		AimAt( CrabBody( crab ) );
-		goo.TestGoo();
-		for ( var k = 0; k < 20 && GooFx.BlobHits < 4; k++ ) await Wait( 0.03f );
+		goo.InfiniteAmmo = true;
+		await SprayTo( 4 );
 		var left = GooBall.Of( crab )?.Left ?? 0f;
-		Check( left > GooFx.PopTime - 0.5f, $"a 4th blob did not restart the clock ({left:0.0} s left)" );
+		Check( left > GooFx.PopTime - 2f, $"more goo did not restart the clock ({left:0.0} s left)" );
 		var crabHp = Hp( crab );
 		var sideHp = Hp( side );
-		for ( var k = 0; k < 120 && GooFx.Pops == 0; k++ ) await Wait( 0.05f );
+		for ( var k = 0; k < 220 && GooFx.Pops == 0; k++ ) await Wait( 0.05f );
 		await Wait( 0.1f );
 		GD.Print( $"[autotest] goobot: pops {GooFx.Pops}; the crab lost {crabHp - Hp( crab ):0} to the pop, the one beside it {sideHp - Hp( side ):0}" );
 		Check( GooFx.Pops == 1, "the goo ball never popped" );
@@ -132,26 +129,78 @@ public partial class AutoTest
 		// ---- The 6th blob pops it at once; Big Ball Energy rolls a boulder on ----
 		goo.InfiniteAmmo = true;
 		skills.Set( SkillId.BigBallEnergy, 1 );
-		var hitsBefore = GooFx.BlobHits;
-		for ( var i = 0; i < 6; i++ )
-		{
-			AimAt( CrabBody( crab ) );
-			await Wait( 0.05f );
-			AimAt( CrabBody( crab ) );
-			goo.TestGoo();
-			for ( var k = 0; k < 20 && GooFx.BlobHits <= hitsBefore + i; k++ ) await Wait( 0.03f );
-			GD.Print( $"[autotest] goobot: shot {i + 1} of 6, the ball has {GooBall.Of( crab )?.Blobs ?? 0}" );
-			if ( i == 4 && shots is not null ) await Shot( "goo_ball5" );
-		}
+		await SprayTo( 6 );
+		if ( shots is not null ) await Shot( "goo_ball5" );
+		await Wait( 1f );
+		Check( GooFx.Pops == 1 && GooBall.Of( crab ) is { Blobs: 6 }, "the full ball did not wait to be set off" );
+		var before6 = Hp( crab );
+		GooFx.Detonate( player );
+		await Wait( 0.5f );
+		GD.Print( $"[autotest] goobot: setting off the full ball took {before6 - Hp( crab ):0}" );
+		Check( before6 - Hp( crab ) >= GooFx.PopPerBlob * 6f * 0.6f, "setting off the full ball did not hurt the crab" );
 		await Wait( 0.1f );
 		if ( shots is not null ) await Shot( "goo_bigpop" );
 		GD.Print( $"[autotest] goobot: big pops {GooFx.BigPops}, boulders {GooFx.Boulders}, most blobs {GooFx.MostBlobs}" );
-		Check( GooFx.BigPops == 1, "6 blobs did not pop the ball at once" );
+		Check( GooFx.BigPops == 1, "right click did not set off the full ball" );
 		Check( GooFx.Boulders == 1, "Big Ball Energy did not roll a boulder" );
 		await Wait( 1.5f );
 		skills.Set( SkillId.BigBallEnergy, 0 );
 		Clear( a );
 		foreach ( var b in BotBall.All.ToList() ) b.End();
+
+		// ---- The stream coats the sand, and the coat goes off under an enemy ----
+		await Wait( 0.5f );
+		Stand( a );
+		AimAt( a.Spot + a.Ahead * 6f );
+		goo.TestHoldGoo = true;
+		for ( var k = 0; k < 30; k++ ) { AimAt( a.Spot + a.Ahead * 6f + a.Side * MathF.Sin( k * 0.2f ) * 1.5f ); await Wait( 1f / 30f ); if ( k == 20 && shots is not null ) await Shot( "goo_stream" ); }
+		goo.TestHoldGoo = false;
+		await Wait( 0.8f );
+		if ( shots is not null ) await Shot( "goo_coat" );
+		var coats = GooCoat.Find( player )?.Count ?? 0;
+		var stood = Crab( a, a.Spot + a.Ahead * 6f, 3000f );
+		await Wait( 0.6f );
+		var stoodHp = Hp( stood );
+		GooFx.Detonate( player );
+		await Wait( 0.15f );
+		if ( shots is not null ) await Shot( "goo_coat_burst" );
+		await Wait( 0.6f );
+		GD.Print( $"[autotest] goobot: {coats} patches of goo; set off, the crab in them lost {stoodHp - Hp( stood ):0}, {GooCoat.Find( player )?.Count ?? 0} left" );
+		Check( coats > 4 && stoodHp - Hp( stood ) > 0f && (GooCoat.Find( player )?.Count ?? 0) == 0, "the goo on the ground did not go off under the crab" );
+		Clear( a );
+
+		// ---- The slam takes a swimmer down with it ----
+		Stand( a );
+		AimAt( player.GlobalPosition + a.Ahead * 4f );
+		await Wait( 0.3f );
+		var drags = GooFx.Dragged;
+		var dropSplats = GooFx.Splats;
+		jet.TestRefill();
+		jet.TestSplat();
+		await Wait( 0.5f );
+		var floater = Crab( a, a.Spot + a.Ahead * 2f, 900f );
+		floater.Grabbed = true;   // held up in the water like a swimmer
+		floater.Pull( Vector3.Zero );
+		var floatHp = 0f;
+		for ( var k = 0; k < 300 && GooFx.Splats == dropSplats; k++ )
+		{
+			await Wait( 0.016f );
+			AimAt( a.Spot + a.Ahead * 4f );
+			if ( GooFx.Dragged > drags ) continue;
+			var highUp = player.GlobalPosition.Y - SeaTerrain.HeightAt( a.Spot.X, a.Spot.Z );
+			if ( highUp < 8f && player.Velocity.Y < 0f ) continue;
+			floater.GlobalPosition = player.GlobalPosition with { Y = player.GlobalPosition.Y - highUp + 6f };
+			floatHp = Hp( floater );
+			floater.Grabbed = player.Velocity.Y > -5f;
+		}
+		if ( shots is not null ) { await Wait( 0.12f ); await Shot( "splat_wave" ); }
+		await Wait( 0.5f );
+		var floatY = floater.GlobalPosition.Y - SeaTerrain.HeightAt( floater.GlobalPosition.X, floater.GlobalPosition.Z );
+		GD.Print( $"[autotest] goobot: the slam took down {GooFx.Dragged - drags} (hits {GooFx.DragHits}); it lost {floatHp - Hp( floater ):0}, is {floatY:0.0} m up, held {floater.Grabbed}" );
+		Check( GooFx.Dragged == drags + 1 && floatHp - Hp( floater ) > GooFx.SplatDamage && floatY < 1.5f && !floater.Grabbed, "the slam did not take the floating enemy down with it" );
+		Clear( a );
+		GooFx.Splats = 0;
+		await Wait( 2f );
 
 		// ---- The jelly springs from crab to crab, gooing each ----
 		inventory.Select( jelly, force: true );

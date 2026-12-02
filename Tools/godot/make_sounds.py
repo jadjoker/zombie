@@ -482,6 +482,11 @@ def build():
     s["flipper"] = mix((thump(0.12, 220, 90, 0.04), 0, 1.0), (click(2600, 0.03, 0.01), 0, 0.8))
     # Goo-Bot (kept last, so the sounds above don't change when these are rerun).
     s["goo_shot"] = reverb(mix((blub(700, 180, 0.1), 0, 1.0), (squelch(0.18, 400, 1600, 0.6), 0.01, 0.7), (thump(0.1, 160, 80, 0.04), 0, 0.5)), room=0.2, wet=0.15)
+    # The goo sprayer's stream (a wet gush, overlapped with itself every sixth of a second) and the slam's rolling wave.
+    gush = spectral(noise(0.34), lo=260, hi=2600) * env(int(SR * 0.34), 0.05, 0.22)
+    s["goo_spray"] = mix((gush, 0, 0.7), (squelch(0.3, 350, 1300, 0.7), 0, 0.8), *[(blub(rng.uniform(260, 520), rng.uniform(120, 240), 0.05), 0.03 + 0.06 * i, 0.35) for i in range(4)])
+    roll = spectral(noise(0.9), lo=60, hi=900) * env(int(SR * 0.9), 0.02, 0.6)
+    s["goo_wave"] = reverb(mix((thump(0.5, 110, 36, 0.22), 0, 1.0), (roll, 0, 0.8), (squelch(0.8, 180, 1100, 1.4), 0.03, 0.9), *[(blub(rng.uniform(180, 420), rng.uniform(500, 900), 0.07), 0.1 + 0.07 * i, 0.4) for i in range(8)]), room=0.5, wet=0.3)
     s["goo_stick"] = mix((squelch(0.2, 250, 1100, 0.8), 0, 1.0), (blub(320, 140, 0.06), 0, 0.6))
     pop = mix((thump(0.35, 120, 40, 0.15), 0, 1.0), (squelch(0.6, 200, 1500, 1.6), 0.0, 1.1),
               *[(blub(rng.uniform(200, 500), rng.uniform(700, 1500), 0.06), 0.02 + i * 0.035, 0.4) for i in range(8)])

@@ -14,6 +14,7 @@ public partial class Jetpack
 	Vector3 slamDir;
 	float splatTop, lastRiseY, stuckFor;
 	double slamAt;
+	float slamFrom;
 	MeshInstance3D splatMark;
 	/// <summary> The highest the last splat jump got over where it left the ground (for tests). </summary>
 	public float SplatPeak { get; private set; }
@@ -74,34 +75,40 @@ public partial class Jetpack
 		var at = controller.GlobalPosition;
 		var radius = GooFx.SplatRadius * Bounce;
 		var gun = GooBall.GunOf( controller );
-		// A ball of goo, not a ring: enemies swimming over the landing are in it too.
+		var ground0 = GooFx.Ground( controller, at );
+		var fall = MathX.Clamp( slamFrom - at.Y, 0f, 25f );
 		var centre = at + Vector3.Up * 0.5f;
-		foreach ( var c in GooFx.Near( centre, radius ) )
-		{
-			var d = SkillFx.NearestPart( c, centre ).DistanceTo( centre );
-			SkillFx.HitPart( c, GooFx.SplatDamage * Bounce * (1f - 0.4f * MathX.Clamp( d / radius, 0f, 1f )), at + Vector3.Up, controller );
-			if ( c.IsDead ) continue;
-			SkillFx.Shove( c, (c.GlobalPosition - at).Flat().SafeNormal() * 0.6f );
-			c.Stun( GooFx.SplatGlue );
-			GooBall.Add( c, SkillFx.NearestPart( c, at + Vector3.Up * 0.3f ), controller, gun );
-		}
-		var ground = GooFx.Ground( controller, at );
+		LandDragged( at, fall );
+		// The landing rolls out as a wave of goo that heaves the ground up: enemies take it as it gets to them. A dome, not a
+		// ring: enemies swimming over the landing are in it too.
+		GooWave.Roll( controller, at, radius, GooFx.SplatDamage * Bounce * (0.9f + 0.02f * fall), Bounce );
+		var ground = ground0;
 		var puddle = Skill( SkillId.Puddle );
 		// A sticky puddle every time: an enemy that comes into it is stuck `SplatStick` (the Puddle skill makes it bigger and stinging).
 		var pool = GooPuddle.Lay( controller, ground, puddle > 0 ? MathF.Max( GooFx.SplatPuddle, radius * 0.6f ) : GooFx.SplatPuddle,
 			puddle > 0 ? MathF.Max( GooFx.SplatPuddleTime, GooFx.PuddleTime( puddle ) ) : GooFx.SplatPuddleTime,
 			puddle > 0 ? GooFx.PuddleSlow + GooFx.PuddleSlowPer * puddle : 0f, puddle > 0 ? GooFx.PuddleDps * puddle : 0f );
 		if ( pool is not null ) pool.Stick = GooFx.SplatStick;
-		GooFx.Burst( GetTree().CurrentScene, centre, radius );
 		var soft = Skill( SkillId.SoftLanding );
 		if ( soft > 0 && PlayerPerks.Of( controller ) is { } perks ) { perks.Guard = GooFx.SoftPer * soft; perks.GuardUntil = Clock.Now + GooFx.SoftTime; }
 		if ( Skill( SkillId.Gooquake ) > 0 ) { quakeAt = Clock.Now + GooFx.QuakeDelay; quakeFrom = ground; }
-		GooFx.Splash( at + Vector3.Up * 0.2f, 40, 5f, 2.2f );
+		// The crown: a ring of drops thrown up and out, and a column in the middle.
+		for ( var i = 0; i < 44; i++ )
+		{
+			var a = i / 44f * MathF.Tau;
+			var flat = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
+			GooDroplet.Spawn( ground + flat * 0.6f + Vector3.Up * 0.2f, flat * Rng.Float( 3.5f, 6f ) + Vector3.Up * Rng.Float( 5f, 8.5f ), i % 3 == 0 ? GooFx.Magenta : GooFx.Grape, Rng.Float( 1.6f, 3f ), 1.5f );
+		}
+		GooFx.Splash( at + Vector3.Up * 0.2f, 24, 6f, 2.4f );
 		Shockwave.Spawn( GetTree().CurrentScene, at + Vector3.Up * 0.2f, radius, GooFx.Magenta );
+		SeaStir.Blast( at, 1f );   // plants, fish and silt feel it
 		Sfx.Play( "goo_pop", at, 0.9f, 0.8f );
-		Sfx.Play( "dive_impact", at, 0.5f, 1.4f );
-		Juice?.Shake( 0.35f );
-		Controls.Rumble( 0.4f );
+		Sfx.Play( "dive_impact", at, 0.8f, 1.1f );
+		Sfx.Play( "kraken_slam", at, 0.55f, 1.35f );
+		Sfx.Play( "goo_wave", at, 0.9f, Rng.Float( 0.95f, 1.05f ) );
+		Juice?.Shake( MathX.Clamp( 0.45f + fall * 0.02f, 0f, 0.8f ) );
+		Juice?.KickFov( 12f );
+		Controls.Rumble( 0.8f );
 	}
 
 	/// <summary> Gooquake: a ripple of jelly through the floor that flings the enemies near up. </summary>
@@ -153,7 +160,9 @@ public partial class Jetpack
 					// The top: slam down at where you look (straight down unless you look down at the ground).
 					slamming = true;
 					slamAt = Clock.Now;
+					slamFrom = pos.Y;
 					slamDir = SlamWant();
+					Sfx.Play( "jelly_boing", pos, 0.6f, 0.5f );
 					Sfx.Play( "dive_whoosh", pos, 0.5f, 1.3f );
 					Juice?.KickFov( 8f );
 				}
@@ -167,13 +176,20 @@ public partial class Jetpack
 				slamDir = slamDir.Lerp( want, MathX.Clamp( dt * GooFx.SlamSteer, 0f, 1f ) ).Normalized();
 				if ( slamDir.Y > -0.5f ) slamDir = (slamDir.Flat().SafeNormal() * 0.866f + Vector3.Down * 0.5f).Normalized();
 				// The slam outruns the water's sink cap: held at full speed until it lands.
-				controller.Velocity = slamDir * GooFx.SlamSpeed;
+				// A beat hung at the top, coiled, then it only gets faster.
+				var falling = (float)(Clock.Now - slamAt) - GooFx.SlamHang;
+				controller.Velocity = falling < 0f ? Vector3.Up * 0.5f : slamDir * MathF.Min( GooFx.SlamTop, GooFx.SlamSpeed + GooFx.SlamGain * falling );
+				if ( falling > 0f )
+				{
+					CatchInTheWay();
+					SlamTrail( dt );
+				}
 			}
 			ShowSplatMark();
 			// It lands on whatever it hits on the way down, not only floor flat enough to stand on (a slope, a rock, a
 			// creature's back): it used to wait for "on the ground" and kept driving the robot into it for seconds.
 			var blocked = false;
-			if ( slamming && Clock.Now - slamAt > 0.05 )
+			if ( slamming && Clock.Now - slamAt > GooFx.SlamHang + 0.05 )
 				for ( var i = 0; i < controller.GetSlideCollisionCount(); i++ )
 				{
 					var n = controller.GetSlideCollision( i ).GetNormal();
@@ -182,11 +198,89 @@ public partial class Jetpack
 				}
 			if ( slamming && Clock.Now - slamAt > GooFx.SlamMax ) blocked = true;
 			if ( (Clock.Now - splatAt > 0.3f && controller.IsOnGround) || blocked ) { SplatLanded(); UnburyFeet(); }
-			else if ( Clock.Now - splatAt > GooFx.RiseMax + 4f ) { splatting = slamming = false; HideSplatMark(); }
+			else if ( Clock.Now - splatAt > GooFx.RiseMax + 4f ) { splatting = slamming = false; HideSplatMark(); DropDragged(); }
 		}
-		else if ( splatMark is not null && splatMark.Visible ) HideSplatMark();
+		else { if ( splatMark is not null && splatMark.Visible ) HideSplatMark(); if ( dragged.Count > 0 ) DropDragged(); }
 		if ( Clock.Now - SplattedAt < 0.25 ) movement?.StopGroundMode();   // (the landing's carry may start a beat after the splat)
 		if ( quakeAt > 0 && Clock.Now >= quakeAt ) Quake();
+	}
+
+	// ---- Enemies taken down with the slam ----
+
+	sealed class Drag { public Creature Who; public Vector3 Offset; public Basis Rest; public float From; }
+	readonly List<Drag> dragged = new();
+	readonly HashSet<Creature> bumped = new();
+
+	/// <summary> An enemy in the water the slam runs into is caught and taken down (too big to: it takes the blow and the slam goes on past). Joiners' copies of enemies go where the host's do, so the host's copy of this robot catches them. </summary>
+	void CatchInTheWay()
+	{
+		using var counts = NetCreatures.OwnerRuns( controller );
+		var at = controller.GlobalPosition + Vector3.Up * 0.8f;
+		foreach ( var c in GooFx.Near( at + slamDir * 0.4f, GooFx.SlamCatch ) )
+		{
+			if ( c.Carried || c.Puppet || bumped.Contains( c ) ) continue;
+			var part = SkillFx.NearestPart( c, at );
+			if ( part.Y - GooFx.Ground( controller, part ).Y < GooFx.SlamLift ) continue;   // on the sand: the splat has it
+			bumped.Add( c );
+			GooFx.Splash( part, 10, 4f );
+			Sfx.Play( "goo_stick", part, 0.9f, 0.7f );
+			Juice?.Shake( 0.2f );
+			if ( !c.Pullable ) { SkillFx.HitPart( c, GooFx.SlamHit * Bounce, at, controller ); GooFx.DragHits++; continue; }
+			GooFx.Dragged++;
+			c.Grabbed = true;
+			dragged.Add( new Drag { Who = c, Offset = (c.GlobalPosition - controller.GlobalPosition).LimitLength( 1.8f ), Rest = c.GlobalBasis, From = c.GlobalPosition.Y } );
+			GooBall.Add( c, part, controller, GooBall.GunOf( controller ) );
+		}
+		for ( var i = dragged.Count - 1; i >= 0; i-- )
+		{
+			var d = dragged[i];
+			if ( !IsInstanceValid( d.Who ) || d.Who.IsDead ) { dragged.RemoveAt( i ); continue; }
+			// Pinned under the robot, spread a little, shaking.
+			d.Offset = d.Offset.Lerp( (d.Offset.Flat().SafeNormal() * 0.7f) + Vector3.Down * 0.5f, 0.2f );
+			d.Who.GlobalPosition = controller.GlobalPosition + d.Offset;
+			d.Who.GlobalBasis = new Basis( Vector3.Right, MathF.Sin( (float)Clock.Now * 40f + i ) * 0.2f ) * d.Rest;
+		}
+	}
+
+	/// <summary> They hit the ground first, harder the further they were brought down. </summary>
+	void LandDragged( Vector3 at, float fall )
+	{
+		using var counts = NetCreatures.OwnerRuns( controller );
+		foreach ( var d in dragged.ToList() )
+		{
+			Release( d );
+			if ( !IsInstanceValid( d.Who ) || d.Who.IsDead ) continue;
+			GooFx.DragHits++;
+			var hit = (GooFx.SlamHit + GooFx.SlamPerMetre * MathX.Clamp( d.From - at.Y, 0f, 20f )) * Bounce * (GooBall.GunOf( controller )?.UpgradeScale ?? 1f);
+			SkillFx.HitPart( d.Who, hit, at + Vector3.Up * 2f, controller );
+			if ( !d.Who.IsDead ) d.Who.Stun( GooFx.SplatGlue );
+		}
+		dragged.Clear();
+		bumped.Clear();
+	}
+
+	void Release( Drag d )
+	{
+		if ( !IsInstanceValid( d.Who ) ) return;
+		d.Who.Grabbed = false;
+		d.Who.GlobalBasis = d.Rest;
+		var floor = GooFx.Ground( controller, d.Who.GlobalPosition ).Y + 0.1f;
+		if ( d.Who.GlobalPosition.Y < floor ) d.Who.GlobalPosition = d.Who.GlobalPosition with { Y = floor };
+		d.Who.Pull( Vector3.Zero );
+	}
+
+	void DropDragged() { foreach ( var d in dragged ) Release( d ); dragged.Clear(); bumped.Clear(); }
+
+	/// <summary> The slam's wake: drops and bubbles torn off behind it, rushing up past the view. </summary>
+	void SlamTrail( float dt )
+	{
+		var pos = controller.GlobalPosition;
+		for ( var i = 0; i < 2; i++ )
+		{
+			var side = Rng.OnSphere().Flat().SafeNormal() * Rng.Float( 0.7f, 1.6f );
+			GooDroplet.Spawn( pos + Vector3.Up * Rng.Float( 0f, 1.6f ) + side, -slamDir * Rng.Float( 2f, 6f ), i == 0 ? GooFx.Grape : GooFx.Magenta, Rng.Float( 1f, 2f ), 0.7f );
+			GpuFx.Bubble( pos + slamDir * 1.5f + side * 1.3f, Rng.Float( 0.03f, 0.08f ), 0f, 0.6f );
+		}
 	}
 
 	/// <summary> Never left in the sand: feet under the sea floor (not far under, where Davey's locker and the stomach are) come up onto it. </summary>

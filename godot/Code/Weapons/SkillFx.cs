@@ -141,7 +141,7 @@ public static class SkillFx
 	/// <summary> The flat whirling disc look (the whirlpool, the black hole's accretion disc): spiral arms, hot inside. </summary>
 	public static ShaderMaterial Disc( Color hot, Color mid, Color edge, float inner )
 	{
-		var m = new ShaderMaterial { Shader = discShader ??= new Shader { Code = DiscCode } };
+		var m = new ShaderMaterial { Shader = discShader ??= ShaderPrep.Shared( DiscCode ) };
 		m.SetShaderParameter( "hot", hot );
 		m.SetShaderParameter( "mid", mid );
 		m.SetShaderParameter( "edge", edge );
@@ -180,7 +180,7 @@ void fragment() {
 	/// <summary> A glowing rim (fresnel) for spheres: the black hole's horizon, the decoy's hologram. </summary>
 	public static ShaderMaterial Rim( Color colour, float power, float scan = 0f )
 	{
-		var m = new ShaderMaterial { Shader = rimShader ??= new Shader { Code = RimCode } };
+		var m = new ShaderMaterial { Shader = rimShader ??= ShaderPrep.Shared( RimCode ) };
 		m.SetShaderParameter( "rim", colour );
 		m.SetShaderParameter( "power", power );
 		m.SetShaderParameter( "scan", scan );
@@ -492,7 +492,7 @@ public partial class BlackHole : Node3D
 		tiltedM = SkillFx.Disc( new Color( 1f, 0.9f, 0.9f ), new Color( 0.9f, 0.35f, 0.7f ), new Color( 0.3f, 0.25f, 1f ), 0.3f );
 		tilted = new MeshInstance3D { Name = "Halo", Mesh = disc.Mesh, MaterialOverride = tiltedM, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		AddChild( tilted );
-		lensM = new ShaderMaterial { Shader = lensShader ??= new Shader { Code = LensCode }, RenderPriority = -20 };
+		lensM = new ShaderMaterial { Shader = lensShader ??= ShaderPrep.Shared( LensCode ), RenderPriority = -20 };
 		// The bent light is drawn first (it copies the screen behind it); the disc and the horizon glow go over it.
 		discM.RenderPriority = 10;
 		tiltedM.RenderPriority = 9;

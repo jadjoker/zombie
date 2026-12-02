@@ -47,6 +47,8 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--flash" ) ) { await FlashTest(); return; }
 		if ( args.Contains( "--waveflow" ) ) { await WaveFlowTest(); return; }
 		if ( args.Contains( "--pause" ) ) { await PauseTest(); return; }
+		if ( args.Contains( "--shaderlag" ) ) { await ShaderLagTest(); return; }
+		if ( args.Contains( "--spawnlag" ) ) { await SpawnLagTest(); return; }
 		if ( args.Contains( "--resize" ) ) { await ResizeTest(); return; }
 		if ( args.Contains( "--sea" ) ) { await SeaTest(); return; }
 		if ( args.Contains( "--rifles" ) ) { await RiflesTest(); return; }
@@ -71,6 +73,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--mc51" ) ) { await Mc51LookTest(); return; }
 		if ( args.Contains( "--tridentbot" ) ) { await TridentBotTest(); return; }
 		if ( args.Contains( "--pickups" ) ) { await PickupTest(); return; }
+		if ( args.Contains( "--mainmenu" ) ) { await MainMenuTest(); return; }
 		if ( args.Contains( "--padmenus" ) ) { await PadMenusTest(); return; }
 		if ( args.Contains( "--clarity" ) ) { await ClarityTest(); return; }
 		if ( args.Contains( "--bulbs" ) ) { await BulbTest(); return; }
@@ -2674,7 +2677,7 @@ public partial class AutoTest : Node
 		// It opens on the skill trees: the right bumper goes to the menu page.
 		await Tap( JoyButton.RightShoulder );
 		Check( GetTree().Root.FindChild( "PauseMenu", true, false ) is PauseMenu { OnSkills: false }, "the right bumper did not go to the menu page" );
-		for ( var i = 0; i < 16 && GetViewport().GuiGetFocusOwner()?.Name != "Dev menu"; i++ ) await Tap( JoyButton.DpadDown );
+		for ( var i = 0; i < 24 && GetViewport().GuiGetFocusOwner()?.Name != "Dev menu"; i++ ) await Tap( JoyButton.DpadDown );
 		Check( GetViewport().GuiGetFocusOwner()?.Name == "Dev menu", "the D-pad could not reach the Dev menu button" );
 		await Tap( JoyButton.A );
 		var menu = GetTree().Root.FindChild( "DevMenu", true, false ) as DevMenu;

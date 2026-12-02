@@ -47,10 +47,10 @@ public partial class Clock : Node
 	{
 		var gc0 = GC.CollectionCount( 0 ); var gc2 = GC.CollectionCount( 2 );
 		var pipes = Performance.GetMonitor( Performance.Monitor.PipelineCompilationsMesh ) + Performance.GetMonitor( Performance.Monitor.PipelineCompilationsSurface ) + Performance.GetMonitor( Performance.Monitor.PipelineCompilationsSpecialization ) + Performance.GetMonitor( Performance.Monitor.PipelineCompilationsCanvas );
-		if ( delta > 0.07 && Real > 8.0 && Real - lastHitchLog > 0.5 && !AutoTest.Requested )
+		if ( delta > 0.07 && Real > 8.0 && !ShaderPrep.Active && Real - lastHitchLog > 0.5 && !AutoTest.Requested )
 		{
 			lastHitchLog = Real;
-			GD.Print( $"[hitch] {delta * 1000:0} ms: gc {gc0 - hitchGc0} (full {gc2 - hitchGc2}), shaders built {pipes - hitchPipes:0}, enemies {Creature.Everyone.Count}, fps {Engine.GetFramesPerSecond():0}, graphics {(GameSettings.FullGraphics ? "full" : "light")}" );
+			GD.Print( $"[hitch] {delta * 1000:0} ms: gc {gc0 - hitchGc0} (full {gc2 - hitchGc2}), shaders built {pipes - hitchPipes:0}, enemies {Creature.Everyone.Count}, wave {WaveDirector.Current?.Wave ?? 0}, fps {Engine.GetFramesPerSecond():0}, graphics {(GameSettings.FullGraphics ? "full" : "light")}" );
 		}
 		hitchGc0 = gc0; hitchGc2 = gc2; hitchPipes = pipes;
 	}

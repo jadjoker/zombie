@@ -127,6 +127,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--fish" ) ) { await FishSwarmTest(); return; }
 		if ( args.Contains( "--moveposes" ) ) { await MovePosesTest(); return; }
 		if ( args.Contains( "--oldgallery" ) ) { await OldGalleryTest(); return; }
+		if ( args.Contains( "--modelboard" ) ) { await ModelBoardTest(); return; }
 		if ( args.Contains( "--mermaidgallery" ) ) { await MermaidGalleryTest(); return; }
 		if ( args.Contains( "--poseidongallery" ) ) { await PoseidonGalleryTest(); return; }
 		if ( args.Contains( "--hudshots" ) ) { await HudShotsTest(); return; }

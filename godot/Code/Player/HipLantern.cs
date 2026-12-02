@@ -76,6 +76,7 @@ public partial class HipLantern : Node3D
 		var t = (float)Clock.Now + phase;
 		var alive = controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.IsAlive ?? true;
 		Light.Visible = alive;
+		Light.OmniRange = Range * (!controller.IsRemote && Relics.Has( RelicId.AnglersLantern ) ? Relics.LanternReach : 1f);
 		Light.LightEnergy = Energy * (1f + 0.05f * MathF.Sin( t * 7.3f ) + 0.03f * MathF.Sin( t * 17.1f ));
 	}
 }

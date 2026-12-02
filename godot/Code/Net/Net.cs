@@ -514,10 +514,10 @@ public partial class Net : Node
 
 	// ---- Pings (TeamHud) ----
 
-	public void SendPing( Vector3 at, int creature ) { if ( Connected ) Rpc( MethodName.PingAt, at, creature ); }
+	public void SendPing( Vector3 at, int creature, bool lens ) { if ( Connected ) Rpc( MethodName.PingAt, at, creature, lens ); }
 
 	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
-	void PingAt( Vector3 at, int creature ) => Pings.Show( Multiplayer.GetRemoteSenderId(), at, creature );
+	void PingAt( Vector3 at, int creature, bool lens ) => Pings.Show( Multiplayer.GetRemoteSenderId(), at, creature, null, lens );
 
 	// ---- A joiner's own hits (NetCreatures: the shooter's machine decides what it hit) ----
 

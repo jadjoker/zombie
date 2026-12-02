@@ -102,14 +102,14 @@ public partial class TreasureChest : Node3D
 		var at = GlobalPosition + Vector3.Up * 0.6f;
 		Sfx.Play( "buy", at, 1f, 0.8f );
 		Sfx.Play( "bubble_burst", at, 0.6f, 1.3f );
-		Coins( at );
+		Coins( this, at );
 		if ( !Net.IsClient && by is not null ) by.RewardPoints( Points );
 		AmmoPickup.Drop( this );
 		GD.Print( $"[chest] opened, {Points} points" );
 	}
 
 	/// <summary> A burst of gold coins that tumble down and fade. </summary>
-	void Coins( Vector3 at )
+	public static void Coins( Node near, Vector3 at )
 	{
 		Paints();
 		var coins = new CpuParticles3D
@@ -119,9 +119,9 @@ public partial class TreasureChest : Node3D
 			Direction = Vector3.Up, Spread = 40f, InitialVelocityMin = 2.5f, InitialVelocityMax = 4.5f, Gravity = new Vector3( 0f, -5f, 0f ),
 			AngularVelocityMin = -400f, AngularVelocityMax = 400f, ParticleFlagRotateY = true, ScaleAmountMin = 0.8f, ScaleAmountMax = 1.3f,
 		};
-		GetTree().CurrentScene.AddChild( coins );
+		near.GetTree().CurrentScene.AddChild( coins );
 		coins.GlobalPosition = at;
 		coins.Emitting = true;
-		GetTree().CreateTimer( 2.5 ).Timeout += () => { if ( IsInstanceValid( coins ) ) coins.QueueFree(); };
+		near.GetTree().CreateTimer( 2.5 ).Timeout += () => { if ( IsInstanceValid( coins ) ) coins.QueueFree(); };
 	}
 }

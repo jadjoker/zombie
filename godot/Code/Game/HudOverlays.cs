@@ -13,7 +13,7 @@ public partial class HudOverlays : Control
 	PlayerSurvivor player;
 	ColorRect hurt, venom, radiation, malfunction, burn, slow, slam;
 	Control boss, prompt;
-	Label speech, promptKey, promptTitle, promptDesc;
+	Label speech, promptKey, promptTitle, promptDesc, relicList;
 	float jetShown, staminaShown;
 
 	static readonly Shader Vignette = GD.Load<Shader>( "res://assets/shaders/vignette.gdshader" );
@@ -104,6 +104,11 @@ public partial class HudOverlays : Control
 		promptTitle.AddThemeFontOverride( "font", UiStyle.LabelBold );
 		promptTitle.Uppercase = true;
 		promptDesc = UiStyle.Text( textBox, S( 15 ), Theme.PanelReadout, HorizontalAlignment.Left, Theme.MonoSub, onPanel: true );
+		relicList = UiStyle.Text( this, S( 15 ), new Color( 1f, 0.85f, 0.45f ), HorizontalAlignment.Left );
+		relicList.SetAnchorsPreset( LayoutPreset.BottomLeft );
+		relicList.Position = new Vector2( S( 32 ), -S( 190 ) );
+		relicList.GrowVertical = GrowDirection.Begin;
+		relicList.Visible = false;
 	}
 
 	PlayerAfflictions Afflictions => player?.Afflictions;
@@ -248,6 +253,18 @@ public partial class HudOverlays : Control
 			promptTitle.FontColour( afford ? TitleColour : new Color( "ff6a6a" ) );
 			if ( !station.SoldOut ) promptTitle.Show( $"{station.Title}   {station.CurrentCost}" );
 		}
+		// A loot room's chest: the relic swap question, or what was just found.
+		if ( station is null && LootRoom.HudPrompt() is { } loot )
+		{
+			prompt.Visible = true;
+			promptTitle.Show( loot.Title );
+			promptDesc.Show( loot.Text );
+			promptTitle.FontColour( loot.Colour );
+		}
+		// The relics held, small, bottom left over the health.
+		var heldText = Relics.Held.Count == 0 ? "" : "RELICS  " + string.Join( "   ", Relics.Held.Select( r => Relics.Of( r ).Name ) ) + (Relics.ShellUp( player?.Controller ) ? "   (shell up)" : "");
+		relicList.Visible = heldText != "";
+		if ( relicList.Visible ) relicList.Show( heldText );
 		QueueRedraw();
 	}
 

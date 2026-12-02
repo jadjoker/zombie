@@ -238,10 +238,22 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads
   the sea life past the basin over the new hills (`Spread`); sea mines reach `HalfSize - 24`. CI's screenshots include `--teleport` (the ship views).
-  Relics for loot rooms (user's picks, not built yet): Siren's Pearl (kills heal 5), Drowned Doubloon (+15% points), Angler's Lantern (hip lantern
-  twice as far), Kraken Ink Sac, Hermit's Shell (until you move), Pufferfish Spine, Shark Tooth Necklace, Eel's Spark; online only: Lighthouse Lens, Lifebuoy. Relics are each
-  player's own (never shared online: each machine rolls and keeps its own robot's) and a player carries at most 2; picking up a third
-  asks which to swap out (user's ask).
+  Loot rooms (`Game/LootRoom.cs`, user's ask: a reason to go inside): four deck B cabins (`LootRoom.Picks`, two rare with brass bands, a gold
+  plate and gold light) get a shut door, built after the navmesh bake so the cabins stay on it. A player near opens it (every machine);
+  the host spawns guards inside (crabs, hermit crabs in rare rooms; 2, 3 rare, +1 a player past the first) through
+  `WaveDirector.SpawnGuard` (health by the wave, not in the round). The chest stays locked while any enemy is in the cabin (a ship space
+  box, so puppets count), then each player claims it once on their own machine: common `CommonPoints` 600, every gun filled, full
+  health; rare `RarePoints` 300 and a relic rolled for that player, floating over the chest. HUD: the prompt panel
+  (`LootRoom.HudPrompt`) and the relics held over the health (`HudOverlays`).
+  Relics (`Player/Relics.cs`, user's picks): Siren's Pearl (kills heal 5), Drowned Doubloon (+15% points, in `AddPoints`), Angler's
+  Lantern (a hip lantern carried everywhere, twice as far), Kraken Ink Sac (under 25% health an `InkCloud` decoy for 3 s, once a wave),
+  Hermit's Shell (still 1 s: 30% less until you move, `Jetpack.StillFor`), Pufferfish Spine (an enemy that hits you within 4 m takes 15
+  and is shoved), Shark Tooth Necklace (+25% on enemies under 30%), Eel's Spark (every 10th shot zaps 2 near it, `SparkDamage`); online
+  only: Lighthouse Lens (a ping from you marks the enemy 5 s, sent with the ping; teammates do +10% to it) and Lifebuoy (revive twice as
+  fast, they get up with 60%). Hits dealt go through `Relics.OnHit` at the top of `NetCreatures.Intercept`/`InterceptHealth` (the local
+  robot's only, before it is sent), hits taken through `Relics.Absorb` in PlayerPerks. Relics are each player's own (never shared online:
+  each machine rolls and keeps its own robot's), at most 2; with two held the chest asks: tap use to pick which to give up, hold to
+  swap (the one given up stays on the chest). A new run clears them. Test: `--lootrooms` (shots need a window).
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
   (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).

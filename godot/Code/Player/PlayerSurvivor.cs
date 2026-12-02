@@ -87,6 +87,7 @@ public partial class PlayerSurvivor : Node
 	public void AddPoints( int amount )
 	{
 		if ( amount <= 0 ) return;
+		amount = Relics.Points( this, amount );
 		Points += amount;
 		LastGain = TimeSinceGain < 0.6f ? LastGain + amount : amount;
 		TimeSinceGain = 0f;
@@ -111,6 +112,7 @@ public partial class PlayerSurvivor : Node
 			Kills++;
 			RunKills++;
 			Weapon?.MarkKill();
+			Relics.OnKill( this );
 			AddPoints( headshot ? PointsPerKill * 3 / 2 : PointsPerKill );
 		}
 		else if ( scoreHit ) AddPoints( PointsPerHit );
@@ -123,6 +125,7 @@ public partial class PlayerSurvivor : Node
 	{
 		if ( NetWorld.ForwardRespawn( this, position, fullReset ) ) return;   // online: another player's robot comes back on its own machine
 		ClearDowned();
+		if ( fullReset && !Controller.IsRemote ) Relics.Clear();
 		if ( fullReset ) { RunKills = 0; Points = StartingPoints; Health.ResetTo( startingMaxHealth ); PlayerPerks.Of( Controller )?.Clear(); PlayerSkills.Of( Controller )?.Clear(); }
 		else Health.ResetTo( Health.MaxHealth );
 		Afflictions?.Clear();

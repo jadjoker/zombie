@@ -80,6 +80,7 @@ public static class AreaTwo
 			[BuyStationKind.Damage] = new( 2.2f, 0f, -25f ),
 		}, ArrivalFlat, p => SeaTerrain.HeightAt( p ) );
 		Nav.Bake( level );
+		LootRoom.Build( level );   // after the bake: a shut door would cut its cabin off the navmesh
 		SeaMine.Lay( level );
 		EelBed.Lay( level );
 

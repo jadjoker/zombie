@@ -847,6 +847,17 @@ public partial class WaveDirector : Node3D
 		return node;
 	}
 
+	/// <summary>
+	/// A loot room's guard: spawned like the wave's own (health by the wave) where asked, but not one of the round's
+	/// (the wave neither waits for it nor counts it).
+	/// </summary>
+	public Node3D SpawnGuard( EnemyKind kind, Vector3 position, Vector3 faceToward )
+	{
+		var node = SpawnAt( kind, position, faceToward );
+		if ( node is not null ) alive.Remove( node );
+		return node;
+	}
+
 	public void ClearEnemies()
 	{
 		foreach ( var node in alive.ToList() )

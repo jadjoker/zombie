@@ -23,7 +23,7 @@ public static class ShipWreck
 	public const float Scale = 1.2f * 1.8f;
 	/// <summary> How much bigger than the first 1.2x build: the sand heaped against it grows the same. </summary>
 	const float Grown = Scale / 1.2f;
-	const float FloorB = 4f, FloorA = 8.5f, DeckMain = 13f, Wall = 0.35f, Slab = 0.35f;
+	public const float FloorB = 4f, FloorA = 8.5f, DeckMain = 13f, Wall = 0.35f, Slab = 0.35f;
 
 	/// <summary> True on the wreck site once the ship has been placed (the ground then shapes itself round it). </summary>
 	public static bool Placed { get; private set; }

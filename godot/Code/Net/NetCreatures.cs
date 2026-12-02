@@ -156,6 +156,7 @@ public static class NetCreatures
 	/// </summary>
 	public static bool Intercept( Creature c, int index, ref float damage, Vector3 direction, Vector3 position, Vector3 origin, PlayerSurvivor shooter, bool scoreHit )
 	{
+		if ( !Applying && !requested ) Relics.OnHit( c, ref damage, shooter, true );   // the local robot's relics, before it lands or is sent
 		if ( !Net.Online ) return Shielded( c, ref damage, position );
 		if ( Net.IsHost )
 		{
@@ -184,6 +185,7 @@ public static class NetCreatures
 	/// </summary>
 	public static bool InterceptHealth( Creature c, ref DamageInfo damage )
 	{
+		if ( !Applying && !requested ) Relics.OnHit( c, ref damage.Damage, damage.Attacker, false );
 		if ( !Net.Online ) return Shielded( c, ref damage.Damage, damage.Position );
 		if ( Net.IsHost )
 		{

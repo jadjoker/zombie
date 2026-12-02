@@ -21,6 +21,7 @@ public partial class AutoTest
 		var args = OS.GetCmdlineUserArgs();
 		var o = Array.IndexOf( args, "--only" );
 		if ( o >= 0 && o + 1 < args.Length ) boardOnly = args[o + 1].Split( ',', StringSplitOptions.RemoveEmptyEntries );
+		boardGlb = args.Contains( "--glb" );
 		if ( string.IsNullOrEmpty( shots ) ) { GD.Print( "[autotest] modelboard needs --shots <dir>" ); GetTree().Quit(); return; }
 		var survivor = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
 		survivor.Health.Invulnerable = true;
@@ -40,6 +41,7 @@ public partial class AutoTest
 		await BoardShoreCreatures();
 		await BoardRobots();
 		await BoardAbyss();
+		await WriteGlb();
 
 		DevFlags.FreeCam = false;
 		GD.Print( "[autotest] done" );
@@ -70,6 +72,7 @@ public partial class AutoTest
 	/// <summary> Everything alive, the gore and the eel beds go, so the next model has a clean stage. </summary>
 	async Task ClearStage()
 	{
+		await WriteGlb();
 		foreach ( var c in Creature.Everyone.ToList() )
 			if ( IsInstanceValid( c ) ) { c.GetParent()?.RemoveChild( c ); c.QueueFree(); }
 		foreach ( var bed in EelBed.All.ToList() ) if ( IsInstanceValid( bed ) ) bed.QueueFree();
@@ -109,6 +112,13 @@ public partial class AutoTest
 		Vector3? view = null, float zoom = 1f, Func<float, (Vector3 From, Vector3 At)> cam = null, float lift = 0.3f, float minDist = 1.1f )
 	{
 		if ( subject is not null && !IsInstanceValid( subject ) ) { GD.Print( $"[autotest] modelboard: {model}/{anim} lost its subject" ); return; }
+		if ( boardGlb )
+		{
+			// 3D mode: only loops with a model to bake, never deaths (the model comes apart).
+			subject ??= boardRig;
+			if ( subject is null || anim == "death" || anim.StartsWith( "slot" ) || anim == "axe" ) return;
+			await BakeFor( subject, model, anim, label, subject == boardRig );
+		}
 		var dir = System.IO.Path.Combine( shots, model, anim );
 		System.IO.Directory.CreateDirectory( dir );
 		foreach ( var old in System.IO.Directory.GetFiles( dir, "*.jpg" ) ) System.IO.File.Delete( old );
@@ -138,14 +148,15 @@ public partial class AutoTest
 			boardLight.GlobalPosition = from + Vector3.Up * 1.5f;
 			boardLight.OmniRange = MathF.Max( 8f, (from - at).Length() * 2.2f );
 			await ToSignal( RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw );
-			if ( f % 2 == 0 )
+			if ( f % 2 == 0 && boardGlb ) { if ( baker?.Subject == subject ) baker.Sample(); }
+			else if ( f % 2 == 0 )
 			{
 				var image = GetViewport().GetTexture().GetImage();
 				image.SaveJpg( System.IO.Path.Combine( dir, $"{frames:0000}.jpg" ), 0.88f );
 				frames++;
 			}
 		}
-		System.IO.File.AppendAllText( System.IO.Path.Combine( shots, "manifest.tsv" ), $"{model}\t{anim}\t{label}\t{frames}\n" );
+		if ( !boardGlb ) System.IO.File.AppendAllText( System.IO.Path.Combine( shots, "manifest.tsv" ), $"{model}\t{anim}\t{label}\t{frames}\n" );
 		GD.Print( $"[autotest] modelboard: {model}/{anim} {frames} frames" );
 	}
 
@@ -173,7 +184,7 @@ public partial class AutoTest
 
 	void Kill( Node3D n )
 	{
-		if ( n is null || !IsInstanceValid( n ) ) return;
+		if ( n is null || !IsInstanceValid( n ) || boardGlb ) return;
 		var h = n.GetNodeOrNull<Health>( "Health" );
 		if ( h is null || h.IsDead ) return;
 		h.Invulnerable = false;
@@ -207,6 +218,7 @@ public partial class AutoTest
 	async Task BoardProps()
 	{
 		DevFlags.FreezeEnemies = true;
+		boardKeep = true;
 		var level = GetTree().CurrentScene as Node3D;
 		if ( BoardWants( "stations" ) )
 		{
@@ -222,7 +234,7 @@ public partial class AutoTest
 		if ( BoardWants( "glowbulb" ) && level.FindChildren( "*", "", true, false ).OfType<GlowBulb>().OrderBy( b => b.GlobalPosition.DistanceTo( boardSpot ) ).FirstOrDefault() is { } bulb )
 		{
 			var at = bulb.GlobalPosition;
-			await Rec( "glowbulb", "idle", "Drifting", 3f, bulb, cam: Orbit( bulb, 6f, 0.5f ) );
+			await Rec( "glowbulb", "idle", "Drifting", 3f, boardGlb ? bulb.GetParent<Node3D>() : bulb, cam: Orbit( bulb, 6f, 0.5f ) );
 			player.GlobalPosition = at + Vector3.Down * 1.2f;
 			var (c, r) = BoundsOf( bulb );
 			await Rec( "glowbulb", "burst", "Puffs up and bursts", 3f, null, cam: _ => (at + (boardRight - boardAhead * 0.4f).Normalized() * 6.5f, at) );
@@ -237,7 +249,8 @@ public partial class AutoTest
 			await Rec( "chest", "idle", "Treasure chest", 2f, chest, cam: t => orbit( t + 0.4f ) );
 			chest.Open( player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ) );
 			var (cc, cr) = BoundsOf( chest );
-			await Rec( "chest", "open", "Opens", 3f, null, cam: _ => (cc + (boardRight * 0.5f - boardAhead + Vector3.Up * 0.6f).Normalized() * cr * 4.5f, cc) );
+			await Rec( "chest", "open", "Opens", 3f, chest, cam: _ => (cc + (boardRight * 0.5f - boardAhead + Vector3.Up * 0.6f).Normalized() * cr * 4.5f, cc) );
+			await WriteGlb();
 			chest.QueueFree();
 		}
 		if ( BoardWants( "pirate_chest" ) )
@@ -247,6 +260,7 @@ public partial class AutoTest
 			{
 				await Wait( 0.3f );
 				await Rec( "pirate_chest", "idle", "Pirate chest pickup", 3f, drop, cam: Orbit( drop, 6f, 0.8f ) );
+				await WriteGlb();
 				drop.QueueFree();
 			}
 		}
@@ -257,12 +271,15 @@ public partial class AutoTest
 			if ( pad is not null )
 			{
 				var view = near + Vector3.Up * 1.5f;
-				await Rec( "teleporter", "arrive", "Zaps in", 4f, null, cam: _ => (view + (boardRight * 0.4f - boardAhead).Normalized() * 9f + Vector3.Up * 1.5f, view) );
+				await Rec( "teleporter", "arrive", "Zaps in", 4f, pad, cam: _ => (view + (boardRight * 0.4f - boardAhead).Normalized() * 9f + Vector3.Up * 1.5f, view) );
 				await Rec( "teleporter", "idle", "Waiting", 4f, pad, cam: Orbit( pad, 4f ) );
+				await WriteGlb();
 				pad.GetParent()?.RemoveChild( pad );
 				pad.QueueFree();
 			}
 		}
+		await WriteGlb();
+		boardKeep = false;
 		DevFlags.FreezeEnemies = false;
 	}
 
@@ -334,7 +351,7 @@ public partial class AutoTest
 				await ClearStage();
 				var s = FishSwarm.SpawnHunter( GetTree().CurrentScene, boardSpot + boardAhead * 8f + Vector3.Up * 1.5f, FishLooks.Colours[(int)theme % FishLooks.Colours.Length], 50, 5000f, theme );
 				await Wait( 1f );
-				await Rec( "fish", theme.ToString().ToLowerInvariant(), $"{theme} swarm circling", 4f, player, view: (boardRight * 0.8f - boardAhead * 0.6f + Vector3.Up * 0.5f), zoom: 1.4f );
+				await Rec( "fish", theme.ToString().ToLowerInvariant(), $"{theme} swarm circling", 4f, s, view: (boardRight * 0.8f - boardAhead * 0.6f + Vector3.Up * 0.5f), zoom: 1.4f );
 			}
 		}
 		if ( BoardWants( "eels" ) )
@@ -343,8 +360,8 @@ public partial class AutoTest
 			var level = GetTree().CurrentScene as Node3D;
 			var at = Nav.Closest( player, boardSpot + boardAhead * 2.5f );
 			var bed = EelBed.Make( level, at, 3 );
-			await Rec( "eels", "wake", "Dig out and sway", 4f, null, cam: _ => (at + (boardRight * 0.9f - boardAhead * 0.2f).Normalized() * 3.2f + Vector3.Up * 1f, at + Vector3.Up * 0.5f) );
-			await Rec( "eels", "bite", "Nip at the robot", 3f, null, cam: _ => (at + (boardRight * 0.6f - boardAhead * 0.8f).Normalized() * 3.2f + Vector3.Up * 1f, at + Vector3.Up * 0.5f) );
+			await Rec( "eels", "wake", "Dig out and sway", 4f, GardenEel.All.OrderBy( e => e.GlobalPosition.DistanceTo( at ) ).FirstOrDefault(), cam: _ => (at + (boardRight * 0.9f - boardAhead * 0.2f).Normalized() * 3.2f + Vector3.Up * 1f, at + Vector3.Up * 0.5f) );
+			await Rec( "eels", "bite", "Nip at the robot", 3f, GardenEel.All.OrderBy( e => e.GlobalPosition.DistanceTo( at ) ).FirstOrDefault(), cam: _ => (at + (boardRight * 0.6f - boardAhead * 0.8f).Normalized() * 3.2f + Vector3.Up * 1f, at + Vector3.Up * 0.5f) );
 		}
 		if ( BoardWants( "mimic" ) )
 		{
@@ -358,12 +375,12 @@ public partial class AutoTest
 				await Wait( 0.5f );
 				var view = floor + Vector3.Up * 1.2f;
 				(Vector3, Vector3) Cam( float t ) => (view + (boardRight * 0.9f - boardAhead * 0.5f).Normalized() * 5f + Vector3.Up * 0.8f, view);
-				await Rec( "mimic", "disguise_" + look.ToString().ToLowerInvariant(), $"Hiding as a {look.ToString().ToLowerInvariant()}", 2f, null, cam: Cam );
+				await Rec( "mimic", "disguise_" + look.ToString().ToLowerInvariant(), $"Hiding as a {look.ToString().ToLowerInvariant()}", 2f, m, cam: Cam );
 				DevFlags.FreezeEnemies = false;
 				if ( look == MimicOctopus.Disguise.Mine )
 				{
 					m.ForceReveal();
-					await Rec( "mimic", "reveal", "Gives itself away", 3f, null, cam: Cam );
+					await Rec( "mimic", "reveal", "Gives itself away", 3f, m, cam: Cam );
 					await Rec( "mimic", "attack", "Crawls in and lashes", 5f, m, zoom: 0.7f );
 				}
 			}
@@ -436,6 +453,7 @@ public partial class AutoTest
 			// Third person: a turn round the robot, walking, firing, its mouse 4 move.
 			player.ThirdPerson = true;
 			await Wait( 0.3f );
+			if ( boardGlb ) boardRig = player.FindChild( "Survivor Rig", true, false ) as Node3D;
 			Transform3D Around( float t, float seconds, float dist, float height )
 			{
 				var body = player.GlobalPosition + Vector3.Up * 1f;
@@ -450,7 +468,7 @@ public partial class AutoTest
 				return new Transform3D( Basis.LookingAt( (body - from).Normalized(), Vector3.Up ), from );
 			}
 			player.CameraOverride = t => Around( turnClock, 5f, 4.4f, 0.2f );
-			await Rec( robot.Id, "turn", "Third person, all round", 5f, null, step: t => turnClock = t );
+			await Rec( robot.Id, "turn", "Idle turnaround", 5f, null, step: t => turnClock = t );
 			player.CameraOverride = _ => Follow( 4f );
 			await Rec( robot.Id, "walk", "Walking", 2.5f, null, step: t => { if ( t == 0f ) Input.ActionPress( "forward" ); } );
 			Input.ActionRelease( "forward" );
@@ -471,6 +489,7 @@ public partial class AutoTest
 			} );
 			Input.ActionRelease( "surge" );
 			player.CameraOverride = null;
+			if ( boardGlb ) { await WriteGlb(); boardRig = null; await ClearStage(); continue; }
 			player.ThirdPerson = false;
 			await Wait( 1.5f );
 			PlacePlayer();
@@ -501,6 +520,7 @@ public partial class AutoTest
 	}
 
 	float turnClock;
+	Node3D boardRig;   // in --glb runs, the robot's third person rig: the model its loops bake
 
 	void AimAt( Node3D target )
 	{

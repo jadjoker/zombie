@@ -774,6 +774,10 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   `axe_hit`, `warden_clap` and `spot_spider` were reworked.
 - Sea floor props come from `Tools/blender/sea_props.py` and are placed by `godot/Code/Game/SeaDressing.cs`
   (fixed seed). Dock wood textures: `python Tools/blender/wood_textures.py`.
+- Model review board (art review artifact): `--modelboard` (needs a window, run with `--fixed-fps 30`) spawns every model on open sand
+  and runs it through its moves; with `--glb` (`Test/ModelExport.cs`) each one is saved as a .glb with its motion baked into named
+  clips (parts sampled 15 a second, shader paint flattened to each part's rendered colour, robots from their third person rig);
+  without it, jpg frame loops for `Tools/godot/modelboard.sh`. `--only a,b` takes model slugs.
 - Desktop shortcut: run `Tools/godot/make_desktop_shortcut.bat` once; the shortcut runs `play_latest.bat` (pulls main, builds, plays through `play_dev.bat`; it imports assets on every run, since a never-imported model shows up missing).
 - Release: `bash Tools/godot/release.sh` builds, smoke-tests and pushes to itch.io (`jadjoker/risk-of-copyright:windows`).
   Every push to `main` also publishes (a push to a `claude/**` branch is built and tested, not uploaded):

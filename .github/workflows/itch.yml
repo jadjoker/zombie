@@ -14,6 +14,11 @@ on:
     branches: [main, "claude/**"]
     paths: ["godot/**", "Tools/godot/**", ".github/workflows/itch.yml"]
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Render the screenshots (off unless asked, user's choice)
+        type: boolean
+        default: false
 
 concurrency:
   group: itch-${{ github.ref }}
@@ -162,9 +167,10 @@ jobs:
           ./butler/butler status "$target:linux"
 
       # Pictures of the newest boss and of Atlantis, rendered on a virtual screen (the tests above run without one), pushed to the
-      # ci-screenshots branch so they can be looked at. Never blocks the release.
+      # ci-screenshots branch so they can be looked at. Never blocks the release. Off unless asked (user's choice): run the
+      # workflow by hand with "screenshots" ticked.
       - name: Screenshots
-        if: always()
+        if: ${{ !cancelled() && inputs.screenshots }}
         continue-on-error: true
         timeout-minutes: 60   # never lets the pictures run the job out of time (that throws away the test log)
         run: |
@@ -183,7 +189,7 @@ jobs:
           ls build/shots
 
       - name: Push screenshots
-        if: always()
+        if: ${{ !cancelled() && inputs.screenshots }}
         continue-on-error: true
         env:
           TOKEN: ${{ github.token }}

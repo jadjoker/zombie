@@ -241,7 +241,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   The wreck is built at `ShipWreck.Scale` (1.2, then 1.8x that, 2.16, user's ask: room for loot rooms) through its frame; the sand heaped against it
   grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads
-  the sea life past the basin over the new hills (`Spread`); sea mines reach `HalfSize - 24`. CI's screenshots include `--teleport` (the ship views).
+  the sea life past the basin over the new hills (`Spread`); sea mines reach `HalfSize - 24`. CI's screenshots include `--teleport` (the ship views); they are off unless asked (user's choice): run the workflow by hand with `screenshots` ticked.
   Loot rooms (`Game/LootRoom.cs`, user's ask: a reason to go inside): four deck B cabins (`LootRoom.Picks`, two rare with brass bands, a gold
   plate and gold light) get a shut door, built after the navmesh bake so the cabins stay on it. A player near opens it (every machine);
   the host spawns guards inside (crabs, hermit crabs in rare rooms; 2, 3 rare, +1 a player past the first) through

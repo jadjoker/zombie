@@ -367,7 +367,7 @@ public partial class WaveDirector : Node3D
 		[EnemyKind.Kraken] = ( d, at, health ) =>
 		{
 			var k = Kraken.Spawn( d.GetTree().CurrentScene, at, health );
-			k.HelmetHealth = d.KrakenDomeHealth * d.KrakenScale;
+			k.HelmetHealth = d.KrakenDomeHealth * d.KrakenScale * BossPlayerScale( PlayerSurvivor.All.Count );
 			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
 			if ( !toPlayer.IsNearlyZero() ) k.GlobalBasis = Shapes.LookAt( toPlayer );
 			k.Killed += x => { d.alive.Remove( x ); d.Kills++; };
@@ -822,11 +822,18 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Boss => BossHealthAt( Wave ),
 			_ => 100f,
 		};
+		if ( IsBossKind( kind ) ) health *= BossPlayerScale( PlayerSurvivor.All.Count );
 		var node = make( this, position, health );
 		if ( node is null ) return false;
 		alive.Add( node );
 		return true;
 	}
+
+	/// <summary> Bosses get more health per player online (user's ask): 2 players 1.8x, 3 2.6x, 4 3.4x. </summary>
+	public static float BossPlayerScale( int players ) => 1f + BossHealthPerExtraPlayer * Math.Max( 0, players - 1 );
+	public const float BossHealthPerExtraPlayer = 0.8f;
+	public static bool IsBossKind( EnemyKind kind ) => kind is EnemyKind.Boss or EnemyKind.Kraken or EnemyKind.Poseidon or EnemyKind.Davey
+		or EnemyKind.KingRaymond or EnemyKind.Lighthouse or EnemyKind.Leviathan or EnemyKind.LanternMother or EnemyKind.Queen;
 
 	public Node3D SpawnAt( EnemyKind kind, Vector3 position, Vector3 faceToward )
 	{

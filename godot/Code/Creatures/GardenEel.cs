@@ -231,7 +231,10 @@ public partial class EelBed : Node3D
 	public static readonly List<EelBed> All = new();
 	public const int BedsMin = 4, BedsMax = 6, EelsMin = 2, EelsMax = 4;
 	public const float RegrowMin = 45f, RegrowMax = 75f;
-	public const float EelHealth = 45f;
+	/// <summary> Health on the first wreck wave (11), then `EelHealthPerWave` more each wave (user's ask: it scales). </summary>
+	public const float EelHealth = 45f, EelHealthPerWave = 6f;
+	public const int EelFirstWave = 11;
+	public static float HealthAt( int wave ) => EelHealth + EelHealthPerWave * MathF.Max( 0, wave - EelFirstWave );
 	/// <summary> Tests: speeds up the regrowing. </summary>
 	public static float RegrowScale = 1f;
 
@@ -314,7 +317,7 @@ public partial class EelBed : Node3D
 	{
 		var scene = GetTree()?.CurrentScene;
 		if ( scene is null ) return;
-		var eel = GardenEel.Spawn( scene, holes[i], EelHealth );
+		var eel = GardenEel.Spawn( scene, holes[i], HealthAt( WaveDirector.Current?.Wave ?? EelFirstWave ) );
 		eel.RotationDegrees = new Vector3( 0f, Rng.Float( 0f, 360f ), 0f );
 		eels[i] = eel;
 	}

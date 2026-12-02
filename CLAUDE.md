@@ -56,6 +56,8 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
+- Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by
+  `BossPlayerScale(players)`: 1x alone, 1.8x for 2, 2.6x for 3, 3.4x for 4 (`BossHealthPerExtraPlayer` 0.8).
 - Boss deaths (user's ask: every boss bursts like the Kraken): `Gore/BossBurst.cs`. `BossBurst.Swell` swells and shudders a
   boss's look for `SwellSeconds` with goo squirting from its seams, then calls back; `BossBurst.Explode` is the burst (lumps,
   gut ropes, pieces that burst again, goo blast, mist, streaks and a pool, goo rain, shake, visor splatter, slow motion off
@@ -638,7 +640,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   puts 4 to 6 beds of 2 to 4 eels packed 0.45 to 0.75 m apart on open sand (Atlantis: the dry canals); a bed grows a new eel
   in a dead one's hole after 45 to 75 s. Hidden in the sand (`IsEnemy` false: no bar, no aim assist) until a player comes within
   `WakeRange`; then it digs out (a hole appears), stands swaying with its head on them, and nips anyone within `Reach` (bed mates never go through each other: each pose is checked against the neighbours' `Spine` and bent round or leant less, `Crowded`)
-  (`BiteDamage` 4); a shot sends it ducking into its hole. The hole (`ShowHole`) is laid on the ground in the floor's own sand (`Stingray.Sand`, `SeaTerrain.ShadeAt`; Atlantis `CanalSand`) and fades out at its edge. One skinned spotted tube (`SpotShader`), its skin green, purple or orange (`Skins`, `Tint`, sent to joiners) on a chain built hanging
+  (`BiteDamage` 4; health `EelBed.HealthAt`: 45 on wave 11, +6 a wave, user's ask); a shot sends it ducking into its hole. The hole (`ShowHole`) is laid on the ground in the floor's own sand (`Stingray.Sand`, `SeaTerrain.ShadeAt`; Atlantis `CanalSand`) and fades out at its edge. One skinned spotted tube (`SpotShader`), its skin green, purple or orange (`Skins`, `Tint`, sent to joiners) on a chain built hanging
   down and turned upright; angry head (yellow eyes, slanted brows, a frown, an underbite of teeth on a jaw). Dev menu:
   Enemies, Garden eels. Test: `--eels` (shots need a window).
 - The puffer bomber (`Creatures/PufferBomber.cs`, `PufferLook.cs`, `EnemyKind.Puffer`, user's pick): a wave enemy from

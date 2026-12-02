@@ -78,10 +78,11 @@ public partial class PhilosopherSquid : Creature
 		var d = to.Length();
 		aim = prey.RealPosition + Vector3.Up * 1.1f;
 		Face( to, 3f, dt );
+		// Too close: it jets off, breaking off a Question or a volley too.
+		if ( d < JetRange && act is Act.Drift or Act.Question or Act.Scrolls ) { Begin( Act.Jet ); return; }
 		switch ( act )
 		{
 			case Act.Drift:
-				if ( d < JetRange ) { Begin( Act.Jet ); break; }
 				Swim( Keep( prey ), dt, SwimSpeed );
 				if ( sinceMove > moveGap ) PickMove( prey, d );
 				break;

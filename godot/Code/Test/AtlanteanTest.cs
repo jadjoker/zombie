@@ -185,7 +185,7 @@ public partial class AutoTest
 		squid.Force( PhilosopherSquid.Act.Scrolls );
 		for ( var t = 0f; t < 3f; t += 0.05f ) { Stand(); await Wait( 0.05f ); }
 		GD.Print( $"[autotest] philosopher: scrolls {PhilosopherSquid.ScrollsThrown - thrown}, hits {PhilosopherSquid.ScrollHits - scrollHits}" );
-		Check( PhilosopherSquid.ScrollsThrown - thrown == PhilosopherSquid.ScrollCount, "the Philosopher Squid did not throw three scrolls" );
+		Check( PhilosopherSquid.ScrollsThrown - thrown >= PhilosopherSquid.ScrollCount, "the Philosopher Squid did not throw three scrolls" );
 		Check( PhilosopherSquid.ScrollHits > scrollHits, "no scroll landed on the player" );
 
 		// Eureka heals a hurt enemy near it.

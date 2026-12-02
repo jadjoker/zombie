@@ -7,7 +7,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Code in `godot/Code` (Core, Game, Player, Weapons, Creatures, Gore, Dock, Test). Levels are `godot/levels/*.json`,
   converted from the s&box scenes; `Level.cs` builds them at load. Main scene: `scenes/water_level.tscn`.
 - Engine: `C:/Users/smitt/Projects/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe`.
-  Build with `dotnet build` in `godot/`.
+  Build with `dotnet build` in `godot/`. The navigation map merges edges at `merge_rasterizer_cell_scale` 0.1 (project.godot): at 1.0, crowded edges (the 2.16x wreck) failed to join and split the navmesh.
 - Tests: `<godot> --headless --path godot res://scenes/water_level.tscn -- --autotest <flag>`. Flags: `--creatures`,
   `--boss`, `--robot`, `--float`, `--devmenu`, `--stations`, `--playtest1`, `--dive-edge`, `--devclick` and `--pause` (both need a window), and
   `--waves --waveflow` (the real start of a run: dive in, enemies must come), `--sea` (the sea floor dressing). `--hitframes` (on `test_range.tscn`)
@@ -738,7 +738,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   (60 degrees) off the player's view; looking at it for `AnswerTime` answers it, left `QuestionTime` it hurts and curses Slow. Scroll Volley:
   three `InkScroll`s lobbed in arcs (damage and ink). Eureka!: a bulb (part 3) lights for `EurekaTime`; `EurekaShare` shot into it stuns it
   (`EurekaMultiplier`), else every enemy within `EurekaRange` that a wrasse would treat (`CleanerWrasse.Treats`) heals `EurekaHeal` (15%).
-  Eyes (2) and head (0) weak, the scroll (4) half armour. Joiners get the "?" position and the answer progress.
+  It jets out of a Question or a volley too. Eyes (2) and head (0) weak, the scroll (4) half armour. Joiners get the "?" position and the answer progress.
   The Olympian Turtle (`Creatures/OlympianTurtle.cs`, `OlympianTurtleLook.cs`, `EnemyKind.Turtle`, at most `MaxTurtle` 2, health 550 + 55 a
   wave): a sea turtle athlete on its hind flippers, laurel wreath, gold medal, a torch. Discus Throw: it spins and throws its own shell
   straight out past the player and back on a curve (`DiscusAt`, drawn from the synced timer on every machine), hitting and shoving; while

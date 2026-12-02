@@ -464,12 +464,16 @@ public partial class AutoTest
 			DevFlags.FreezeEnemies = false;
 			var walker = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Crab, Nav.Closest( player, wall.GlobalPosition - n * playerSide * 2.2f ) + Vector3.Up * 0.3f, player.GlobalPosition ) as Creature;
 			var blocked = CoralWall.Blocked;
+			// Going round an end is fine; crossing the wall's line inside its width is walking through it.
 			var stayed = true;
-			for ( var t = 0f; t < 4f && walker is not null && IsInstanceValid( walker ) && !walker.IsDead; t += 0.1f )
+			var before = walker is not null ? (walker.GlobalPosition - wall.GlobalPosition).Dot( n ) * playerSide : -1f;
+			for ( var t = 0f; t < 4f && walker is not null && IsInstanceValid( walker ) && !walker.IsDead; t += 0.05f )
 			{
-				await Wait( 0.1f );
+				await Wait( 0.05f );
 				var rel = walker.GlobalPosition - wall.GlobalPosition;
-				if ( MathF.Abs( rel.Dot( wall.GlobalBasis.X ) ) < CoralFx.WallWidth * 0.5f - 0.3f && MathF.Sign( rel.Dot( n ) ) == playerSide ) stayed = false;
+				var across = rel.Dot( n ) * playerSide;
+				if ( before < 0f && across >= 0f && MathF.Abs( rel.Dot( wall.GlobalBasis.X ) ) < CoralFx.WallWidth * 0.5f - 0.3f ) stayed = false;
+				before = across;
 			}
 			GD.Print( $"[autotest] coralbot: a crab walking at the wall was held back {CoralWall.Blocked - blocked} times; it stayed behind it {stayed}" );
 			Check( stayed && CoralWall.Blocked > blocked, "enemies walk straight through the coral wall" );

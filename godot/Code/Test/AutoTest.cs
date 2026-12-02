@@ -4266,6 +4266,8 @@ public partial class AutoTest : Node
 		foreach ( var x in new[] { 27f, 29f, 31f, 33f, 35f, 36.5f } ) probes.Add( new Vector3( x, low + (x - 26f) / 10.98f * rise + 0.6f, 0f ) );
 		var up = ShipWreck.FloorA + ShipWreck.Slab * 0.5f + 0.6f;
 		probes.AddRange( new Vector3[] { new( 38.5f, up, 0f ), new( 32f, up, 4.5f ), new( 32f, up, -4.5f ), new( 25f, up, 0f ) } );
+		// Along the saloon floor from the stair top to the dining spot: where the walk breaks.
+		foreach ( var x in new[] { 22f, 19f, 16f, 13f, 10f, 7f, 4f } ) probes.Add( new Vector3( x, up, 0f ) );
 		foreach ( var local in probes )
 		{
 			var want = ShipWreck.World( local );

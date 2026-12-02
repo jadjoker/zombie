@@ -128,6 +128,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--moveposes" ) ) { await MovePosesTest(); return; }
 		if ( args.Contains( "--oldgallery" ) ) { await OldGalleryTest(); return; }
 		if ( args.Contains( "--modelboard" ) ) { await ModelBoardTest(); return; }
+		if ( args.Contains( "--modelviewer" ) ) { await ModelViewerTest(); return; }
 		if ( args.Contains( "--mermaidgallery" ) ) { await MermaidGalleryTest(); return; }
 		if ( args.Contains( "--poseidongallery" ) ) { await PoseidonGalleryTest(); return; }
 		if ( args.Contains( "--hudshots" ) ) { await HudShotsTest(); return; }
@@ -2236,32 +2237,7 @@ public partial class AutoTest : Node
 		for ( var waited = 0f; waited < 10f && Nav.Closest( player, player.GlobalPosition ) == Vector3.Zero; waited += 0.2f ) await Wait( 0.2f );
 	}
 
-	(Vector3 Spot, float Yaw) OpenLane( float length )
-	{
-		var space = player.GetWorld3D().DirectSpaceState;
-		foreach ( var r in new[] { 2f, 6f, 10f, 14f } )
-			for ( var i = 0; i < 12; i++ )
-			{
-				var a = i / 12f * MathF.Tau;
-				var spot = Nav.Closest( player, new Vector3( MathF.Cos( a ) * r, 0f, MathF.Sin( a ) * r ) );
-				for ( var k = 0; k < 16; k++ )
-				{
-					var yaw = k * 22.5f;
-					var dir = new Vector3( -MathF.Sin( MathX.Rad( yaw ) ), 0f, -MathF.Cos( MathX.Rad( yaw ) ) );
-					var side = new Vector3( -dir.Z, 0f, dir.X ) * 0.5f;
-					var clear = true;
-					foreach ( var o in new[] { Vector3.Zero, side, -side } )
-						foreach ( var h in new[] { 0.4f, 1.2f } )
-						{
-							var from = spot + o + Vector3.Up * h;
-							var q = PhysicsRayQueryParameters3D.Create( from, from + dir * length, Layers.World | Layers.Plant );
-							if ( space.IntersectRay( q ).Count > 0 ) clear = false;
-						}
-					if ( clear ) return (spot, yaw);
-				}
-			}
-		return (Nav.Closest( player, Vector3.Zero ), 0f);
-	}
+	(Vector3 Spot, float Yaw) OpenLane( float length ) => ModelViewer.OpenLane( player, length );
 
 	async Task PadTest()
 	{

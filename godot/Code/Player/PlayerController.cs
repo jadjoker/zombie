@@ -222,7 +222,7 @@ public partial class PlayerController : CharacterBody3D
 		if ( e is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured )
 			lookDelta += motion.Relative;
 		// (Esc belongs to the pause menu.) A click takes the mouse back if something else let go of it (alt-tab).
-		if ( e is InputEventMouseButton { Pressed: true } && Input.MouseMode != Input.MouseModeEnum.Captured && !DevMenu.IsOpen && !PauseMenu.IsOpen )
+		if ( e is InputEventMouseButton { Pressed: true } && Input.MouseMode != Input.MouseModeEnum.Captured && !DevMenu.IsOpen && !PauseMenu.IsOpen && !ModelViewer.IsOpen )
 			Input.MouseMode = Input.MouseModeEnum.Captured;
 	}
 

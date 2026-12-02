@@ -83,25 +83,7 @@ public partial class AutoTest
 	}
 
 	/// <summary> The box round a model's visible meshes: its middle and a radius that fits it on screen. </summary>
-	static (Vector3 Centre, float Radius) BoundsOf( Node3D root )
-	{
-		// Meshes only (no particles, decals or multimeshes), and the far tenth dropped: warning strips, beams and
-		// floating marks hang off some creatures and would push the camera far out.
-		var boxes = new List<(Aabb Box, float Reach)>();
-		foreach ( var n in root.FindChildren( "*", "", true, false ).Prepend( root ) )
-		{
-			if ( n is not MeshInstance3D g || !g.IsVisibleInTree() ) continue;
-			var b = g.GlobalTransform * g.GetAabb();
-			if ( b.Size.Length() > 120f || b.Size.Length() < 0.001f ) continue;
-			boxes.Add( (b, (b.GetCenter() - root.GlobalPosition).Length() + b.Size.Length() * 0.5f) );
-		}
-		if ( boxes.Count == 0 ) return (root.GlobalPosition, 1.2f);
-		var cut = boxes.Select( x => x.Reach ).OrderBy( r => r ).ElementAt( (int)((boxes.Count - 1) * 0.9f) );
-		Aabb? box = null;
-		foreach ( var (b, reach) in boxes ) if ( reach <= cut + 0.01f ) box = box is { } a ? a.Merge( b ) : b;
-		var bb = box.Value;
-		return (bb.GetCenter(), MathF.Max( 0.35f, bb.Size.Length() * 0.5f ));
-	}
+	static (Vector3 Centre, float Radius) BoundsOf( Node3D root ) => ModelViewer.BoundsOf( root );
 
 	/// <summary>
 	/// Records one loop: `seconds` of frames, every second one saved. The free camera keeps `subject` in view from
@@ -549,5 +531,72 @@ public partial class AutoTest
 			Leviathan.Act.Sweep, Leviathan.Act.Song, Leviathan.Act.Swallow, Leviathan.Act.Brood, Leviathan.Act.Dive,
 		}.Select( a => (Slug( a.ToString() ), a.ToString(), (Action<Node3D>)(n => (n as Leviathan)?.Force( a )), 6f) ).ToArray(), moveSeconds: 8f, minDist: 30f );
 		player.ThirdPerson = false;
+	}
+}
+
+/// <summary>
+/// --modelviewer: the dev menu's model viewer. Opened through the menu's button, every model in the catalogue is
+/// picked in turn (each enemy and boss must stand on the stage; the Abyss bosses say they need the Abyss), a move
+/// runs on a few, the robots switch, and closing puts the robot, waves and camera back. With --shots, pictures.
+/// </summary>
+public partial class AutoTest
+{
+	async Task ModelViewerTest()
+	{
+		DockHouse.Current?.SkipDive();
+		await WaitForNav();
+		await Wait( 0.6f );
+		var before = player.GlobalPosition;
+		var menu = GetTree().Root.FindChild( "DevMenu", true, false ) as DevMenu;
+		menu.TestShow( "Enemies", "model viewer" );
+		await Wait( 0.2f );
+		Check( menu.TestPress( "Open the model viewer" ), "no Open the model viewer button in the dev menu" );
+		await Wait( 0.5f );
+		var viewer = ModelViewer.Instance;
+		Check( viewer is not null, "the model viewer did not open" );
+		if ( viewer is null ) { GetTree().Quit(); return; }
+		Check( WaveDirector.Current.SpawningPaused, "waves were not paused in the model viewer" );
+		var shown = 0;
+		foreach ( var e in ModelCatalogue.All )
+		{
+			viewer.TestSelect( e, 0 );
+			await Wait( 1.2f );
+			var ok = viewer.TestSubject is not null && IsInstanceValid( viewer.TestSubject );
+			if ( e.Area >= 0 && SeaTerrain.Area != e.Area ) Check( !ok && viewer.TestMessage.Contains( "Abyss" ), $"{e.Name} should say it needs the Abyss" );
+			else Check( ok, $"the model viewer showed nothing for {e.Name}" );
+			if ( ok ) shown++;
+			if ( e.Moves.Length > 0 && ok && e.Group == ModelCatalogue.Group.Boss )
+			{
+				viewer.TestMove( e.Moves[0] );
+				await Wait( 1.5f );
+			}
+			await Shot( $"viewer_{e.Id}" );
+		}
+		GD.Print( $"[autotest] model viewer: {shown} of {ModelCatalogue.All.Length} models shown" );
+		viewer.Close();
+		await Wait( 0.4f );
+		Check( !ModelViewer.IsOpen, "the model viewer did not close" );
+		Check( player.GlobalPosition.DistanceTo( before ) < 0.5f, "closing the model viewer did not put the robot back" );
+		Check( player.CameraOverride is null, "closing the model viewer left the camera taken" );
+		Check( RobotClass.Current == RobotClass.RamBot, "closing the model viewer left another robot picked" );
+		Check( !Creature.Everyone.Any( c => IsInstanceValid( c ) && !c.IsDead && c.IsEnemy ), "the model viewer left creatures behind" );
+
+		// The Abyss bosses, in the Abyss.
+		if ( await ToAbyss() )
+		{
+			ModelViewer.Show( player );
+			await Wait( 0.5f );
+			foreach ( var id in new[] { "lanternmother", "leviathan" } )
+			{
+				ModelViewer.Instance.TestSelect( ModelCatalogue.Find( id ), 0 );
+				await Wait( 4.5f );
+				Check( ModelViewer.Instance.TestSubject is { } boss && IsInstanceValid( boss ), $"the model viewer showed nothing for {id} in the Abyss" );
+				await Shot( $"viewer_{id}" );
+			}
+			ModelViewer.Instance.Close();
+			await Wait( 0.3f );
+		}
+		GD.Print( "[autotest] done" );
+		GetTree().Quit();
 	}
 }

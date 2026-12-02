@@ -280,7 +280,7 @@ public partial class DevMenu : CanvasLayer
 	}
 	bool Show( string section, string keywords ) => !Searching || Has( section ) || Has( keywords );
 
-	static Button Button( string text, bool? on, Action click )
+	internal static Button Button( string text, bool? on, Action click )
 	{
 		var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.All, ActionMode = BaseButton.ActionModeEnum.Press };
 		b.Pressed += () => Sfx.Play2D( "ui_click", 0.5f );
@@ -415,6 +415,13 @@ public partial class DevMenu : CanvasLayer
 			Row();
 			if ( Show( "Wave spawning", "kill all enemies clear" ) ) Action( "Kill all enemies", () => d?.ClearEnemies() );
 			if ( Show( "Wave spawning", "skip wave" ) ) Action( "Skip wave", () => d?.SkipWave() );
+		}
+
+		if ( Sec( "Enemies", "Model viewer", "model viewer models look art review orbit camera animations attacks robots props" ) )
+		{
+			Section( "Model viewer" );
+			Info( "Every enemy, boss, robot and prop on a clear stage, with an orbit camera and their moves." );
+			Action( "Open the model viewer", () => { SetOpen( false ); ModelViewer.Show( Controller ); } );
 		}
 
 		if ( Sec( "Enemies", "Spawn an enemy", string.Join( " ", EnemyKinds.Select( k => k.Name ) ) + " spawn place crosshair" ) )

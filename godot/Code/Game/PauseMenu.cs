@@ -226,13 +226,15 @@ public partial class PauseMenu : CanvasLayer
 			return;
 		}
 		// Esc or the pad's Start pauses and resumes; the pad's B (cancel) also closes it.
-		if ( !(e.IsActionPressed( "pause" ) || ((IsOpen || DevMenu.IsOpen) && e.IsActionPressed( "ui_cancel" ))) ) return;
+		if ( !(e.IsActionPressed( "pause" ) || ((IsOpen || DevMenu.IsOpen || ModelViewer.IsOpen) && e.IsActionPressed( "ui_cancel" ))) ) return;
 		GetViewport().SetInputAsHandled();
 		// One toggle per press, however many copies of it come in (a doubled pad, a key and a pad mapped together).
 		if ( Time.GetTicksMsec() - lastToggle < 200 ) return;
 		lastToggle = Time.GetTicksMsec();
 		// Esc backs out of the dev menu first.
 		if ( DevMenu.IsOpen && !IsOpen ) { (GetTree().Root.FindChild( "DevMenu", true, false ) as DevMenu)?.SetOpen( false ); return; }
+		// Then out of the model viewer.
+		if ( ModelViewer.IsOpen && !IsOpen ) { ModelViewer.Instance.Close(); return; }
 		SetOpen( !IsOpen );
 	}
 
@@ -255,7 +257,7 @@ public partial class PauseMenu : CanvasLayer
 		else if ( what == NotificationApplicationFocusIn )
 		{
 			if ( IsOpen ) Input.MouseMode = MenuMouse();
-			else if ( !DevMenu.IsOpen && !ClassPicker.IsOpen && !EmoteWheel.IsOpen && PlayerSurvivor.Local is not null ) Input.MouseMode = Input.MouseModeEnum.Captured;
+			else if ( !DevMenu.IsOpen && !ModelViewer.IsOpen && !ClassPicker.IsOpen && !EmoteWheel.IsOpen && PlayerSurvivor.Local is not null ) Input.MouseMode = Input.MouseModeEnum.Captured;
 		}
 	}
 

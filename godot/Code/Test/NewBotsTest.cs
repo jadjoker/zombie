@@ -398,12 +398,15 @@ public partial class AutoTest
 		var markHp = mark.Health.Current;
 		var friendAt = friend.GlobalPosition;
 		await Wait( 0.1f );
+		// Counted from here: the heavy crab's harpoon zip above ends in a boot of its own.
+		var kicks0 = HookFx.Kicks;
+		var slams0 = HookFx.Slams;
 		jet.TestGrapple();
 		await Wait( 1.2f );
 		var moved = (player.GlobalPosition - from).Flat().Length();
-		GD.Print( $"[autotest] hookbot: zips {HookFx.Zips}, kicks {HookFx.Kicks}, slams {HookFx.Slams}; the player moved {moved:0.0} m; the crab {markHp:0} -> {mark.Health.Current:0}; the one beside it was pulled {(friend.GlobalPosition - friendAt).Flat().Length():0.0} m" );
+		GD.Print( $"[autotest] hookbot: zips {HookFx.Zips}, kicks {HookFx.Kicks - kicks0}, slams {HookFx.Slams - slams0}; the player moved {moved:0.0} m; the crab {markHp:0} -> {mark.Health.Current:0}; the one beside it was pulled {(friend.GlobalPosition - friendAt).Flat().Length():0.0} m" );
 		Check( HookFx.Zips == 1 && moved > 7f, "the grapple did not zip the player to the crab" );
-		Check( HookFx.Kicks == 1 && HookFx.Slams == 1 && (mark.IsDead || mark.Health.Current < markHp - HookFx.LeviathanDamage( 2 )), "the zip did not end in a boot and Leviathan Pull's slam" );
+		Check( HookFx.Kicks - kicks0 == 1 && HookFx.Slams - slams0 == 1 && (mark.IsDead || mark.Health.Current < markHp - HookFx.LeviathanDamage( 2 )), "the zip did not end in a boot and Leviathan Pull's slam" );
 		Check( (friend.GlobalPosition - friendAt).Flat().Length() > 0.5f, "Leviathan Pull did not drag the crab beside it" );
 		ClearCrabs();
 		// ---- A harpoon in a boss pulls you to it (playtest 11/30) ----
@@ -420,11 +423,12 @@ public partial class AutoTest
 		AimAt( kingPart );
 		await Wait( 0.1f );
 		var pullFrom = (king.GlobalPosition - player.GlobalPosition).Flat().Length();
+		var bossPulls0 = HookFx.BossPulls;
 		gun.TestHarpoon();
 		await Wait( 1.2f );
 		var pullTo = (king.GlobalPosition - player.GlobalPosition).Flat().Length();
-		GD.Print( $"[autotest] hookbot: boss pulls {HookFx.BossPulls}; King Raymond {pullFrom:0.0} m -> {pullTo:0.0} m" );
-		Check( HookFx.BossPulls == 1 && pullTo < pullFrom - 5f, $"a harpoon in a boss did not pull the robot to it ({pullFrom:0.0} m -> {pullTo:0.0} m)" );
+		GD.Print( $"[autotest] hookbot: boss pulls {HookFx.BossPulls - bossPulls0}; King Raymond {pullFrom:0.0} m -> {pullTo:0.0} m" );
+		Check( HookFx.BossPulls - bossPulls0 == 1 && pullTo < pullFrom - 5f, $"a harpoon in a boss did not pull the robot to it ({pullFrom:0.0} m -> {pullTo:0.0} m)" );
 		king.QueueFree();
 		DevFlags.FreezeEnemies = false;
 		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );

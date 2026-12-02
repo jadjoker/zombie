@@ -347,7 +347,7 @@ public partial class AutoTest
 		// The swing out (user's ask): a hooked one swings at another enemy within 3.5 m of it and swats it first.
 		await Full();
 		var swung = Crab( spot + ahead * 4f, 600f );
-		var bystander = Crab( spot + ahead * 3.2f + side * 2.6f, 600f );   // off the cone, so it is not hooked
+		var bystander = Crab( spot + ahead * 3.3f + side * 2.3f, 600f );   // 2.4 m from it, off the cone, so it is not hooked
 		await Wait( 0.8f );
 		Stand();
 		AimAt( swung.GlobalPosition + Vector3.Up * 0.35f );
@@ -455,7 +455,7 @@ public partial class AutoTest
 		DevFlags.FreezeEnemies = false;
 		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
 
-		SoundsPlayed( "hookbot", "harpoon_shotgun", "harpoon_reel", "harpoon_unhook", "lure_throw", "lure_land", "grapple_fire" );
+		SoundsPlayed( "hookbot", "harpoon_shotgun", "harpoon_reel", "harpoon_unhook", "lure_throw", "lure_land", "grapple_fire", "whip_swing", "whip_crack" );
 		BalanceLine( harpoon );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();

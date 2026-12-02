@@ -234,7 +234,7 @@ public partial class HarpoonWhip : Node3D
 			if ( away == Vector3.Zero ) away = (g.Centre - owner.GlobalPosition).Flat().SafeNormal();
 			swingTo[g] = best is not null ? SkillFx.NearestPart( best, g.Centre ) : g.Centre + away * HookFx.WhipSwingOut + Vector3.Up * 0.6f;
 		}
-		Sfx.Play2D( "sword_swish", 0.8f, 0.55f );
+		Sfx.Play2D( "whip_swing", 0.8f, Rng.Float( 0.95f, 1.08f ) );
 	}
 
 	void Swing( float dt )
@@ -273,7 +273,7 @@ public partial class HarpoonWhip : Node3D
 	{
 		phase = Phase.Whip;
 		clock = 0f;
-		Sfx.Play2D( "sword_swish", 1f, 0.7f );
+		Sfx.Play2D( "whip_crack", 1f, Rng.Float( 0.96f, 1.05f ) );
 		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.25f );
 		if ( targets.Count == 1 )
 		{

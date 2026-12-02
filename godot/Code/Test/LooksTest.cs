@@ -34,6 +34,22 @@ public partial class AutoTest
 			await Shot( $"look_{look}" );
 		}
 		if ( stylize is not null ) stylize.Style = was;
+		// The community shaders (ShaderTrial), each on the plain render and on the game's look.
+		if ( OS.GetCmdlineUserArgs().Contains( "--trial" ) )
+			for ( var i = 0; i < ShaderTrial.All.Length; i++ )
+			{
+				var e = ShaderTrial.All[i];
+				ShaderTrial.Use( GetTree(), i );
+				foreach ( var look in new[] { GlobalStylize.Look.Off, was } )
+				{
+					if ( stylize is not null ) stylize.Style = look;
+					await Wait( 0.6f );
+					await Shot( $"trial_{i:00}_{look}" );
+				}
+				GD.Print( $"[autotest] trial {i}: {e.Name}, {ShaderTrial.Swapped} meshes swapped" );
+			}
+		ShaderTrial.Use( GetTree(), -1 );
+		if ( stylize is not null ) stylize.Style = was;
 		Finish();
 	}
 }

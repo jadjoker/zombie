@@ -633,6 +633,26 @@ public partial class DevMenu : CanvasLayer
 			}
 		}
 
+		// Community toon and cel shaders, to try out (ShaderTrial). Best judged with the Look set to Off.
+		var trialNames = string.Join( " ", ShaderTrial.All.Select( e => e.Name ) );
+		if ( Sec( "Look", "Community shaders", "community shader toon cel outline hatching manga comic trial " + trialNames ) )
+		{
+			Section( "Community shaders" );
+			Row( "Shader" );
+			Pick( "Off", ShaderTrial.Current < 0, () => ShaderTrial.Use( GetTree(), -1 ) );
+			for ( var i = 0; i < ShaderTrial.All.Length; i++ )
+			{
+				var k = i;
+				var e = ShaderTrial.All[i];
+				Pick( e.Kind == ShaderTrial.Kind.Screen ? e.Name + " (screen)" : e.Name, ShaderTrial.Current == k, () => ShaderTrial.Use( GetTree(), k ) );
+			}
+			if ( ShaderTrial.Current >= 0 && ShaderTrial.All[ShaderTrial.Current] is { } now )
+			{
+				Row( "From" );
+				Pick( $"{now.Licence}: {now.Source}" + (now.Note is null ? "" : $" ({now.Note})"), false, () => { } );
+			}
+		}
+
 		var hudThemes = string.Join( " ", HudTheme.All.Select( t => t.Name ) );
 		if ( Sec( "Look", "HUD theme", "hud theme ui interface look skin style " + hudThemes ) )
 		{

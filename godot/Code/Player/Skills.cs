@@ -224,9 +224,9 @@ public static class Skills
 			// ---- Hook-Bot: 4 Barrel Harpoon & Cutlass ----
 			S( SkillId.HeavyHands, hook, 0, 0, "Heavy Hands", "heavyhitter", Red, n => $"+{Pct( HookFx.HeavyHandsPer * n )} harpoon and cutlass damage" ),
 			S( SkillId.LongArm, hook, 0, 0, "Long Line", "reel", Sky, n => $"+{HookFx.LongArmPer * n:0} m harpoon range" ),
-			S( SkillId.StrongArm, hook, 0, 1, "Strong Arm", "trawler", Orange, n => $"+{Pct( HookFx.StrongArmPer * n )} reel speed" ),
-			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line, and +{Pct( HookFx.TenderPer * n )} cutlass damage on it and for {HookFx.TenderTime:0} s after" ),
-			S( SkillId.Bowling, hook, 0, 2, "Bowling", "towline", Gold, n => $"+{Pct( HookFx.BowlingPer * n )} damage to enemies a reeled one hits" ),
+			S( SkillId.StrongArm, hook, 0, 1, "Strong Arm", "trawler", Orange, n => $"+{Pct( HookFx.StrongArmPer * n )} reel speed (Whiplash whips that much faster)" ),
+			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line, and +{Pct( HookFx.TenderPer * n )} cutlass damage on it and for {HookFx.TenderTime:0} s after (Whiplash's hooks too)" ),
+			S( SkillId.Bowling, hook, 0, 2, "Bowling", "towline", Gold, n => $"+{Pct( HookFx.BowlingPer * n )} damage to enemies a reeled one hits (Whiplash flings them {Pct( HookFx.WhipBowlPer * n )} further)" ),
 			S( SkillId.DeepQuiver, hook, 0, 2, "Quick Break", "deepmag", Steel, n => $"-{Pct( HookFx.QuickBreakPer * n )} reload time" ),
 			S( SkillId.Whiplash, hook, 0, 3, "Whiplash", "cluster", Lime, n => $"With all 4 loaded, right click fires every harpoon: they seek up to 4 enemies in front and whip them into each other, a shockwave of {HookFx.WhipDamage( n ):0} within {HookFx.WhipRadius:0} m that flings them back out (one alone is slammed into the floor)", max: 3 ),
 			// ---- Hook-Bot: Lantern Lure ----

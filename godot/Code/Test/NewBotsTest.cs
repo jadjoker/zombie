@@ -281,6 +281,10 @@ public partial class AutoTest
 		// ---- Skills: Quick Break, Whiplash (issue #51: all four seek, whip together, a gory blast, fling back out) ----
 		skills.Set( SkillId.DeepQuiver, 3 );
 		skills.Set( SkillId.Whiplash, 3 );
+		// The rest of the tree feeds the whip: Strong Arm (faster), Barbed Hooks (tender), Bowling (further).
+		skills.Set( SkillId.StrongArm, 2 );
+		skills.Set( SkillId.Crusher, 2 );
+		skills.Set( SkillId.Bowling, 2 );
 		await Wait( 0.3f );
 		Check( MathF.Abs( gun.CurrentReloadTime - gun.ReloadTime * 0.7f ) < 0.01f, $"Quick Break 3 left the reload at {gun.CurrentReloadTime:0.00} s" );
 		async Task Full()
@@ -309,6 +313,7 @@ public partial class AutoTest
 			await Wait( 0.02f );
 			if ( IsInstanceValid( left ) && IsInstanceValid( right ) ) closest = MathF.Min( closest, left.GlobalPosition.DistanceTo( right.GlobalPosition ) );
 		}
+		Check( !IsInstanceValid( left ) || left.IsDead || HookFx.Tender( left ), "Whiplash's hooks did not tenderise the crab (Barbed Hooks)" );
 		await Wait( 0.5f );
 		var whipGap1 = IsInstanceValid( left ) && IsInstanceValid( right ) ? left.GlobalPosition.DistanceTo( right.GlobalPosition ) : -1f;
 		GD.Print( $"[autotest] hookbot: whiplash {HookFx.Whips} fired, {HookFx.WhipTargets} hooked, {HookFx.WhipHooks} hooks in, {HookFx.WhipSlams} slams, gore on {HookFx.WhipGore}; gap {whipGap0:0.0} m, closest {closest:0.0} m, after {whipGap1:0.0} m; ammo {gun.Ammo}; lost {leftBefore - left.Health.Current:0} and {rightBefore - right.Health.Current:0}" );
@@ -337,6 +342,9 @@ public partial class AutoTest
 		GD.Print( $"[autotest] hookbot: whiplash alone: {HookFx.WhipTargets} hooked, slams {HookFx.WhipSlams}, lost {loneBefore - lone.Health.Current:0}" );
 		Check( HookFx.WhipTargets == 1 && HookFx.WhipSlams == 2 && lone.Health.Current < loneBefore - 150f, "Whiplash on one crab did not slam it into the floor" );
 		skills.Set( SkillId.Whiplash, 0 );
+		skills.Set( SkillId.StrongArm, 0 );
+		skills.Set( SkillId.Crusher, 0 );
+		skills.Set( SkillId.Bowling, 0 );
 		ClearCrabs();
 		for ( var i = 0; i < 60 && gun.ActiveWhip is not null; i++ ) await Wait( 0.05f );
 

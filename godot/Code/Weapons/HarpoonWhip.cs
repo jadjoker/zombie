@@ -42,6 +42,11 @@ public partial class HarpoonWhip : Node3D
 	}
 
 	int Rank => Skills.Rank( owner, SkillId.Whiplash );
+	// The rest of Catch of the Day feeds the whip (user's ask): Strong Arm whips faster, Barbed Hooks dig in (tender and
+	// bleeding on the line, a heavy anchor too), Bowling flings them further back out to bowl more over.
+	float Quick => 1f + HookFx.StrongArmPer * Skills.Rank( owner, SkillId.StrongArm );
+	float Fling => HookFx.WhipFling * (1f + HookFx.WhipBowlPer * Skills.Rank( owner, SkillId.Bowling ));
+	float crushTick;
 
 	/// <summary> The enemies in the cone with a clear line to them, nearest the crosshair first, at most one a hook. </summary>
 	void Seek( Vector3 eye, Vector3 forward )
@@ -108,7 +113,7 @@ public partial class HarpoonWhip : Node3D
 		{
 			case Phase.Fly:
 				// The hooks shoot out and seek their enemies.
-				var t = MathX.Clamp( clock / HookFx.WhipFlyTime, 0f, 1f );
+				var t = MathX.Clamp( clock * Quick / HookFx.WhipFlyTime, 0f, 1f );
 				foreach ( var h in hooks )
 				{
 					var end = Aim( h );
@@ -121,7 +126,7 @@ public partial class HarpoonWhip : Node3D
 			case Phase.Taut:
 				// The lines snap taut and quiver.
 				foreach ( var h in hooks ) PlaceHead( h, Aim( h ) + Rng.OnSphere() * 0.04f, (Aim( h ) - weapon.LinePoint()).SafeNormal() );
-				if ( clock >= HookFx.WhipTautTime ) BeginWhip();
+				if ( clock * Quick >= HookFx.WhipTautTime ) BeginWhip();
 				break;
 			case Phase.Whip:
 				Whip( dt );
@@ -170,6 +175,7 @@ public partial class HarpoonWhip : Node3D
 			HookFx.WhipHooks++;
 			if ( wasAlive ) { weapon.MarkHit(); if ( h.Target.IsDead ) weapon.MarkKill(); }
 			Sfx.Play( "trident_pierce", h.Point, 0.9f, Rng.Float( 0.95f, 1.1f ) );
+			HookFx.Tenderise( h.Target, HookFx.TenderTime + HookFx.WhipTime );
 		}
 		Sfx.Play2D( "harpoon_reel", 0.9f, 1.15f );
 		Controls.Rumble( 0.35f );
@@ -214,7 +220,7 @@ public partial class HarpoonWhip : Node3D
 	{
 		pulled.RemoveAll( g => !IsInstanceValid( g ) || !g.IsHeld );
 		var single = targets.Count == 1;
-		var lift = single && clock < HookFx.WhipLiftTime;
+		var lift = single && clock * Quick < HookFx.WhipLiftTime;
 		var arrived = true;
 		for ( var i = 0; i < pulled.Count; i++ )
 		{
@@ -223,11 +229,27 @@ public partial class HarpoonWhip : Node3D
 			var away = (g.Centre - meet).SafeNormal();
 			var goal = single ? meet + Vector3.Up * 0.5f : meet + away * 0.6f;
 			if ( lift ) goal = g.Centre + Vector3.Up * 6f;
-			g.HoldAt( goal, dt );
+			g.HoldAt( goal, dt * Quick );
 			if ( IsInstanceValid( g ) && g.IsHeld && g.Centre.DistanceTo( goal ) > (single ? 1.2f : 0.6f) ) arrived = false;
 		}
 		foreach ( var h in hooks ) PlaceHead( h, Aim( h ), (Aim( h ) - weapon.LinePoint()).SafeNormal() );
-		if ( (!lift && arrived) || clock >= HookFx.WhipTime ) Slam();
+				Barbs( dt );
+		if ( (!lift && arrived) || clock * Quick >= HookFx.WhipTime ) Slam();
+	}
+
+	/// <summary> Barbed Hooks on the ones the lines don't move (a heavy anchor, a boss): grabbed ones get it from `GrabbedBody`. </summary>
+	void Barbs( float dt )
+	{
+		var crush = Skills.Rank( owner, SkillId.Crusher );
+		if ( crush <= 0 || (crushTick -= dt) > 0f ) return;
+		crushTick = 0.25f;
+		foreach ( var c in targets )
+		{
+			if ( !IsInstanceValid( c ) || c.IsDead || c.Grabbed ) continue;
+			var at = SkillFx.NearestPart( c, weapon.LinePoint() );
+			PlayerPerks.Hurt( c, HookFx.CrusherPer * crush * 0.25f * weapon.UpgradeScale, at, at, owner );
+			HookFx.WhipBarbs++;
+		}
 	}
 
 	/// <summary> They meet: a blue shockwave, a blow to each, then they ricochet back out. </summary>
@@ -245,7 +267,7 @@ public partial class HarpoonWhip : Node3D
 			var away = (g.Centre - meet).Flat().SafeNormal();
 			if ( away == Vector3.Zero ) away = (g.Centre - owner.GlobalPosition).Flat().SafeNormal();
 			// The ricochet: flung back out from the hit (one slammed into the floor just bounces and drops).
-			g.Release( targets.Count == 1 ? Vector3.Up * 3f : away * HookFx.WhipFling + Vector3.Up * 4f );
+			g.Release( targets.Count == 1 ? Vector3.Up * 3f : away * Fling + Vector3.Up * 4f );
 		}
 		pulled.Clear();
 		foreach ( var c in targets ) if ( IsInstanceValid( c ) && !c.IsDead && !c.Grabbed ) c.Stun( HookFx.ReelStun );

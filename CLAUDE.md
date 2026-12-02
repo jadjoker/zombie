@@ -234,7 +234,12 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   avenues, 116 marble/obsidian/crystal buildings, a turning green crystal heart, the globe on a black and gold base).
   Buildings use `MeshKit` (shared with `ShipWreck`). Stations stand behind the arrival pad, spawns on the ring street
   at 65 m, the Kraken comes up in the west plaza (`Atlantis.KrakenCentre`). Test: `--atlantis` (shots need a window).
-  The wreck is built at `ShipWreck.Scale` (1.2) through its frame.
+  The wreck is built at `ShipWreck.Scale` (1.2, then 1.8x that, 2.16, user's ask: room for loot rooms) through its frame; the sand heaped against it
+  grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
+  elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads
+  the sea life past the basin over the new hills (`Spread`); sea mines reach `HalfSize - 24`. CI's screenshots include `--teleport` (the ship views).
+  Relics for loot rooms (user's picks, not built yet): Siren's Pearl (kills heal 5), Drowned Doubloon (+15% points), Angler's Lantern (hip lantern
+  twice as far), Kraken Ink Sac, Hermit's Shell (until you move), Pufferfish Spine, Shark Tooth Necklace, Eel's Spark; online only: Lighthouse Lens, Lifebuoy.
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
   (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).

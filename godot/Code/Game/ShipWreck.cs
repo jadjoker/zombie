@@ -16,11 +16,13 @@ public static class ShipWreck
 	public const float Pitch = -2.5f;
 	public const float HalfLength = 48f;
 	/// <summary>
-	/// How much bigger than its design the ship is built (playtest: 20%, so it is easier to move about in). Ship space
+	/// How much bigger than its design the ship is built (playtest: 20%, so it is easier to move about in; then 1.8x that, user's ask: room for loot rooms). Ship space
 	/// stays in design units: the scale is in <see cref="Frame"/>, so the hull, rooms, furniture, colliders and lights
 	/// all grow together.
 	/// </summary>
-	public const float Scale = 1.2f;
+	public const float Scale = 1.2f * 1.8f;
+	/// <summary> How much bigger than the first 1.2x build: the sand heaped against it grows the same. </summary>
+	const float Grown = Scale / 1.2f;
 	const float FloorB = 4f, FloorA = 8.5f, DeckMain = 13f, Wall = 0.35f, Slab = 0.35f;
 
 	/// <summary> True on the wreck site once the ship has been placed (the ground then shapes itself round it). </summary>
@@ -87,7 +89,7 @@ public static class ShipWreck
 			}
 			return MathF.Min( h, t - 0.8f );
 		}
-		if ( outside < 9f && t > h ) h = MathF.Max( h, MathF.Min( t, 5f ) * (1f - outside / 9f) - 0.3f );
+		if ( outside < 9f * Grown && t > h ) h = MathF.Max( h, MathF.Min( t, 5f * Grown ) * (1f - outside / (9f * Grown)) - 0.3f );
 		return h;
 	}
 

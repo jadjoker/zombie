@@ -38,6 +38,16 @@ public static class AreaTwo
 		{
 			if ( !GodotObject.IsInstanceValid( n ) ) continue;
 			var p = n.GlobalPosition;
+			// The wreck site is wider (the 1.8x liner): the rim cliffs go out to the new rim, grown to close the gaps, and the
+			// sea life past the basin spreads out over the new hills. Spawn points stay.
+			if ( !n.IsInGroup( "spawn_point" ) )
+			{
+				var cliff = Level.Kind( n ).StartsWith( "Cliff" );
+				var stretch = Spread( p, cliff );
+				p = new Vector3( p.X * stretch, p.Y, p.Z * stretch );
+				if ( cliff ) n.Scale *= RimStretch;
+				n.GlobalPosition = p;
+			}
 			if ( OnPlain( p, 3f ) )
 			{
 				if ( n.IsInGroup( "spawn_point" ) )
@@ -88,6 +98,18 @@ public static class AreaTwo
 		}
 		WaveDirector.Current?.TeleportDone();
 		GD.Print( $"[area2] the wreck site in {watch.ElapsedMilliseconds} ms, {cleared} props cleared off the plain" );
+	}
+
+	/// <summary> How far the rim moved out on the wider wreck site (the cliffs stood `HalfSize - 9` in). </summary>
+	static float RimStretch => (SeaTerrain.WreckHalfSize - 9f) / (SeaTerrain.BaseHalfSize - 9f);
+
+	/// <summary> How much a prop at `p` (the shore's layout) is pushed out: the basin stays, the hills stretch to the wider rim. </summary>
+	static float Spread( Vector3 p, bool cliff )
+	{
+		if ( cliff ) return RimStretch;
+		var edge = MathF.Max( MathF.Abs( p.X ), MathF.Abs( p.Z ) );
+		var t = MathX.Clamp( (edge - 40f) / (SeaTerrain.BaseHalfSize - 9f - 40f), 0f, 1f );
+		return 1f + (RimStretch - 1f) * t * t * (3f - 2f * t);
 	}
 
 	/// <summary> The trident shooter's price. </summary>

@@ -166,7 +166,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p build/shots
-          for test in abyss poseidon atlantis mermaids missiles pickups crab mc51 tridentbot davey jelly angler stingray kingray warden lanternmother shrimp leviathan queen lighthouse eels puffer hermit mimic cleaner; do
+          for test in teleport abyss poseidon atlantis mermaids missiles pickups crab mc51 tridentbot davey jelly angler stingray kingray warden lanternmother shrimp leviathan queen lighthouse eels puffer hermit mimic cleaner; do
             timeout 300 xvfb-run -a -s "-screen 0 1600x900x24" build/linux/RiskOfCopyright.x86_64 --rendering-method gl_compatibility \
               --log-file "$PWD/build/shots_$test.log" -- --autotest --$test --shots "$PWD/build/shots" > /dev/null 2>&1 || true
             # A run that crashed before its pictures gets one more go.

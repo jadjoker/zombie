@@ -85,11 +85,11 @@ public partial class AutoTest
 		JunkCrab Crab( Vector3 at, float hp ) { var c = JunkCrab.Spawn( GetTree().CurrentScene, Nav.Closest( player, at ), hp ); crabs.Add( c ); return c; }
 		void ClearCrabs() { foreach ( var c in crabs ) if ( IsInstanceValid( c ) ) c.QueueFree(); crabs.Clear(); }
 
-		// ---- The harpoon shotgun: 2 in, 36 spare; a harpoon reels a light crab in, one out at a time ----
+		// ---- The 4 Barrel Harpoon: 4 in, 36 spare; a harpoon reels a light crab in, one out at a time ----
 		var gun = harpoon;
 		inventory.Select( gun, force: true );
 		await Wait( 0.5f );
-		Check( gun.MagazineSize == 2 && gun.Ammo == 2 && gun.Reserve == 36, $"the harpoon shotgun holds {gun.Ammo}/{gun.Reserve} ({gun.MagazineSize} a load), not 2/36" );
+		Check( gun.MagazineSize == 4 && gun.Ammo == 4 && gun.Reserve == 36 && gun.DisplayName == "4 Barrel Harpoon", $"the {gun.DisplayName} holds {gun.Ammo}/{gun.Reserve} ({gun.MagazineSize} a load), not 4/36" );
 		player.GlobalPosition = spot + Vector3.Up * 0.1f;
 		await BotPortrait( "hookbot_portrait" );
 		Stand();
@@ -105,7 +105,7 @@ public partial class AutoTest
 		var startGap = (crab.GlobalPosition - player.GlobalPosition).Flat().Length();
 		gun.TestHarpoon();
 		for ( var i = 0; i < 40 && HookFx.Reels == 0; i++ ) await Wait( 0.03f );
-		Check( HookFx.Harpoons == 1 && gun.Ammo == 1, $"right click fired {HookFx.Harpoons} harpoons, leaving {gun.Ammo}" );
+		Check( HookFx.Harpoons == 1 && gun.Ammo == 3, $"right click fired {HookFx.Harpoons} harpoons, leaving {gun.Ammo}" );
 		Check( HookFx.Reels == 1 && crab.Grabbed, "the harpoon did not hook the light crab" );
 		// One out at a time: another click does nothing while the line is out.
 		gun.TestHarpoon();
@@ -132,7 +132,7 @@ public partial class AutoTest
 		Check( !IsInstanceValid( crab ) || crab.IsDead || (!crab.Grabbed && MathF.Abs( crab.GlobalPosition.Y - spot.Y ) < 1.2f), "the reeled crab was not set down on the floor" );
 		ClearCrabs();
 
-		// A heavy one isn't reeled: the harpoon goes in, and comes back.
+		// A heavy one isn't reeled: the line pulls the robot to it instead (playtest 12/2, as with bosses).
 		var heavy = Crab( spot + ahead * 8f, 3000f );
 		await Wait( 0.8f );
 		Stand();
@@ -141,14 +141,28 @@ public partial class AutoTest
 		AimAt( heavy.GlobalPosition + Vector3.Up * 0.35f );
 		await Wait( 0.1f );
 		var heavyAt = heavy.GlobalPosition;
+		var pulls = HookFx.BossPulls;
+		var gapBefore = (heavyAt - player.GlobalPosition).Flat().Length();
 		gun.TestHarpoon();
 		await Wait( 1.4f );
-		GD.Print( $"[autotest] hookbot: lodged {HookFx.Lodged}; the heavy crab moved {(heavy.GlobalPosition - heavyAt).Flat().Length():0.00} m, health {heavy.Health.Current:0}; ammo {gun.Ammo}/{gun.Reserve}, reloading {gun.IsReloading}" );
+		var gapAfter = (heavy.GlobalPosition - player.GlobalPosition).Flat().Length();
+		GD.Print( $"[autotest] hookbot: lodged {HookFx.Lodged}, pulls {HookFx.BossPulls - pulls}; the robot {gapBefore:0.0} m -> {gapAfter:0.0} m from the heavy crab, which moved {(heavy.GlobalPosition - heavyAt).Flat().Length():0.00} m, health {heavy.Health.Current:0}; ammo {gun.Ammo}/{gun.Reserve}, reloading {gun.IsReloading}" );
 		Check( HookFx.Lodged == 1 && !heavy.Grabbed && (heavy.GlobalPosition - heavyAt).Flat().Length() < 0.5f, "a heavy crab was reeled" );
+		Check( HookFx.BossPulls > pulls && gapAfter < gapBefore - 2f, "the harpoon did not pull the robot to a heavy crab" );
 		Check( heavy.Health.Current < 3000f - 40f, "the harpoon did not hurt the heavy crab" );
 		ClearCrabs();
 
-		// Both barrels spent: it breaks open and reloads by itself.
+		// Every barrel spent: it breaks open and reloads by itself. Two are left; fire them at open water.
+		player.GlobalPosition = spot + Vector3.Up * 0.1f;
+		for ( var shot = 0; shot < 2; shot++ )
+		{
+			for ( var i = 0; i < 60 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
+			Stand();
+			AimAt( player.GlobalPosition - ahead * 20f + Vector3.Up * 3f );
+			await Wait( 0.45f );
+			gun.TestHarpoon();
+			await Wait( 0.1f );
+		}
 		for ( var i = 0; i < 40 && !gun.IsReloading; i++ ) await Wait( 0.05f );
 		Check( gun.IsReloading && HookFx.Reloads >= 1, "the empty harpoon shotgun did not start reloading" );
 		var vmBarrels = gun.ViewModel?.FindChild( "Barrels", true, false ) as Node3D;
@@ -161,7 +175,7 @@ public partial class AutoTest
 		}
 		await Wait( 0.1f );
 		GD.Print( $"[autotest] hookbot: reloaded {gun.Ammo}/{gun.Reserve}, the barrels opened {opened:0} degrees, shut now {MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 0f ):0}" );
-		Check( gun.Ammo == 2 && gun.Reserve == 34, $"the reload left {gun.Ammo}/{gun.Reserve}, not 2/34" );
+		Check( gun.Ammo == 4 && gun.Reserve == 32, $"the reload left {gun.Ammo}/{gun.Reserve}, not 4/32" );
 		Check( opened > 30f && MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 99f ) < 1f, "the barrels did not break open and shut again" );
 
 		// ---- The cutlass: a click is a swipe; clicks in a row swipe, swipe back, jab ----

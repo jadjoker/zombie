@@ -422,7 +422,7 @@ public partial class HudOverlays : Control
 			DrawPolygon( new[] { new Vector2( Size.X - edge, 0f ), new Vector2( Size.X, 0f ), Size, new Vector2( Size.X - edge, Size.Y ) }, new[] { clear, grey, grey, clear } );
 		}
 		// Swallowed by the Leviathan: shoot your way out.
-		if ( (Leviathan.SwallowedLocal || LanternMother.SwallowedLocal) && !PlayerSurvivor.LocalDead )
+		if ( Leviathan.SwallowedLocal && !PlayerSurvivor.LocalDead )
 		{
 			var gutPulse = 0.7f + 0.3f * MathF.Sin( now * 8f );
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.3f ), "SHOOT YOUR WAY OUT!", (int)UiStyle.S( 42f ), new Color( "ff7a5a" ) with { A = gutPulse }, HorizontalAlignment.Center, Size.X );

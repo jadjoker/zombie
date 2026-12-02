@@ -21,6 +21,9 @@ public partial class PhilosopherSquid : Creature
 	public float QuestionTime = 4f, AnswerTime = 1.1f, AnswerCone = 16f, QuestionSide = 60f, QuestionReach = 4.5f, QuestionDamage = 22f;
 	public float ScrollGap = 0.4f, ScrollDamage = 16f, ScrollSpeed = 15f;
 	public float EurekaTime = 1.6f, EurekaShare = 0.04f, EurekaHeal = 0.15f, EurekaRange = 18f, EurekaMultiplier = 1.5f, StunTime = 2f;
+	/// <summary> Playtest 12/2: run at it and it only ever backed off. Now its jet takes it up to `HighHover` and back, and
+	/// from up there it throws a volley at once; for `HighTime` after a jet it stands and fights instead of jetting again. </summary>
+	public float HighHover = 8.5f, HighTime = 4f;
 	public float MoveGapMin = 2f, MoveGapMax = 3.2f, EyeMultiplier = 2f, HeadMultiplier = 1.4f, ScrollArmour = 0.5f;
 	public const int ScrollCount = 3;
 
@@ -29,7 +32,8 @@ public partial class PhilosopherSquid : Creature
 
 	public enum Act { Drift, Question, Scrolls, Eureka, Stunned, Jet }
 	Act act = Act.Drift;
-	TimeSince sinceAct, sinceMove;
+	TimeSince sinceAct, sinceMove, sinceJet = 99f;
+	float baseHover = 4f;
 	float moveGap = 2.5f, hover = 4f, orbit = 1f, answered, eurekaDamage;
 	int thrown;
 	bool struck;
@@ -48,7 +52,7 @@ public partial class PhilosopherSquid : Creature
 	protected override void Setup()
 	{
 		BeginSetup( 900f );
-		hover = Rng.Float( HoverMin, HoverMax );
+		hover = baseHover = Rng.Float( HoverMin, HoverMax );
 		orbit = Rng.Float( 0f, 1f ) < 0.5f ? -1f : 1f;
 		moveGap = Rng.Float( MoveGapMin, MoveGapMax );
 		var floor = Sculpt.FloorBelow( this, GlobalPosition + Vector3.Up * 2f, 60f );
@@ -78,13 +82,15 @@ public partial class PhilosopherSquid : Creature
 		var d = to.Length();
 		aim = prey.RealPosition + Vector3.Up * 1.1f;
 		Face( to, 3f, dt );
-		// Too close: it jets off, breaking off a Question or a volley too.
-		if ( d < JetRange && act is Act.Drift or Act.Question or Act.Scrolls ) { Begin( Act.Jet ); return; }
+		// Too close: it jets up and back, breaking off a Question or a volley too, then fights from up high for a while.
+		var high = sinceJet < HighTime;
+		if ( !high ) hover = baseHover;
+		if ( !high && d < JetRange && act is Act.Drift or Act.Question or Act.Scrolls ) { Begin( Act.Jet ); return; }
 		switch ( act )
 		{
 			case Act.Drift:
 				Swim( Keep( prey ), dt, SwimSpeed );
-				if ( sinceMove > moveGap ) PickMove( prey, d );
+				if ( sinceMove > (high ? moveGap * 0.4f : moveGap) ) PickMove( prey, d );
 				break;
 			case Act.Question:
 				Swim( Keep( prey ), dt, SwimSpeed * 0.4f );
@@ -105,7 +111,7 @@ public partial class PhilosopherSquid : Creature
 				break;
 			case Act.Jet:
 				Swim( GlobalPosition + jetDir * 4f, dt, JetSpeed, 30f );
-				if ( a >= JetTime ) Begin( Act.Drift );
+				if ( a >= JetTime ) Begin( Act.Scrolls );   // a counter from up high
 				break;
 		}
 	}
@@ -253,6 +259,8 @@ public partial class PhilosopherSquid : Creature
 			case Act.Stunned: Sfx.Play( "bubble_pop", BulbAt, 1f, 0.6f ); break;
 			case Act.Jet:
 				Jets++;
+				sinceJet = 0f;
+				hover = HighHover;
 				var away = PlayerSurvivor.FindNearestAlive( GlobalPosition ) is { } q ? (GlobalPosition - q.RealPosition).Flat().SafeNormal() : -GlobalBasis.Z;
 				jetDir = away.IsNearlyZero() ? Vector3.Forward : away.Rotated( Vector3.Up, Rng.Float( -0.5f, 0.5f ) );
 				Sfx.Play( "bubble_blow", GlobalPosition, 0.8f, 0.7f );

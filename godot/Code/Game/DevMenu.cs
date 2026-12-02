@@ -515,7 +515,7 @@ public partial class DevMenu : CanvasLayer
 				Action( $"Philosopher Squid: {move}", () => { foreach ( var q in PhilosopherSquid.All ) if ( !q.IsDead ) q.Force( move ); } );
 			foreach ( var move in new[] { OlympianTurtle.Act.Discus, OlympianTurtle.Act.Torch, OlympianTurtle.Act.ShotPut } )
 				Action( $"Olympian Turtle: {move}", () => { foreach ( var t in OlympianTurtle.All ) if ( !t.IsDead ) t.Force( move ); } );
-			foreach ( var move in new[] { LanternMother.Act.LightsOut, LanternMother.Act.Lure, LanternMother.Act.Lunge, LanternMother.Act.Brood, LanternMother.Act.Hooks, LanternMother.Act.Unveil } )
+			foreach ( var move in new[] { LanternMother.Act.LightsOut, LanternMother.Act.Lure, LanternMother.Act.Lunge, LanternMother.Act.Breath, LanternMother.Act.Snap, LanternMother.Act.Brood, LanternMother.Act.Hooks, LanternMother.Act.Unveil } )
 				Action( $"Lantern Mother: {move}", () => { foreach ( var m in LanternMother.All ) if ( !m.IsDead ) m.Force( move ); } );
 			foreach ( var move in new[] { Leviathan.Act.Dive, Leviathan.Act.Sweep, Leviathan.Act.Song, Leviathan.Act.Swallow, Leviathan.Act.Brood } )
 				Action( $"Leviathan: {move}", () => { foreach ( var l in Leviathan.All ) if ( !l.IsDead ) l.Force( move ); } );

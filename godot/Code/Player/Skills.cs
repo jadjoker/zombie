@@ -221,7 +221,7 @@ public static class Skills
 			S( SkillId.Afterburner, vac, 2, 1, "Afterburner", "afterburner", Orange, n => $"Burning gunk carries a blink {Pct( SkillFx.AfterburnerPer * n )} farther" ),
 			S( SkillId.ToxicTrail, vac, 2, 2, "Toxic Trail", "toxic", Lime, n => $"A blink leaves goo that hurts enemies {SkillFx.ToxicDps( n ):0} a second (double with gunk)" ),
 			S( SkillId.Slipstream, vac, 2, 2, "Slipstream", "slipstream", Teal, n => $"+{Pct( SkillFx.SlipPer * n )} speed for {SkillFx.SlipTime:0} s after a blink" ),
-			// ---- Hook-Bot: Harpoon Shotgun & Cutlass ----
+			// ---- Hook-Bot: 4 Barrel Harpoon & Cutlass ----
 			S( SkillId.HeavyHands, hook, 0, 0, "Heavy Hands", "heavyhitter", Red, n => $"+{Pct( HookFx.HeavyHandsPer * n )} harpoon and cutlass damage" ),
 			S( SkillId.LongArm, hook, 0, 0, "Long Line", "reel", Sky, n => $"+{HookFx.LongArmPer * n:0} m harpoon range" ),
 			S( SkillId.StrongArm, hook, 0, 1, "Strong Arm", "trawler", Orange, n => $"+{Pct( HookFx.StrongArmPer * n )} reel speed" ),

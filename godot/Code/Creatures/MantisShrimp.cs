@@ -20,11 +20,13 @@ public partial class MantisShrimp : Creature
 	public float WalkSpeed = 4.4f, DashSpeed = 9f;
 	public float ComboRange = 3.2f, PunchReach = 2.1f;
 	public float JabDamage = 10f, CrossDamage = 14f, SlapDamage = 4f;
-	public float ComboCooldown = 1.6f;
-	public float HaymakerRange = 4.5f, HaymakerWindup = 0.9f, HaymakerDamage = 26f, HaymakerLaunch = 13f, HaymakerCooldown = 6f;
+	public float ComboCooldown = 1.05f;
+	// The one-two's beats (playtest 12/2: quicker): the jab, the cross, the end.
+	public float JabAt = 0.22f, CrossAt = 0.4f, ComboEnd = 0.7f;
+	public float HaymakerRange = 4.5f, HaymakerWindup = 0.85f, HaymakerDamage = 26f, HaymakerLaunch = 13f, HaymakerCooldown = 4.2f;
 	public float HaymakerBreakShare = 0.06f;  // this much of its health shot into a glove during the wind-up cancels it
-	public float GuardTime = 1.6f, GuardScale = 0.15f, GuardChance = 0.35f, GuardCooldown = 5f;
-	public float TauntTime = 1.4f, TauntMultiplier = 0.6f, TauntChance = 0.5f, TauntCooldown = 6f;
+	public float GuardTime = 1.6f, GuardScale = 0.15f, GuardChance = 0.35f, GuardCooldown = 4f;
+	public float TauntTime = 1.1f, TauntMultiplier = 0.6f, TauntChance = 0.5f, TauntCooldown = 6f;
 	public float GloveShare = 0.2f;           // this much of its health shot into a glove knocks it off
 	public float EyeMultiplier = 2f, GloveMultiplier = 0.8f;
 
@@ -95,11 +97,11 @@ public partial class MantisShrimp : Creature
 				// A dash in, the jab, then the cross.
 				Face( to, 10f, dt );
 				aim = chest;
-				if ( a < 0.3f && d > 1.2f ) { agent.MaxSpeed = DashSpeed; agent.MoveTo( prey.RealPosition ); }
+				if ( a < JabAt && d > 1.2f ) { agent.MaxSpeed = DashSpeed; agent.MoveTo( prey.RealPosition ); }
 				else agent.Stop();
-				if ( thrown == 0 && a >= 0.3f ) Punch( 0, JabDamage, 2.5f );
-				if ( thrown == 1 && a >= 0.55f ) Punch( 1, CrossDamage, 4f );
-				if ( a >= 0.95f ) AfterPunches();
+				if ( thrown == 0 && a >= JabAt ) Punch( 0, JabDamage, 2.5f );
+				if ( thrown == 1 && a >= CrossAt ) Punch( 1, CrossDamage, 4f );
+				if ( a >= ComboEnd ) AfterPunches();
 				break;
 			case Act.Haymaker:
 				// Wind up (the aim locks just before), lunge, swing.
@@ -125,7 +127,7 @@ public partial class MantisShrimp : Creature
 				break;
 			case Act.Stagger:
 				agent.Stop();
-				if ( a >= 0.8f ) Begin( Act.Walk );
+				if ( a >= 0.65f ) Begin( Act.Walk );
 				break;
 		}
 		agent.Update( dt );
@@ -209,8 +211,8 @@ public partial class MantisShrimp : Creature
 		var a = (float)sinceAct;
 		if ( act == Act.Combo )
 		{
-			if ( thrown == 0 && a >= 0.3f ) Punch( 0, 0f, 0f );
-			if ( thrown == 1 && a >= 0.55f ) Punch( 1, 0f, 0f );
+			if ( thrown == 0 && a >= JabAt ) Punch( 0, 0f, 0f );
+			if ( thrown == 1 && a >= CrossAt ) Punch( 1, 0f, 0f );
 		}
 		if ( act == Act.Haymaker && thrown == 0 && a >= HaymakerWindup + 0.12f ) Punch( StrongSide, 0f, 0f, haymaker: true );
 	}
@@ -276,7 +278,6 @@ public partial class MantisShrimp : Creature
 	protected override void OnDied()
 	{
 		RaiseKilled();
-		Sfx.Play( "mantis_bell", GlobalPosition, 0.9f, 0.7f );
 		for ( var side = 0; side < 2; side++ ) if ( !gloveGone[side] ) KnockGloveOff( side, quiet: true );
 		GibKit.Burst( Gibs, body.GlobalPosition, lastShotDirection, 0.25f, 10, 0.5f );
 		QueueFree();

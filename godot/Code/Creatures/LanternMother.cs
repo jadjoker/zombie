@@ -7,9 +7,13 @@ using Godot;
 ///   a player in the dark and lunges; shooting the lure <see cref="RelightShare"/> of her health relights them early.
 /// - Hypnotic Lure: the lure swells and pulses; anyone looking at it is drawn toward her mouth and their view pulled onto
 ///   it (<see cref="LocalCharmed"/>); look away or shoot the lure <see cref="LureBreakShare"/> to break it; reaching her is a bite.
-/// - Swallow Lunge: the jaw gapes and a line on the floor marks her path (it locks <see cref="LockBefore"/> before she
-///   goes); she lunges across the hub, her mouth a triple damage weak spot; a player in her mouth is swallowed into her
-///   throat (a room far under the map, like the Leviathan's stomach) and shoots their way out.
+/// - Gaping Lunge: the jaw gapes and a line on the floor marks her path (it locks <see cref="LockBefore"/> before she
+///   goes); she lunges across the hub, her mouth a triple damage weak spot, biting and throwing whoever she runs down.
+///   (Playtest 12/2: it used to swallow a player into her throat to shoot their way out, a repeat of the Leviathan's stomach.)
+/// - Snuffing Breath (playtest 12/2): she swells, drawing the water in, then blows a cold black current in a cone
+///   (<see cref="BreathRange"/>, <see cref="BreathCone"/>): it shoves players back and blows out their hip lanterns for
+///   <see cref="LanternOutTime"/>, and the skylight's beam over the statue goes out for <see cref="SkylightOutTime"/>.
+/// - Too close (<see cref="SnapRange"/> of her mouth), she snaps at you between moves (<see cref="SnapCooldown"/>).
 /// - Brood Call: her belly shakes and young anglers spill out (at most <see cref="MaxBrood"/> alive); her lure hangs low and
 ///   still, taking more.
 /// - Hook Volley: a fan of barbed bone hooks on lines (<see cref="MotherHook"/>); a hook reels a player to her mouth for a
@@ -23,12 +27,12 @@ public partial class LanternMother : Creature
 	public override bool CanScare => false;
 	public override float AreaDamageScale => 0.6f;
 	public override bool Pullable => false;
-	/// <summary> The lure(s), the eyes, the mouth while she lunges, and her throat from inside. </summary>
-	public override bool WeakSpot( int index ) => index is 2 or 3 or 4 or 7 or 8 or 10 || (index == 6 && MouthOpen);
+	/// <summary> The lure(s), the eyes and the mouth while she lunges. </summary>
+	public override bool WeakSpot( int index ) => index is 2 or 3 or 4 or 10 || (index == 6 && MouthOpen);
 
 	/// <summary> Tests: she only attacks when a move is forced (she still unveils at half). </summary>
 	public bool OnlyWhenTold;
-	public float SwimSpeed = 5f;
+	public float SwimSpeed = 5.4f;   // 8% up in playtest 12/2
 	public float Orbit = 13f;
 	public float HoverHeight = 4.4f;
 	// Lights Out.
@@ -42,7 +46,11 @@ public partial class LanternMother : Creature
 	public const float LungeWindUp = 1.3f;
 	public const float LockBefore = 0.35f;
 	public float LungeSpeed = 24f, LungeDamage = 30f;
-	public float ThroatTime = 7f, ThroatAcid = 7.3f, ThroatEscapeShare = 0.08f, FailedEscapeDamage = 10.5f;
+	// Snuffing Breath.
+	public const float BreathWindUp = 1.4f, BreathTime = 1.2f;
+	public float BreathRange = 26f, BreathCone = 32f, BreathPush = 14f, BreathDamage = 10f, LanternOutTime = 8f, SkylightOutTime = 6f;
+	// The snap at a player too close.
+	public float SnapRange = 7f, SnapReach = 4.6f, SnapWindUp = 0.45f, SnapDamage = 26f, SnapCooldown = 2.5f;
 	// Brood Call.
 	public int BroodCount = 3, MaxBrood = 4;
 	// Hook Volley.
@@ -50,26 +58,25 @@ public partial class LanternMother : Creature
 	public float HookSpread = 50f, HookBreakShare = 0.04f, HookBiteDamage = 32f;
 	// Damage taken by part.
 	public float LureMultiplier = 2f, BroodLureMultiplier = 3.5f, EyeMultiplier = 1.8f, MouthMultiplier = 3f, ShutMouthMultiplier = 0.6f;
-	public float ThroatMultiplier = 2f, GlandMultiplier = 3f;
-	/// <summary> Her throat: a room far under the map (below the Leviathan's stomach). </summary>
-	public static readonly Vector3 ThroatAt = new( 0f, -300f, 0f );
-	public static bool SwallowedLocal => PlayerSurvivor.Local is { IsAlive: true } p && p.RealPosition.Y < ThroatAt.Y + 30f;
 
 	/// <summary> Tests: what she has done. </summary>
-	public static int Snuffs, Relights, LureBites, LureBreaks, Lunges, Swallows, Spits, Broods, HookShots, HookCatches, HookSnaps, HookBites, Unveils;
+	public static int Snuffs, Relights, LureBites, LureBreaks, Lunges, LungeHits, Breaths, LanternsOut, Snaps, SnapHits, Broods, HookShots, HookCatches, HookSnaps, HookBites, Unveils;
 
-	public enum Act { Arrive, Swim, LightsOut, Lure, Lunge, Gulp, Brood, Hooks, Unveil }
+	public enum Act { Arrive, Swim, LightsOut, Lure, Lunge, Breath, Brood, Hooks, Unveil, Snap }
 	Act act = Act.Arrive;
 	Act last = Act.Swim;
-	TimeSince sinceAct, sinceHit = 99f;
+	TimeSince sinceAct, sinceHit = 99f, sinceSnap = 99f;
 	double nextAttack, bitAt = -9, lureFlickerUntil = -9;
 	bool struck, locked;
 	public bool Unveiled { get; private set; }
-	Vector3 target, lungeDir, lungeFrom, velocity;
+	Vector3 target, lungeDir, lungeFrom, velocity, breathDir;
 	float orbitAngle, actStartHealth, lureDamage;
-	readonly List<PlayerSurvivor> swallowed = new();
+	readonly List<PlayerSurvivor> lungeHit = new();
+	/// <summary> How far her body reaches under her middle (m), from the model: she hovers at least this high (playtest 12/2:
+	/// her belly went through the floor, worst mid lunge). </summary>
+	float belly = 3.5f;
+	public float Belly => belly;
 	readonly List<MotherHook> hooks = new();
-	Node3D throatRoom;
 	MeshInstance3D pathMark;
 	TimeSince sinceAcid;
 
@@ -80,7 +87,6 @@ public partial class LanternMother : Creature
 
 	public Act Doing => act;
 	public bool MouthOpen => act == Act.Lunge;
-	public int SwallowedCount => swallowed.Count;
 	public int HooksOut => hooks.Count;
 	public IReadOnlyList<MotherHook> Hooks => hooks;
 
@@ -93,8 +99,8 @@ public partial class LanternMother : Creature
 	{
 		BeginSetup( 21000f );
 		Build();
-		BuildThroat();
 		BuildPathMark();
+		belly = BellyDepth();
 		GlobalPosition = GlobalPosition with { Y = Floor( GlobalPosition ) + HoverHeight };
 		orbitAngle = Rng.Float( 0f, MathF.Tau );
 		Say( "THE LANTERN MOTHER" );
@@ -103,10 +109,9 @@ public partial class LanternMother : Creature
 
 	protected override void Cleanup()
 	{
-		ReleaseAll();
 		foreach ( var h in hooks ) if ( IsInstanceValid( h ) ) h.QueueFree();
 		hooks.Clear();
-		if ( throatRoom is not null && IsInstanceValid( throatRoom ) ) throatRoom.QueueFree();
+		if ( All.Count <= 1 ) { skylightOutUntil = -9; StepSkylight(); }
 		if ( pathMark is not null && IsInstanceValid( pathMark ) ) pathMark.QueueFree();
 		if ( !IsDead ) { darkUntil = -9; snuff = 0f; }
 	}
@@ -157,11 +162,10 @@ public partial class LanternMother : Creature
 		if ( health is null || body is null ) return;
 		var dt = MathF.Min( (float)delta, 0.1f );
 		var t = (float)Clock.Now;
-		if ( All.Count > 0 && All[0] == this ) StepDark( dt );
+		if ( All.Count > 0 && All[0] == this ) { StepDark( dt ); StepSkylight(); }
 		Pose( t, dt, velocity.Length() );
 		Effects( dt );
 		if ( IsDead ) return;
-		HoldSwallowed( dt );
 		if ( Puppet ) { PuppetMoves(); return; }
 		if ( Frozen ) return;
 		Think( dt );
@@ -180,11 +184,11 @@ public partial class LanternMother : Creature
 				if ( a > 2.5f ) Done( 1f );
 				break;
 			case Act.Swim:
-			case Act.Gulp:
 			{
 				wish = Circle( prey, dt );
-				if ( act == Act.Gulp ) { wish *= 0.4f; Gulp(); break; }
 				if ( !Unveiled && health.Fraction <= 0.5f ) { Begin( Act.Unveil ); break; }
+				// Too close between moves: she snaps at them.
+				if ( prey is not null && !OnlyWhenTold && sinceSnap > SnapCooldown && (prey.RealPosition + Vector3.Up - MouthAt).Length() < SnapRange ) { Begin( Act.Snap ); break; }
 				if ( prey is not null && !OnlyWhenTold && Clock.Now >= nextAttack ) Begin( Pick() );
 				break;
 			}
@@ -251,8 +255,30 @@ public partial class LanternMother : Creature
 				if ( wall.Hit || (GlobalPosition - lungeFrom).Flat().Length() > run || a > LungeWindUp + 1.8f )
 				{
 					velocity *= 0.3f;
-					if ( swallowed.Count > 0 ) Begin( Act.Gulp ); else Done();
+					Done();
 				}
+				break;
+			}
+			case Act.Breath:
+			{
+				// She swells drawing the water in, turning to them; then blows along where they were.
+				if ( a < BreathWindUp )
+				{
+					if ( prey is not null ) { target = prey.RealPosition + Vector3.Up; Face( (prey.RealPosition - GlobalPosition).Flat(), 3f, dt ); }
+					breathDir = (target - MouthAt).Normalized();
+					break;
+				}
+				if ( !struck ) { struck = true; Breathe( true ); }
+				BreathPuffs( dt );
+				if ( a >= BreathWindUp + BreathTime ) Done();
+				break;
+			}
+			case Act.Snap:
+			{
+				if ( prey is not null ) Face( (prey.RealPosition - GlobalPosition).Flat(), 6f, dt );
+				if ( a < SnapWindUp ) wish = prey is not null ? (prey.RealPosition - GlobalPosition).Flat().SafeNormal() * 4f : Vector3.Zero;
+				if ( !struck && a >= SnapWindUp ) { struck = true; Snap( true ); }
+				if ( a >= SnapWindUp + 0.5f ) { act = Act.Swim; sinceAct = 0f; struck = false; nextAttack = Math.Max( nextAttack, Clock.Now + 1.5 ); }
 				break;
 			}
 			case Act.Brood:
@@ -280,7 +306,7 @@ public partial class LanternMother : Creature
 	/// <summary> Ends a move: she swims and rests BossPace (shorter Unveiled) before the next. </summary>
 	void Done( float rest = -1f )
 	{
-		last = act is Act.Gulp ? Act.Lunge : act;
+		last = act;
 		act = Act.Swim;
 		sinceAct = 0f;
 		struck = false;
@@ -289,7 +315,7 @@ public partial class LanternMother : Creature
 
 	Act Pick()
 	{
-		var pool = new List<Act> { Act.Lure, Act.Lunge, Act.Hooks };
+		var pool = new List<Act> { Act.Lure, Act.Lunge, Act.Hooks, Act.Breath };
 		if ( !Dark ) pool.Add( Act.LightsOut );
 		if ( Broodlings() < MaxBrood ) pool.Add( Act.Brood );
 		pool.Remove( last );
@@ -304,12 +330,14 @@ public partial class LanternMother : Creature
 		locked = false;
 		actStartHealth = health?.Current ?? 0f;
 		lureDamage = 0f;
+		lungeHit.Clear();
 		switch ( next )
 		{
 			case Act.LightsOut: Say( "SHE DRINKS THE LIGHT" ); Sfx.Play( "mother_lure", GlobalPosition, 1f, 0.7f ); break;
 			case Act.Lure: Say( "HYPNOTIC LURE" ); break;
-			case Act.Lunge: Say( "SWALLOW LUNGE" ); Sfx.Play( "mother_roar", GlobalPosition, 1.3f, 1f ); break;
-			case Act.Gulp: Say( "SWALLOWED" ); break;
+			case Act.Lunge: Say( "GAPING LUNGE" ); Sfx.Play( "mother_roar", GlobalPosition, 1.3f, 1f ); break;
+			case Act.Breath: Say( "SNUFFING BREATH" ); Sfx.Play( "mother_lure", GlobalPosition, 1.2f, 0.5f ); break;
+			case Act.Snap: sinceSnap = 0f; break;
 			case Act.Brood: Say( "BROOD CALL" ); Sfx.Play( "mother_brood", GlobalPosition, 1.3f, 1f ); break;
 			case Act.Hooks: Say( "HOOK VOLLEY" ); break;
 			case Act.Unveil: Say( "UNVEILED" ); Sfx.Play( "mother_roar", GlobalPosition, 1.6f, 0.7f ); break;
@@ -360,7 +388,9 @@ public partial class LanternMother : Creature
 		var next = GlobalPosition + velocity * dt;
 		if ( act != Act.Lunge ) next = Keep( next ) with { Y = next.Y };
 		var floor = Floor( next );
+		hover = MathF.Max( hover, belly + 0.5f );
 		next.Y = MathX.Lerp( GlobalPosition.Y, floor + hover, 1f - MathF.Exp( -3f * dt ) );
+		next.Y = MathF.Max( next.Y, floor + belly + 0.2f );   // never let the belly into the sand, however fast she drops
 		if ( SeaTerrain.Area == SeaTerrain.Caves ) next.Y = MathF.Min( next.Y, Abyss.SwimCeiling - 3f );
 		GlobalPosition = next;
 		// Players are shoved out of her body.
@@ -452,155 +482,114 @@ public partial class LanternMother : Creature
 		pathMark.GlobalTransform = new Transform3D( Shapes.LookAt( along ) * Basis.FromScale( new Vector3( width, 1f, along.Length() ) ), mid );
 	}
 
-	/// <summary> A player at her mouth mid lunge is swallowed (one at a time); anyone else she hits is hurt and thrown. </summary>
+	/// <summary> Whoever is at her mouth mid lunge is bitten and thrown, once a lunge. </summary>
 	void LungeContact()
 	{
 		var mouth = MouthAt;
 		foreach ( var p in PlayerSurvivor.All )
 		{
-			if ( !p.IsAlive || p.Controller is not { } c || c.Scripted || swallowed.Contains( p ) ) continue;
+			if ( !p.IsAlive || p.Controller is not { } c || c.Scripted || lungeHit.Contains( p ) ) continue;
 			var chest = p.RealPosition + Vector3.Up;
 			if ( chest.DistanceTo( mouth ) > 3.4f ) continue;
-			if ( swallowed.Count == 0 ) { Swallow( p ); continue; }
+			lungeHit.Add( p );
+			LungeHits++;
+			bitAt = Clock.Now;
 			p.Health?.OnDamage( new DamageInfo { Damage = LungeDamage, Attacker = this, Position = chest, Origin = mouth } );
-			c.Velocity += lungeDir * 9f + Vector3.Up * 4f;
-			p.Juice?.Shake( 0.8f );
+			NetPlayer.Push( c, lungeDir * 11f + Vector3.Up * 5f );
+			p.Juice?.Shake( 0.9f );
+			Sfx.Play( "crab_snap", mouth, 1.4f, 0.45f );
 		}
 	}
 
-	void Swallow( PlayerSurvivor p )
-	{
-		swallowed.Add( p );
-		Swallows++;
-		actStartHealth = health.Current;
-		sinceAcid = 0f;
-		Sfx.Play( "leviathan_gulp", MouthAt, 1.4f, 1.2f );
-		if ( p.Controller is { } c ) { c.Scripted = true; c.Velocity = Vector3.Zero; }
-		p.Juice?.Shake( 1f );
-	}
+	// ---- Snuffing Breath ----
 
-	double gulpedAt;
-	/// <summary> While someone is in her throat: out when `ThroatEscapeShare` is shot off or `ThroatTime` runs out. </summary>
-	void Gulp()
-	{
-		if ( (float)sinceAct < 0.05f ) gulpedAt = Clock.Now;
-		var timedOut = Clock.Now - gulpedAt > ThroatTime;
-		if ( timedOut || actStartHealth - health.Current > health.MaxHealth * ThroatEscapeShare || swallowed.Count == 0 )
-		{
-			if ( timedOut ) FailedEscape();
-			Spit();
-			Done();
-		}
-	}
+	static double skylightOutUntil = -9;
+	/// <summary> True while her breath has put the skylight's beam out. </summary>
+	public static bool SkylightOut => Clock.Now < skylightOutUntil;
 
-	void HoldSwallowed( float dt )
+	/// <summary> The blow (every copy: only the host's hurts; each machine puts out the lanterns it sees in the cone). </summary>
+	void Breathe( bool hurt )
 	{
-		if ( swallowed.Count == 0 ) return;
-		var acid = sinceAcid > 0.5f;
-		if ( acid ) sinceAcid = 0f;
-		for ( var i = swallowed.Count - 1; i >= 0; i-- )
-		{
-			var p = swallowed[i];
-			if ( !IsInstanceValid( p ) || !p.IsAlive || p.Controller is not { } c || !IsInstanceValid( c ) ) { if ( IsInstanceValid( p ) && p.Controller is { } dead && IsInstanceValid( dead ) ) dead.Scripted = false; swallowed.RemoveAt( i ); continue; }
-			c.Scripted = true;
-			c.GlobalPosition = ThroatAt + new Vector3( i * 1.5f - 1f, -3.9f, 0f );
-			c.Velocity = Vector3.Zero;
-			if ( acid && !Puppet )
-			{
-				p.Health?.OnDamage( new DamageInfo { Damage = ThroatAcid * 0.5f, Attacker = this, Position = c.GlobalPosition, Origin = c.GlobalPosition + Vector3.Down } );
-				if ( Rng.Float() < 0.4f ) Sfx.Play( "stomach_gurgle", c.GlobalPosition, 0.8f, Rng.Float( 1f, 1.3f ) );
-			}
-		}
-	}
-
-	void FailedEscape()
-	{
-		foreach ( var p in swallowed )
-			if ( IsInstanceValid( p ) && p.IsAlive && p.Controller is { } c && IsInstanceValid( c ) )
-				p.Health?.OnDamage( new DamageInfo { Damage = FailedEscapeDamage, Attacker = this, Position = c.GlobalPosition, Origin = c.GlobalPosition + Vector3.Down } );
-	}
-
-	void Spit()
-	{
-		if ( swallowed.Count > 0 ) Spits++;
+		Breaths++;
 		var mouth = MouthAt;
-		var forward = Forward.Flat().SafeNormal();
-		Sfx.Play( "leviathan_gulp", mouth, 1.3f, 0.8f );
-		foreach ( var p in swallowed )
+		skylightOutUntil = Clock.Now + SkylightOutTime;
+		Sfx.Play( "mother_snuff", mouth, 1.5f, 0.55f );
+		Sfx.Play( "bubble_blow", mouth, 1.4f, 0.35f );
+		SeaStir.Push( mouth + breathDir * 8f, 8f, 0.8f );
+		foreach ( var p in PlayerSurvivor.All )
 		{
-			if ( !IsInstanceValid( p ) || p.Controller is not { } c || !IsInstanceValid( c ) ) continue;
-			var land = Keep( mouth + forward * 4f );
-			land.Y = Floor( land ) + 0.3f;
-			c.GlobalPosition = land;
-			c.ResetPhysicsInterpolation();
-			c.Scripted = false;
-			c.Velocity = forward * 9f + Vector3.Up * 4f;
+			if ( !p.IsAlive || p.Controller is not { } c ) continue;
+			var chest = p.RealPosition + Vector3.Up;
+			var to = chest - mouth;
+			if ( to.Length() > BreathRange || breathDir.Dot( to.Normalized() ) < MathF.Cos( MathX.Rad( BreathCone ) ) ) continue;
+			if ( Trace.Ray( this, mouth, chest, Layers.World ).Hit ) continue;
+			HipLantern.BlowOut( c, LanternOutTime );
+			LanternsOut++;
+			if ( !hurt || Puppet ) continue;
+			p.Health?.OnDamage( new DamageInfo { Damage = BreathDamage, Attacker = this, Position = chest, Origin = mouth } );
+			NetPlayer.Push( c, to.Flat().SafeNormal() * BreathPush + Vector3.Up * 2f );
+			p.Juice?.Shake( 0.6f );
+		}
+	}
+
+	/// <summary> The current itself: a cone of black silt streaming out of her mouth while she blows. </summary>
+	void BreathPuffs( float dt )
+	{
+		var mouth = MouthAt;
+		var side = breathDir.Cross( Vector3.Up ).SafeNormal();
+		var up = side.Cross( breathDir ).SafeNormal();
+		var n = (int)MathF.Ceiling( dt * 60f );
+		for ( var i = 0; i < n; i++ )
+		{
+			var spread = MathF.Tan( MathX.Rad( BreathCone ) ) * Rng.Float( 0f, 1f );
+			var a = Rng.Float( 0f, MathF.Tau );
+			var dir = (breathDir + (side * MathF.Cos( a ) + up * MathF.Sin( a )) * spread).Normalized();
+			GpuFx.SandPuff( mouth + dir * Rng.Float( 0.5f, 2f ), dir * Rng.Float( 14f, 22f ), new Color( 0.03f, 0.02f, 0.06f ), Rng.Float( 3f, 6f ), Rng.Float( 0.9f, 1.6f ) );
+		}
+	}
+
+	/// <summary> The skylight's beam and the statue's light, out while her breath holds (the first Mother runs it). </summary>
+	static void StepSkylight()
+	{
+		var on = !SkylightOut;
+		if ( AbyssStatue.Light is { } light && IsInstanceValid( light ) && light.Visible != on ) light.Visible = on;
+		if ( AbyssStatue.Beam is { } beam && IsInstanceValid( beam ) && beam.Visible != on ) beam.Visible = on;
+	}
+
+	// ---- The snap ----
+
+	void Snap( bool hurt )
+	{
+		Snaps++;
+		bitAt = Clock.Now;
+		var mouth = MouthAt;
+		Sfx.Play( "crab_snap", mouth, 1.5f, 0.35f );
+		if ( !hurt || Puppet ) return;
+		foreach ( var p in PlayerSurvivor.All )
+		{
+			if ( !p.IsAlive || p.Controller is not { } c || c.Scripted ) continue;
+			var chest = p.RealPosition + Vector3.Up;
+			if ( chest.DistanceTo( mouth ) > SnapReach ) continue;
+			SnapHits++;
+			p.Health?.OnDamage( new DamageInfo { Damage = SnapDamage, Attacker = this, Position = chest, Origin = mouth } );
+			NetPlayer.Push( c, (p.RealPosition - GlobalPosition).Flat().SafeNormal() * 9f + Vector3.Up * 3f );
 			p.Juice?.Shake( 0.8f );
 		}
-		swallowed.Clear();
-		AlienBlast.Spawn( GetTree().CurrentScene, mouth + forward * 2f, 0.5f );
 	}
 
-	void ReleaseAll()
+	/// <summary> How far below her middle her model goes (in her own space, as built). </summary>
+	float BellyDepth()
 	{
-		if ( swallowed.Count > 0 && body is not null && IsInstanceValid( body ) ) { Spit(); return; }
-		foreach ( var p in swallowed ) if ( IsInstanceValid( p ) && p.Controller is { } c && IsInstanceValid( c ) ) c.Scripted = false;
-		swallowed.Clear();
-	}
-
-	/// <summary> Her throat, far under the map: a ribbed tunnel of dark violet flesh lit by glowing glands (weak spots). </summary>
-	void BuildThroat()
-	{
-		throatRoom = new Node3D { Name = "Lantern Mother Throat" };
-		GetTree().CurrentScene.AddChild( throatRoom );
-		throatRoom.GlobalPosition = ThroatAt;
-		var flesh = new ShaderMaterial { Shader = ThroatShader };
-		var tube = new CapsuleMesh { Radius = 5f, Height = 18f, RadialSegments = 32, Rings = 12 };
-		var wallMesh = new MeshInstance3D { Name = "Wall", Mesh = tube, MaterialOverride = flesh, Basis = new Basis( Vector3.Right, MathF.PI / 2f ) };
-		throatRoom.AddChild( wallMesh );
-		var wall = new CreaturePart { Name = "Mother Throat Wall", Creature = this, Index = 7, CollisionLayer = Layers.Creature, CollisionMask = 0 };
-		var shape = new ConcavePolygonShape3D { BackfaceCollision = true };
-		shape.SetFaces( tube.GetFaces() );
-		wall.Collider = new CollisionShape3D { Shape = shape };
-		wall.AddChild( wall.Collider );
-		wall.Basis = wallMesh.Basis;
-		throatRoom.AddChild( wall );
-		var gland = Sculpt.Glow( LureColour, 3f );
-		for ( var i = 0; i < 6; i++ )
+		var low = 0f;
+		var inv = GlobalTransform.AffineInverse();
+		foreach ( var m in body.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() )
 		{
-			var a = i * MathF.Tau / 6f + 0.3f;
-			var at = new Vector3( MathF.Cos( a ) * 4.3f, MathF.Sin( a ) * 4.3f, -5f + (i % 3) * 5f );
-			Sculpt.Blob( throatRoom, at, Vector3.One * 1.3f, gland, name: "Gland" );
-			var part = CreaturePart.Create( this, 8, "Mother Gland", 0.7f );
-			throatRoom.AddChild( part );
-			part.Position = at;
+			if ( m.TopLevel || !m.IsVisibleInTree() ) continue;
+			var box = (inv * m.GlobalTransform) * m.GetAabb();
+			low = MathF.Min( low, box.Position.Y );
 		}
-		Sculpt.Blob( throatRoom, new Vector3( 0f, -4.6f, 0f ), new Vector3( 7f, 0.5f, 16f ), Sculpt.Glow( new Color( 0.5f, 1f, 0.3f ), 1f ), name: "Bile" );
-		throatRoom.AddChild( new OmniLight3D { Name = "Throat Light", LightColor = LureColour, LightEnergy = 2f, OmniRange = 16f, ShadowEnabled = false } );
+		return MathX.Clamp( -low, 1f, 6f );
 	}
-
-	static readonly Shader ThroatShader = new()
-	{
-		Code = @"shader_type spatial;
-render_mode cull_front;
-varying vec3 p;
-float hash(vec3 q) { return fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float noise(vec3 q) {
-	vec3 i = floor(q); vec3 f = fract(q); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-void vertex() { p = VERTEX; VERTEX += NORMAL * sin(TIME * 2.1 + VERTEX.y * 0.8) * 0.1; }
-void fragment() {
-	float ribs = abs(sin(p.y * 2.2 + noise(p * 0.8) * 2.0));
-	float vein = 1.0 - smoothstep(0.0, 0.05, abs(noise(p * 0.6 + 2.0) - 0.5));
-	vec3 c = mix(vec3(0.12, 0.03, 0.18), vec3(0.42, 0.16, 0.5), ribs);
-	ALBEDO = c;
-	ROUGHNESS = 0.2;
-	SPECULAR = 0.8;
-	EMISSION = c * 0.1 + vec3(0.6, 1.0, 0.35) * vein * (0.6 + 0.4 * sin(TIME * 2.0 + p.y));
-}",
-	};
 
 	// ---- Brood Call ----
 
@@ -667,6 +656,10 @@ void fragment() {
 		var a = (float)sinceAct;
 		if ( act == Act.Hooks && !struck && a >= 0.9f ) { struck = true; Volley( PlayerSurvivor.FindNearestAlive( GlobalPosition ) ); }
 		if ( act == Act.Lunge && !struck && a >= LungeWindUp ) { struck = true; Sfx.Play( "mother_lunge", MouthAt, 1.4f, 1f ); }
+		if ( act == Act.Breath && a < BreathWindUp ) breathDir = (target - MouthAt).Normalized();
+		if ( act == Act.Breath && !struck && a >= BreathWindUp ) { struck = true; Breathe( false ); }
+		if ( act == Act.Breath && a >= BreathWindUp && a < BreathWindUp + BreathTime ) BreathPuffs( (float)GetProcessDeltaTime() );
+		if ( act == Act.Snap && !struck && a >= SnapWindUp ) { struck = true; Snap( false ); }
 		if ( act == Act.LightsOut && !struck && a >= 1.4f ) { struck = true; Say( "LIGHTS OUT" ); Sfx.Play( "mother_snuff", GlobalPosition, 1.4f, 1f ); }
 		if ( act == Act.Unveil && !struck && a >= 1.2f ) { struck = true; Unveiled = true; ShedVeils(); }
 		hooks.RemoveAll( h => !IsInstanceValid( h ) || h.Finished );
@@ -711,8 +704,6 @@ void fragment() {
 			4 or 10 => act == Act.Brood ? BroodLureMultiplier : LureMultiplier,
 			2 or 3 => EyeMultiplier,
 			6 => MouthOpen ? MouthMultiplier : ShutMouthMultiplier,
-			7 => ThroatMultiplier,
-			8 => GlandMultiplier,
 			9 => 0.3f,
 			_ => 1f,
 		};
@@ -755,12 +746,13 @@ void fragment() {
 	protected override void OnDied()
 	{
 		RaiseKilled();
-		ReleaseAll();
 		foreach ( var h in hooks ) if ( IsInstanceValid( h ) ) h.Snap();
 		// Her lure goes out and every moss lamp comes back on at once.
 		darkUntil = -9;
 		snuff = 0f;
 		relitFlashUntil = Clock.Now + 1.5;
+		skylightOutUntil = -9;
+		StepSkylight();
 		pathMark.Visible = false;
 		Sfx.Play( "mother_roar", GlobalPosition, 1.6f, 0.6f );
 		var look = new BossBurst.Look { Goo = Blood, Flesh = new[] { Violet, new Color( 0.5f, 0.1f, 0.3f ), new Color( 0.55f, 0.6f, 0.75f ) }, Gibs = Gibs, Size = 2f };

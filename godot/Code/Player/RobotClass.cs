@@ -65,7 +65,7 @@ public sealed class RobotClass
 	public static readonly RobotClass HookBot = new()
 	{
 		Id = "hookbot", Name = "Hook-Bot", Tagline = "Reel 'em in.",
-		Weapons = "Harpoon Shotgun & Cutlass, Lantern Lure", Movement = "Grapple zip: tap mouse 4 to cast a line and zip to where it bites (an enemy gets a boot)",
+		Weapons = "4 Barrel Harpoon & Cutlass, Lantern Lure", Movement = "Grapple zip: tap mouse 4 to cast a line and zip to where it bites (an enemy gets a boot)",
 		Melee = "Cutlass in the left hand: left click swipes; keep clicking to swipe, swipe back, jab. Right click fires a harpoon that reels them in",
 		Tint = new Color( 1f, 0.58f, 0.2f ), BaseHealth = 250f, Paint = "Hook", Grapple = true,
 		Kit = () => new[] { PlayerWeapon.HarpoonShotgun( 1 ), PlayerWeapon.LanternLure( 2 ) },

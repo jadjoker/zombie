@@ -173,7 +173,7 @@ public partial class AutoTest
 		await Wait( 1.5f );
 		GD.Print( $"[autotest] kingray: carpet bomb: marks followed {sawFollow}, locked {sawLock} (before the run {lockedBeforeRun}), bombs {Stingray.BombsDropped - dropped}, hits {Stingray.BombHits}, bombs left {RayBomb.All.Count}" );
 		Check( sawFollow && sawLock && lockedBeforeRun, "the carpet bomb's marks did not show, follow and lock before the run" );
-		Check( Stingray.BombsDropped - dropped == king.BombCount, $"King Raymond dropped {Stingray.BombsDropped - dropped} bombs, not {king.BombCount}" );
+		Check( Stingray.BombsDropped - dropped == king.Marks, $"King Raymond dropped {Stingray.BombsDropped - dropped} bombs, not {king.Marks}" );
 		Check( Stingray.BombHits > 0, "the carpet bomb never hit the player standing on the line" );
 		Check( RayBomb.All.Count == 0 && !king.CueShowing, "bombs or marks were left after the carpet bomb" );
 

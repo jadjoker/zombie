@@ -60,6 +60,11 @@ public partial class Stingray
 	public float BombHeight = 9f;           // over the player's floor
 	public int BombCount = 9;
 	public float BombSpacing = 2.4f;
+	/// <summary> Rows of marks side by side (playtest 12/2: three, to cover more ground), `BombRowGap` apart. </summary>
+	public const int BombRows = 3;
+	public float BombRowGap = 5.2f;
+	/// <summary> Every mark: `BombCount` along the line in each of the `BombRows` rows (mark i is column i / rows, row i % rows). </summary>
+	public int Marks => BombCount * BombRows;
 	public const float BombMarkTime = 2.2f, BombLockBefore = 1f;
 	public float BombRunSpeed = 11f;
 	public float BombDamage = 30f;
@@ -106,8 +111,8 @@ public partial class Stingray
 	Act kingSeen = Act.Prowl;
 	int bombsOut, ringsOut;
 	bool burstShown, slamShown;
-	readonly Vector3[] bombAt = new Vector3[16];
-	readonly bool[] bombLanded = new bool[16];
+	readonly Vector3[] bombAt = new Vector3[48];
+	readonly bool[] bombLanded = new bool[48];
 	readonly List<Node> spawned = new();
 	MeshInstance3D cue;
 	ImmediateMesh cueMesh;
@@ -363,12 +368,12 @@ public partial class Stingray
 	/// <summary> Ran into a wall mid run: the rest of the bombs fall where they were marked. </summary>
 	void DropRest()
 	{
-		while ( bombsOut < BombCount ) DropBomb( bombsOut );
+		while ( bombsOut < Marks ) DropBomb( bombsOut );
 	}
 
 	void DropBomb( int i )
 	{
-		if ( i >= BombCount || i >= bombAt.Length ) return;
+		if ( i >= Marks || i >= bombAt.Length ) return;
 		bombsOut = Math.Max( bombsOut, i + 1 );
 		var from = body is not null ? body.GlobalTransform * new Vector3( 0f, -0.08f, 0.05f ) : GlobalPosition;
 		var bomb = RayBomb.Drop( GetTree().CurrentScene, from, bombAt[i], Puppet ? 0f : BombDamage, BombRadius, this, i );
@@ -427,9 +432,10 @@ public partial class Stingray
 				if ( sinceKingFx > 0.1f || act == Act.BombRun )
 				{
 					sinceKingFx = 0f;
-					for ( var i = 0; i < BombCount; i++ )
+					var across = new Vector3( -lineDir.Z, 0f, lineDir.X );
+					for ( var i = 0; i < Marks && i < bombAt.Length; i++ )
 					{
-						var p = lineFrom + lineDir * (i * BombSpacing);
+						var p = lineFrom + lineDir * (i / BombRows * BombSpacing) + across * ((i % BombRows - (BombRows - 1) * 0.5f) * BombRowGap);
 						bombAt[i] = p with { Y = CueGround( p with { Y = p.Y + 1f } ) };
 					}
 				}
@@ -437,7 +443,7 @@ public partial class Stingray
 				{
 					// A bomb as he passes over each mark (a little before, so it lands on it).
 					var along = (GlobalPosition - lineFrom).Flat().Dot( lineDir );
-					while ( bombsOut < BombCount && along >= bombsOut * BombSpacing - 1.2f ) DropBomb( bombsOut );
+					while ( bombsOut < Marks && along >= bombsOut / BombRows * BombSpacing - 1.2f ) DropBomb( bombsOut );
 				}
 				DrawBombCue( a );
 				break;
@@ -640,13 +646,14 @@ public partial class Stingray
 		cueMesh.SurfaceBegin( Mesh.PrimitiveType.Triangles );
 		var colour = Warn( lineLocked, a );
 		var side = new Vector3( -lineDir.Z, 0f, lineDir.X );
-		for ( var i = 0; i < BombCount; i++ )
+		for ( var i = 0; i < Marks && i < bombAt.Length; i++ )
 		{
 			if ( bombLanded[i] ) continue;
 			GroundRing.Flat( cueMesh, this, bombAt[i], BombRadius - 0.25f, BombRadius, colour, 28 );
 			GroundRing.Flat( cueMesh, this, bombAt[i], 0f, 0.45f, colour with { A = colour.A * 1.2f }, 12 );
-			if ( i + 1 < BombCount && !bombLanded[i + 1] )
-				GroundRing.Strip( cueMesh, this, bombAt[i], bombAt[i + 1], 0.22f, colour with { A = colour.A * 0.8f } );
+			var next = i + BombRows;   // the next mark along the same row
+			if ( next < Marks && !bombLanded[next] )
+				GroundRing.Strip( cueMesh, this, bombAt[i], bombAt[next], 0.22f, colour with { A = colour.A * 0.8f } );
 		}
 		cueMesh.SurfaceEnd();
 	}

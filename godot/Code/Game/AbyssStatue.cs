@@ -18,6 +18,8 @@ public static class AbyssStatue
 
 	public static Node3D Root { get; private set; }
 	public static SpotLight3D Light { get; private set; }
+	/// <summary> The beam you can see down the skylight (the Lantern Mother's breath puts it out a while). </summary>
+	public static MeshInstance3D Beam { get; private set; }
 
 	static readonly Shader CrustShader = new()
 	{
@@ -150,6 +152,7 @@ void fragment() {
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 		};
 		parent.AddChild( shaft );
+		Beam = shaft;
 		shaft.Position = new Vector3( 0f, shaftHeight * 0.5f, 0f );
 
 		// Small fish circling the figure in the light.

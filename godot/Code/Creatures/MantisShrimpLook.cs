@@ -6,9 +6,14 @@ using Godot;
 /// paddles, a gum shield, red boxing gloves (parts 5 and 6) on its clubs, purple satin shorts with white stripes and a gold
 /// title belt. It bounces like a boxer, the gloves up by its face; punches snap the arm straight; the haymaker winds right
 /// back; Rope-a-Dope tucks the gloves over its face; the taunt flexes both arms over its head with a line over it.
+/// The haymaker's wind-up is the old-timey "why I oughta": both fists roll round each other out in front of its face,
+/// then the strong arm cocks back for the swing. Drawn at `Size` (1.15, playtest 12/2).
 /// </summary>
 public partial class MantisShrimp
 {
+	public const float Size = 1.15f;
+	/// <summary> The share of the haymaker's wind-up spent rolling the fists before the strong arm cocks back. </summary>
+	const float RollShare = 0.7f;
 	static readonly Color Shell = new( 0.16f, 0.62f, 0.34f );
 	static readonly Color ShellDark = new( 0.08f, 0.4f, 0.24f );
 	static readonly Color HeadBlue = new( 0.18f, 0.5f, 0.9f );
@@ -29,7 +34,7 @@ public partial class MantisShrimp
 	readonly List<Node3D> feelers = new();
 	readonly float[] punchKick = new float[2], extend = new float[2];
 	Label3D tauntSign;
-	float bounce, lean, leanVel, guard, guardVel, flex, flexVel, cock, cockVel, gait;
+	float bounce, lean, leanVel, guard, guardVel, flex, flexVel, cock, cockVel, roll, rollVel, rollSpin, gait;
 
 	/// <summary> Where a glove is in the world (its arm's end when the glove is off). </summary>
 	public Vector3 GloveAt( int side ) => gloves[side] is { } g && IsInstanceValid( g ) ? g.GlobalPosition : GlobalPosition + Vector3.Up * 1.1f;
@@ -50,7 +55,7 @@ public partial class MantisShrimp
 		var black = new StandardMaterial3D { AlbedoColor = new Color( 0.01f, 0.01f, 0.015f ), Roughness = 0.06f, ClearcoatEnabled = true, Clearcoat = 1f };
 		var rim = Sculpt.Glow( new Color( 0.3f, 1f, 0.35f ), 2.5f );
 
-		body = new Node3D { Name = "Body", Position = new Vector3( 0f, 0.55f, 0f ) };
+		body = new Node3D { Name = "Body", Position = new Vector3( 0f, 0.55f * Size, 0f ), Scale = Vector3.One * Size };
 		AddChild( body );
 
 		// The tail curls back and down to the floor: it stands and bounces on it.
@@ -166,7 +171,7 @@ public partial class MantisShrimp
 		{
 			Name = "Taunt Sign", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 56, PixelSize = 0.004f,
 			Modulate = new Color( 1f, 0.85f, 0.3f ), OutlineModulate = new Color( 0.35f, 0.05f, 0.25f ), OutlineSize = 14, NoDepthTest = true,
-			Position = new Vector3( 0f, 1.75f, 0f ), Visible = false, Font = UiStyle.Display,
+			Position = new Vector3( 0f, 1.75f * Size, 0f ), Visible = false, Font = UiStyle.Display,
 		};
 		AddChild( tauntSign );
 	}
@@ -178,19 +183,23 @@ public partial class MantisShrimp
 		var a = (float)sinceAct;
 		var speed = Puppet ? puppetSpeed : agent?.Velocity.Flat().Length() ?? 0f;
 		var winding = act == Act.Haymaker && thrown == 0;
+		var rolling = winding && a < HaymakerWindup * RollShare;
+		SmoothKit.Spring( ref roll, ref rollVel, rolling ? 1f : 0f, 9f, 0.7f, dt );
+		rollSpin += dt * 15f * roll;
 		SmoothKit.Spring( ref guard, ref guardVel, act == Act.Guard ? 1f : 0f, 5f, 0.6f, dt );
 		SmoothKit.Spring( ref flex, ref flexVel, act == Act.Taunt ? 1f : 0f, 4f, 0.5f, dt );
-		SmoothKit.Spring( ref cock, ref cockVel, winding ? MathX.Clamp( a / HaymakerWindup, 0f, 1f ) : 0f, winding ? 3f : 9f, 0.6f, dt );
-		var leanWant = act == Act.Stagger ? -0.6f : act is Act.Combo ? 0.35f : act == Act.Haymaker ? (winding ? -0.25f : 0.5f) : act == Act.Guard ? 0.25f : 0.1f;
+		SmoothKit.Spring( ref cock, ref cockVel, winding && !rolling ? 1f : 0f, winding ? 12f : 9f, 0.6f, dt );
+		var leanWant = act == Act.Stagger ? -0.6f : act is Act.Combo ? 0.35f : act == Act.Haymaker ? (rolling ? -0.15f : winding ? -0.25f : 0.5f) : act == Act.Guard ? 0.25f : 0.1f;
 		SmoothKit.Spring( ref lean, ref leanVel, leanWant, 4f, 0.5f, dt );
 
 		// The boxer's bounce on its tail, quicker as it moves; the shuffle of its little legs.
 		bounce += dt * (act == Act.Taunt ? 4f : 7f + speed);
 		gait += dt * (3f + speed * 6f);
 		var hop = act is Act.Walk or Act.Combo ? MathF.Abs( MathF.Sin( bounce ) ) * 0.06f : act == Act.Taunt ? MathF.Abs( MathF.Sin( bounce ) ) * 0.04f : 0f;
-		body.Position = new Vector3( 0f, 0.55f + hop, 0f );
+		body.Position = new Vector3( 0f, (0.55f + hop + roll * MathF.Abs( MathF.Sin( rollSpin ) ) * 0.04f) * Size, 0f );
 		body.Rotation = new Vector3( -lean * 0.25f, 0f, MathF.Sin( bounce * 0.5f ) * 0.05f );
 		torso.Rotation = new Vector3( -lean * 0.45f - guard * 0.2f, act == Act.Combo ? MathF.Sin( a * 18f ) * 0.25f : winding ? cock * 0.6f : 0f, 0f );
+		head.Rotation = new Vector3( -roll * 0.12f, roll * MathF.Sin( rollSpin * 0.5f ) * 0.18f, 0f );
 		for ( var i = 0; i < legs.Count; i++ )
 		{
 			var side = (float)legs[i].GetMeta( "side" );
@@ -222,6 +231,14 @@ public partial class MantisShrimp
 			var sh = MathX.Lerp( 0.35f, 1.5f, e ) - 0.9f * c + guard * 0.55f + flex * 2.3f + jig;
 			var el = MathX.Lerp( 1f, -1.35f, e ) + 0.5f * c + guard * 0.7f + flex * 0.5f;
 			var yaw = -x * (c * 0.7f) + x * e * 0.15f * (act == Act.Haymaker ? -3f : 1f) - x * guard * 0.3f;
+			// "Why I oughta": the fists roll round each other in front of its face, the two half a turn apart, the elbows
+			// held out forward so the gloves stay well clear of the head.
+			var phase = rollSpin + side * MathF.PI;
+			var rollSh = 1.25f + 0.28f * MathF.Sin( phase );
+			var rollEl = 1.25f + 0.35f * MathF.Cos( phase ) - rollSh;
+			sh = MathX.Lerp( sh, rollSh, roll );
+			el = MathX.Lerp( el, rollEl, roll );
+			yaw = MathX.Lerp( yaw, x * 0.12f, roll );
 			shoulders[side].Rotation = new Vector3( sh, yaw, -x * (0.15f + flex * 0.5f) );
 			elbows[side].Rotation = new Vector3( el, 0f, 0f );
 			// Flexing, the gloves turn in toward its head.

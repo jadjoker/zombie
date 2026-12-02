@@ -128,6 +128,12 @@ public partial class AutoTest
 
 		// The scenery.
 		GD.Print( $"[autotest] abyss: {AbyssProps.Chests} chests, {AbyssProps.Mimics} mimic chests, {AbyssProps.Skeletons} skeletons, {AbyssProps.BonePiles} bone piles, {AbyssProps.Anchors} anchors, {AbyssProps.Boats} boats, {AbyssProps.MossPatches} moss" );
+		// Nothing laid in the rock (playtest 12/2: sea mines, and chests, turned up inside the cave walls).
+		var minesInRock = SeaMine.All.Count( m => IsInstanceValid( m ) && (Abyss.InWall( m.GlobalPosition, 0.5f ) || m.GlobalPosition.Flat().Length() > Abyss.Rings[3] - 1f) );
+		var chestsInRock = AbyssProps.ChestSpots.Count( c => Abyss.InWall( c, 0.5f ) );
+		GD.Print( $"[autotest] abyss: {SeaMine.All.Count} mines, {minesInRock} in the rock; {AbyssProps.ChestSpots.Count} chest spots, {chestsInRock} in the rock" );
+		Check( minesInRock == 0, $"{minesInRock} sea mines were laid in the cave walls" );
+		Check( chestsInRock == 0, $"{chestsInRock} chests were put in the cave walls" );
 		// Chests and chest mimics (live ones too) keep their distance.
 		var chestsAt = TreasureChest.All.Where( IsInstanceValid ).Select( t => t.GlobalPosition )
 			.Concat( MimicOctopus.All.Where( m => IsInstanceValid( m ) && m.Look == MimicOctopus.Disguise.Chest ).Select( m => m.GlobalPosition ) ).ToList();

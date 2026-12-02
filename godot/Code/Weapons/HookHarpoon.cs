@@ -1,12 +1,12 @@
 using Godot;
 
 /// <summary>
-/// The Hook-Bot's slot 1 (user's design): a sawn-off double-barrel harpoon shotgun in the right hand and a cutlass in
+/// The Hook-Bot's slot 1 (user's design): the 4 Barrel Harpoon (a sawn-off four barrel harpoon gun, playtest 12/2) in the right hand and a cutlass in
 /// the left. Right click fires one harpoon on a line (one out at a time, `HarpoonLine`): a light enemy it hits is reeled
-/// in to the player and dropped dazed in front of them; a heavy one takes the hit and the harpoon comes back. Left
-/// click swings the cutlass: one click is a swipe; keep clicking for a swipe, a swipe back and a jab. Two harpoons in
+/// in to the player and dropped dazed in front of them; a heavy one or a boss pulls the player to it instead. Left
+/// click swings the cutlass: one click is a swipe; keep clicking for a swipe, a swipe back and a jab. Four harpoons in
 /// the barrels, 36 spare: the reload breaks the gun open, kicks the spent shells out, puts the sword away a moment to
-/// push two new shells in and snaps it shut (`HarpoonModel.PoseView`).
+/// push new shells in and snaps it shut (`HarpoonModel.PoseView`).
 /// </summary>
 public partial class PlayerWeapon
 {
@@ -42,9 +42,9 @@ public partial class PlayerWeapon
 
 	public static PlayerWeapon HarpoonShotgun( int slot = 1 ) => new()
 	{
-		Name = "HarpoonGun", DisplayName = "Harpoon Shotgun", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
+		Name = "HarpoonGun", DisplayName = "4 Barrel Harpoon", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
 		Damage = 60f /* a harpoon (70, then 65, then 55 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
-		MagazineSize = 2, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
+		MagazineSize = HarpoonModel.Barrels /* four barrels, playtest 12/2 (two before) */, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
 		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon_shotgun",
 	};
 
@@ -71,7 +71,7 @@ public partial class PlayerWeapon
 			else if ( Reserve > 0 ) StartReload();
 			else Sfx.Play2D( "dry_fire" );
 		}
-		// Both barrels spent and the line home: break it open.
+		// Every barrel spent and the line home: break it open.
 		if ( !IsReloading && Ammo == 0 && Reserve > 0 && ActiveHarpoon is null && TimeSinceShot > 0.35f && !Swinging ) StartReload();
 		if ( ViewModel is not null ) HarpoonModel.PoseView( ViewModel, this, dt );
 	}
@@ -321,8 +321,8 @@ public partial class HarpoonLine : Node3D
 			}
 			HookFx.Lodged++;
 			Lodge( tr.Node as Node3D, tr.HitPosition );
-			// A boss: the line pulls you to it.
-			if ( shootable.ShotOwner is Creature boss && HookFx.IsBoss( boss ) && !boss.IsDead && !owner.IsRemote
+			// A boss, or any enemy too heavy to reel (the Charioteer, an angler: playtest 12/2): the line pulls you to it.
+			if ( shootable.ShotOwner is Creature boss && boss.IsEnemy && (HookFx.IsBoss( boss ) || !boss.Pullable) && !boss.IsDead && !owner.IsRemote
 				&& owner.GetNodeOrNull<Jetpack>( "Jetpack" ) is { } jet && jet.HarpoonZip( boss, tr.HitPosition ) )
 				pulling = true;
 			// Online, a joiner: the host reels its enemy in; the line stays in it while it comes.
@@ -415,7 +415,11 @@ public static class HarpoonModel
 	static readonly Vector3 Hinge = new( 5.8f, 0f, 1.2f );
 	const float HeadOut = 10.5f;   // how far the loaded harpoon's point stands out of the barrel
 	public static readonly Vector3 Muzzle = new( 27.8f + HeadOut, 0f, 3.6f );
-	const float BarrelLength = 22f, BarrelSide = 0.95f, BarrelUp = 2.4f, OpenDegrees = 42f;
+	const float BarrelLength = 22f, BarrelSide = 0.95f, BarrelUp = 2.4f, BarrelStack = 0.97f, OpenDegrees = 42f;
+	/// <summary> Four barrels in a square (two over two), each with its own harpoon. </summary>
+	public const int Barrels = 4;
+	/// <summary> Where barrel i's middle is across the gun (y) and up it (z): 0 and 1 the top pair, 2 and 3 under them. </summary>
+	static (float Y, float Z) BarrelAt( int i ) => (i % 2 == 0 ? BarrelSide : -BarrelSide, BarrelUp + (i < 2 ? BarrelStack : -BarrelStack));
 	// The reload's beats (fractions of it).
 	public const float OpenBy = 0.1f, EjectAt = 0.12f, InsertAt = 0.66f, CloseFrom = 0.73f, CloseAt = 0.78f;
 
@@ -458,10 +462,9 @@ public static class HarpoonModel
 		// The barrels, on their hinge.
 		var barrels = new Node3D { Name = "Barrels", Position = Hinge };
 		gun.AddChild( barrels );
-		var top = BarrelUp;
-		foreach ( var i in new[] { 0, 1 } )
+		for ( var i = 0; i < Barrels; i++ )
 		{
-			var y = i == 0 ? BarrelSide : -BarrelSide;
+			var (y, top) = BarrelAt( i );
 			GunKit.AlongX( barrels, new Vector3( BarrelLength * 0.5f, y, top ), 0.95f, BarrelLength, navy, -1f, 18 );
 			GunKit.AlongX( barrels, new Vector3( BarrelLength - 0.7f, y, top ), 1.04f, 1.4f, orange, -1f, 18 );
 			GunKit.AlongX( barrels, new Vector3( 0.12f, y, top ), 1.0f, 0.24f, brass, -1f, 18 );
@@ -481,9 +484,12 @@ public static class HarpoonModel
 			foreach ( var (dy, dz) in new[] { (0.75f, 0.75f), (-0.75f, 0.75f), (0.75f, -0.75f), (-0.75f, -0.75f) } )
 				GunKit.Spike( head, new Vector3( BarrelLength + 6.4f, y, top ), new Vector3( BarrelLength + 4f, y + dy * 2.4f, top + dz * 2.4f ), 0.38f, orange, 4 );
 		}
-		GunKit.Box( barrels, new Vector3( BarrelLength * 0.5f, 0f, top + 0.95f ), new Vector3( BarrelLength, 0.5f, 0.25f ), brass );
-		GunKit.Box( barrels, new Vector3( 5.5f, 0f, top - 1.35f ), new Vector3( 9f, 2.4f, 1.4f ), wood );
-		barrels.AddChild( new Node3D { Name = "Breech", Position = new Vector3( 0f, 0f, top ) } );
+		GunKit.Box( barrels, new Vector3( BarrelLength * 0.5f, 0f, BarrelUp + BarrelStack + 0.95f ), new Vector3( BarrelLength, 0.5f, 0.25f ), brass );
+		// A brass band round all four at the mouth and the breech holds them together.
+		foreach ( var x in new[] { 1.2f, BarrelLength - 2.2f } )
+			GunKit.Box( barrels, new Vector3( x, 0f, BarrelUp ), new Vector3( 0.6f, BarrelSide * 2f + 2.05f, BarrelStack * 2f + 2.05f ), brass );
+		GunKit.Box( barrels, new Vector3( 5.5f, 0f, BarrelUp - BarrelStack - 1.3f ), new Vector3( 9f, 2.4f, 1.2f ), wood );
+		barrels.AddChild( new Node3D { Name = "Breech", Position = new Vector3( 0f, 0f, BarrelUp ) } );
 	}
 
 	/// <summary> A harpoon head and shaft along +Y (metres) at `size`: steel shaft, orange collar, barbed point. </summary>
@@ -687,8 +693,8 @@ public static class HarpoonModel
 		barrels.Rotation = new Vector3( 0f, MathX.Rad( OpenDegrees * Open( p ) ), 0f );
 		var loadedIn = w.IsReloading && p >= InsertAt;
 		var spentOut = w.IsReloading && p >= EjectAt && p < InsertAt;
-		// The first shot leaves the barrel on the right (index 1), the second the left.
-		for ( var i = 0; i < 2; i++ )
+		// Barrel i holds a harpoon while more than i are left (the last barrel empties first).
+		for ( var i = 0; i < Barrels; i++ )
 		{
 			var full = loadedIn || w.Ammo > i;
 			if ( barrels.GetNodeOrNull<Node3D>( $"Head {i}" ) is { } head ) head.Visible = full;
@@ -763,7 +769,7 @@ public static class HarpoonModel
 	{
 		if ( vm.GetChildCount() == 0 || vm.GetChild( 0 ) is not Node3D model || model.FindChild( "Breech", true, false ) is not Node3D breech ) return;
 		var at = vm.ToLocal( breech.GlobalPosition );
-		for ( var i = 0; i < 2; i++ )
+		for ( var i = 0; i < 2; i++ )   // the shells fly out in pairs: each spent pair is one of these
 		{
 			var shell = ViewLayered( BuildShells( vm, $"Spent {i}" ) );
 			foreach ( var piece in shell.GetChildren().OfType<Node3D>().Where( c => c.Position.X * (i == 0 ? 1f : -1f) < 0f ).ToList() ) piece.QueueFree();

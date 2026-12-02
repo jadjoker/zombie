@@ -30,6 +30,8 @@ public abstract partial class Creature : Node3D, ICreature
 	public virtual string Voice => null;
 	public virtual float VoicePitch => 1f;
 	public virtual float VoiceVolume => 1f;
+	/// <summary> How much longer than usual it waits between calls (EnemyVoices). </summary>
+	public virtual float CallSpacing => 1f;
 	/// <summary> Bosses, kamikazes, scenery and swarms don't run. </summary>
 	public virtual bool CanScare => IsEnemy;
 

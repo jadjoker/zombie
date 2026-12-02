@@ -12,6 +12,9 @@ using Godot;
 public partial class Mermaid : Creature
 {
 	public override string Voice => "spot_mermaid";
+	/// <summary> Playtest 12/2: their trill came far too often (they come in numbers). </summary>
+	public override float CallSpacing => 4f;
+	public override float VoiceVolume => 0.7f;
 	Blinker blinks;
 
 	public static readonly List<Mermaid> All = new();
@@ -422,7 +425,7 @@ void fragment() {
 			hit.Health -= damage;
 			hit.SinceHit = 0f;
 			hit.Material.SetShaderParameter( "hurt", MathX.Clamp( 1f - hit.Health / CellHealth, 0f, 1f ) );
-			if ( hit.Health > 0f ) { Sfx.Play( "glass_hit", position, 0.6f, Rng.Float( 1.5f, 1.8f ) ); return; }
+			if ( hit.Health > 0f ) { if ( sinceTink > 0.3f ) { sinceTink = 0f; Sfx.Play( "glass_hit", position, 0.5f, Rng.Float( 1.5f, 1.8f ) ); } return; }
 			// Shattered: the cell goes, with a burst of glowing shards.
 			hit.Mesh.Visible = false;
 			Sfx.Play( "glass_break", position, 0.7f, Rng.Float( 1.3f, 1.6f ) );
@@ -441,6 +444,8 @@ void fragment() {
 		var killed = wasAlive && IsDead;
 		if ( wasAlive && shooter is not null ) shooter.RewardHit( killed, index == 0, scoreHit );
 	}
+
+	TimeSince sinceTink = 99f;
 
 	/// <summary> A shot through a broken shield cell: on to the first thing behind the shield (the mermaid, most likely). </summary>
 	void ShotThrough( float damage, Vector3 direction, Vector3 position, Vector3 origin, PlayerSurvivor shooter, bool scoreHit )

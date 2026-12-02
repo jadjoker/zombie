@@ -282,7 +282,8 @@ public partial class AutoTest
 		Check( m.Doing != LanternMother.Act.Lure, "the lure kept going after it was broken" );
 		await Wait( 1.5f );
 
-		// Swallow Lunge: the path is marked, her mouth takes triple, she swallows the player, who shoots out of her throat.
+		// Gaping Lunge: the path is marked, her mouth takes triple, she bites and throws whoever she runs down; her belly
+		// never goes into the floor (playtest 12/2).
 		StandAt( Hub( 14f, 200f ), Vector3.Zero );
 		var front = m.GlobalPosition + (player.GlobalPosition - m.GlobalPosition).Flat().SafeNormal() * 12f;
 		if ( !Abyss.InWall( front, 2f ) ) StandAt( front, m.GlobalPosition );
@@ -291,7 +292,8 @@ public partial class AutoTest
 		var hShut = m.Health.Current;
 		m.ReceiveShot( 6, 100f, Vector3.Forward, m.MouthAt, player.GlobalPosition, null, false );
 		var shut = hShut - m.Health.Current;
-		var swallows = LanternMother.Swallows;
+		var lungeHits = LanternMother.LungeHits;
+		var hp = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Current;
 		m.Force( LanternMother.Act.Lunge );
 		await Wait( 0.6f );
 		var marked = m.GetNodeOrNull<Node3D>( "Lunge Path" )?.Visible ?? false;
@@ -299,23 +301,50 @@ public partial class AutoTest
 		m.ReceiveShot( 6, 100f, Vector3.Forward, m.MouthAt, player.GlobalPosition, null, false );
 		var open = hOpen - m.Health.Current;
 		await Shot( "mother_lunge" );
-		for ( var t = 0f; t < 3f && LanternMother.Swallows == swallows; t += 0.05f ) await Wait( 0.05f );
-		await Wait( 0.3f );
-		GD.Print( $"[autotest] mother: the lunge, path shown {marked}, mouth shut took {shut:0} and open {open:0}, swallows {LanternMother.Swallows - swallows}, in her throat {LanternMother.SwallowedLocal}" );
+		var lowest = 99f;
+		for ( var t = 0f; t < 3f && m.Doing == LanternMother.Act.Lunge; t += 0.05f )
+		{
+			lowest = MathF.Min( lowest, m.GlobalPosition.Y - SeaTerrain.HeightAt( m.GlobalPosition.X, m.GlobalPosition.Z ) - m.Belly );
+			await Wait( 0.05f );
+		}
+		GD.Print( $"[autotest] mother: the lunge, path shown {marked}, mouth shut took {shut:0} and open {open:0}, bites {LanternMother.LungeHits - lungeHits}, player {hp:0} -> {player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Current:0}, held {player.Scripted}; belly {m.Belly:0.0} m deep, lowest {lowest:0.00} m over the floor" );
 		Check( marked, "the lunge's path was not marked on the floor" );
 		Check( open > shut * 3f, "her mouth was not a weak spot while she lunged" );
-		Check( LanternMother.Swallows > swallows && LanternMother.SwallowedLocal, "the lunge did not swallow the player" );
-		await Shot( "mother_throat" );
-		var spits = LanternMother.Spits;
-		for ( var i = 0; i < 6 && LanternMother.SwallowedLocal; i++ )
-		{
-			m.ReceiveShot( 8, m.Health.MaxHealth * m.ThroatEscapeShare / m.GlandMultiplier / 3f + 20f, Vector3.Down, LanternMother.ThroatAt, player.GlobalPosition, null, false );
-			await Wait( 0.2f );
-		}
+		Check( LanternMother.LungeHits > lungeHits && !player.Scripted, "the lunge did not bite the player (or held them)" );
+		Check( lowest > -0.05f, $"her belly went {-lowest:0.00} m into the floor in the lunge" );
+		await Wait( 1f );
+
+		// Snuffing Breath: she swells, then blows; the player's lantern goes out and so does the skylight's beam.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		front = m.GlobalPosition + (player.GlobalPosition - m.GlobalPosition).Flat().SafeNormal() * 12f;
+		if ( !Abyss.InWall( front, 2f ) ) StandAt( front, m.GlobalPosition );
+		Face( m.GlobalPosition );
 		await Wait( 0.3f );
-		GD.Print( $"[autotest] mother: shot out of her throat, spits {LanternMother.Spits - spits}, inside {LanternMother.SwallowedLocal}, held {player.Scripted}" );
-		Check( LanternMother.Spits > spits && !LanternMother.SwallowedLocal && !player.Scripted, "shooting her throat did not get the player out" );
-		await Wait( 2f );
+		var breaths = LanternMother.Breaths;
+		var lanternsOut = LanternMother.LanternsOut;
+		m.Force( LanternMother.Act.Breath );
+		await Wait( LanternMother.BreathWindUp * 0.7f );
+		await Shot( "mother_breath_swell" );
+		await Wait( LanternMother.BreathWindUp * 0.3f + 0.3f );
+		await Shot( "mother_breath" );
+		var lantern = player.GetNodeOrNull<HipLantern>( HipLantern.NodeName );
+		var beamOut = !(AbyssStatue.Light?.Visible ?? true) && !(AbyssStatue.Beam?.Visible ?? true);
+		GD.Print( $"[autotest] mother: the breath, breaths {LanternMother.Breaths - breaths}, lanterns out {LanternMother.LanternsOut - lanternsOut}, mine out {lantern?.Out}, skylight out {LanternMother.SkylightOut} (light and beam hidden {beamOut})" );
+		Check( LanternMother.Breaths > breaths, "the Snuffing Breath never blew" );
+		Check( LanternMother.LanternsOut > lanternsOut && (lantern is null || lantern.Out), "the breath did not blow the player's lantern out" );
+		Check( LanternMother.SkylightOut && beamOut, "the breath did not put the skylight's beam out" );
+		for ( var t = 0f; t < m.SkylightOutTime + 1f && LanternMother.SkylightOut; t += 0.1f ) await Wait( 0.1f );
+		Check( (AbyssStatue.Light?.Visible ?? true) && (AbyssStatue.Beam?.Visible ?? true), "the skylight's beam did not come back" );
+
+		// Too close: she snaps.
+		var snapHits = LanternMother.SnapHits;
+		var mouthFlat = m.MouthAt + (player.GlobalPosition - m.MouthAt).Flat().SafeNormal() * 2.5f;
+		StandAt( mouthFlat with { Y = SeaTerrain.HeightAt( mouthFlat.X, mouthFlat.Z ) }, m.GlobalPosition );
+		m.Force( LanternMother.Act.Snap );
+		await Wait( m.SnapWindUp + 0.3f );
+		GD.Print( $"[autotest] mother: the snap, hits {LanternMother.SnapHits - snapHits}, {(player.GlobalPosition + Vector3.Up).DistanceTo( m.MouthAt ):0.0} m from her mouth" );
+		Check( LanternMother.SnapHits > snapHits, "she did not snap at a player at her mouth" );
+		await Wait( 1.5f );
 
 		// Brood Call: young anglers come, capped; the lure hangs low and takes more.
 		foreach ( var a in Angler.All.ToList() ) a.QueueFree();

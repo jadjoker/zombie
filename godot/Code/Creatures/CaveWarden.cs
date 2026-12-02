@@ -25,7 +25,7 @@ public partial class CaveWarden : Creature
 	public float ChargeSpeed = 12f;
 	public float ChargeDamage = 30f;
 	public float ChargeMin = 6f, ChargeMax = 20f;   // it charges a player it can see between these
-	public float ChargeCooldown = 6f;
+	public float ChargeCooldown = 5f;
 	public float ClapRange = 3.6f;
 	public float ClapDamage = 18f;
 	public float ClapStun = 0.6f;
@@ -33,7 +33,7 @@ public partial class CaveWarden : Creature
 	public float FlickRange = 4f;
 	public float FlickCooldown = 4.5f;
 	public float RubbleDamage = 9f;
-	public float DazeTime = 2.6f;
+	public float DazeTime = 1.4f;   // playtest 12/2: it sat too long after a charge (was 2.6)
 	public float GillOpenMultiplier = 3f;
 	public float GillShutMultiplier = 0.6f;
 	public float EyeMultiplier = 2f;
@@ -58,7 +58,10 @@ public partial class CaveWarden : Creature
 	public enum Act { Stalk, Brace, Charge, Daze, Clap, Flick, ShellUp }
 	Act act = Act.Stalk;
 	TimeSince sinceAct;
-	TimeSince sinceClap = 99f, sinceFlick = 99f, sinceCharge, sinceShellUp = 99f, sinceHit = 99f, sinceClick, sincePath = 99f;
+	TimeSince sinceClap = 99f, sinceFlick = 99f, sinceCharge, sinceShellUp = 99f, sinceHit = 99f, sinceClick, sincePath = 99f, sinceProgress;
+	float bestDistance = float.MaxValue;
+	/// <summary> Tests: times it was moved on along its path after being stuck. </summary>
+	public static int Unstuck;
 	Vector3 target, chargeDir;
 	bool struck;
 	readonly HashSet<PlayerSurvivor> chargeHit = new();
@@ -521,6 +524,7 @@ void fragment() {
 				}
 				// Walks the navmesh to them (the maze's walls), straight on when it can see them close.
 				var step = d < 4f || Sees( goal ) && d < 10f ? to : PathStep( goal );
+				KeepComing( goal, d );
 				if ( step.Length() > 1.2f ) { Face( step, 3f, dt ); wish = Ahead * WalkSpeed * MathX.Clamp( Ahead.Dot( step.Normalized() ) + 0.3f, 0f, 1f ); }
 				else Face( to, 3f, dt );
 				break;
@@ -605,18 +609,49 @@ void fragment() {
 		return !Trace.Ray( this, eye, player + Vector3.Up, Layers.World ).Hit;
 	}
 
-	/// <summary> Which way to walk to reach `goal` along the navmesh (replanned twice a second). </summary>
+	/// <summary> Which way to walk to reach `goal` along the navmesh (replanned twice a second). Both ends are put on the
+	/// navmesh first: from a spot just off it (a charge into a wall) the path came back empty and it walked into the rock. </summary>
 	Vector3 PathStep( Vector3 goal )
 	{
 		if ( sincePath > 0.5f || pathAt >= path.Length )
 		{
 			sincePath = 0f;
-			path = Nav.Path( this, GlobalPosition, goal ) ?? Array.Empty<Vector3>();
+			path = Nav.Path( this, Nav.Closest( this, GlobalPosition ), Nav.Closest( this, goal ) ) ?? Array.Empty<Vector3>();
 			pathAt = 0;
 		}
 		while ( pathAt < path.Length && (path[pathAt] - GlobalPosition).Flat().Length() < 1.2f ) pathAt++;
 		return pathAt < path.Length ? (path[pathAt] - GlobalPosition).Flat() : (goal - GlobalPosition).Flat();
 	}
+
+	/// <summary> Playtest 12/2: wardens never found the player and were the last two alive. It hunts from anywhere: if it
+	/// has got no nearer for `StuckTime` while no player is close enough to see it, it is moved on along its path. </summary>
+	void KeepComing( Vector3 goal, float d )
+	{
+		if ( d < bestDistance - 1f ) { bestDistance = d; sinceProgress = 0f; return; }
+		if ( sinceProgress < StuckTime ) return;
+		sinceProgress = 0f;
+		bestDistance = d;
+		foreach ( var p in PlayerSurvivor.All ) if ( p.IsAlive && p.RealPosition.DistanceTo( GlobalPosition ) < 18f ) return;
+		var route = Nav.Path( this, Nav.Closest( this, GlobalPosition ), Nav.Closest( this, goal ) );
+		if ( route is null || route.Length < 2 ) return;
+		// Walk the route `UnstuckHop` metres on and stand there.
+		var left = UnstuckHop;
+		var at = route[0];
+		for ( var i = 1; i < route.Length && left > 0f; i++ )
+		{
+			var leg = route[i] - at;
+			var len = leg.Length();
+			if ( len >= left ) { at += leg / len * left; left = 0f; break; }
+			at = route[i];
+			left -= len;
+		}
+		if ( at.DistanceTo( goal ) < 10f ) return;
+		Unstuck++;
+		GlobalPosition = at with { Y = Floor( at ) };
+		velocity = Vector3.Zero;
+		path = Array.Empty<Vector3>();
+	}
+	const float StuckTime = 4f, UnstuckHop = 10f;
 
 	void Move( Vector3 wish, float dt )
 	{
@@ -624,7 +659,15 @@ void fragment() {
 		if ( act is Act.Daze or Act.Clap or Act.Flick or Act.Brace or Act.ShellUp ) velocity = velocity.Lerp( Vector3.Zero, 1f - MathF.Exp( -6f * dt ) );
 		var next = GlobalPosition + velocity.Flat() * dt;
 		var from = GlobalPosition + Vector3.Up * 0.7f;
-		if ( act != Act.Charge && velocity.LengthSquared() > 0.01f && Trace.Ray( this, from, from + velocity.Flat().SafeNormal() * 1.8f, Layers.World ).Hit ) { velocity = Vector3.Zero; next = GlobalPosition; }
+		// Into a wall it slides along it rather than stopping dead (it used to stand facing a maze wall for good).
+		if ( act != Act.Charge && velocity.LengthSquared() > 0.01f && Trace.Ray( this, from, from + velocity.Flat().SafeNormal() * 1.8f, Layers.World ) is { Hit: true } wallHit )
+		{
+			var n = wallHit.Normal.Flat().SafeNormal();
+			var into = velocity.Flat().Dot( n );
+			if ( into < 0f ) velocity -= n * into;
+			next = GlobalPosition + velocity.Flat() * dt;
+			if ( Trace.Ray( this, from, from + velocity.Flat().SafeNormal() * 1.2f, Layers.World ).Hit ) next = GlobalPosition;
+		}
 		next = Sculpt.InBounds( next );
 		GlobalPosition = next with { Y = MathX.Lerp( GlobalPosition.Y, Floor( next ), 1f - MathF.Exp( -10f * dt ) ) };
 		// Players are shoved out of its body (they walk through creatures otherwise).

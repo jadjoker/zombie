@@ -140,11 +140,16 @@ public partial class AutoTest
 
 		// Too close: it jets away.
 		var jets = PhilosopherSquid.Jets;
+		var volleys = PhilosopherSquid.ScrollsThrown;
 		squid.GlobalPosition = open + ahead * 3f + Vector3.Up * 4f;
-		for ( var t = 0f; t < 1.2f; t += 0.05f ) { Stand(); await Wait( 0.05f ); }
+		for ( var t = 0f; t < 1.3f; t += 0.05f ) { Stand(); await Wait( 0.05f ); }
 		var off = (squid.GlobalPosition - open).Flat().Length();
-		GD.Print( $"[autotest] philosopher: jets {PhilosopherSquid.Jets - jets}, now {off:0.0} m off" );
+		var up = squid.GlobalPosition.Y - Sculpt.FloorBelow( squid, squid.GlobalPosition, 30f );
+		GD.Print( $"[autotest] philosopher: jets {PhilosopherSquid.Jets - jets}, now {off:0.0} m off and {up:0.0} m up, {squid.Doing}, scrolls {PhilosopherSquid.ScrollsThrown - volleys}" );
 		Check( PhilosopherSquid.Jets > jets && off > 5f, "the Philosopher Squid did not jet away from a close player" );
+		// Playtest 12/2: it goes up as well as back, and counters with a volley rather than only backing off.
+		Check( up > 6f, $"the Philosopher Squid did not rise on its jet ({up:0.0} m up)" );
+		Check( squid.Doing == PhilosopherSquid.Act.Scrolls || PhilosopherSquid.ScrollsThrown > volleys, "the Philosopher Squid did not counter with a volley after its jet" );
 		squid.GlobalPosition = open + ahead * 12f + Vector3.Up * 4f;
 		await Wait( 0.5f );
 

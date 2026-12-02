@@ -14,7 +14,7 @@ public partial class Angler : Creature
 	public override string Voice => "spot_angler";
 	public static readonly List<Angler> All = new();
 
-	public float Speed = 3.39f;            // m/s: slow and steady (8% up twice from 2.91, user's ask)
+	public float Speed = 4.07f;            // m/s (8% up twice from 2.91, then 20% more in playtest 12/2, user's asks)
 	public float HoverHeight = 1.5f;       // body centre over the floor: the mouth at the player's chest
 	public float SwingRange = 4.4f;        // from the mouth: the lantern reaches this far
 	public float SwingDamage = 16f;
@@ -26,7 +26,7 @@ public partial class Angler : Creature
 	public float HookRange = 9.5f;          // the claw on its line shoots this far out of the mouth
 	public float HookSpeed = 18f;         // m/s out
 	public float HookDamage = 8f;         // when it pierces
-	public float ReelSpeed = 2.95f;       // m/s: slowly in (20% up, then 30% more, user's asks)
+	public float ReelSpeed = 4.13f;       // m/s in (20% up, then 30%, then 40% more in playtest 12/2, user's asks)
 	public float HookBiteDamage = 30f;    // the bite at the end of the reel
 	public float HookCooldown = 8f;
 	public float HookBreak = 0.1f;        // a share of its health shot off while reeling snaps the line

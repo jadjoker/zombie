@@ -246,16 +246,16 @@ public partial class WaveDirector : Node3D
 	public float ShrimpChance = 0.12f;
 	public int ShrimpFromWave = 11, ShrimpToWave = 30;
 	public int MaxShrimp = 3;
-	public float ShrimpBaseHealth = 200f;
-	public float ShrimpHealthPerWave = 22f;
+	public float ShrimpBaseHealth = 230f;
+	public float ShrimpHealthPerWave = 25f;
 
 	/// <summary> The Champ, the mantis shrimp boxer (user's pick): from wave `MantisFromWave` (11) on, one or two at a time (`MaxMantis`). </summary>
 	public bool SpawnMantis = true;
 	public float MantisChance = 0.1f;
 	public int MantisFromWave = 11;
 	public int MaxMantis = 2;
-	public float MantisBaseHealth = 280f;
-	public float MantisHealthPerWave = 28f;
+	public float MantisBaseHealth = 320f;
+	public float MantisHealthPerWave = 32f;
 
 	/// <summary>
 	/// Atlantis's own mobs (user's design, waves 31 to 40, scaled for the late game like the mermaids): the Charioteer

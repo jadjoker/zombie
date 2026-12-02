@@ -35,14 +35,15 @@ public static class EnemyVoices
 				if ( d > SpotRange || now < nextSpot ) continue;
 				spotted.Add( c );
 				nextSpot = now + SpotGap;
-				nextCall[c] = now + Rng.Float( 5f, 9f );
-				Sfx.Play( voice, c.GlobalPosition, 0.9f * c.VoiceVolume, Rng.Float( 0.92f, 1.08f ) * c.VoicePitch );
+				nextCall[c] = now + Rng.Float( 5f, 9f ) * c.CallSpacing;
+				// Kinds that come in numbers (a long CallSpacing) only cry out now and then.
+				if ( Rng.Float() * c.CallSpacing < 1.5f ) Sfx.Play( voice, c.GlobalPosition, 0.9f * c.VoiceVolume, Rng.Float( 0.92f, 1.08f ) * c.VoicePitch );
 				Spots++;
 				continue;
 			}
 			if ( d > CallRange || now < nextAnyCall || !nextCall.TryGetValue( c, out var at ) || now < at ) continue;
 			nextAnyCall = now + CallGap;
-			nextCall[c] = now + Rng.Float( 6f, 13f );
+			nextCall[c] = now + Rng.Float( 6f, 13f ) * c.CallSpacing;
 			Sfx.Play( voice, c.GlobalPosition, 0.55f * c.VoiceVolume, Rng.Float( 0.85f, 1.15f ) * c.VoicePitch );
 			Calls++;
 		}

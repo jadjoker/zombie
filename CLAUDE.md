@@ -239,7 +239,9 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads
   the sea life past the basin over the new hills (`Spread`); sea mines reach `HalfSize - 24`. CI's screenshots include `--teleport` (the ship views).
   Relics for loot rooms (user's picks, not built yet): Siren's Pearl (kills heal 5), Drowned Doubloon (+15% points), Angler's Lantern (hip lantern
-  twice as far), Kraken Ink Sac, Hermit's Shell (until you move), Pufferfish Spine, Shark Tooth Necklace, Eel's Spark; online only: Lighthouse Lens, Lifebuoy.
+  twice as far), Kraken Ink Sac, Hermit's Shell (until you move), Pufferfish Spine, Shark Tooth Necklace, Eel's Spark; online only: Lighthouse Lens, Lifebuoy. Relics are each
+  player's own (never shared online: each machine rolls and keeps its own robot's) and a player carries at most 2; picking up a third
+  asks which to swap out (user's ask).
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
   (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).

@@ -294,8 +294,9 @@ public partial class AutoTest
 			for ( var i = 0; i < 80 && (gun.IsReloading || gun.Ammo < gun.MagazineSize); i++ ) await Wait( 0.05f );
 		}
 		await Full();
-		var left = Crab( spot + ahead * 9f - side * 2f, 600f );
-		var right = Crab( spot + ahead * 9f + side * 2f, 600f );
+		// One behind the other down the clear lane (OpenLane only clears a strip 1 m wide; 2 m to the side a rock hid one).
+		var left = Crab( spot + ahead * 7.5f - side * 0.3f, 600f );
+		var right = Crab( spot + ahead * 11f + side * 0.3f, 600f );
 		await Wait( 0.8f );
 		Stand();
 		AimAt( (left.GlobalPosition + right.GlobalPosition) * 0.5f + Vector3.Up * 0.35f );
@@ -344,10 +345,11 @@ public partial class AutoTest
 		ClearCrabs();
 		for ( var i = 0; i < 60 && gun.ActiveWhip is not null; i++ ) await Wait( 0.05f );
 
-		// The swing out (user's ask): a hooked one swings at another enemy within 3.5 m of it and swats it first.
+		// The swing out (user's ask): a hooked one swings at another enemy within 3 m of it and swats it first.
 		await Full();
-		var swung = Crab( spot + ahead * 4f, 600f );
-		var bystander = Crab( spot + ahead * 3.3f + side * 2.3f, 600f );   // 2.4 m from it, off the cone, so it is not hooked
+		var swung = Crab( spot + ahead * 3.5f, 600f );
+		// Beside it, 42 degrees off the aim: its legs stay out of the 32 degree cone (at 35 they reached in and it was hooked).
+		var bystander = Crab( spot + ahead * 3.5f + side * 3.2f, 600f );
 		await Wait( 0.8f );
 		Stand();
 		AimAt( swung.GlobalPosition + Vector3.Up * 0.35f );

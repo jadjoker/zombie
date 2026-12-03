@@ -79,6 +79,7 @@ public partial class DeepDiver
 	/// <summary> The jar in its left hand while it winds up a throw. </summary>
 	void ShowHeldJar( bool show )
 	{
+		if ( armGone[0] > 0 ) show = false;
 		if ( heldJar is null && show && hands[0] is { } hand && IsInstanceValid( hand ) )
 		{
 			heldJar = new Node3D { Name = "Held Jar" };
@@ -116,8 +117,15 @@ public partial class DeepDiver
 		for ( var s = 0; s < 2; s++ )
 		{
 			var rest = GlobalPosition + right * (s == 0 ? -HipX : HipX) + forward * moving * 1.4f;
-			rest = rest with { Y = GroundAt( rest ) + AnkleY };
+			rest = rest with { Y = GroundAt( rest ) + FootY( s ) };
 			var other = 1 - s;
+			if ( act == Act.Arrive && a < LandAt )
+			{
+				// Dropping: the boots hang under it.
+				foot[s] = GlobalPosition + right * (s == 0 ? -HipX : HipX) + Vector3.Up * AnkleY;
+				stepT[s] = 1f;
+				continue;
+			}
 			if ( act == Act.Stomp && s == StompFoot )
 			{
 				// Hauled up high and a little forward, held, then driven down onto the spot.
@@ -142,7 +150,7 @@ public partial class DeepDiver
 				stepT[s] = 0f;
 				stepFrom[s] = foot[s];
 				stepTo[s] = rest + (rest - foot[s]).Flat().SafeNormal() * 0.6f;
-				stepTo[s] = stepTo[s] with { Y = GroundAt( stepTo[s] ) + AnkleY };
+				stepTo[s] = stepTo[s] with { Y = GroundAt( stepTo[s] ) + FootY( s ) };
 			}
 		}
 
@@ -316,6 +324,30 @@ public partial class DeepDiver
 				}
 				break;
 			}
+			case Act.Arrive:
+			{
+				fast = true;
+				if ( a < LandAt )
+				{
+					// Dropping: arms up, head back.
+					armLTo = 2.6f; armRTo = 2.4f; outLTo = 0.5f; outRTo = 0.5f; hpTo = -0.3f; leanTo = 0.05f;
+				}
+				else
+				{
+					// Landed deep in a crouch, a hand down on the sand; it rises, roars with its arms flung out.
+					var since = a - LandAt;
+					var hold = 1f - Ease( Seg( since, 0.5f, 1.6f ) );
+					crouchTo = 2.6f * hold; leanTo = 0.45f * hold; hunchTo = 0.3f * hold; hpTo = 0.35f * hold;
+					ikLTo = since < 1.2f ? 1f : 0f;
+					handGoal[0] = new Vector3( -3.2f, 2.2f, 4.2f );
+					handRate = 14f;
+					armRTo = -0.3f * hold; outRTo = 0.9f * hold;
+					var roar = Seg( since, 1.2f, 1.5f ) * (1f - Seg( since, 2f, 2.3f ));
+					if ( roar > 0f ) { hpTo = -0.45f * roar; armLTo = 0.6f * roar; outLTo = 1.2f * roar; armRTo = 0.6f * roar; outRTo = 1.2f * roar; leanTo = -0.12f * roar; }
+					tremble = 0.06f * MathF.Exp( -since * 5f ) + 0.02f * roar;
+				}
+				break;
+			}
 			case Act.Stagger:
 			{
 				// Both hands at its helmet, gasping, stumbling back.
@@ -410,7 +442,7 @@ public partial class DeepDiver
 		var stepping = MathF.Max( stepT[0] < 1f ? MathF.Sin( stepT[0] * MathF.PI ) : 0f, stepT[1] < 1f ? MathF.Sin( stepT[1] * MathF.PI ) : 0f );
 		bob = MathX.Lerp( bob, stepping * 0.35f, 1f - MathF.Exp( -10f * dt ) );
 		var swellScale = 1f + 0.34f * puff;
-		var pelvis = new Vector3( mid.X, GlobalPosition.Y + HipY - 0.35f + bob - crouch - kneel * 3.9f, mid.Z ) + right * shiftX + forward * shiftZ;
+		var pelvis = new Vector3( mid.X, GlobalPosition.Y + HipY - 0.35f + bob - crouch - kneel * 3.9f - LegDrop, mid.Z ) + right * shiftX + forward * shiftZ;
 		body.GlobalTransform = new Transform3D( basis * Basis.FromScale( Vector3.One * swellScale ), pelvis - Vector3.Up * HipY * swellScale );
 		var shake = tremble > 0f ? new Vector3( MathF.Sin( t * 41f ), MathF.Sin( t * 37f + 1f ), MathF.Sin( t * 47f + 2f ) ) * tremble : Vector3.Zero;
 		chest.Rotation = new Vector3( -lean - hunch * 0.5f + shake.X, twist + shake.Y, roll + 0.04f * MathF.Sin( t * 0.9f ) + shake.Z );
@@ -421,6 +453,12 @@ public partial class DeepDiver
 		for ( var s = 0; s < 2; s++ )
 		{
 			var hip = body.ToGlobal( new Vector3( s == 0 ? -HipX : HipX, HipY - 0.2f, 0f ) );
+			if ( legGone[s] == 2 )
+			{
+				// Off at the knee: the thigh rests its stump on the sand.
+				thighs[s].GlobalTransform = new Transform3D( DownAlong( (foot[s] - hip).SafeNormal(), forward ) * girth, hip );
+				continue;
+			}
 			var bend = (forward + right * (s == 0 ? -0.15f : 0.15f)).Normalized();
 			var (upper, lower) = Reach( hip, foot[s], Thigh, Shin, bend );
 			var knee = hip + upper * Thigh;
@@ -429,19 +467,19 @@ public partial class DeepDiver
 			var ankle = knee + lower * Shin;
 			// The stomping boot tips its toe down as it rises; kneeling, the toes dig in.
 			var pitch = (act == Act.Stomp && s == StompFoot ? -0.35f * lift : 0f) - 1.2f * kneel;
-			boots[s].GlobalTransform = new Transform3D( new Basis( right, pitch ) * basis, ankle + Vector3.Down * 0.15f );
+			if ( legGone[s] == 0 ) boots[s].GlobalTransform = new Transform3D( new Basis( right, pitch ) * basis, ankle + Vector3.Down * 0.15f );
 		}
 
 		// ---- Arms: hanging and swinging by angle, or reaching for a goal, blended ----
 		var walkSwing = MathF.Sin( t * 2.2f ) * 0.2f * MathF.Abs( moving );
-		shoulders[0].Rotation = new Vector3( armL + walkSwing, 0f, -0.25f - outL );
-		shoulders[1].Rotation = new Vector3( armR - walkSwing, 0f, 0.25f + outR );
-		elbows[0].Rotation = new Vector3( 0.35f, 0f, 0f );
-		elbows[1].Rotation = new Vector3( 0.4f, 0f, 0f );
-		netPole.Rotation = new Vector3( -0.9f + armR * 0.2f, 0f, 0f );
+		if ( armGone[0] < 2 ) shoulders[0].Rotation = new Vector3( armL + walkSwing, 0f, -0.25f - outL );
+		if ( armGone[1] < 2 ) shoulders[1].Rotation = new Vector3( armR - walkSwing, 0f, 0.25f + outR );
+		if ( armGone[0] == 0 ) elbows[0].Rotation = new Vector3( 0.35f, 0f, 0f );
+		if ( armGone[1] == 0 ) { elbows[1].Rotation = new Vector3( 0.4f, 0f, 0f ); netPole.Rotation = new Vector3( -0.9f + armR * 0.2f, 0f, 0f ); }
 		var scale = ChestScale * swellScale;
 		for ( var s = 0; s < 2; s++ )
 		{
+			if ( armGone[s] > 0 ) continue;
 			if ( ikW[s] < 0.001f ) { handAt[s] = ToDiver( hands[s].GlobalPosition ); continue; }
 			handAt[s] = handAt[s].Lerp( handGoal[s], 1f - MathF.Exp( -handRate * dt ) );
 			var shoulder = shoulders[s].GlobalPosition;
@@ -451,7 +489,8 @@ public partial class DeepDiver
 			Blend( elbows[s], DownAlong( lower, forward ), ikW[s] );
 		}
 		// The net pole: pointed where the move wants the hoop.
-		if ( poleW > 0.001f )
+		if ( !HasNet ) { }
+		else if ( poleW > 0.001f )
 		{
 			poleAt = poleAt.Lerp( poleGoal, 1f - MathF.Exp( -handRate * dt ) ).Normalized();
 			Blend( netPole, Basis.LookingAt( DirFromDiver( poleAt ), MathF.Abs( poleAt.Y ) > 0.95f ? forward : Vector3.Up ), poleW );
@@ -477,6 +516,9 @@ public partial class DeepDiver
 	}
 
 	static float Ease( float x ) => SmoothKit.Ease( x );
+
+	/// <summary> How high the end of a leg rests above the sand: the boot's ankle, an ankle stump, or a knee stump. </summary>
+	float FootY( int s ) => legGone[s] switch { 0 => AnkleY, 1 => 0.3f, _ => 0.6f };
 
 	/// <summary> Turns a joint toward a basis by a weight (keeping its scale). </summary>
 	static void Blend( Node3D joint, Basis goal, float weight )

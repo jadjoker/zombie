@@ -71,7 +71,9 @@ public partial class AutoTest
 		if ( g is null ) { Done(); return; }
 		Check( GameHud.BossArrives( WaveDirector.EnemyKind.Diver ).Contains( "DEEP DIVER" ), "the banner doesn't name the Deep Diver" );
 		g.OnlyWhenTold = true;
-		for ( var t = 0f; t < 4f && g.Doing == DeepDiver.Act.Arrive; t += 0.1f ) await Wait( 0.1f );
+		for ( var t = 0f; t < 7f && g.Doing == DeepDiver.Act.Arrive; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] diver: dropped in and landed {DeepDiver.Landings} time(s)" );
+		Check( DeepDiver.Landings > 0, "the Deep Diver did not drop in and land" );
 		var at = open + ahead * 12f;
 		g.GlobalPosition = at with { Y = Sculpt.GroundAt( at ) };
 		g.GlobalBasis = Shapes.LookAt( -ahead );
@@ -308,6 +310,25 @@ public partial class AutoTest
 		}
 		await Look( "dmg_100" );
 		var max = g.Health.MaxHealth;
+		// Limbs: shot until the net forearm, the left boot and then the left leg at the knee break off.
+		async Task Break( int index, Func<Vector3> at, Func<bool> gone )
+		{
+			for ( var i = 0; i < 200 && !gone() && !g.IsDead; i++ )
+			{
+				var p = at();
+				g.ReceiveShot( index, 40f, -f, p, p + f * 10f, survivor, true );
+				await Wait( 0.02f );
+			}
+		}
+		await Break( DeepDiver.ArmIndex, () => g.HandAt( 1 ) + Vector3.Up * 1.5f, () => g.ArmGone( 1 ) >= 1 );
+		await Break( DeepDiver.BootIndex, () => g.FootAt( 0 ), () => g.LegGone( 0 ) >= 1 );
+		await Wait( 1f );
+		await Look( "dmg_limbs" );
+		await Break( DeepDiver.LegIndex, () => g.FootAt( 0 ) + Vector3.Up * 2.5f, () => g.LegGone( 0 ) >= 2 );
+		await Wait( 2.5f );
+		GD.Print( $"[autotest] diver damage: limbs lost {DeepDiver.LimbsLost} (net arm {g.ArmGone( 1 )}, left leg {g.LegGone( 0 )}), net {g.HasNet}, {g.Health.Fraction:P0} health" );
+		Check( !g.HasNet && g.LegGone( 0 ) == 2, "shooting its arm and leg did not break them off" );
+		await Look( "dmg_kneel" );
 		async Task To( float fraction, string name )
 		{
 			var need = g.Health.Current - max * fraction;

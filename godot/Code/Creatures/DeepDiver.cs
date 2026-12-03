@@ -44,6 +44,10 @@ public partial class DeepDiver : Creature
 	public float HoseShare = 0.06f, StaggerTime = 3.2f;
 	public float EyeMultiplier = 3f, GlassMultiplier = 0.5f, HelmetMultiplier = 0.4f, BootMultiplier = 0.5f, GloveMultiplier = 0.6f, TankMultiplier = 1.25f;
 	public float EnrageAt = 0.5f;
+	// Arrival: unseen high above while a mark shows where it will land, then it drops fast and slams into the sand.
+	public float DropHeight = 110f, DropWarn = 0.8f, DropFall = 0.85f, DropRise = 2.3f, LandDamage = 30f, LandReach = 9f;
+	public float LandAt => DropWarn + DropFall;
+	public static int Landings;
 
 	public const int EyeIndex = 0, GlassIndex = 1, HelmetIndex = 2, HoseLIndex = 3, HoseRIndex = 4, TorsoIndex = 5, ArmIndex = 6, LegIndex = 7, BootIndex = 8, TankIndex = 9, JarIndex = 10;
 	public static readonly string[] Attacks = { "stomp", "net", "jar", "flash" };
@@ -91,9 +95,10 @@ public partial class DeepDiver : Creature
 	{
 		BeginSetup( 15000f );
 		ground = GroundAt( GlobalPosition );
-		GlobalPosition = GlobalPosition with { Y = ground };
+		GlobalPosition = GlobalPosition with { Y = ground + DropHeight };
 		Build();
 		Begin( Act.Arrive );
+		if ( Nearest is { } first ) { var to = (first.RealPosition - GlobalPosition).Flat(); if ( to.LengthSquared() > 1f ) LookAt( GlobalPosition + to, Vector3.Up ); }
 		Sfx.Play2D( "boss_spawn", 0.9f, 0.85f );
 		Sfx.Play( "hull_groan", GlobalPosition, 1.6f, 0.6f );
 	}
@@ -103,6 +108,7 @@ public partial class DeepDiver : Creature
 		ReleaseScooped();
 		foreach ( var j in SpecimenJar.All.ToList() ) if ( j.Diver == this ) j.Smash( false );
 		if ( cue is not null && IsInstanceValid( cue ) ) cue.QueueFree();
+		if ( dropMark is not null && IsInstanceValid( dropMark ) ) dropMark.QueueFree();
 	}
 
 	float GroundAt( Vector3 p )
@@ -130,7 +136,7 @@ public partial class DeepDiver : Creature
 
 	void Think( float dt )
 	{
-		if ( sinceGround > 0.2f ) { sinceGround = 0f; ground = GroundAt( GlobalPosition ); }
+		if ( sinceGround > 0.2f && (act != Act.Arrive || (float)sinceAct > LandAt) ) { sinceGround = 0f; ground = GroundAt( GlobalPosition ); }
 		var prey = Nearest;
 		var a = (float)sinceAct;
 		if ( !Enraged && health.Fraction <= EnrageAt )
@@ -143,8 +149,8 @@ public partial class DeepDiver : Creature
 		switch ( act )
 		{
 			case Act.Arrive:
-				Walk( prey, dt, 0.6f );
-				if ( a >= 2.5f ) { Begin( Act.Walk ); nextAttack = Rng.Float( 1.5f, 2.5f ); }
+				Drop( a );
+				if ( a >= LandAt + DropRise ) { Begin( Act.Walk ); nextAttack = Rng.Float( 1.5f, 2.5f ); }
 				break;
 			case Act.Walk:
 				Walk( prey, dt, 1f );
@@ -195,7 +201,7 @@ public partial class DeepDiver : Creature
 		Face( prey, dt, 0.9f );
 		var want = d > KeepFar ? 1f : d < KeepNear ? -0.5f : 0.15f;
 		moving = MathX.Lerp( moving, want, 1f - MathF.Exp( -2f * dt ) );
-		var speed = (Enraged ? EnragedSpeed : WalkSpeed) * pace * moving;
+		var speed = (Enraged ? EnragedSpeed : WalkSpeed) * pace * moving * Limp;
 		var next = Sculpt.InBounds( GlobalPosition + Forward * speed * dt );
 		GlobalPosition = next with { Y = MathX.Lerp( GlobalPosition.Y, GroundAt( next ), 1f - MathF.Exp( -8f * dt ) ) };
 	}
@@ -211,7 +217,9 @@ public partial class DeepDiver : Creature
 	string Pick( PlayerSurvivor prey )
 	{
 		var d = (prey.RealPosition - GlobalPosition).Flat().Length();
-		if ( bag.Count == 0 ) bag.AddRange( Attacks.OrderBy( _ => Rng.Float() ) );
+		bool Can( string x ) => x switch { "net" => HasNet, "jar" => HasJarHand, _ => true };
+		bag.RemoveAll( x => !Can( x ) );
+		if ( bag.Count == 0 ) bag.AddRange( Attacks.Where( Can ).OrderBy( _ => Rng.Float() ) );
 		// Close: the boot or the net first; far: the jar.
 		var pick = d < 7f && bag.Contains( "stomp" ) ? "stomp" : d > 15f && bag.Contains( "jar" ) ? "jar" : bag[0];
 		if ( pick == lastAttack && bag.Count > 1 ) pick = bag.First( x => x != lastAttack );
@@ -251,6 +259,7 @@ public partial class DeepDiver : Creature
 	public void Force( string attack )
 	{
 		if ( IsDead ) return;
+		if ( attack == "net" && !HasNet || attack == "jar" && !HasJarHand ) attack = "stomp";
 		ReleaseScooped();
 		if ( Nearest is { } p ) aim = p.RealPosition;
 		Begin( ActOf( attack ) );
@@ -412,6 +421,7 @@ public partial class DeepDiver : Creature
 	void PuppetActs()
 	{
 		var a = (float)sinceAct;
+		if ( act == Act.Arrive ) Drop( a );
 		if ( act == Act.Stomp )
 		{
 			if ( !struck && a >= StompLift ) { struck = true; Stomp(); }
@@ -424,7 +434,7 @@ public partial class DeepDiver : Creature
 	public override void NetWrite( List<float> s )
 	{
 		s.Add( (int)act ); s.Add( (float)sinceAct ); s.Add( aim.X ); s.Add( aim.Y ); s.Add( aim.Z );
-		s.Add( (hoseCut[0] ? 1 : 0) + (hoseCut[1] ? 2 : 0) + (GlassGone ? 4 : 0) + (Enraged ? 8 : 0) );
+		s.Add( (hoseCut[0] ? 1 : 0) + (hoseCut[1] ? 2 : 0) + (GlassGone ? 4 : 0) + (Enraged ? 8 : 0) + LimbBits );
 		// Who is stuck in a jar (two at most), for their copies of the glass.
 		var trapped = SpecimenJar.All.Where( j => j.Diver == this && j.Held is not null ).Take( 2 ).ToList();
 		s.Add( trapped.Count );
@@ -440,6 +450,7 @@ public partial class DeepDiver : Creature
 		for ( var side = 0; side < 2; side++ ) if ( (flags & (1 << side)) != 0 && !hoseCut[side] ) CutHose( side );
 		if ( (flags & 4) != 0 && !GlassGone ) Shatter();
 		Enraged = (flags & 8) != 0;
+		ReadLimbs( flags );
 		var count = (int)s[6];
 		var held = new List<long>();
 		for ( var i = 0; i < count && 7 + i * 2 + 1 < s.Length; i++ ) held.Add( NetCreatures.ReadPeer( s, 7 + i * 2 ) );
@@ -478,6 +489,7 @@ public partial class DeepDiver : Creature
 		if ( act == Act.Stagger ) scale *= 1.25f;
 		var wasAlive = !IsDead;
 		health.OnDamage( new DamageInfo { Damage = damage * scale, Position = position, Origin = origin, Attacker = shooter } );
+		HurtLimb( index, position, damage * scale );
 		if ( index is HoseLIndex or HoseRIndex && !Puppet && !IsDead )
 		{
 			var side = index - HoseLIndex;

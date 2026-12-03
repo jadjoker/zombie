@@ -91,7 +91,7 @@ public partial class DeepDiver
 			7 => (chest, new Vector3( -1.2f, -1.6f, -2.7f ), new Vector3( -0.2f, -0.2f, -1f )),
 			_ => (elbows[1], new Vector3( 0f, -0.6f, -1f ), new Vector3( 0.3f, 0f, -1f )),
 		};
-		if ( on is null || !IsInstanceValid( on ) ) return;
+		if ( on is null || !IsInstanceValid( on ) || !IsAncestorOf( on ) ) return;
 		var at = on.ToGlobal( local );
 		var outward = (on.GlobalBasis.Orthonormalized() * dir).Normalized();
 		Jet( on, at, outward, 3.5f, 2.6f );
@@ -130,7 +130,7 @@ public partial class DeepDiver
 	/// <summary> A piece of its build made a loose gib where it is (TopLevel limbs included). </summary>
 	Gib Detach( Node3D piece, Vector3 velocity, float radius, float mass, GibKind stuff )
 	{
-		if ( piece is null || !IsInstanceValid( piece ) || !piece.IsInsideTree() ) return null;
+		if ( piece is null || !IsInstanceValid( piece ) || !IsAncestorOf( piece ) ) return null;
 		var at = piece.GlobalTransform;
 		if ( piece.TopLevel ) { piece.TopLevel = false; piece.GlobalTransform = at; }
 		foreach ( var part in piece.FindChildren( "*", "StaticBody3D", true, false ).OfType<CreaturePart>().ToList() ) part.QueueFree();

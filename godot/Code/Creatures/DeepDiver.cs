@@ -176,6 +176,12 @@ public partial class DeepDiver : Creature
 				if ( a >= FlashCharge + 1f ) Done();
 				break;
 			case Act.Stagger:
+				if ( a < 1.4f )
+				{
+					// Reeling, it steps back.
+					var back = Sculpt.InBounds( GlobalPosition - Forward * 1.3f * dt );
+					GlobalPosition = back with { Y = GroundAt( back ) };
+				}
 				if ( a >= StaggerTime ) Done();
 				break;
 		}
@@ -255,6 +261,7 @@ public partial class DeepDiver : Creature
 	void Stomp()
 	{
 		var at = stompPlant with { Y = ground };
+		crouchV += 8f;
 		Sfx.Play( "kraken_slam", at, 1.6f, 0.75f );
 		Sfx.Play( "hermit_slam", at, 1.2f, 0.7f );
 		SeaStir.Blast( at, 1.6f );
@@ -355,6 +362,8 @@ public partial class DeepDiver : Creature
 	void Flash( bool real )
 	{
 		var at = PortholeAt;
+		leanV -= 2.5f;
+		headPitchV -= 5f;
 		Sfx.Play( "diver_flash", at, 1.2f, 0.7f );
 		Sfx.Play( "shield_break", at, 0.9f, 0.6f );
 		foreach ( var p in PlayerSurvivor.All )
@@ -524,24 +533,4 @@ public partial class DeepDiver : Creature
 		foreach ( var part in FindChildren( "*", "StaticBody3D", true, false ).OfType<CreaturePart>().ToList() ) part.QueueFree();
 	}
 
-	bool burst;
-	/// <summary> Dead: it sways, sinks to its knees with bubbles pouring out of the helmet, then bursts. </summary>
-	void Die( float dt )
-	{
-		if ( burst ) return;
-		var t = MathX.Clamp( (float)timeSinceDeath / 1.6f, 0f, 1f );
-		dying = t;
-		if ( Rng.Float() < 0.6f ) GpuFx.Bubble( PortholeAt + Rng.InSphere( 1f ), Rng.Float( 0.1f, 0.3f ), 0f, Rng.Float( 1f, 2f ) );
-		if ( t < 1f ) return;
-		burst = true;
-		BlowHelmet();
-		var look = new BossBurst.Look { Goo = Goo, Flesh = new[] { Canvas, Brass, new Color( 0.5f, 0.3f, 0.25f ) }, Gibs = Gibs, Size = 2.4f };
-		BossBurst.Swell( this, body, () => ChestAt, look, () =>
-		{
-			var centre = ChestAt;
-			AlienBlast.Spawn( GetTree().CurrentScene, centre, 2f );
-			BossBurst.Explode( this, centre, centre with { Y = ground }, lastShotDirection, look, "Deep Diver" );
-			QueueFree();
-		} );
-	}
 }

@@ -72,11 +72,17 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; the HUD
   says LOOK AWAY!). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
   (part 0) takes `EyeMultiplier` (3x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 15000 on wave 15.
-  Damage (`DeepDiverGore.cs`, user's ask): each canvas hit leaves a hole that spurts goo in beats and bubbles air, brass hits spark;
+  Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
+  slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
+  films each move from the side (`--only stomp,net,...`, shots need a window).
+  Damage (`DeepDiverGore.cs`, user's ask): the suit wears as it is hurt (`wear` uniform: soot on brass, goo soaking the canvas); each
+  canvas hit leaves a hole that spurts goo in beats and streaks down, brass hits spark and dent, the glass cracks;
   at `Stages` (80/60/40/20% health) it comes apart: bolts pop off and a gash tears open on its chest (flaps peeled back over flesh); the
   helmet lamp shorts and burns (`DiverFlame`) and a shoulder tears; a side port bursts and the tank ruptures and burns, dropping burning oil
-  (`GreekFire`, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Dead, the helmet is blown off
-  (a gib) with a goo jet from the neck. Test: `--diver --damage` (shots need a window).
+  (`GreekFire`, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
+  beats `DeathRear`..`DeathBurst` 5.4 s): rears, clutches, staggers back, drops to its knees, swells as seams split and spurt, the tank
+  blows (`DiverFireball`), then bursts: flash, fireballs, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
+  burning pieces, `BossBurst.Explode`, fires and a smoke column left. `DiverFlame` is a shader flame card. Test: `--diver --damage`.
   Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
   wave). Test: `--diver` (also the pool's draws; shots need a window).
 - Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by

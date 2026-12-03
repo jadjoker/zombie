@@ -33,7 +33,6 @@ public partial class DeepDiver
 	Node3D face;
 	StandardMaterial3D eyeGlow;
 	OmniLight3D portLight;
-	float dying;
 
 	// Feet: where each boot is planted, and a step in progress.
 	readonly Vector3[] foot = new Vector3[2], stepFrom = new Vector3[2], stepTo = new Vector3[2];
@@ -42,8 +41,6 @@ public partial class DeepDiver
 	/// <summary> Where the stomping boot comes down (set as the stomp starts). </summary>
 	Vector3 stompPlant;
 
-	// Springs.
-	float lean, leanV, bob, armL, armLV, armR, armRV, swing, swingV, reach, reachV, hunch, hunchV;
 
 	public Vector3 PortholeAt => helmet is not null && IsInstanceValid( helmet ) ? helmet.ToGlobal( new Vector3( 0f, 0.1f, -3f ) ) : GlobalPosition + Vector3.Up * 15f;
 	public Vector3 ChestAt => chest is not null && IsInstanceValid( chest ) ? chest.GlobalPosition : GlobalPosition + Vector3.Up * 10f;
@@ -62,6 +59,7 @@ uniform vec3 brass : source_color = vec3(0.82, 0.6, 0.26);
 uniform vec3 shine : source_color = vec3(1.0, 0.86, 0.5);
 uniform vec3 patina : source_color = vec3(0.3, 0.62, 0.52);
 uniform float patina_amount = 0.55;
+uniform float wear = 0.0;
 varying vec3 wp;
 varying vec3 wn;
 float h3( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
@@ -79,10 +77,15 @@ void fragment()
 	float g = smoothstep( 0.5, 0.75, n + (0.5 - 0.5 * wn.y) * 0.25 ) * patina_amount;
 	float rim = pow( 1.0 - clamp( dot( NORMAL, VIEW ), 0.0, 1.0 ), 3.0 );
 	vec3 metal = mix( brass, shine, smoothstep( 0.55, 0.9, vnoise( wp * 4.0 ) ) * 0.35 );
-	ALBEDO = mix( metal, patina * (0.85 + 0.3 * vnoise( wp * 9.0 )), g );
-	METALLIC = mix( 0.85, 0.05, g );
-	ROUGHNESS = mix( 0.32, 0.85, g );
-	EMISSION = shine * rim * 0.12 * (1.0 - g);
+	vec3 c = mix( metal, patina * (0.85 + 0.3 * vnoise( wp * 9.0 )), g );
+	// Hurt, soot blackens it in spreading blotches and fine scratches catch the light.
+	float soot = smoothstep( 0.72 - wear * 0.45, 0.8 - wear * 0.45, vnoise( wp * 0.9 + 11.0 ) * 0.7 + vnoise( wp * 3.1 ) * 0.3 ) * min( 1.0, wear * 3.0 );
+	float scratch = (1.0 - smoothstep( 0.0, 0.02, abs( vnoise( vec3( wp.x * 6.0, wp.y * 0.8, wp.z * 6.0 ) ) - 0.5 ) )) * wear;
+	c = mix( c, vec3( 0.06, 0.05, 0.04 ), soot * 0.8 );
+	ALBEDO = c + shine * scratch * 0.5;
+	METALLIC = mix( mix( 0.85, 0.05, g ), 0.1, soot );
+	ROUGHNESS = mix( mix( 0.32, 0.85, g ), 0.95, soot );
+	EMISSION = shine * rim * 0.12 * (1.0 - g) * (1.0 - soot);
 }";
 
 	const string CanvasCode = @"
@@ -92,6 +95,8 @@ uniform vec3 cloth : source_color = vec3(0.56, 0.5, 0.4);
 uniform vec3 grime : source_color = vec3(0.27, 0.23, 0.18);
 uniform vec3 stain : source_color = vec3(0.35, 0.42, 0.3);
 uniform float ground_y = 0.0;
+uniform float wear = 0.0;
+uniform vec3 goo : source_color = vec3(0.45, 1.0, 0.5);
 varying vec3 wp;
 float h3( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
 float vnoise( vec3 p )
@@ -111,11 +116,20 @@ void fragment()
 	vec3 c = mix( cloth, stain, smoothstep( 0.55, 0.8, blot ) * 0.7 );
 	c = mix( c, grime, dirt * 0.8 + smoothstep( 0.7, 0.95, vnoise( wp * 3.0 ) ) * 0.25 );
 	c *= 0.9 + weave * 0.12;
+	// Hurt, goo soaks through it in dark wet blotches that spread, faintly glowing at their edges, and burn marks.
+	float soak = vnoise( wp * 0.7 + 7.0 ) * 0.75 + vnoise( wp * 2.6 ) * 0.25;
+	float at = 0.8 - wear * 0.3;
+	float wet = smoothstep( at, at + 0.03, soak ) * min( 1.0, wear * 4.0 );
+	float edge = wet * (1.0 - smoothstep( at + 0.01, at + 0.025, soak ));
+	c = mix( c, vec3( 0.1, 0.12, 0.07 ), wet * 0.75 );
+	float burn = smoothstep( 0.8 - wear * 0.25, 0.84 - wear * 0.25, vnoise( wp * 1.3 + 31.0 ) ) * step( 0.3, wear );
+	c = mix( c, vec3( 0.05, 0.04, 0.03 ), burn * 0.85 );
 	ALBEDO = c;
-	ROUGHNESS = 0.95;
+	EMISSION = goo * edge * 0.35;
+	ROUGHNESS = mix( 0.95, 0.6, wet );
 }";
 
-	ShaderMaterial canvasMat, canvasDarkMat;
+	ShaderMaterial canvasMat, canvasDarkMat, brassMat, brassCleanMat;
 	static ShaderMaterial BrassPaint( float patina )
 	{
 		var m = new ShaderMaterial { Shader = ShaderPrep.Shared( BrassCode ) };
@@ -197,8 +211,8 @@ void fragment()
 		canvasDarkMat = CanvasPaint( CanvasDark );
 		var canvas = canvasMat;
 		var canvasDark = canvasDarkMat;
-		var brass = BrassPaint( 0.5f );
-		var brassClean = BrassPaint( 0.15f );
+		var brass = brassMat = BrassPaint( 0.5f );
+		var brassClean = brassCleanMat = BrassPaint( 0.15f );
 		var patina = Sculpt.Paint( Patina, 0.6f, 0.3f );
 		var lead = Sculpt.Paint( Lead, 0.55f, 0.55f );
 		var rubber = Sculpt.Paint( Rubber, 0.6f );
@@ -506,157 +520,5 @@ void fragment()
 		if ( face is not null && IsInstanceValid( face ) ) face.Visible = true;   // the eye at last
 		gore?.GooBurst( at, Forward, new Color( 0.7f, 0.95f, 0.9f ), 16, 300f, 1f );
 		for ( var i = 0; i < 20; i++ ) GpuFx.Bubble( at + Rng.InSphere( 1.2f ), Rng.Float( 0.1f, 0.3f ), Rng.Float( 0f, 0.4f ), Rng.Float( 1f, 2f ) );
-	}
-
-	/// <summary> Two-bone reach: the knee bends forward so the hip and the boot meet the given points. </summary>
-	void Leg( int side, Vector3 hip, Vector3 ankle )
-	{
-		var forward = Forward;
-		var to = ankle - hip;
-		var d = MathF.Min( to.Length(), Thigh + Shin - 0.01f );
-		var dir = to.Normalized();
-		var a = MathF.Acos( MathX.Clamp( (Thigh * Thigh + d * d - Shin * Shin) / (2f * Thigh * d), -1f, 1f ) );
-		var bendAxis = dir.Cross( forward ).SafeNormal();
-		if ( bendAxis == Vector3.Zero ) bendAxis = GlobalBasis.X;
-		var thighDir = dir.Rotated( bendAxis, -a );
-		var knee = hip + thighDir * Thigh;
-		thighs[side].GlobalTransform = new Transform3D( DownAlong( thighDir, forward ), hip );
-		shins[side].GlobalTransform = new Transform3D( DownAlong( (ankle - knee).Normalized(), forward ), knee );
-	}
-
-	/// <summary> A basis whose -Y runs along `down`, its -Z as near `forward` as it can. </summary>
-	static Basis DownAlong( Vector3 down, Vector3 forward )
-	{
-		var y = -down.Normalized();
-		var z = (-forward - y * (-forward).Dot( y )).SafeNormal();
-		if ( z == Vector3.Zero ) z = Vector3.Back;
-		return new Basis( y.Cross( z ), y, z );
-	}
-
-	void Animate( float dt )
-	{
-		if ( body is null ) return;
-		var t = (float)Clock.Now;
-		var a = (float)sinceAct;
-		var basis = GlobalBasis.Orthonormalized();
-		var right = basis.X;
-		var forward = Forward;
-		if ( !feetSet )
-		{
-			for ( var s = 0; s < 2; s++ ) foot[s] = GlobalPosition + right * (s == 0 ? -HipX : HipX) + Vector3.Up * AnkleY;
-			feetSet = true;
-		}
-
-		// ---- Feet: step when a boot is left far behind where it would rest; one at a time ----
-		var stride = 3.2f;
-		for ( var s = 0; s < 2; s++ )
-		{
-			var rest = GlobalPosition + right * (s == 0 ? -HipX : HipX) + forward * moving * 1.4f;
-			rest = rest with { Y = GroundAt( rest ) + AnkleY };
-			var other = 1 - s;
-			var stomping = act == Act.Stomp && s == StompFoot;
-			if ( stomping )
-			{
-				// Up high, then down hard where it stands.
-				var lift = a < StompLift ? SmoothKit.Ease( a / (StompLift * 0.8f) ) : MathF.Max( 0f, 1f - (a - StompLift) * 12f );
-				var plant = stompPlant;
-				foot[s] = plant + Vector3.Up * 4.5f * lift - forward * 0.6f * lift;
-				if ( a >= StompLift ) foot[s] = plant;
-				stepT[s] = 1f;
-				continue;
-			}
-			if ( stepT[s] < 1f )
-			{
-				stepT[s] = MathF.Min( 1f, stepT[s] + dt / 0.55f );
-				var p = stepFrom[s].Lerp( stepTo[s], SmoothKit.Ease( stepT[s] ) );
-				foot[s] = p + Vector3.Up * MathF.Sin( stepT[s] * MathF.PI ) * 1.4f;
-				if ( stepT[s] >= 1f ) { Sfx.Play( "kraken_slam", foot[s], 0.35f, 1.6f ); SeaStir.SiltRing( foot[s] with { Y = foot[s].Y - AnkleY }, 0.5f ); }
-				continue;
-			}
-			if ( foot[s].DistanceTo( rest ) > stride * (0.5f + 0.5f * MathF.Abs( moving )) + 0.4f && stepT[other] >= 1f && act != Act.Dead )
-			{
-				stepT[s] = 0f;
-				stepFrom[s] = foot[s];
-				stepTo[s] = rest + (rest - foot[s]).Flat().SafeNormal() * 0.6f;
-				stepTo[s] = stepTo[s] with { Y = GroundAt( stepTo[s] ) + AnkleY };
-			}
-		}
-
-		// ---- The body over the feet: bob with the steps, lean into the move ----
-		var mid = (foot[0] + foot[1]) * 0.5f;
-		canvasMat?.SetShaderParameter( "ground_y", ground );
-		canvasDarkMat?.SetShaderParameter( "ground_y", ground );
-		var stepping = MathF.Max( stepT[0] < 1f ? MathF.Sin( stepT[0] * MathF.PI ) : 0f, stepT[1] < 1f ? MathF.Sin( stepT[1] * MathF.PI ) : 0f );
-		var leanTo = moving * 0.08f;
-		var hunchTo = 0f;
-		var armLTo = 0.15f;
-		var armRTo = 0.25f;
-		var swingTo = 0f;
-		var reachTo = 0f;
-		switch ( act )
-		{
-			case Act.Stomp: leanTo = -0.08f; armLTo = 0.9f; break;
-			case Act.Net:
-				// The net back over the shoulder, then across in front, then down.
-				if ( a < NetWindup ) { armRTo = 2.6f; swingTo = 1.3f; leanTo = -0.12f; }
-				else if ( a < NetWindup + NetSwing ) { armRTo = 1.4f; swingTo = MathX.Lerp( 1.3f, -1.1f, (a - NetWindup) / NetSwing ); leanTo = 0.12f; }
-				else { armRTo = 0.5f; swingTo = -0.6f; leanTo = 0.2f; hunchTo = 0.3f; }
-				break;
-			case Act.Jar:
-				var phase = (a - JarAim) % 0.9f;
-				armLTo = a < JarAim ? -0.3f : phase < 0.35f ? 2.8f : 1.2f;
-				reachTo = a < JarAim ? 1f : 0f;
-				break;
-			case Act.Flash: leanTo = 0.18f; hunchTo = 0.35f; armLTo = 0.6f; armRTo = 0.6f; break;
-			case Act.Stagger: leanTo = -0.12f + 0.06f * MathF.Sin( a * 5f ); armLTo = 2.4f; armRTo = 2.4f; hunchTo = -0.2f; break;
-			case Act.Dead: leanTo = 0.35f * dying; hunchTo = 0.6f * dying; armLTo = 0f; armRTo = 0f; break;
-		}
-		SmoothKit.Spring( ref lean, ref leanV, leanTo, 2.2f, 0.6f, dt );
-		SmoothKit.Spring( ref hunch, ref hunchV, hunchTo, 2.5f, 0.7f, dt );
-		SmoothKit.Spring( ref armL, ref armLV, armLTo, 2.4f, 0.65f, dt );
-		SmoothKit.Spring( ref armR, ref armRV, armRTo, act == Act.Net ? 3.2f : 2.4f, 0.65f, dt );
-		SmoothKit.Spring( ref swing, ref swingV, swingTo, act == Act.Net && a >= NetWindup ? 5f : 2.5f, 0.75f, dt );
-		SmoothKit.Spring( ref reach, ref reachV, reachTo, 3f, 0.7f, dt );
-		bob = MathX.Lerp( bob, stepping * 0.35f, 1f - MathF.Exp( -10f * dt ) );
-		var sink = act == Act.Dead ? dying * 3f : 0f;
-		var pelvis = new Vector3( mid.X, GlobalPosition.Y + HipY - 0.35f + bob - sink, mid.Z );
-		body.GlobalTransform = new Transform3D( basis, pelvis - Vector3.Up * HipY );
-		chest.Rotation = new Vector3( -lean - hunch * 0.5f, 0f, 0.04f * MathF.Sin( t * 0.9f ) );
-		helmet.Rotation = new Vector3( -hunch * 0.6f, 0.08f * MathF.Sin( t * 0.5f ), 0f );
-
-		// Legs to the boots.
-		for ( var s = 0; s < 2; s++ )
-		{
-			var hip = body.ToGlobal( new Vector3( s == 0 ? -HipX : HipX, HipY - 0.2f, 0f ) );
-			var ankle = foot[s];
-			if ( hip.DistanceTo( ankle ) > Thigh + Shin ) ankle = hip + (ankle - hip).Normalized() * (Thigh + Shin - 0.01f);
-			Leg( s, hip, ankle );
-			boots[s].GlobalTransform = new Transform3D( basis, ankle + Vector3.Down * 0.15f );
-		}
-
-		// Arms: hanging with a slow sway, raised by the moves; the right one swings the net.
-		var walkSwing = MathF.Sin( t * 2.2f ) * 0.2f * MathF.Abs( moving );
-		shoulders[0].Rotation = new Vector3( armL + walkSwing + reach * 0.4f, -reach * 0.3f, -0.25f - reach * 0.2f );
-		shoulders[1].Rotation = new Vector3( armR - walkSwing, swing, 0.25f );
-		elbows[0].Rotation = new Vector3( 0.35f + reach * 0.9f, 0f, 0f );
-		elbows[1].Rotation = new Vector3( 0.4f, 0f, 0f );
-		netPole.Rotation = new Vector3( -0.9f + armR * 0.2f, 0f, 0f );
-
-		// The eye: it looks for the nearest player; it glows hot charging the flash.
-		var charge = FlashCharging ? MathX.Clamp( a / FlashCharge, 0f, 1f ) : 0f;
-		var flare = act == Act.Flash && a >= FlashCharge ? MathF.Max( 0f, 1f - (a - FlashCharge) * 2.5f ) : 0f;
-		eyeGlow.EmissionEnergyMultiplier = 1.4f + charge * 8f + flare * 30f;
-		if ( glassPaint is not null ) glassPaint.EmissionEnergyMultiplier = 0.15f + charge * 3f + flare * 12f + (Enraged ? 0.2f + 0.15f * MathF.Sin( t * 3f ) : 0f);
-		if ( portLight is not null ) { portLight.LightEnergy = 2f + charge * 10f + flare * 40f; portLight.OmniRange = 9f + flare * 30f; }
-		if ( Nearest is { } prey && eyeBall is not null )
-		{
-			var local = helmet.GlobalBasis.Orthonormalized().Inverse() * (prey.RealPosition + Vector3.Up - eyeBall.GlobalPosition).Normalized();
-			eyeBall.Position = new Vector3( MathX.Clamp( local.X, -0.5f, 0.5f ) * 0.35f, 0.1f + MathX.Clamp( local.Y, -0.5f, 0.5f ) * 0.3f, -2.35f );
-		}
-		// Cut hoses whip and vent.
-		for ( var s = 0; s < 2; s++ )
-			if ( ventSide[s] && Rng.Float() < 0.5f )
-				GpuFx.Bubble( chest.ToGlobal( new Vector3( s == 0 ? -0.9f : 0.9f, 6.1f, 1.45f ) ) + Rng.InSphere( 0.3f ), Rng.Float( 0.08f, 0.2f ), 0f, Rng.Float( 0.8f, 1.6f ) );
-		if ( act == Act.Walk && Rng.Float() < dt * 1.5f ) GpuFx.Bubble( PortholeAt + Vector3.Up * 2.5f, Rng.Float( 0.12f, 0.25f ), 0f, 2f );
 	}
 }

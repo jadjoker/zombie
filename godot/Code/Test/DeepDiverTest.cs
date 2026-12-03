@@ -80,6 +80,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] diver: health {g.Health.MaxHealth:0} (pool health on wave 10), porthole {tall:0.0} m up, hermit's lamp is about 9" );
 		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
 		if ( OS.GetCmdlineUserArgs().Contains( "--damage" ) ) { await DiverDamage( g, survivor ); return; }
+		if ( OS.GetCmdlineUserArgs().Contains( "--moves" ) ) { await DiverMoves( g, ahead ); return; }
 		if ( shots is not null && OS.GetCmdlineUserArgs().Contains( "--portrait" ) )
 		{
 			// Clean pictures: no HUD, no gun, the boss in its own light, from round about and close up.
@@ -209,11 +210,65 @@ public partial class AutoTest
 
 		// ---- Dead ----
 		g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } );
-		await Wait( 1.8f );
+		await Wait( 4.2f );
 		if ( shots is not null ) await Shot( "diver_dead" );
-		await Wait( 2f );
+		await Wait( 2.4f );
 		Check( DeepDiver.All.Count == 0, "the Deep Diver is still there after dying" );
 		Check( !player.Scripted, "the player was left held" );
+		Done();
+	}
+
+	/// <summary>
+	/// --diver --moves (a window, with --shots): each move from a three-quarter side view, a frame every 0.12 s of game time (slowed
+	/// down so the pictures land on time), then the death. For judging the animation. --only stomp,net,... picks moves.
+	/// </summary>
+	async Task DiverMoves( DeepDiver g, Vector3 ahead )
+	{
+		foreach ( var n in GetTree().Root.FindChildren( "*", "", true, false ) ) if ( n is CanvasLayer cl ) cl.Visible = false;
+		foreach ( var n in player.Camera.GetChildren() ) if ( n is Node3D held ) held.Visible = false;
+		DevFlags.HideWeapon = true;
+		player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Invulnerable = true;
+		var args = OS.GetCmdlineUserArgs();
+		var only = args.Contains( "--only" ) ? args[Array.IndexOf( args, "--only" ) + 1].Split( ',' ) : null;
+		g.OnlyWhenTold = true;
+		var f = g.Forward;
+		var r = f.Cross( Vector3.Up );
+		// The player stands in front (the diver aims at them), the camera off to the side.
+		var home = g.GlobalPosition;
+		void Place() { if ( IsInstanceValid( g ) ) home = g.GlobalPosition; player.GlobalPosition = (home + f * 13f) with { Y = Sculpt.GroundAt( home + f * 13f ) + 0.1f }; player.Velocity = Vector3.Zero; }
+		const float Step = 0.2f;
+		async Task Film( string name, float seconds, Action start )
+		{
+			if ( only is not null && !only.Contains( name ) ) return;
+			Place();
+			await Wait( 0.8f );
+			var c = home + Vector3.Up * 8f;
+			var eye = c + r * 22f + f * 9f + Vector3.Up * 2f;
+			var view = new Transform3D( Basis.LookingAt( (c - eye).Normalized(), Vector3.Up ), eye );
+			player.CameraOverride = _ => view;
+			Engine.TimeScale = 0.25;
+			start();
+			var begun = Clock.Now;
+			var frames = (int)(seconds / Step);
+			for ( var i = 0; i < frames; i++ )
+			{
+				var due = (i + 1) * Step;
+				Place();
+				await Shot( $"mv_{name}_{i:00}" );
+				while ( Clock.Now - begun < due ) await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame );
+			}
+			Engine.TimeScale = 1.0;
+			player.CameraOverride = null;
+			GD.Print( $"[autotest] diver moves: {name} filmed ({frames} frames)" );
+			await Wait( 1.5f );
+		}
+		await Film( "stomp", 2.6f, () => g.Force( "stomp" ) );
+		await Film( "net", 3.2f, () => g.Force( "net" ) );
+		await Film( "jar", 2.4f, () => g.Force( "jar" ) );
+		await Film( "flash", 2.7f, () => g.Force( "flash" ) );
+		await Film( "stagger", 2.4f, () => g.CutHose( 0 ) );
+		await Film( "walk", 2.4f, () => { g.OnlyWhenTold = true; } );
+		await Film( "death", 7f, () => g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } ) );
 		Done();
 	}
 
@@ -288,7 +343,7 @@ public partial class AutoTest
 			player.CameraOverride = null;
 		}
 		g.Health.OnDamage( new DamageInfo { Damage = max } );
-		await Wait( 1.7f );
+		await Wait( 5.9f );
 		if ( shots is not null ) await Shot( "dmg_dead_helmet" );
 		var helmetOff = GetTree().CurrentScene.FindChildren( "Diver Helmet", "", true, false ).Count > 0;
 		GD.Print( $"[autotest] diver damage: helmet blown off {helmetOff}" );

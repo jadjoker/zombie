@@ -1,0 +1,184 @@
+using Godot;
+
+/// <summary>
+/// --diver: the boss pool and the Deep Diver. The pool: a run's draw puts a pool boss on every shore, wreck and Abyss boss
+/// wave without repeats, and the Diver at most once. The Diver: it comes on a boss wave set to it, towers over the player,
+/// and on command its stomp hurts a player under the boot and its rings roll out, the net scoops a player up and slams them,
+/// a jar traps a player until they mash out, a teammate's shots break a jar, the flash blinds a player looking at it and
+/// spares one looking away; both hoses shot through shatter the glass and the eye then takes triple; dead, it bursts.
+/// With --shots (a window): pictures of it and of each move.
+/// </summary>
+public partial class AutoTest
+{
+	async Task DeepDiverTest()
+	{
+		DockHouse.Current?.SkipDive();
+		await Wait( 0.5f );
+		await WaitForNav();
+		var d = WaveDirector.Current;
+		d.SpawningPaused = true;
+		d.SuitMalfunctionEvery = 0;
+		AllyCommander.KeepAlly = false;
+		foreach ( var ally in SeaSpider.All.Where( s => !s.IsEnemy ).ToList() ) ally.QueueFree();
+		var survivor = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
+		survivor.Health.ResetTo( 5000f );
+
+		async Task From( string name, Vector3 eye, Vector3 look )
+		{
+			var view = new Transform3D( Basis.LookingAt( (look - eye).Normalized(), Vector3.Up ), eye );
+			player.CameraOverride = _ => view;
+			await Wait( 0.15f );
+			await Shot( name );
+			player.CameraOverride = null;
+		}
+
+		// ---- The pool ----
+		var was = WaveDirector.RandomBosses;
+		WaveDirector.RandomBosses = true;
+		var seen = new Dictionary<int, HashSet<WaveDirector.EnemyKind>>();
+		var divers = 0;
+		for ( var run = 0; run < 40; run++ )
+		{
+			d.DrawBosses();
+			var picks = d.BossPicks;
+			Check( picks.Count == 6 && picks.Values.Distinct().Count() == 6, $"a draw has {picks.Count} bosses, repeats among them" );
+			foreach ( var (w, k) in picks ) { if ( !seen.ContainsKey( w ) ) seen[w] = new(); seen[w].Add( k ); }
+			divers += picks.Values.Count( k => k == WaveDirector.EnemyKind.Diver );
+		}
+		GD.Print( $"[autotest] pool: {string.Join( "; ", seen.OrderBy( kv => kv.Key ).Select( kv => $"{kv.Key}: {string.Join( ",", kv.Value )}" ) )}; the Diver came {divers} times in 40 runs" );
+		Check( seen.Count == 6 && seen[10].Count == 3 && seen[15].Count == 3 && seen[25].Count == 2, "the pool did not vary the bosses" );
+		Check( divers > 0, "the Deep Diver never came in the draw" );
+		WaveDirector.RandomBosses = false;
+		d.DrawBosses();
+		d.Wave = 10; var fixed10 = d.BossKind; d.Wave = 0;
+		Check( fixed10 == WaveDirector.EnemyKind.Lighthouse, "the fixed order lost the Lighthouse Hermit" );
+		WaveDirector.RandomBosses = was;
+
+		// ---- The Diver on its wave ----
+		var (open, openYaw) = OpenLane( 22f );
+		var ahead = new Vector3( -MathF.Sin( MathX.Rad( openYaw ) ), 0f, -MathF.Cos( MathX.Rad( openYaw ) ) );
+		var side = Vector3.Up.Cross( ahead );
+		void Stand( Vector3 at, Vector3 look )
+		{
+			player.GlobalPosition = at with { Y = Sculpt.GroundAt( at ) + 0.1f };
+			player.Velocity = Vector3.Zero;
+			var dir = (look - at);
+			player.EyeAngles = new Angles( MathX.Deg( -MathF.Asin( MathX.Clamp( dir.Normalized().Y, -1f, 1f ) ) ), MathX.Deg( MathF.Atan2( -dir.X, -dir.Z ) ), 0f );
+		}
+		Stand( open, open + ahead );
+		d.SetBoss( 10, WaveDirector.EnemyKind.Diver );
+		var g = await BossWave( 10, () => DeepDiver.All.FirstOrDefault(), "diver" );
+		if ( g is null ) { Done(); return; }
+		Check( GameHud.BossArrives( WaveDirector.EnemyKind.Diver ).Contains( "DEEP DIVER" ), "the banner doesn't name the Deep Diver" );
+		g.OnlyWhenTold = true;
+		for ( var t = 0f; t < 4f && g.Doing == DeepDiver.Act.Arrive; t += 0.1f ) await Wait( 0.1f );
+		var at = open + ahead * 12f;
+		g.GlobalPosition = at with { Y = Sculpt.GroundAt( at ) };
+		g.GlobalBasis = Shapes.LookAt( -ahead );
+		await Wait( 1f );
+		var tall = g.PortholeAt.Y - g.GlobalPosition.Y;
+		GD.Print( $"[autotest] diver: health {g.Health.MaxHealth:0} (pool health on wave 10), porthole {tall:0.0} m up, hermit's lamp is about 9" );
+		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
+		if ( shots is not null )
+		{
+			foreach ( var (name, from) in new[] { ("diver_front", g.GlobalPosition + ahead * -22f + side * 6f + Vector3.Up * 6f), ("diver_side", g.GlobalPosition + side * 24f + Vector3.Up * 8f), ("diver_back", g.GlobalPosition + ahead * 20f - side * 6f + Vector3.Up * 9f), ("diver_face", g.PortholeAt - ahead * 9f + side * 2f) } )
+				await From( name, from, g.ChestAt + Vector3.Up * (name == "diver_face" ? 4.5f : 2f) );
+		}
+
+		// ---- Stomp ----
+		Stand( g.FootAt( 1 ) + ahead * 1.5f, g.ChestAt );
+		var hp = survivor.Health.Current;
+		g.Force( "stomp" );
+		await Wait( g.StompLift * 0.7f );
+		if ( shots is not null ) await Shot( "diver_stomp_up" );
+		await Wait( g.StompLift * 0.3f + 0.6f );
+		if ( shots is not null ) await Shot( "diver_stomp_rings" );
+		await Wait( 1.5f );
+		GD.Print( $"[autotest] diver: stomp hits {DeepDiver.StompHits}, lost {hp - survivor.Health.Current:0}" );
+		Check( DeepDiver.StompHits >= 1 && survivor.Health.Current < hp, "the stomp did not hurt the player under the boot" );
+
+		// ---- Net ----
+		await Wait( 1f );
+		survivor.Health.ResetTo( 5000f );
+		g.GlobalPosition = at with { Y = Sculpt.GroundAt( at ) };
+		g.GlobalBasis = Shapes.LookAt( -ahead );
+		g.Force( "net" );
+		await Wait( g.NetWindup * 0.8f );
+		if ( shots is not null ) await Shot( "diver_net_back" );
+		// Stand where the hoop is coming through.
+		for ( var t = 0f; t < g.NetSwing + 0.4f && DeepDiver.Scoops == 0; t += 0.03f ) { var hoop = g.HoopAt; player.GlobalPosition = hoop + Vector3.Down * 1f; player.Velocity = Vector3.Zero; await Wait( 0.03f ); }
+		if ( shots is not null ) await Shot( "diver_net_scoop" );
+		hp = survivor.Health.Current;
+		await Wait( 1.2f );
+		GD.Print( $"[autotest] diver: scoops {DeepDiver.Scoops}, lost {hp - survivor.Health.Current:0}, held {player.Scripted}" );
+		Check( DeepDiver.Scoops >= 1 && survivor.Health.Current < hp && !player.Scripted, "the net did not scoop and slam the player" );
+
+		// ---- Jar: caught, mash out ----
+		await Wait( 1f );
+		var spot = open + side * 4f;
+		Stand( spot, g.ChestAt );
+		await Wait( 0.3f );
+		g.Force( "jar" );
+		for ( var t = 0f; t < 4f && SpecimenJar.LocalHeld is null; t += 0.05f ) { Stand( spot, g.ChestAt ); await Wait( 0.05f ); }
+		var jar = SpecimenJar.LocalHeld;
+		if ( shots is not null && jar is not null ) await From( "diver_jar", player.GlobalPosition + side * 4f + Vector3.Up * 2f - ahead * 2f, player.GlobalPosition + Vector3.Up );
+		GD.Print( $"[autotest] diver: jars {DeepDiver.Jars}, jarred {DeepDiver.Jarred}, held {jar is not null && player.Scripted}" );
+		Check( jar is not null && player.Scripted, "the jar did not trap the player" );
+		if ( jar is not null )
+		{
+			for ( var i = 0; i < 12 && IsInstanceValid( jar ) && !jar.IsQueuedForDeletion(); i++ ) { Input.ActionPress( "jump" ); await Wait( 0.05f ); Input.ActionRelease( "jump" ); await Wait( 0.05f ); }
+			await Wait( 0.2f );
+			GD.Print( $"[autotest] diver: mashed out {!player.Scripted}, broken {DeepDiver.JarsBroken}" );
+			Check( !player.Scripted && SpecimenJar.LocalHeld is null, "mashing jump did not break the jar" );
+		}
+		// A shot on the glass breaks it too.
+		var trap = new Godot.Collections.Array<Rid>();
+		g.Force( "jar" );
+		for ( var t = 0f; t < 4f && SpecimenJar.LocalHeld is null; t += 0.05f ) { Stand( spot, g.ChestAt ); await Wait( 0.05f ); }
+		if ( SpecimenJar.LocalHeld is { } jar2 )
+		{
+			var broken = DeepDiver.JarsBroken;
+			for ( var i = 0; i < 10 && IsInstanceValid( jar2 ) && !jar2.IsQueuedForDeletion(); i++ ) { g.ReceiveShot( DeepDiver.JarIndex, 40f, ahead, jar2.GlobalPosition + Vector3.Up, jar2.GlobalPosition + side * 5f, null, true ); await Wait( 0.05f ); }
+			Check( DeepDiver.JarsBroken > broken && !player.Scripted, "shooting the jar did not break it" );
+		}
+		await Wait( 1f );
+
+		// ---- Flash: looking blinds, looking away spares ----
+		survivor.Health.ResetTo( 5000f );
+		Stand( open, g.PortholeAt );
+		g.Force( "flash" );
+		for ( var t = 0f; t < g.FlashCharge + 0.3f; t += 0.05f ) { Stand( open, g.PortholeAt ); await Wait( 0.05f ); }
+		if ( shots is not null ) await Shot( "diver_flash" );
+		var blinded = DeepDiver.Blinded;
+		Check( blinded >= 1 && DeepDiver.BlindLeft > 0f, "the flash did not blind a player looking at it" );
+		await Wait( 2.5f );
+		Stand( open, open - ahead * 10f );
+		g.Force( "flash" );
+		for ( var t = 0f; t < g.FlashCharge + 0.3f; t += 0.05f ) { Stand( open, open - ahead * 10f ); await Wait( 0.05f ); }
+		GD.Print( $"[autotest] diver: flashes {DeepDiver.Flashes}, blinded {DeepDiver.Blinded}" );
+		Check( DeepDiver.Blinded == blinded, "the flash blinded a player looking away" );
+
+		// ---- Hoses: both cut, the glass goes, the eye takes triple ----
+		await Wait( 2f );
+		var before = g.Health.Current;
+		g.ReceiveShot( DeepDiver.EyeIndex, 100f, ahead, g.PortholeAt, open, survivor, true );
+		var throughGlass = before - g.Health.Current;
+		g.CutBoth();
+		await Wait( 0.5f );
+		before = g.Health.Current;
+		g.ReceiveShot( DeepDiver.EyeIndex, 100f, ahead, g.PortholeAt, open, survivor, true );
+		var bare = before - g.Health.Current;
+		GD.Print( $"[autotest] diver: hoses cut {DeepDiver.HosesCut}, glass gone {g.GlassGone}, 100 on the eye: {throughGlass:0} behind glass, {bare:0} bare ({g.Doing})" );
+		Check( g.GlassGone && bare > throughGlass * 4f, "cutting both hoses did not bare the eye" );
+		if ( shots is not null ) await From( "diver_flooded", g.PortholeAt - ahead * 10f + Vector3.Up * 1f, g.PortholeAt );
+
+		// ---- Dead ----
+		g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } );
+		await Wait( 1.8f );
+		if ( shots is not null ) await Shot( "diver_dead" );
+		await Wait( 2f );
+		Check( DeepDiver.All.Count == 0, "the Deep Diver is still there after dying" );
+		Check( !player.Scripted, "the player was left held" );
+		Done();
+	}
+}

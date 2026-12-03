@@ -128,6 +128,9 @@ public static class ModelCatalogue
 			Boss( "lighthouse", "The Lighthouse Hermit", "Wave 10, shore", "Giant hermit crab wearing a lighthouse. The tower breaks first.", WaveDirector.EnemyKind.Lighthouse, 16f, 0.4f, 1.1f,
 				LighthouseHermit.Attacks.Select( a => M<LighthouseHermit>( a, Title( a ), h => h.Force( a ), 4.5f ) )
 					.Append( M<LighthouseHermit>( "tower", "Tower blown", h => h.BreakTower(), 4f ) ).ToArray() ),
+			Boss( "diver", "The Deep Diver", "Boss pool: shore and wreck site", "Giant brass diving suit, one porthole, a specimen net and jars.", WaveDirector.EnemyKind.Diver, 30f, 0f, 9f,
+				DeepDiver.Attacks.Select( a => M<DeepDiver>( a, Title( a ), g => g.Force( a ), 5f ) )
+					.Append( M<DeepDiver>( "hoses", "Hoses cut", g => g.CutBoth(), 4f ) ).ToArray() ),
 			Boss( "kingray", "King Raymond IV", "Wave 15, wreck site", "Sting ray at three times size with a jewelled crown.", WaveDirector.EnemyKind.KingRaymond, 18f, 2f, 1.1f,
 				Stingray.KingAttacks.Select( a => M<KingRaymond>( Slug( a ), a, k => k.ForceAttack( a ), 5f ) ).ToArray() ),
 			Boss( "davey", "Davey", "Wave 20, wreck site", "Alien ghost pirate with a bicorne, cutlass and hook.", WaveDirector.EnemyKind.Davey, 12f, 2f, 1.1f,

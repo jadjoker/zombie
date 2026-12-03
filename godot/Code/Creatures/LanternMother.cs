@@ -543,7 +543,7 @@ public partial class LanternMother : Creature
 
 	void ReleaseAll()
 	{
-		if ( swallowed.Count > 0 && body is not null && IsInstanceValid( body ) ) { Spit(); return; }
+		if ( swallowed.Count > 0 && body is not null && IsInstanceValid( body ) && body.IsInsideTree() ) { Spit(); return; }   // (leaving the scene: just let them go)
 		foreach ( var p in swallowed ) if ( IsInstanceValid( p ) && p.Controller is { } c && IsInstanceValid( c ) ) c.Scripted = false;
 		swallowed.Clear();
 	}

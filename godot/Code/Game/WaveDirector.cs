@@ -222,7 +222,7 @@ public partial class WaveDirector : Node3D
 	public bool SpawnSharks = true;
 	public bool SpawnBossWaves = true;
 
-	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle }
+	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle, Diver }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
 	public bool SpawnMermaids = true;
@@ -423,6 +423,14 @@ public partial class WaveDirector : Node3D
 			r.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return r;
 		},
+		[EnemyKind.Diver] = ( d, at, health ) =>
+		{
+			var g = DeepDiver.Spawn( d.GetTree().CurrentScene, at, health );
+			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
+			if ( !toPlayer.IsNearlyZero() ) g.GlobalBasis = Shapes.LookAt( toPlayer );
+			g.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return g;
+		},
 		[EnemyKind.Lighthouse] = ( d, at, health ) =>
 		{
 			var h = LighthouseHermit.Spawn( d.GetTree().CurrentScene, at, health );
@@ -604,8 +612,57 @@ public partial class WaveDirector : Node3D
 
 	public int NextBossWave => BossEvery > 0 ? (Wave / BossEvery + 1) * BossEvery : 0;
 
+	/// <summary> The Deep Diver (user's design): a giant brass diving suit, in the shore's and the wreck's pools. Health on wave 15; other waves scale it (`PoolHealth`). </summary>
+	public float DiverHealth = 15000f;
+	public const int DiverHomeWave = 15;
+
+	/// <summary>
+	/// The boss pool (user's ask): each run every area's boss waves draw their bosses at random, without repeats, from the bosses
+	/// that fit that area: the shore (waves 5, 10) from MC-51, the Lighthouse Hermit and the Deep Diver; the wreck site (15, 20)
+	/// from King Raymond, Davey and the Deep Diver (it comes once a run at most); the Abyss (25, 30) the Lantern Mother and the
+	/// Leviathan in either order. Atlantis keeps the Mermaid Queen (35) and Poseidon (40, the finale). Off: the old fixed order
+	/// (tests, unless `--randombosses`; dev menu, World, Waves). The host draws; joiners get the boss with the wave.
+	/// </summary>
+	public static bool RandomBosses = !AutoTest.Requested || OS.GetCmdlineUserArgs().Contains( "--randombosses" );
+	readonly Dictionary<int, EnemyKind> bossPicks = new();
+	EnemyKind? netBoss;
+	public IReadOnlyDictionary<int, EnemyKind> BossPicks => bossPicks;
+
+	/// <summary> Draws this run's bosses (the host or offline, once at the start of a run). </summary>
+	public void DrawBosses()
+	{
+		bossPicks.Clear();
+		if ( !RandomBosses ) return;
+		var used = new HashSet<EnemyKind>();
+		void Area( int[] waves, EnemyKind[] pool )
+		{
+			var left = pool.Where( k => !used.Contains( k ) ).OrderBy( _ => Rng.Float() ).ToList();
+			for ( var i = 0; i < waves.Length && i < left.Count; i++ ) { bossPicks[waves[i]] = left[i]; used.Add( left[i] ); }
+		}
+		Area( new[] { BossEvery, LighthouseWave }, new[] { EnemyKind.Boss, EnemyKind.Lighthouse, EnemyKind.Diver } );
+		Area( new[] { KingRaymondWave, DaveyWave }, new[] { EnemyKind.KingRaymond, EnemyKind.Davey, EnemyKind.Diver } );
+		Area( new[] { LanternWave, LeviathanWave }, new[] { EnemyKind.LanternMother, EnemyKind.Leviathan } );
+		GD.Print( $"[waves] bosses this run: {string.Join( ", ", bossPicks.OrderBy( kv => kv.Key ).Select( kv => $"{kv.Key} {kv.Value}" ) )}" );
+	}
+
+	/// <summary> Testing aid and dev menu: this boss on that wave. </summary>
+	public void SetBoss( int wave, EnemyKind kind ) => bossPicks[wave] = kind;
+
+	/// <summary> The wave each pool boss was made for (its health there is its listed health). </summary>
+	int HomeWave( EnemyKind kind ) => kind switch
+	{
+		EnemyKind.Lighthouse => LighthouseWave, EnemyKind.KingRaymond => KingRaymondWave, EnemyKind.Davey => DaveyWave,
+		EnemyKind.LanternMother => LanternWave, EnemyKind.Leviathan => LeviathanWave, EnemyKind.Diver => DiverHomeWave, _ => Wave,
+	};
+
+	/// <summary> A pool boss off its own wave: its health scaled by how MC-51's grows between the two waves. </summary>
+	float PoolHealth( EnemyKind kind, float home ) => home * BossHealthAt( Math.Max( BossEvery, Wave ) ) / BossHealthAt( HomeWave( kind ) );
+
+	/// <summary> Who comes on this boss wave: this run's draw (`DrawBosses`), else the fixed order below. </summary>
+	public EnemyKind BossKind => netBoss is { } n && Net.IsClient ? n : bossPicks.TryGetValue( Wave, out var picked ) ? picked : FixedBossKind;
+
 	/// <summary> Who comes on this boss wave: King Raymond IV on 15, Davey on 20, the Lantern Mother on 25, the Leviathan on 30 (in the Abyss), Poseidon on 40, MC-51 on the rest. </summary>
-	public EnemyKind BossKind => Wave == QueenWave ? EnemyKind.Queen : Wave == LanternWave ? EnemyKind.LanternMother : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DaveyWave ? EnemyKind.Davey : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
+	public EnemyKind FixedBossKind => Wave == QueenWave ? EnemyKind.Queen : Wave == LanternWave ? EnemyKind.LanternMother : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DaveyWave ? EnemyKind.Davey : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
 
 	public float DangerProgress => DangerBy == DangerSource.Time
 		? (SurvivalSeconds % MathF.Max( 1f, SecondsPerLevel )) / MathF.Max( 1f, SecondsPerLevel )
@@ -616,6 +673,7 @@ public partial class WaveDirector : Node3D
 		Name = "WaveDirector";
 		Current = this;
 		nextWaveAt = FirstWaveDelay;
+		if ( !Net.IsClient ) CallDeferred( MethodName.DrawBosses );   // (after the level's settings are applied)
 	}
 
 	public override void _ExitTree()
@@ -867,17 +925,18 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Angler => AnglerBaseHealth + AnglerHealthPerWave * (Wave - 1),
 			EnemyKind.Stingray => StingrayBaseHealth + StingrayHealthPerWave * (Wave - 1),
 			EnemyKind.Poseidon => PoseidonHealth,
-			EnemyKind.Davey => DaveyHealth,
-			EnemyKind.KingRaymond => KingRaymondHealth,
-			EnemyKind.Lighthouse => LighthouseHealth,
+			EnemyKind.Davey => PoolHealth( kind, DaveyHealth ),
+			EnemyKind.KingRaymond => PoolHealth( kind, KingRaymondHealth ),
+			EnemyKind.Lighthouse => PoolHealth( kind, LighthouseHealth ),
+			EnemyKind.Diver => PoolHealth( kind, DiverHealth ),
 			EnemyKind.Shrimp => ShrimpBaseHealth + ShrimpHealthPerWave * (Wave - 1),
 			EnemyKind.Mantis => MantisBaseHealth + MantisHealthPerWave * (Wave - 1),
 			EnemyKind.Charioteer => CharioteerBaseHealth + CharioteerHealthPerWave * (Wave - 1),
 			EnemyKind.Philosopher => PhilosopherBaseHealth + PhilosopherHealthPerWave * (Wave - 1),
 			EnemyKind.Turtle => TurtleBaseHealth + TurtleHealthPerWave * (Wave - 1),
 			EnemyKind.Warden => WardenBaseHealth + WardenHealthPerWave * (Wave - 1),
-			EnemyKind.Leviathan => LeviathanHealth,
-			EnemyKind.LanternMother => LanternHealth,
+			EnemyKind.Leviathan => PoolHealth( kind, LeviathanHealth ),
+			EnemyKind.LanternMother => PoolHealth( kind, LanternHealth ),
 			EnemyKind.Queen => QueenHealth,
 			EnemyKind.Boss => BossHealthAt( Wave ),
 			_ => 100f,
@@ -893,7 +952,7 @@ public partial class WaveDirector : Node3D
 	public static float BossPlayerScale( int players ) => 1f + BossHealthPerExtraPlayer * Math.Max( 0, players - 1 );
 	public const float BossHealthPerExtraPlayer = 0.8f;
 	public static bool IsBossKind( EnemyKind kind ) => kind is EnemyKind.Boss or EnemyKind.Kraken or EnemyKind.Poseidon or EnemyKind.Davey
-		or EnemyKind.KingRaymond or EnemyKind.Lighthouse or EnemyKind.Leviathan or EnemyKind.LanternMother or EnemyKind.Queen;
+		or EnemyKind.KingRaymond or EnemyKind.Lighthouse or EnemyKind.Leviathan or EnemyKind.LanternMother or EnemyKind.Queen or EnemyKind.Diver;
 
 	public Node3D SpawnAt( EnemyKind kind, Vector3 position, Vector3 faceToward )
 	{
@@ -991,8 +1050,9 @@ public partial class WaveDirector : Node3D
 	}
 
 	/// <summary> Online, a joiner: the host's wave state. The banners and sounds follow its changes. </summary>
-	public void ApplyNet( int wave, WaveState state, float nextIn, int remaining, int kills, bool boss, bool floatRound, bool waitingTeleport, bool kraken )
+	public void ApplyNet( int wave, WaveState state, float nextIn, int remaining, int kills, bool boss, bool floatRound, bool waitingTeleport, bool kraken, int bossKind = -1 )
 	{
+		if ( bossKind >= 0 ) netBoss = (EnemyKind)bossKind;
 		if ( state != State )
 		{
 			if ( state == WaveState.Fighting ) { TimeSinceWaveStarted = 0f; MalfunctionJustEnded = false; Sfx.Play2D( floatRound ? "suit_alarm" : "wave_start" ); }

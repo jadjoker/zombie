@@ -1,0 +1,543 @@
+using Godot;
+
+/// <summary>
+/// The Deep Diver (user's design, after a giant diving suit; our own look): a boss from the pool on the shore and the wreck site
+/// (<see cref="WaveDirector.DrawBosses"/>), about 17 m tall, bigger than the Lighthouse Hermit. A barnacled brass diving suit
+/// on lead boots with one great round porthole in its helmet, an alien eye peering out of it, air hoses from the helmet to the
+/// tank on its back, a long specimen net in one hand and a belt of glowing specimen jars. It wades toward the nearest player
+/// and rests <see cref="BossPace"/> between four moves:
+/// - Boot Stomp: a lead boot up high, then down: it hurts under the boot and rings of sand roll out (jump them);
+/// - Net Sweep: the net swung back over its shoulder, then across in front; a player in the hoop is scooped up and slammed;
+/// - Specimen Jar: a jar off the belt lobbed at a player (a ring marks where it lands); caught, they are stuck in the glass
+///   until they mash jump (<see cref="JarMashes"/>), a teammate shoots it open, or the air runs out (<see cref="JarTime"/>);
+/// - Porthole Flash: the eye charges and the porthole flares; a player looking at it is blinded and burned (look away).
+/// Its air hoses are the way in: <see cref="HoseShare"/> of its health shot into one cuts it (it gasps, staggered), and with
+/// both cut the porthole glass shatters and the eye takes <see cref="EyeMultiplier"/> for the rest of the fight. At half
+/// health it is enraged: quicker, two jars, a third ring. Metres, facing -Z, the root on the ground between its boots.
+/// The build and motion are in DeepDiverLook.cs, the jar in DeepDiverFx.cs.
+/// </summary>
+public partial class DeepDiver : Creature
+{
+	public static readonly List<DeepDiver> All = new();
+	public override bool CanScare => false;
+	public override float AreaDamageScale => 0.6f;
+	public override Color Blood => Goo;
+	public override GibRecipe Gibs => GibRecipes.Crab( Canvas, Brass, Goo );
+	public override bool WeakSpot( int index ) => index is HoseLIndex or HoseRIndex || (index == EyeIndex && GlassGone);
+	public override string Voice => "hull_groan";
+	public override float VoicePitch => 0.7f;
+
+	public float WalkSpeed = 2.4f, EnragedSpeed = 3.2f;
+	public float KeepNear = 9f, KeepFar = 14f;
+	// Boot Stomp.
+	public float StompLift = 1.1f, StompDamage = 40f, StompReach = 4.5f;
+	public int StompRings = 2;
+	public float RingDamage = 18f, RingSpeed = 12f, RingReach = 30f, RingGap = 0.45f;
+	// Net Sweep.
+	public float NetWindup = 1.1f, NetSwing = 0.8f, NetDamage = 34f, NetCatch = 3.2f;
+	// Specimen Jar.
+	public float JarAim = 0.9f, JarFlight = 1.3f, JarRadius = 2.6f, JarTime = 6f, JarDps = 5f, JarBreakDamage = 15f, JarHealth = 160f;
+	public int JarMashes = 8;
+	// Porthole Flash.
+	public float FlashCharge = 1.7f, FlashDamage = 22f, FlashCone = 45f, BlindTime = 2.4f;
+	// Hits.
+	public float HoseShare = 0.06f, StaggerTime = 3.2f;
+	public float EyeMultiplier = 3f, GlassMultiplier = 0.5f, HelmetMultiplier = 0.4f, BootMultiplier = 0.5f, GloveMultiplier = 0.6f, TankMultiplier = 1.25f;
+	public float EnrageAt = 0.5f;
+
+	public const int EyeIndex = 0, GlassIndex = 1, HelmetIndex = 2, HoseLIndex = 3, HoseRIndex = 4, TorsoIndex = 5, ArmIndex = 6, LegIndex = 7, BootIndex = 8, TankIndex = 9, JarIndex = 10;
+	public static readonly string[] Attacks = { "stomp", "net", "jar", "flash" };
+
+	/// <summary> Tests: it only attacks when told (Force), and what it has done. </summary>
+	public bool OnlyWhenTold;
+	public static int Stomps, StompHits, Sweeps, Scoops, Jars, Jarred, JarsBroken, Flashes, Blinded, HosesCut, Shattered, Enrages;
+
+	public enum Act { Arrive, Walk, Stomp, Net, Jar, Flash, Stagger, Dead }
+	Act act = Act.Arrive;
+	TimeSince sinceAct;
+	public Act Doing => act;
+	public bool Enraged { get; private set; }
+	public float HealthFraction => health?.Fraction ?? 0f;
+	public bool GlassGone { get; private set; }
+	public bool HoseCut( int side ) => hoseCut[side];
+	readonly bool[] hoseCut = new bool[2];
+	readonly float[] hoseTaken = new float[2];
+	public bool FlashCharging => act == Act.Flash && (float)sinceAct < FlashCharge;
+
+	public string Line { get; private set; } = "";
+	public TimeSince TimeSinceLine { get; private set; } = 999f;
+	void Say( string line ) { Line = line; TimeSinceLine = 0f; }
+
+	/// <summary> When this machine's player was blinded by the porthole (the HUD whites the view out). </summary>
+	public static double BlindedAt = -99;
+	public static float BlindLeft => MathX.Clamp( 1f - (float)(Clock.Now - BlindedAt) / 2.4f, 0f, 1f );
+
+	float ground;
+	TimeSince sinceGround = 99f;
+	TimeUntil nextAttack = 3f;
+	readonly List<string> bag = new();
+	string lastAttack;
+	bool struck;
+	int ringsOut, jarsThrown;
+	Vector3 aim;
+	readonly Dictionary<PlayerSurvivor, Vector3> scooped = new();
+
+	public static DeepDiver Spawn( Node parent, Vector3 position, float maxHealth ) =>
+		Place( new DeepDiver { Name = "Deep Diver" }, parent, position, maxHealth );
+
+	protected override void Track( bool add ) { if ( add ) All.Add( this ); else All.Remove( this ); }
+
+	protected override void Setup()
+	{
+		BeginSetup( 15000f );
+		ground = GroundAt( GlobalPosition );
+		GlobalPosition = GlobalPosition with { Y = ground };
+		Build();
+		Begin( Act.Arrive );
+		Sfx.Play2D( "boss_spawn", 0.9f, 0.85f );
+		Sfx.Play( "hull_groan", GlobalPosition, 1.6f, 0.6f );
+	}
+
+	protected override void Cleanup()
+	{
+		ReleaseScooped();
+		foreach ( var j in SpecimenJar.All.ToList() ) if ( j.Diver == this ) j.Smash( false );
+		if ( cue is not null && IsInstanceValid( cue ) ) cue.QueueFree();
+	}
+
+	float GroundAt( Vector3 p )
+	{
+		var g = Sculpt.GroundAt( p );
+		return g != float.MinValue ? g : Sculpt.FloorBelow( this, p with { Y = p.Y + 12f }, 40f );
+	}
+
+	PlayerSurvivor Nearest => PlayerSurvivor.FindNearestAlive( GlobalPosition );
+	public Vector3 Forward => (-GlobalBasis.Z).Flat().SafeNormal();
+
+	public override void _Process( double delta )
+	{
+		if ( health is null || body is null ) return;
+		var dt = MathF.Min( (float)delta, 0.1f );
+		if ( act == Act.Dead ) { Animate( dt ); Die( dt ); return; }
+		if ( Puppet ) PuppetActs();
+		else if ( !Frozen || act == Act.Arrive ) Think( dt );
+		Animate( dt );
+		HoldScooped();
+	}
+
+	// ---- Thinking ----
+
+	void Think( float dt )
+	{
+		if ( sinceGround > 0.2f ) { sinceGround = 0f; ground = GroundAt( GlobalPosition ); }
+		var prey = Nearest;
+		var a = (float)sinceAct;
+		if ( !Enraged && health.Fraction <= EnrageAt )
+		{
+			Enraged = true;
+			Enrages++;
+			Say( "THE DEEP DIVER IS FURIOUS" );
+			Sfx.Play( "hull_groan", GlobalPosition, 1.8f, 0.5f );
+		}
+		switch ( act )
+		{
+			case Act.Arrive:
+				Walk( prey, dt, 0.6f );
+				if ( a >= 2.5f ) { Begin( Act.Walk ); nextAttack = Rng.Float( 1.5f, 2.5f ); }
+				break;
+			case Act.Walk:
+				Walk( prey, dt, 1f );
+				if ( prey is null || OnlyWhenTold ) break;
+				if ( nextAttack <= 0f ) Begin( ActOf( Pick( prey ) ) );
+				break;
+			case Act.Stomp:
+				Face( prey, dt, 2f );
+				if ( !struck && a >= StompLift ) { struck = true; Stomp(); }
+				if ( struck && ringsOut < (Enraged ? StompRings + 1 : StompRings) && a >= StompLift + ringsOut * RingGap ) SendRing();
+				if ( a >= StompLift + 1.4f ) Done();
+				break;
+			case Act.Net:
+				if ( a < NetWindup ) Face( prey, dt, 1.5f );
+				if ( a >= NetWindup && a < NetWindup + NetSwing ) Scoop();
+				if ( !struck && a >= NetWindup + NetSwing + 0.35f ) { struck = true; Slam(); }
+				if ( a >= NetWindup + NetSwing + 1.2f ) Done();
+				break;
+			case Act.Jar:
+				Face( prey, dt, 2f );
+				if ( a < JarAim && prey is not null ) aim = prey.RealPosition;
+				var throws = Enraged ? 2 : 1;
+				if ( jarsThrown < throws && a >= JarAim + jarsThrown * 0.9f ) Throw();
+				if ( a >= JarAim + throws * 0.9f + 0.6f ) Done();
+				break;
+			case Act.Flash:
+				Face( prey, dt, 1.2f );
+				if ( !struck && a >= FlashCharge ) { struck = true; Flash( true ); }
+				if ( a >= FlashCharge + 1f ) Done();
+				break;
+			case Act.Stagger:
+				if ( a >= StaggerTime ) Done();
+				break;
+		}
+	}
+
+	void Walk( PlayerSurvivor prey, float dt, float pace )
+	{
+		if ( prey is null ) { moving = 0f; return; }
+		var to = (prey.WorldPosition - GlobalPosition).Flat();
+		var d = to.Length();
+		Face( prey, dt, 0.9f );
+		var want = d > KeepFar ? 1f : d < KeepNear ? -0.5f : 0.15f;
+		moving = MathX.Lerp( moving, want, 1f - MathF.Exp( -2f * dt ) );
+		var speed = (Enraged ? EnragedSpeed : WalkSpeed) * pace * moving;
+		var next = Sculpt.InBounds( GlobalPosition + Forward * speed * dt );
+		GlobalPosition = next with { Y = MathX.Lerp( GlobalPosition.Y, GroundAt( next ), 1f - MathF.Exp( -8f * dt ) ) };
+	}
+	float moving;
+
+	void Face( PlayerSurvivor prey, float dt, float rate )
+	{
+		if ( prey is null ) return;
+		var to = (prey.WorldPosition - GlobalPosition).Flat();
+		if ( to.LengthSquared() > 0.5f ) Face( to, rate, dt );
+	}
+
+	string Pick( PlayerSurvivor prey )
+	{
+		var d = (prey.RealPosition - GlobalPosition).Flat().Length();
+		if ( bag.Count == 0 ) bag.AddRange( Attacks.OrderBy( _ => Rng.Float() ) );
+		// Close: the boot or the net first; far: the jar.
+		var pick = d < 7f && bag.Contains( "stomp" ) ? "stomp" : d > 15f && bag.Contains( "jar" ) ? "jar" : bag[0];
+		if ( pick == lastAttack && bag.Count > 1 ) pick = bag.First( x => x != lastAttack );
+		bag.Remove( pick );
+		lastAttack = pick;
+		return pick;
+	}
+
+	static Act ActOf( string attack ) => attack switch { "stomp" => Act.Stomp, "net" => Act.Net, "jar" => Act.Jar, _ => Act.Flash };
+
+	Act Begin( Act next )
+	{
+		act = next;
+		sinceAct = 0f;
+		struck = false;
+		ringsOut = 0;
+		jarsThrown = 0;
+		switch ( next )
+		{
+			case Act.Stomp: Stomps++; stompPlant = FootAt( StompFoot ) with { Y = ground + AnkleY }; Sfx.Play( "hull_groan", GlobalPosition + Vector3.Up * 8f, 0.9f, 1.2f ); break;
+			case Act.Net: Sweeps++; Say( "HOLD STILL, SPECIMEN" ); Sfx.Play( "sword_swish", HoopAt, 1.2f, 0.45f ); break;
+			case Act.Jar: Jars++; Say( "INTO THE JAR WITH YOU" ); break;
+			case Act.Flash: Flashes++; Say( "LOOK AWAY!" ); Sfx.Play( "lamp_focus", PortholeAt, 1.4f, 0.8f ); Sfx.Play( "queen_charge", PortholeAt, 0.8f, 0.7f ); break;
+			case Act.Stagger: Sfx.Play( "stomach_gurgle", PortholeAt, 1.4f, 0.7f ); break;
+		}
+		return next;
+	}
+
+	void Done()
+	{
+		if ( act == Act.Net ) ReleaseScooped();
+		Begin( Act.Walk );
+		nextAttack = BossPace.Next() * (Enraged ? 0.75f : 1f);
+	}
+
+	/// <summary> Tests and the dev menu: an attack now ("stomp", "net", "jar", "flash"). </summary>
+	public void Force( string attack )
+	{
+		if ( IsDead ) return;
+		ReleaseScooped();
+		if ( Nearest is { } p ) aim = p.RealPosition;
+		Begin( ActOf( attack ) );
+	}
+
+	// ---- The moves ----
+
+	void Stomp()
+	{
+		var at = stompPlant with { Y = ground };
+		Sfx.Play( "kraken_slam", at, 1.6f, 0.75f );
+		Sfx.Play( "hermit_slam", at, 1.2f, 0.7f );
+		SeaStir.Blast( at, 1.6f );
+		SeaStir.SiltRing( at, 2.2f );
+		AlienBlast.Spawn( GetTree().CurrentScene, at + Vector3.Up * 0.3f, 0.6f );
+		foreach ( var p in PlayerSurvivor.All ) if ( p.IsAlive && p.Juice is { } j && p.RealPosition.DistanceTo( at ) < 30f ) j.Shake( 0.7f * (1f - p.RealPosition.DistanceTo( at ) / 30f) );
+		if ( Puppet ) return;
+		foreach ( var p in PlayerSurvivor.All )
+		{
+			if ( !p.IsAlive || p.Controller is not { } c ) continue;
+			var off = (p.RealPosition - at).Flat();
+			if ( off.Length() > StompReach || p.RealPosition.Y - at.Y > 3f ) continue;
+			StompHits++;
+			p.Health?.OnDamage( new DamageInfo { Damage = StompDamage, Attacker = this, Position = p.RealPosition + Vector3.Up, Origin = at } );
+			NetPlayer.Push( c, off.SafeNormal() * 9f + Vector3.Up * 6f );
+		}
+	}
+
+	void SendRing()
+	{
+		var at = stompPlant with { Y = ground };
+		ShockRing.Send( GetTree().CurrentScene, at, RingSpeed, RingReach, Puppet ? 0f : RingDamage, 0f, this, sand: true );
+		ringsOut++;
+	}
+
+	/// <summary> The swing: anyone the hoop passes through is caught in the net. </summary>
+	void Scoop()
+	{
+		if ( Puppet ) return;
+		var hoop = HoopAt;
+		foreach ( var p in PlayerSurvivor.All )
+		{
+			if ( !p.IsAlive || p.Controller is not { } c || scooped.ContainsKey( p ) || c.Scripted ) continue;
+			if ( (p.RealPosition + Vector3.Up * 1f).DistanceTo( hoop ) > NetCatch ) continue;
+			Scoops++;
+			scooped[p] = Vector3.Zero;
+			c.Scripted = true;
+			c.Velocity = Vector3.Zero;
+			Sfx.Play( "octo_grab", hoop, 1f, 0.6f );
+		}
+	}
+
+	void HoldScooped()
+	{
+		if ( scooped.Count == 0 ) return;
+		foreach ( var p in scooped.Keys.ToList() )
+		{
+			if ( !IsInstanceValid( p ) || p.Controller is not { } c || !IsInstanceValid( c ) || !p.IsAlive ) { scooped.Remove( p ); continue; }
+			c.GlobalPosition = HoopAt + Vector3.Down * 1.4f;
+			c.Velocity = Vector3.Zero;
+		}
+	}
+
+	/// <summary> The net comes down: everyone in it is slammed into the sand. </summary>
+	void Slam()
+	{
+		var hoop = HoopAt;
+		Sfx.Play( "kraken_slam", hoop, 1.2f, 0.9f );
+		SeaStir.Blast( hoop with { Y = ground }, 1.2f );
+		foreach ( var (p, _) in scooped.ToList() )
+		{
+			if ( !IsInstanceValid( p ) || p.Controller is not { } c ) continue;
+			c.Scripted = false;
+			var drop = c.GlobalPosition with { Y = GroundAt( c.GlobalPosition ) + 0.1f };
+			c.GlobalPosition = drop;
+			p.Health?.OnDamage( new DamageInfo { Damage = NetDamage, Attacker = this, Position = drop + Vector3.Up, Origin = hoop } );
+			NetPlayer.Push( c, (drop - GlobalPosition).Flat().SafeNormal() * 6f + Vector3.Up * 3f );
+			p.Juice?.Shake( 0.8f );
+		}
+		scooped.Clear();
+	}
+
+	void ReleaseScooped()
+	{
+		foreach ( var p in scooped.Keys ) if ( IsInstanceValid( p ) && p.Controller is { } c && IsInstanceValid( c ) ) c.Scripted = false;
+		scooped.Clear();
+	}
+
+	void Throw()
+	{
+		jarsThrown++;
+		var target = aim;
+		if ( jarsThrown > 1 && Nearest is { } p ) target = p.RealPosition + p.Controller.Velocity.Flat() * 0.8f;
+		target = target with { Y = GroundAt( target ) };
+		Sfx.Play( "lure_throw", HandAt( 0 ), 1.2f, 0.6f );
+		SpecimenJar.Throw( this, HandAt( 0 ), target, JarFlight, !Puppet );
+		Cue( target );
+	}
+
+	/// <summary> A player hit by a landing jar (the host or offline). </summary>
+	public void Catch( PlayerSurvivor p, SpecimenJar jar )
+	{
+		Jarred++;
+		jar.Trap( p );
+	}
+
+	/// <summary> The porthole flares: a player looking at it is blinded and burned. Each machine whites out its own view; damage is the host's. </summary>
+	void Flash( bool real )
+	{
+		var at = PortholeAt;
+		Sfx.Play( "diver_flash", at, 1.2f, 0.7f );
+		Sfx.Play( "shield_break", at, 0.9f, 0.6f );
+		foreach ( var p in PlayerSurvivor.All )
+		{
+			if ( !p.IsAlive || p.Controller is not { } c ) continue;
+			if ( !Looking( c, at ) ) continue;
+			if ( p == PlayerSurvivor.Local ) { BlindedAt = Clock.Now; Blinded++; }
+			if ( real && !Puppet ) p.Health?.OnDamage( new DamageInfo { Damage = FlashDamage, Attacker = this, Position = c.GlobalPosition + Vector3.Up, Origin = at } );
+		}
+	}
+
+	/// <summary> Whether a player is facing the porthole (within the cone, nothing in the way). </summary>
+	bool Looking( PlayerController c, Vector3 at )
+	{
+		var eye = c.Camera is { } cam && !c.IsRemote ? cam.GlobalPosition : c.EyeTransform.Origin;
+		var look = c.Camera is { } cam2 && !c.IsRemote ? -cam2.GlobalBasis.Z : c.EyeAngles.Forward;
+		var to = at - eye;
+		if ( look.Dot( to.Normalized() ) < MathF.Cos( MathX.Rad( FlashCone ) ) ) return false;
+		var tr = Trace.Ray( this, eye, at - to.Normalized() * 2.5f, Layers.World );
+		return !tr.Hit;
+	}
+
+	MeshInstance3D cue;
+	/// <summary> A ring on the sand where a jar will land. </summary>
+	void Cue( Vector3 at )
+	{
+		if ( cue is null || !IsInstanceValid( cue ) )
+		{
+			var m = Sculpt.Glow( new Color( 0.4f, 1f, 0.6f ), 3f );
+			m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+			m.AlbedoColor = m.AlbedoColor with { A = 0.7f };
+			m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+			cue = new MeshInstance3D { Name = "Jar Cue", Mesh = new TorusMesh { InnerRadius = 0.9f, OuterRadius = 1f, Rings = 40, RingSegments = 4 }, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+			GetTree().CurrentScene.AddChild( cue );
+		}
+		cue.Visible = true;
+		cue.GlobalPosition = at + Vector3.Up * 0.08f;
+		cue.Scale = new Vector3( JarRadius, 0.4f, JarRadius );
+		var t = cue.CreateTween();
+		t.TweenInterval( JarFlight + 0.1f );
+		t.TweenCallback( Callable.From( () => { if ( IsInstanceValid( cue ) ) cue.Visible = false; } ) );
+	}
+
+	// ---- Online: joiners draw the moves from the host's act and timer ----
+
+	void PuppetActs()
+	{
+		var a = (float)sinceAct;
+		if ( act == Act.Stomp )
+		{
+			if ( !struck && a >= StompLift ) { struck = true; Stomp(); }
+			if ( struck && ringsOut < (Enraged ? StompRings + 1 : StompRings) && a >= StompLift + ringsOut * RingGap ) SendRing();
+		}
+		if ( act == Act.Jar && jarsThrown < (Enraged ? 2 : 1) && a >= JarAim + jarsThrown * 0.9f ) Throw();
+		if ( act == Act.Flash && !struck && a >= FlashCharge ) { struck = true; Flash( false ); }
+	}
+
+	public override void NetWrite( List<float> s )
+	{
+		s.Add( (int)act ); s.Add( (float)sinceAct ); s.Add( aim.X ); s.Add( aim.Y ); s.Add( aim.Z );
+		s.Add( (hoseCut[0] ? 1 : 0) + (hoseCut[1] ? 2 : 0) + (GlassGone ? 4 : 0) + (Enraged ? 8 : 0) );
+		// Who is stuck in a jar (two at most), for their copies of the glass.
+		var trapped = SpecimenJar.All.Where( j => j.Diver == this && j.Held is not null ).Take( 2 ).ToList();
+		s.Add( trapped.Count );
+		foreach ( var j in trapped ) NetCreatures.WritePeer( s, j.Held.Controller.IsRemote ? j.Held.Controller.PeerId : Net.Me );
+	}
+
+	public override void NetRead( ReadOnlySpan<float> s )
+	{
+		if ( s.Length < 7 ) return;
+		var next = (Act)(int)s[0];
+		aim = new Vector3( s[2], s[3], s[4] );
+		var flags = (int)s[5];
+		for ( var side = 0; side < 2; side++ ) if ( (flags & (1 << side)) != 0 && !hoseCut[side] ) CutHose( side );
+		if ( (flags & 4) != 0 && !GlassGone ) Shatter();
+		Enraged = (flags & 8) != 0;
+		var count = (int)s[6];
+		var held = new List<long>();
+		for ( var i = 0; i < count && 7 + i * 2 + 1 < s.Length; i++ ) held.Add( NetCreatures.ReadPeer( s, 7 + i * 2 ) );
+		SpecimenJar.ShowHeld( this, held );
+		var changed = next != act;
+		if ( changed ) Begin( next );
+		NetTimer( ref sinceAct, s[1], changed );
+	}
+
+	// ---- Hits and death ----
+
+	public override void ReceiveShot( int index, float damage, Vector3 direction, Vector3 position, Vector3 origin, PlayerSurvivor shooter, bool scoreHit )
+	{
+		// A specimen jar: the glass takes it, not the diver.
+		if ( index == JarIndex )
+		{
+			var jar = SpecimenJar.All.Where( j => j.Diver == this && j.Held is not null ).OrderBy( j => j.GlobalPosition.DistanceTo( position ) ).FirstOrDefault();
+			if ( jar is not null && !Puppet ) jar.Hurt( damage );
+			Sfx.Play( "trident_flesh", position, 0.3f, 2.2f );
+			return;
+		}
+		if ( NetCreatures.Intercept( this, index, ref damage, direction, position, origin, shooter, scoreHit ) ) return;
+		if ( IsDead ) return;
+		NoteShot( direction, position, origin );
+		var scale = index switch
+		{
+			EyeIndex => GlassGone ? EyeMultiplier : GlassMultiplier,
+			GlassIndex => GlassMultiplier,
+			HelmetIndex => HelmetMultiplier,
+			HoseLIndex or HoseRIndex => 1.5f,
+			BootIndex => BootMultiplier,
+			ArmIndex => GloveMultiplier,
+			TankIndex => TankMultiplier,
+			_ => 1f,
+		};
+		if ( act == Act.Stagger ) scale *= 1.25f;
+		var wasAlive = !IsDead;
+		health.OnDamage( new DamageInfo { Damage = damage * scale, Position = position, Origin = origin, Attacker = shooter } );
+		if ( index is HoseLIndex or HoseRIndex && !Puppet && !IsDead )
+		{
+			var side = index - HoseLIndex;
+			if ( !hoseCut[side] )
+			{
+				hoseTaken[side] += damage * scale;
+				if ( hoseTaken[side] >= health.MaxHealth * HoseShare ) CutHose( side );
+			}
+		}
+		if ( index is GlassIndex or EyeIndex && !GlassGone ) Sfx.Play( "shield_block", position, 0.4f, Rng.Float( 0.8f, 1f ) );
+		else if ( gibs++ % 3 == 0 ) GibKit.Chips( Gibs, position, -direction, direction, 0.1f, 1, 0.6f );
+		var killed = wasAlive && IsDead;
+		if ( wasAlive && shooter is not null ) shooter.RewardHit( killed, WeakSpot( index ), scoreHit );
+	}
+	int gibs;
+
+	/// <summary> An air hose shot through: it whips loose venting bubbles, the diver gasps (staggered); both gone, the porthole floods and shatters. </summary>
+	public void CutHose( int side )
+	{
+		if ( hoseCut[side] ) return;
+		hoseCut[side] = true;
+		HosesCut++;
+		LoseHose( side );
+		Say( hoseCut[0] && hoseCut[1] ? "ITS HELMET IS FLOODING" : "AN AIR HOSE IS CUT" );
+		Sfx.Play( "stomach_gurgle", PortholeAt, 1.4f, 0.6f ); Sfx.Play( "diver_hiss", PortholeAt, 1.2f, 0.9f );
+		if ( !Puppet && act != Act.Dead ) { ReleaseScooped(); Begin( Act.Stagger ); }
+		if ( hoseCut[0] && hoseCut[1] && !GlassGone ) Shatter();
+	}
+
+	/// <summary> Testing aid and the dev menu: both hoses at once. </summary>
+	public void CutBoth() { CutHose( 0 ); CutHose( 1 ); }
+
+	void Shatter()
+	{
+		if ( GlassGone ) return;
+		GlassGone = true;
+		Shattered++;
+		BreakGlass();
+		Sfx.Play( "shield_break", PortholeAt, 1.6f, 0.7f );
+	}
+
+	protected override void OnDied()
+	{
+		act = Act.Dead;
+		sinceAct = 0f;
+		RaiseKilled();
+		Say( "" );
+		ReleaseScooped();
+		foreach ( var j in SpecimenJar.All.ToList() ) if ( j.Diver == this ) j.Smash( false );
+		Sfx.Play( "hull_groan", GlobalPosition, 1.8f, 0.45f );
+		foreach ( var part in FindChildren( "*", "StaticBody3D", true, false ).OfType<CreaturePart>().ToList() ) part.QueueFree();
+	}
+
+	bool burst;
+	/// <summary> Dead: it sways, sinks to its knees with bubbles pouring out of the helmet, then bursts. </summary>
+	void Die( float dt )
+	{
+		if ( burst ) return;
+		var t = MathX.Clamp( (float)timeSinceDeath / 1.6f, 0f, 1f );
+		dying = t;
+		if ( Rng.Float() < 0.6f ) GpuFx.Bubble( PortholeAt + Rng.InSphere( 1f ), Rng.Float( 0.1f, 0.3f ), 0f, Rng.Float( 1f, 2f ) );
+		if ( t < 1f ) return;
+		burst = true;
+		var look = new BossBurst.Look { Goo = Goo, Flesh = new[] { Canvas, Brass, new Color( 0.5f, 0.3f, 0.25f ) }, Gibs = Gibs, Size = 2.4f };
+		BossBurst.Swell( this, body, () => ChestAt, look, () =>
+		{
+			var centre = ChestAt;
+			AlienBlast.Spawn( GetTree().CurrentScene, centre, 2f );
+			BossBurst.Explode( this, centre, centre with { Y = ground }, lastShotDirection, look, "Deep Diver" );
+			QueueFree();
+		} );
+	}
+}

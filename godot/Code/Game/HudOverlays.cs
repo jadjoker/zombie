@@ -203,6 +203,13 @@ public partial class HudOverlays : Control
 				lineAge = l.TimeSinceLine;
 				lineColour = LeviathanBlue;
 			}
+		foreach ( var g in DeepDiver.All )
+			if ( IsInstanceValid( g ) && !g.IsDead && !string.IsNullOrEmpty( g.Line ) && g.TimeSinceLine < lineAge )
+			{
+				line = g.Line;
+				lineAge = g.TimeSinceLine;
+				lineColour = DiverBrass;
+			}
 		foreach ( var h in LighthouseHermit.All )
 			if ( IsInstanceValid( h ) && !h.IsDead && !string.IsNullOrEmpty( h.Line ) && h.TimeSinceLine < lineAge )
 			{
@@ -345,6 +352,8 @@ public partial class HudOverlays : Control
 		// Boss health bars: a suit frame across the top with TARGET and the name, the percentage, and a row of pills.
 		var b = Boss;
 		if ( b is not null ) BossBar( 0f, "MC-51", b.HealthFraction, UiStyle.Pink, UiStyle.PinkTop );
+		else if ( DeepDiver.All.FirstOrDefault( g => !g.IsDead ) is { Health: not null } diver )
+			BossBar( 0f, "THE DEEP DIVER", diver.HealthFraction, DiverBrass, new Color( "ffe3a8" ) );
 		else if ( LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { Health: not null } hermit )
 			BossBar( 0f, "THE LIGHTHOUSE HERMIT", hermit.HealthFraction, LampGold, new Color( "fff0c0" ), hermit.TowerStanding ? hermit.TowerFraction : -1f );
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
@@ -403,6 +412,17 @@ public partial class HudOverlays : Control
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "LOOK AWAY!", (int)UiStyle.S( 40f ), MotherGlow with { A = 0.7f + 0.3f * lurePulse }, HorizontalAlignment.Center, Size.X );
 			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.62f + UiStyle.S( 32f ) ), "OR SHOOT THE LURE", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
+		// The Deep Diver: stuck in a jar (mash to get out), the flash coming (look away), blinded by it.
+		if ( !PlayerSurvivor.LocalDead && SpecimenJar.LocalHeld is { } jar )
+		{
+			var jarPulse = 0.75f + 0.25f * MathF.Sin( now * 14f );
+			var jarY = Size.Y * 0.6f;
+			UiStyle.DrawBig( this, new Vector2( 0f, jarY ), $"MASH {Controls.Label( "jump" )}!", (int)UiStyle.S( 44f ), DiverBrass with { A = jarPulse }, HorizontalAlignment.Center, Size.X );
+			if ( !Net.IsClient ) UiStyle.DrawTag( this, new Vector2( 0f, jarY + UiStyle.S( 30f ) ), $"CRACK THE JAR  {jar.Mashes} / {jar.MashesNeeded}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
+		}
+		if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.FlashCharging ) is not null )
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "LOOK AWAY!", (int)UiStyle.S( 40f ), DiverBrass with { A = 0.7f + 0.3f * MathF.Sin( now * 10f ) }, HorizontalAlignment.Center, Size.X );
+		if ( DeepDiver.BlindLeft > 0f ) DrawRect( new Rect2( Vector2.Zero, Size ), new Color( 0.92f, 1f, 0.9f, MathF.Pow( DeepDiver.BlindLeft, 0.7f ) * 0.95f ) );
 		// The Lighthouse Hermit's counters: the horn winding up, his belly bared for the beam; and his fog.
 		if ( !PlayerSurvivor.LocalDead && LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { } lh )
 		{
@@ -544,6 +564,7 @@ public partial class HudOverlays : Control
 	static readonly Color MotherGlow = new( "c8ff80" );
 	static readonly Color QueenPink = new( "ff6ae6" );
 	static readonly Color LampGold = new( "ffd36a" );
+	static readonly Color DiverBrass = new( "f0b44c" );
 
 	/// <summary>
 	/// A Roman numeral as carved on a monument (King Raymond's "IV"): gold capitals in the display font with a bar

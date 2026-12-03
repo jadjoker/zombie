@@ -75,6 +75,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--pickups" ) ) { await PickupTest(); return; }
 		if ( args.Contains( "--mainmenu" ) ) { await MainMenuTest(); return; }
 		if ( args.Contains( "--looks" ) ) { await LooksTest(); return; }
+		if ( args.Contains( "--diver" ) ) { await DeepDiverTest(); return; }
 		if ( args.Contains( "--padmenus" ) ) { await PadMenusTest(); return; }
 		if ( args.Contains( "--clarity" ) ) { await ClarityTest(); return; }
 		if ( args.Contains( "--bulbs" ) ) { await BulbTest(); return; }

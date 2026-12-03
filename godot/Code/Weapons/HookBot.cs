@@ -12,7 +12,7 @@ public static class HookFx
 	public const float ReelSpeed = 19.4f /* 20% faster again, playtest 12/1 */, ReelStop = 2.3f, ReelStun = 1.1f;
 	// A harpoon in a boss pulls you to it (user's ask), at BossPullSpeed (inches a second, 1.6x the grapple), stopping BossPullStop m short.
 	public const float BossPullSpeed = 1520f, BossPullStop = 3f;
-	public static bool IsBoss( Creature c ) => c is MC61 or Kraken or LighthouseHermit or KingRaymond or DaveyJones or LanternMother or Leviathan or MermaidQueen or Poseidon;
+	public static bool IsBoss( Creature c ) => c is MC61 or Kraken or LighthouseHermit or DeepDiver or KingRaymond or DaveyJones or LanternMother or Leviathan or MermaidQueen or Poseidon;
 	public const float Follow = 16f, CarryCap = 28f;          // how hard the reeled enemy chases the line's end (1/s), its top speed (m/s)
 	public const float ImpactSpeed = 6f, ImpactRef = 14f;     // m/s it was really moving: below this nothing is hurt; at ImpactRef a blow does the gun's damage
 	public const float ImpactMax = 2f, ImpactEvery = 0.3f;    // the most a blow can be worth (x damage); slams this far apart

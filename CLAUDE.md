@@ -56,6 +56,24 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
+- The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
+  `BossPicks`: the shore's boss waves (5, 10) from MC-51, the Lighthouse Hermit and the Deep Diver; the wreck site's (15, 20) from King
+  Raymond, Davey and the Deep Diver; the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order; no repeats, the Diver once a
+  run at most. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
+  off its own wave has its health scaled by MC-51's growth between the two waves (`PoolHealth`, `HomeWave`). `RandomBosses` is off under
+  autotest unless `--randombosses`; the dev menu (World, Waves) toggles it, shows the draw, and its boss wave buttons set the boss first
+  (`SetBoss`). Joiners get the boss with the wave (`NetWorld` Pack slot 10).
+- The Deep Diver (pool boss, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
+  `DeepDiverLook.cs` (built in code, about 17 m to the helmet: a barnacled canvas suit, lead boots that step by two-bone reach, a brass
+  corselet, a helmet with one great porthole and an alien eye behind its glass, two air hoses to a tank on its back, a specimen net on a pole,
+  a belt of glowing jars), `DeepDiverFx.cs` (`SpecimenJar`). It wades in and rests `BossPace` between Boot Stomp (hurts under the boot, sand
+  `ShockRing`s), Net Sweep (the hoop scoops a player, `Scripted`, and slams them), Specimen Jar (lobbed at a ring on the sand; a player
+  caught is held in a jar until they mash jump `JarMashes`, a teammate shoots it open (`JarIndex`, `JarHealth`) or `JarTime` runs out; the
+  air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; the HUD
+  says LOOK AWAY!). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
+  (part 0) takes `EyeMultiplier` (3x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 15000 on wave 15.
+  Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
+  wave). Test: `--diver` (also the pool's draws; shots need a window).
 - Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by
   `BossPlayerScale(players)`: 1x alone, 1.8x for 2, 2.6x for 3, 3.4x for 4 (`BossHealthPerExtraPlayer` 0.8).
 - Boss deaths (user's ask: every boss bursts like the Kraken): `Gore/BossBurst.cs`. `BossBurst.Swell` swells and shudders a

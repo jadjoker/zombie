@@ -487,6 +487,12 @@ def build():
     s["goo_spray"] = mix((gush, 0, 0.7), (squelch(0.3, 350, 1300, 0.7), 0, 0.8), *[(blub(rng.uniform(260, 520), rng.uniform(120, 240), 0.05), 0.03 + 0.06 * i, 0.35) for i in range(4)])
     roll = spectral(noise(0.9), lo=60, hi=900) * env(int(SR * 0.9), 0.02, 0.6)
     s["goo_wave"] = reverb(mix((thump(0.5, 110, 36, 0.22), 0, 1.0), (roll, 0, 0.8), (squelch(0.8, 180, 1100, 1.4), 0.03, 0.9), *[(blub(rng.uniform(180, 420), rng.uniform(500, 900), 0.07), 0.1 + 0.07 * i, 0.4) for i in range(8)]), room=0.5, wet=0.3)
+    # The Deep Diver: the porthole's flash (a charged whine snapping into a bright crack) and a cut air hose (a roaring hiss).
+    whine = tone(0.25, 1200, 4200) * np.linspace(0.1, 1.0, int(SR * 0.25)) ** 2
+    crack = spectral(noise(0.6), lo=1500, hi=9000) * env(int(SR * 0.6), 0.001, 0.35)
+    s["diver_flash"] = reverb(mix((whine, 0, 0.5), (crack, 0.24, 1.0), (thump(0.3, 200, 60, 0.12), 0.24, 0.6)), room=0.5, wet=0.3)
+    hiss = spectral(noise(1.2), lo=900, hi=7000) * env(int(SR * 1.2), 0.01, 0.9)
+    s["diver_hiss"] = mix((hiss, 0, 0.9), *[(blub(rng.uniform(150, 300), rng.uniform(500, 900), 0.08), 0.1 + 0.09 * i, 0.4) for i in range(9)])
     s["goo_stick"] = mix((squelch(0.2, 250, 1100, 0.8), 0, 1.0), (blub(320, 140, 0.06), 0, 0.6))
     pop = mix((thump(0.35, 120, 40, 0.15), 0, 1.0), (squelch(0.6, 200, 1500, 1.6), 0.0, 1.1),
               *[(blub(rng.uniform(200, 500), rng.uniform(700, 1500), 0.06), 0.02 + i * 0.035, 0.4) for i in range(8)])

@@ -648,6 +648,7 @@ public partial class GameHud : Control
 	public static string BossArrives( WaveDirector.EnemyKind kind ) => kind switch
 	{
 		WaveDirector.EnemyKind.Lighthouse => "THE LIGHTHOUSE HERMIT comes ashore. Mind the light",
+		WaveDirector.EnemyKind.Diver => "THE DEEP DIVER is collecting specimens. Cut its air",
 		WaveDirector.EnemyKind.KingRaymond => "KING RAYMOND IV glides in. Bow down",
 		WaveDirector.EnemyKind.Davey => "DAVEY JONES has come for your soul",
 		WaveDirector.EnemyKind.Poseidon => "POSEIDON rises to defend his city",

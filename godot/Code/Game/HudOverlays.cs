@@ -7,7 +7,7 @@ using Godot;
 /// </summary>
 public partial class HudOverlays : Control
 {
-	/// <summary> Tests: the mimic octopus's "CUT THE TENTACLE OFF!" was drawn last frame. </summary>
+	/// <summary> Tests: a mimic octopus held the local player last frame (the cue is now the tint alone, no words). </summary>
 	public static bool CutPromptShown;
 
 	PlayerSurvivor player;
@@ -397,8 +397,6 @@ public partial class HudOverlays : Control
 			DrawPolygon( new[] { new Vector2( 0f, Size.Y - edge ), new Vector2( Size.X, Size.Y - edge ), Size, new Vector2( 0f, Size.Y ) }, new[] { clear, clear, pink, pink } );
 			DrawPolygon( new[] { Vector2.Zero, new Vector2( edge, 0f ), new Vector2( edge, Size.Y ), new Vector2( 0f, Size.Y ) }, new[] { pink, clear, clear, pink } );
 			DrawPolygon( new[] { new Vector2( Size.X - edge, 0f ), new Vector2( Size.X, 0f ), Size, new Vector2( Size.X - edge, Size.Y ) }, new[] { clear, pink, pink, clear } );
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "SHOOT HER THROAT!", (int)UiStyle.S( 40f ), QueenPink with { A = 0.7f + 0.3f * songPulse }, HorizontalAlignment.Center, Size.X );
-			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.62f + UiStyle.S( 32f ) ), "OR GET OUT OF HER SIGHT", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
 		// Under the Lantern Mother's lure: green at the edges, and how to break it.
 		if ( LanternMother.LocalCharmed && !PlayerSurvivor.LocalDead )
@@ -409,10 +407,8 @@ public partial class HudOverlays : Control
 			var clear = MotherGlow with { A = 0f };
 			DrawPolygon( new[] { Vector2.Zero, new Vector2( Size.X, 0f ), new Vector2( Size.X, edge ), new Vector2( 0f, edge ) }, new[] { glow, glow, clear, clear } );
 			DrawPolygon( new[] { new Vector2( 0f, Size.Y - edge ), new Vector2( Size.X, Size.Y - edge ), Size, new Vector2( 0f, Size.Y ) }, new[] { clear, clear, glow, glow } );
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "LOOK AWAY!", (int)UiStyle.S( 40f ), MotherGlow with { A = 0.7f + 0.3f * lurePulse }, HorizontalAlignment.Center, Size.X );
-			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.62f + UiStyle.S( 32f ) ), "OR SHOOT THE LURE", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
-		// The Deep Diver: stuck in a jar (mash to get out), the flash coming (look away), blinded by it.
+		// The Deep Diver: stuck in a jar (mash to get out), blinded by the flash.
 		if ( !PlayerSurvivor.LocalDead && SpecimenJar.LocalHeld is { } jar )
 		{
 			var jarPulse = 0.75f + 0.25f * MathF.Sin( now * 14f );
@@ -420,30 +416,16 @@ public partial class HudOverlays : Control
 			UiStyle.DrawBig( this, new Vector2( 0f, jarY ), $"MASH {Controls.Label( "jump" )}!", (int)UiStyle.S( 44f ), DiverBrass with { A = jarPulse }, HorizontalAlignment.Center, Size.X );
 			if ( !Net.IsClient ) UiStyle.DrawTag( this, new Vector2( 0f, jarY + UiStyle.S( 30f ) ), $"CRACK THE JAR  {jar.Mashes} / {jar.MashesNeeded}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
 		}
-		// In its hand: mash to get out; a teammate in its hand: shoot the hand.
-		if ( !PlayerSurvivor.LocalDead && DeepDiver.LocalGrabber is { Hooking: true } )
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.6f ), "HOOKED!", (int)UiStyle.S( 44f ), DiverBrass with { A = 0.75f + 0.25f * MathF.Sin( now * 16f ) }, HorizontalAlignment.Center, Size.X );
-		else if ( !PlayerSurvivor.LocalDead && DeepDiver.LocalGrabber is { } grabber )
+		// In its hand: mash to get out (not while hooked on the line).
+		if ( !PlayerSurvivor.LocalDead && DeepDiver.LocalGrabber is { Hooking: false } grabber )
 		{
 			var squeeze = 0.75f + 0.25f * MathF.Sin( now * 16f );
 			var y = Size.Y * 0.6f;
 			UiStyle.DrawBig( this, new Vector2( 0f, y ), $"MASH {Controls.Label( "jump" )}!", (int)UiStyle.S( 44f ), DiverBrass with { A = squeeze }, HorizontalAlignment.Center, Size.X );
 			if ( !Net.IsClient ) UiStyle.DrawTag( this, new Vector2( 0f, y + UiStyle.S( 30f ) ), $"PRY HIS FINGERS  {grabber.GrabMashCount} / {grabber.GrabMashes}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
 		}
-		else if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.Grabbing is not null && !g.Hooking ) is not null )
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "SHOOT HIS HAND!", (int)UiStyle.S( 38f ), DiverBrass with { A = 0.7f + 0.3f * MathF.Sin( now * 10f ) }, HorizontalAlignment.Center, Size.X );
-		if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.FlashCharging ) is not null )
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "LOOK AWAY!", (int)UiStyle.S( 40f ), DiverBrass with { A = 0.7f + 0.3f * MathF.Sin( now * 10f ) }, HorizontalAlignment.Center, Size.X );
 		if ( DeepDiver.BlindLeft > 0f ) DrawRect( new Rect2( Vector2.Zero, Size ), new Color( 0.92f, 1f, 0.9f, MathF.Pow( DeepDiver.BlindLeft, 0.7f ) * 0.95f ) );
-		// The Lighthouse Hermit's counters: the horn winding up, his belly bared for the beam; and his fog.
-		if ( !PlayerSurvivor.LocalDead && LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { } lh )
-		{
-			var lampPulse = 0.65f + 0.35f * MathF.Sin( now * 9f );
-			if ( lh.HornWinding )
-				UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "SHOOT THE FOGHORN!", (int)UiStyle.S( 38f ), LampGold with { A = lampPulse }, HorizontalAlignment.Center, Size.X );
-			else if ( lh.BellyOpen )
-				UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "SHOOT HIS SOFT BELLY!", (int)UiStyle.S( 38f ), LampGold with { A = lampPulse }, HorizontalAlignment.Center, Size.X );
-		}
+		// The Lighthouse Hermit's fog.
 		if ( FogBank.Local > 0.05f && !PlayerSurvivor.LocalDead )
 		{
 			var fog = FogBank.Local;
@@ -452,12 +434,6 @@ public partial class HudOverlays : Control
 			var clear = grey with { A = 0f };
 			DrawPolygon( new[] { Vector2.Zero, new Vector2( edge, 0f ), new Vector2( edge, Size.Y ), new Vector2( 0f, Size.Y ) }, new[] { grey, clear, clear, grey } );
 			DrawPolygon( new[] { new Vector2( Size.X - edge, 0f ), new Vector2( Size.X, 0f ), Size, new Vector2( Size.X - edge, Size.Y ) }, new[] { clear, grey, grey, clear } );
-		}
-		// Swallowed by the Leviathan: shoot your way out.
-		if ( Leviathan.SwallowedLocal && !PlayerSurvivor.LocalDead )
-		{
-			var gutPulse = 0.7f + 0.3f * MathF.Sin( now * 8f );
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.3f ), "SHOOT YOUR WAY OUT!", (int)UiStyle.S( 42f ), new Color( "ff7a5a" ) with { A = gutPulse }, HorizontalAlignment.Center, Size.X );
 		}
 
 		// Downed (co-op): bleeding out, and a teammate's revive as it comes.
@@ -491,13 +467,6 @@ public partial class HudOverlays : Control
 
 		// Held by a mimic octopus: any melee strike cuts the arm off.
 		CutPromptShown = MimicOctopus.HoldingLocal is not null && !PlayerSurvivor.LocalDead;
-		if ( CutPromptShown )
-		{
-			var cutPulse = 0.7f + 0.3f * MathF.Sin( now * 12f );
-			var cutY = Size.Y * 0.58f;
-			UiStyle.DrawBig( this, new Vector2( 0f, cutY ), "CUT THE TENTACLE OFF!", (int)UiStyle.S( 44f ), new Color( "ff5a8c" ) with { A = cutPulse }, HorizontalAlignment.Center, Size.X );
-			UiStyle.DrawTag( this, new Vector2( 0f, cutY + UiStyle.S( 34f ) ), $"MELEE  {Controls.Label( "melee" )}", 20, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
-		}
 
 		// The radio: the song's name for a few seconds when it changes.
 		if ( Radio.NowPlaying is { } song && Radio.SinceChange < 5f && GameSettings.MusicVolume > 0f && !PlayerSurvivor.LocalDead )
@@ -538,7 +507,6 @@ public partial class HudOverlays : Control
 			UiStyle.DrawBig( this, new Vector2( 0f, y ), title, S( 58 ), warn, HorizontalAlignment.Center, Size.X, pulse );
 			if ( left > 0f )
 			{
-				UiStyle.DrawTag( this, new Vector2( 0f, y + 36f ), "Get back inside the ring of lights", 17, Colors.White, HorizontalAlignment.Center, Size.X );
 				var width = Size.X * 0.24f;
 				UiStyle.DrawPills( this, new Rect2( (Size.X - width) * 0.5f, y + 50f, width, 10f ), 10, MathX.Clamp( left / 5f, 0f, 1f ), warn, Colors.White );
 			}
@@ -601,17 +569,6 @@ public partial class HudOverlays : Control
 		var bottom = (136f + (air >= 0f ? 70f : 58f)) * Sc;
 		var now = (float)Clock.Now;
 		if ( air >= 0f ) UiStyle.DrawTag( this, new Vector2( x + width - 18f * Sc, bottom - 4f * Sc ), "AIR", S( 11 ), new Color( "bfeaff" ), HorizontalAlignment.Left, -1f, true, onPanel: true );
-		var urgent = diver.Doing is DeepDiver.Act.Break or DeepDiver.Act.Suffocate;
-		var tint = urgent ? new Color( "ffe3a8" ) with { A = 0.75f + 0.25f * MathF.Sin( now * 9f ) } : new Color( 1f, 1f, 1f, 0.9f );
-		UiStyle.DrawTag( this, new Vector2( x, bottom + 22f * Sc ), diver.Objective, S( urgent ? 17 : 14 ), tint, HorizontalAlignment.Center, width );
-		// The banner as a phase begins.
-		var since = (float)(Clock.Now - diver.PhaseAt);
-		if ( since < 4f )
-		{
-			var fade = MathX.Clamp( since / 0.25f, 0f, 1f ) * MathX.Clamp( (4f - since) / 0.6f, 0f, 1f );
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.42f ), $"PHASE {diver.Phase}: {diver.PhaseName}", (int)UiStyle.S( 54f ), DiverBrass with { A = fade }, HorizontalAlignment.Center, Size.X );
-			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.42f + UiStyle.S( 44f ) ), diver.Phase switch { 1 => "Cut his air: shoot the hoses and the chest gauge.", 2 => "Bubble geysers launch you. Cut his air line to make him choke.", _ => "He's drowning and desperate: he leaps and grabs." }, S( 18 ), new Color( 1f, 1f, 1f, fade ), HorizontalAlignment.Center, Size.X );
-		}
 	}
 
 	/// <summary>

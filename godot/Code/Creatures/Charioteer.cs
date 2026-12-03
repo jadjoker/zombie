@@ -269,7 +269,6 @@ public partial class Charioteer : Creature
 			case Act.Whip: Whips++; sinceWhip = 0f; break;
 			case Act.Victory:
 				Victories++;
-				ShowVictory();
 				Sfx.Play( "mantis_cheer", GlobalPosition + Vector3.Up, 0.7f, 1.1f );
 				break;
 			case Act.Crash:

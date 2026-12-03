@@ -16,14 +16,13 @@ public partial class PhilosopherSquid
 	public override Color Blood => new( 0.35f, 0.2f, 0.9f );
 	public override GibRecipe Gibs => GibRecipes.Jelly( Skin, Spots, Blood, true );
 
-	static readonly string[] Answers = { "!", "AH, I SEE.", "QUITE SO.", "HMM, INDEED.", "TOUCHE!" };
 
 	Node3D body, mantle, beardRoot, armBeard, armScroll, scroll, bulb;
 	readonly List<Node3D> beard = new(), tentacles = new(), fins = new();
-	Label3D question, sign;
+	Label3D question;
 	CreaturePart bulbPart;
 	OmniLight3D bulbLight;
-	float scrollKick, signLeft;
+	float scrollKick;
 
 	public Vector3 ScrollAt => scroll is not null && IsInstanceValid( scroll ) && scroll.IsInsideTree() ? scroll.GlobalPosition : GlobalPosition + Vector3.Up;
 	public Vector3 BulbAt => GlobalPosition + Vector3.Up * 2.55f;
@@ -155,7 +154,7 @@ public partial class PhilosopherSquid
 		bulb.AddChild( bulbPart );
 		ShowBulb( false );
 
-		// The Question's "?" (top level: it hangs beside the player, not the squid) and the line it says.
+		// The Question's "?" (top level: it hangs beside the player, not the squid).
 		question = new Label3D
 		{
 			Name = "Question Mark", Text = "?", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 200, PixelSize = 0.004f,
@@ -163,13 +162,6 @@ public partial class PhilosopherSquid
 			Visible = false, Font = UiStyle.Display, TopLevel = true,
 		};
 		AddChild( question );
-		sign = new Label3D
-		{
-			Name = "Squid Sign", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 56, PixelSize = 0.004f,
-			Modulate = new Color( 1f, 0.9f, 0.5f ), OutlineModulate = new Color( 0.2f, 0.05f, 0.3f ), OutlineSize = 12, NoDepthTest = true,
-			Position = new Vector3( 0f, 3.1f, 0f ), Visible = false, Font = UiStyle.Display,
-		};
-		AddChild( sign );
 	}
 
 	void ShowBulb( bool on )
@@ -179,18 +171,10 @@ public partial class PhilosopherSquid
 		if ( bulbPart?.Collider is { } c ) c.Disabled = !on;
 	}
 
-	void ShowAnswer()
-	{
-		if ( sign is null ) return;
-		sign.Text = Answers[Rng.Int( 0, Answers.Length - 1 )];
-		signLeft = 1.6f;
-	}
-
 	void Pose( float t, float dt )
 	{
 		var a = (float)sinceAct;
 		scrollKick = MathX.Approach( scrollKick, 0f, dt * 3f );
-		signLeft = MathF.Max( 0f, signLeft - dt );
 		var thinking = act is Act.Question or Act.Eureka;
 		var jet = act == Act.Jet;
 
@@ -234,7 +218,6 @@ public partial class PhilosopherSquid
 			question.Modulate = mood;
 			question.Scale = Vector3.One * (1f + 0.15f * MathF.Sin( t * (8f + late * 10f) ) - 0.4f * MathX.Clamp( AnswerProgress, 0f, 1f ));
 		}
-		sign.Visible = signLeft > 0f && !IsDead;
 	}
 
 	/// <summary> Dead, the scroll falls loose. </summary>

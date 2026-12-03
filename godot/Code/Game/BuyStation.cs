@@ -109,12 +109,6 @@ public partial class BuyStation : Node
 		trident.Transform = new Transform3D( new Basis( Vector3.Right, MathF.PI * 0.5f ).Scaled( Vector3.One * 0.75f ), Vector3.Zero );   // -Z (its points) up
 		TridentModel.BuildTrident( trident );
 		holo.AddChild( new Spin { Name = "Spin" } );
-		station.AddChild( new Label3D
-		{
-			Name = "Label", Text = "TRIDENT", Modulate = TridentTint, FontSize = 32, PixelSize = 0.12f * U.In, Font = UiStyle.Display,
-			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, OutlineSize = 8, OutlineModulate = UiStyle.Ink,
-			Position = new Vector3( 0f, 2.6f, 0f ),
-		} );
 		return station;
 	}
 
@@ -147,12 +141,6 @@ public partial class BuyStation : Node
 		holo.Position = new Vector3( 0f, 1.95f, 0f );
 		GoreVacModel.BuildIcon( holo );
 		holo.AddChild( new Spin { Name = "Spin" } );
-		station.AddChild( new Label3D
-		{
-			Name = "Label", Text = "GORE VAC", Modulate = GoreVacTint, FontSize = 32, PixelSize = 0.12f * U.In, Font = UiStyle.Display,
-			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, OutlineSize = 8, OutlineModulate = UiStyle.Ink,
-			Position = new Vector3( 0f, 2.6f, 0f ),
-		} );
 		return station;
 	}
 

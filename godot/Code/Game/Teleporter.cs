@@ -148,8 +148,6 @@ public partial class Teleporter : Node3D
 			Add( new TorusMesh { InnerRadius = 0.95f, OuterRadius = 1.05f, Rings = 32, RingSegments = 6 }, Glow( i % 2 == 0 ? Green : Purple, 3f ), new Vector3( 0f, 0.4f + i, 0f ), rings );
 		glow = new OmniLight3D { LightColor = Green, LightEnergy = 1.5f, OmniRange = 7f, ShadowEnabled = false, Position = new Vector3( 0f, 1.5f, 0f ) };
 		AddChild( glow );
-		var label = new Label3D { Text = Arrival ? "" : "TELEPORTER", Modulate = Green, FontSize = 48, PixelSize = 0.01f, Font = UiStyle.Display, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3( 0f, 3.8f, 0f ), OutlineSize = 10, OutlineModulate = UiStyle.Ink };
-		AddChild( label );
 		// Solid pylons, so nothing walks through them; the pad itself is walked onto.
 		var body = new StaticBody3D { CollisionLayer = Layers.World, CollisionMask = 0 };
 		AddChild( body );
@@ -208,8 +206,6 @@ public partial class Teleporter : Node3D
 			swirl.AddChild( new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.5f + i * 0.6f, OuterRadius = 0.62f + i * 0.6f, Rings = 28, RingSegments = 4 }, MaterialOverride = cold, Position = new Vector3( 0f, 0.09f, 0f ), Scale = new Vector3( 1f, 0.05f, 1f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
 		glow = new OmniLight3D { LightColor = new Color( 0.45f, 0.75f, 1f ), LightEnergy = 0f, OmniRange = 7f, ShadowEnabled = false, Position = new Vector3( 0f, 0.6f, 0f ) };
 		AddChild( glow );
-		var label = new Label3D { Text = "JUMP IN", Modulate = AbyssKeys.Gold, FontSize = 48, PixelSize = 0.01f, Font = UiStyle.Display, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3( 0f, 2.6f, 0f ), OutlineSize = 10, OutlineModulate = UiStyle.Ink, Visible = false, Name = "Label" };
-		AddChild( label );
 		Visible = true;
 	}
 
@@ -243,7 +239,6 @@ public partial class Teleporter : Node3D
 		var open = Mathf.Clamp( (t - AbyssStatue.SlideTime * 0.3f) / (AbyssStatue.SlideTime * 0.7f), 0f, 1f );
 		swirl.Rotation = new Vector3( 0f, t * 0.5f, 0f );
 		glow.LightEnergy = 1.4f * open + 0.3f * MathF.Sin( t * 2f ) * open;
-		if ( GetNodeOrNull<Label3D>( "Label" ) is { } label ) label.Visible = open >= 1f;
 		if ( open > 0f && Rng.Float() < dt * 6f ) WaterBubble.Create( GlobalPosition + Rng.OnSphere().Flat().SafeNormal() * Rng.Float( 0f, HoleRadius * 0.8f ) + Vector3.Up * 0.2f, Rng.Float( 0.2f, 0.6f ), 0f, Rng.Float( 1f, 2f ) );
 		if ( PlayerSurvivor.Local is { IsAlive: true } me && me.Controller is { } c && InReach( c ) && c.GlobalPosition.Flat().DistanceTo( GlobalPosition.Flat() ) < HoleRadius * 0.75f ) Take( c );
 	}

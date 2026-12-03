@@ -127,13 +127,11 @@ public partial class AutoTest
 		champ.Force( MantisShrimp.Act.Taunt );
 		await Wait( 0.1f );
 		var taunt = Took( 1, -ahead );
-		var sign = champ.GetNodeOrNull<Label3D>( "Taunt Sign" ) is { Visible: true } l ? l.Text : "";
 		await Wait( champ.TauntTime + 0.3f );
 		champ.Force( MantisShrimp.Act.Stagger );
 		var plain = Took( 1, -ahead );
 		var eyes = Took( 2, -ahead );
-		GD.Print( $"[autotest] mantis: taunt \"{sign}\" took {taunt:0.0}, plain {plain:0.0}, eyes {eyes:0.0}" );
-		Check( sign.Length > 0, "no line over the Champ while it taunted" );
+		GD.Print( $"[autotest] mantis: taunt took {taunt:0.0}, plain {plain:0.0}, eyes {eyes:0.0}" );
 		Check( taunt < plain * 0.75f && taunt > 0f, "the Champ did not resist 40% while it taunted" );
 		Check( eyes > plain * 1.5f, "the Champ's eyes are not a weak spot" );
 		await Wait( 1f );

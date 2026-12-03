@@ -446,6 +446,15 @@ public partial class Net : Node
 		if ( Teleporter.Current is null && GetTree().CurrentScene is Node3D level ) Teleporter.Spawn( level, at, exact: true );
 	}
 
+	/// <summary> A joiner walked into one of the Abyss's keys: the host takes it (and sends the keys with the wave state). </summary>
+	public void RequestKey( int index ) { if ( Connected && IsClient ) RpcId( 1, MethodName.KeyRequest, index ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void KeyRequest( int index )
+	{
+		if ( IsHost && AbyssArea.Active ) AbyssKeys.Take( index );
+	}
+
 	/// <summary> A joiner stepped into the teleporter: the host takes everyone through. </summary>
 	public void RequestTeleport() { if ( Connected && IsClient ) RpcId( 1, MethodName.TeleportRequest ); }
 

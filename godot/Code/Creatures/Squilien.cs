@@ -414,7 +414,7 @@ public partial class Squilien : Creature
 				goal = seen + (around * PreferredDistance + Vector3.Up * HoverHeight) * U.In;
 				// A wall between it and the player (the Abyss's maze, the wreck's decks): swim the navmesh's way round
 				// instead of pushing into the rock (they were stuck behind walls, playtest 11/30).
-				if ( Blocked( goal ) && Detour( seen ) is { } via ) goal = OffTheRock( via );
+				if ( Blocked( goal ) && (Route( seen ) ?? Detour( seen )) is { } via ) goal = OffTheRock( via );
 			}
 			stroke = (goal - GlobalPosition).SafeNormal() * PulseThrust * strength;
 		}
@@ -458,6 +458,14 @@ public partial class Squilien : Creature
 			return GlobalPosition + off * 2.5f + (via - GlobalPosition).SafeNormal().Cross( Vector3.Up ) * Rng.Float( -3f, 3f ) + Vector3.Up * Rng.Float( 0f, 1.2f );
 		}
 		return tr.Hit && !tr.StartedSolid && tr.Normal.LengthSquared() > 0.5f ? tr.HitPosition.Lerp( via, 0.5f ) + tr.Normal * 1.4f : via;
+	}
+
+	/// <summary> In the Abyss: the route map's way round the maze, at its hover height. </summary>
+	Vector3? Route( Vector3 to )
+	{
+		if ( ChaseMap.Waypoint( GlobalPosition, to ) is not { } via ) return null;
+		Detours++;
+		return via + Vector3.Up * MathF.Min( HoverHeight * U.In, 1.6f );
 	}
 
 	/// <summary> The next turn of the navmesh's path to the player, raised off the floor as far as the room allows. </summary>

@@ -281,6 +281,17 @@ line here with every change.
   statue figure hulls of its pieces (`FigureSolid`); the base steps are wound clockwise and drawn down into the sand (`--statue`: pictures of it from round the hub). After the bake `Nav.KeepConnected` drops navmesh not joined to the
   floor (patches on wall tops and in pockets). `AbyssSolidTest.cs` (in `--abyss`): wall holes, walking into walls and
   props (eye clear of the drawn rock), the statue, navmesh in rock, enemies chasing through the maze.
+- The Abyss's keys (`Game/AbyssKeys.cs`, user's design: nothing drew players out of the hub): `AbyssKeys.Count` 5 golden
+  keys (`KeyPickup`) over stone plinths, 3 in the outer ring and 2 in the middle one, off the walls, props and main
+  tunnels, spread out (fixed seed 5151, so every machine lays the same), each with a faint beam to the roof. Walk within
+  `Reach` 1.8 m to take one: a flash, a bell, a spark arcs to the statue and one of five lamps on its base lights. The
+  way on to Atlantis is the hole under the statue, in place of the teleporter (user's pick): after wave 30, with every
+  key found, `Teleporter` spawns in its `Hole` form at `AbyssStatue.HoleAt`, the statue grinds `SlideDistance` 12 m
+  aside over `SlideTime` 4.5 s (`AbyssStatue.SlideAside`), and walking onto the hole takes everyone through (the use
+  prompt works on its rim too). The HUD shows `Keys n/5` beside the wave line, and after wave 30 "Find the keys to
+  open the statue". Online: the host keeps `AbyssKeys.Mask` (sent in the wave state); a joiner asks with
+  `Net.RequestKey`. Sea mines keep 6 m off the keys. Test: `--abysskeys` (with `--shots`, the key, its beam, the lamps,
+  the slide and the hole); `--atlantis` takes every key first.
 - The Abyss's bosses (user's picks): the Lantern Mother on wave 25 (in place of the Blind Warden, user's ask) and the Leviathan on wave 30
   (`WaveDirector.LanternWave`, `LeviathanWave`, `BossKind`; health `LanternHealth` 21000, `LeviathanHealth` 33000; every boss got +10%, then about +25% rounded to the nearest 1000, user's asks).
   The Lantern Mother (`Creatures/LanternMother.cs` brain and moves, `LanternMotherLook.cs` build and motion, `LanternMotherFx.cs` the
@@ -900,7 +911,19 @@ line here with every change.
   (`RingShare` of the distance, at most `Radius` 9 m; one still far round from its bearing keeps its distance and circles), so they spiral in from all sides; close up they go straight in.
   Used by crabs and hermit crabs, spiders, Bloobers, Rocky Sharks and the pistol shrimp (the others already circle or
   ambush). Test: `--flank`.
-- The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).
+- The Abyss's route map (`Creatures/ChaseMap.cs`, user's ask: enemies should hunt the player through the maze): the cave
+  floor as 1.5 m cells, open or rock (read from the colliders on first use, again after the statue slides), and a
+  distance map filled out from each hunted spot (Dijkstra, cells beside rock cost 2.5x, refreshed every 0.6 s, 8 kept).
+  `ChaseMap.Waypoint` gives the furthest point down the route a chaser can see (at least two cells on); `Flank.Point`
+  uses it in the Abyss for chasers without their own navmesh agent (`Creature.PathsOnNav`: crabs, spiders, shrimps keep
+  theirs), so swimmers go round the corridors instead of popping up over the walls, and every third chaser (`Flank.CutOffLead`)
+  heads for where the player is going, 2.5 s ahead, to come at them from the front. The Puffer and the Squilien use it
+  too. `Creature.HuntBoost`: a Bloober, Rocky Shark or Puffer far round the maze from its player swims up to 1.45x faster
+  (from 25 to 60 m of route), so players out after keys stay hunted. Test: `--chase` (every Abyss kind from the far cave
+  mouths to a player waiting in the middle or outer ring, 40 s: before 16 of 36 reached the player, Bloobers 0 of 4,
+  Puffers stuck 10 s; after 18 to 20, Bloobers 4 of 4, no Puffer stuck. Squiliens keep their distance by design, the
+  Warden is slow).
+- The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; in the Abyss the route map first, `Squilien.Route`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).
 - The Squilien swims like a jellyfish (user's reference video): each stroke the bell squeezes narrow and tall, then
   relaxes wide and flat on an underdamped spring (the jelly wobble), and the tentacles trail and sway slowly instead of
   whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, a side-on frame every 0.1 s).

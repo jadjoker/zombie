@@ -717,8 +717,10 @@ public partial class WaveDirector : Node3D
 			if ( NextTeleportWave > 0 && Wave == NextTeleportWave && SeaTerrain.Active )
 			{
 				WaitingForTeleport = true;
-				if ( Teleporter.Current is null && TimeSinceWaveCleared > 2.5f && GetTree().CurrentScene is Node3D level )
-					Teleporter.Spawn( level, TeleporterNear() );
+				// In the Abyss the way on is the hole under the statue, once every key is found (user's design).
+				var caves = SeaTerrain.Area == SeaTerrain.Caves;
+				if ( Teleporter.Current is null && TimeSinceWaveCleared > 2.5f && (!caves || AbyssKeys.AllFound) && GetTree().CurrentScene is Node3D level )
+					Teleporter.Spawn( level, TeleporterNear(), exact: caves );
 				nextWaveAt = MathF.Max( (float)nextWaveAt, 1f );
 				return;
 			}
@@ -1078,7 +1080,7 @@ public partial class WaveDirector : Node3D
 	Vector3 TeleporterNear()
 	{
 		if ( SeaTerrain.Area == SeaTerrain.Wreck ) return AreaTwo.TeleporterNear with { Y = SeaTerrain.HeightAt( AreaTwo.TeleporterNear ) };
-		if ( SeaTerrain.Area == SeaTerrain.Caves ) return Abyss.TeleporterNear;
+		if ( SeaTerrain.Area == SeaTerrain.Caves ) return AbyssStatue.HoleAt;
 		return DockHouse.Current?.BoardTip is { } tip ? tip with { Y = SeaTerrain.HeightAt( tip ) } : Vector3.Zero;
 	}
 

@@ -211,6 +211,9 @@ public partial class GameHud : Control
 
 	Color lastGone = new( -1, -1, -1, -1 );
 
+	/// <summary> In the Abyss: how many of the keys are found, after the wave's line. </summary>
+	static string KeysNote => AbyssArea.Active && !AbyssKeys.AllFound ? $"  |  Keys {AbyssKeys.Found}/{AbyssKeys.Count}" : "";
+
 	string StatusText
 	{
 		get
@@ -222,9 +225,10 @@ public partial class GameHud : Control
 			return d.State switch
 			{
 				WaveState.Intermission when d.Wave == 0 => $"Enemies incoming in {MathF.Ceiling( d.SecondsUntilNextWave )}",
+				WaveState.Intermission when d.WaitingForTeleport && AbyssArea.Active => AbyssKeys.AllFound ? "Jump into the hole under the statue" : $"Find the keys to open the statue ({AbyssKeys.Found}/{AbyssKeys.Count})",
 				WaveState.Intermission when d.WaitingForTeleport => "Find the teleporter",
-				WaveState.Intermission => $"Next wave in {MathF.Ceiling( d.SecondsUntilNextWave )}",
-				WaveState.Fighting => $"{d.ZombiesRemaining} enemies left",
+				WaveState.Intermission => $"Next wave in {MathF.Ceiling( d.SecondsUntilNextWave )}{KeysNote}",
+				WaveState.Fighting => $"{d.ZombiesRemaining} enemies left{KeysNote}",
 				_ => "",
 			};
 		}

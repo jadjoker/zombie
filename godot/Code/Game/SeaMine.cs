@@ -76,6 +76,7 @@ public partial class SeaMine : Node3D
 		keepOff.AddRange( PlayerSurvivor.All.Where( p => p.IsAlive ).Select( p => (p.RealPosition, KeepPlayer) ) );
 		keepOff.AddRange( All.Where( m => !m.gone ).Select( m => (m.GlobalPosition, KeepApart) ) );
 		if ( SeaTerrain.Area == 2 ) keepOff.Add( (AreaTwo.ArrivalFlat, 18f) );
+		if ( SeaTerrain.Area == SeaTerrain.Caves ) keepOff.AddRange( AbyssKeys.Spots.Select( k => (k, 6f) ) );
 		for ( var tries = 0; tries < 80; tries++ )
 		{
 			Vector3 at;

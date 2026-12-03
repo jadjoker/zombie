@@ -66,6 +66,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--atlantis" ) ) { await AtlantisTest(); return; }
 		if ( args.Contains( "--abyss" ) ) { await AbyssTest(); return; }
 		if ( args.Contains( "--chase" ) ) { await ChaseTest(); return; }
+		if ( args.Contains( "--abysskeys" ) ) { await AbyssKeysTest(); return; }
 		if ( args.Contains( "--poseidon" ) ) { await PoseidonTest(); return; }
 		if ( args.Contains( "--davey" ) ) { await DaveyTest(); return; }
 		if ( args.Contains( "--mermaids" ) ) { await MermaidTest(); return; }
@@ -4138,13 +4139,15 @@ public partial class AutoTest : Node
 		director.JumpToWave( 30 );
 		await Wait( 0.5f );
 		Check( director.Wave == 30 && director.State == WaveState.Fighting, $"did not get to wave 30 (wave {director.Wave}, {director.State})" );
+		AbyssKeys.TakeAll();   // the way out of the Abyss is the hole the keys open (--abysskeys covers finding them)
 		director.SkipWave();
-		await Wait( 4f );
+		await Wait( 4f + AbyssStatue.SlideTime );
 		var tp = Teleporter.Current;
-		Check( tp is not null && director.WaitingForTeleport, "no teleporter after wave 30, or wave 31 did not wait for it" );
+		Check( tp is not null && tp.Hole && director.WaitingForTeleport, "no hole under the statue after wave 30, or wave 31 did not wait for it" );
 		if ( tp is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
-		GD.Print( $"[autotest] atlantis: teleporter at {tp.GlobalPosition}" );
-		player.GlobalPosition = Nav.Closest( player, tp.GlobalPosition + new Vector3( 0.6f, 0f, 0.3f ) ) + Vector3.Up * 0.1f;
+		GD.Print( $"[autotest] atlantis: hole at {tp.GlobalPosition}" );
+		// On its rim (in reach, short of where walking on drops you in).
+		player.GlobalPosition = tp.GlobalPosition + new Vector3( 2.1f, 0.1f, 0.9f );
 		player.Velocity = Vector3.Zero;
 		await Wait( 0.4f );
 		Check( use.AtTeleporter, "standing on the Abyss's teleporter does not offer it" );

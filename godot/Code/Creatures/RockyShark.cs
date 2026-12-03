@@ -479,7 +479,7 @@ public partial class RockyShark : PartCreature
 		heading = heading.Lerp( desired, MathX.Clamp( TurnRate * dt, 0f, 1f ) ).SafeNormal();
 		if ( heading == Vector3.Zero ) heading = -GlobalBasis.Z;
 
-		var speed = MoveSpeed * U.In * (1f - 0.07f * LostSegments) * (Blind ? 0.75f : 1f);
+		var speed = MoveSpeed * U.In * (1f - 0.07f * LostSegments) * (Blind ? 0.75f : 1f) * HuntBoost( target );
 		var position = GlobalPosition;
 		// Slide along the sea bed and the rocks instead of pushing through them.
 		var ahead = Trace.Sphere( this, HeadRadius * 0.8f * U.In, position, position + heading * 80f * U.In, Layers.World );

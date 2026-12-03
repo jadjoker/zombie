@@ -268,17 +268,6 @@ void fragment()
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 0.5f, 0f ), new Vector3( 4.6f, 3.2f, 3.6f ), canvas, null, "Hips" );
 		SmoothKit.Ball( chest, new Vector3( 0f, -0.3f, 0f ), new Vector3( 6.6f, 6.8f, 5.2f ), canvas, null, "Barrel" );
 		SmoothKit.Ball( chest, new Vector3( 0f, -2.0f, 0f ), new Vector3( 6.7f, 0.9f, 5.35f ), canvas, null, "Waist Fold" );
-		// Lead weights, front and back: a flat slab in a brass frame, hung off the corselet on two hooks.
-		foreach ( var z in new[] { -1f, 1f } )
-		{
-			var w = new Vector3( 0f, 0.4f, z * 2.8f );
-			var face = Basis.FromEuler( new Vector3( z * 0.15f, 0f, 0f ) );
-			Sculpt.Block( chest, w, new Vector3( 2.6f, 1.5f, 0.4f ), lead, face, "Lead Weight" );
-			Sculpt.Block( chest, w + face * new Vector3( 0f, 0.82f, 0f ), new Vector3( 2.8f, 0.18f, 0.5f ), brassClean, face, "Weight Frame" );
-			Sculpt.Block( chest, w - face * new Vector3( 0f, 0.82f, 0f ), new Vector3( 2.8f, 0.18f, 0.5f ), brassClean, face, "Weight Frame" );
-			foreach ( var x in new[] { -0.9f, 0.9f } ) Sculpt.Limb( chest, w + new Vector3( x, 0.85f, 0f ), new Vector3( x * 1.3f, 2.15f, z * 2.6f ), 0.09f, 0.09f, brassClean, "Weight Hook" );
-		}
-		Growth( chest, new Vector3( -2.9f, 0.3f, 0.6f ), new Vector3( -1f, 0.1f, 0.2f ).Normalized(), 2 );
 		// The belt and its jars.
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, 0f ), new Vector3( 5f, 0.75f, 4f ), leather, null, "Belt" );
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, -2.05f ), new Vector3( 1.1f, 0.85f, 0.25f ), brassClean, null, "Buckle" );
@@ -291,8 +280,6 @@ void fragment()
 			Sculpt.Limb( body, at + Vector3.Up * 0.55f, at + Vector3.Up * 0.72f, 0.46f, 0.46f, brassClean, "Jar Lid" );
 			Sculpt.Blob( body, at, new Vector3( 0.35f, 0.2f, 0.2f ), Sculpt.Glow( k % 2 == 0 ? Goo : new Color( 1f, 0.5f, 0.85f ), 1.6f ), name: "Specimen" );
 		}
-		Sculpt.Limb( body, new Vector3( 2.1f, HipY + 1.3f, -1.3f ), new Vector3( 2.3f, HipY - 0.6f, -1.5f ), 0.28f, 0.2f, leather, "Knife Sheath" );
-		Sculpt.Limb( body, new Vector3( 2.1f, HipY + 1.3f, -1.3f ), new Vector3( 2.05f, HipY + 1.9f, -1.25f ), 0.12f, 0.12f, brassClean, "Knife Handle" );
 		Parts( chest, TorsoIndex, Vector3.Down, 3.4f, 3.1f, 2, Vector3.Up * 1.6f );
 		var hips = CreaturePart.Create( this, TorsoIndex, "Diver Hips", 2.2f );
 		body.AddChild( hips );
@@ -306,7 +293,6 @@ void fragment()
 			var a = k / 10f * MathF.Tau;
 			SmoothKit.Ball( chest, new Vector3( MathF.Cos( a ) * 3.65f, 2.2f, MathF.Sin( a ) * 3.05f ), new Vector3( 0.36f, 0.32f, 0.36f ), brassClean, null, "Bolt" );
 		}
-		foreach ( var x in new[] { -1f, 1f } ) SmoothKit.Ball( chest, new Vector3( x * 1.9f, 2.4f, -2.75f ), new Vector3( 1.5f, 0.55f, 0.3f ), brassClean, null, "Brail" );
 		// The neck ring the helmet screws onto.
 		Sculpt.Limb( chest, new Vector3( 0f, 3.35f, 0f ), new Vector3( 0f, 3.85f, 0f ), 2.25f, 2.2f, brassClean, "Neck Ring" );
 
@@ -370,8 +356,6 @@ void fragment()
 		helmet.AddChild( lamp );
 		lamp.Position = new Vector3( 0f, 2.9f, -1.1f );
 		lamp.Rotation = new Vector3( MathX.Rad( -18f ), 0f, 0f );
-		Growth( helmet, new Vector3( -1.5f, 1.9f, 1.1f ), new Vector3( -0.5f, 0.8f, 0.4f ).Normalized(), 1 );
-		Growth( helmet, new Vector3( 1.2f, -1.4f, -1.9f ), new Vector3( 0.4f, -0.3f, -0.8f ).Normalized(), 0 );
 		Parts( helmet, HelmetIndex, Vector3.Up, 0.1f, 2.6f, 1 );
 		var eyePart = CreaturePart.Create( this, EyeIndex, "Diver Eye", 1.1f );
 		eyeBall.AddChild( eyePart );
@@ -442,7 +426,6 @@ void fragment()
 			Parts( shoulders[side], ArmIndex, Vector3.Down, UpperArm, 1.2f, 2 );
 			Parts( elbows[side], ArmIndex, Vector3.Down, Forearm + 0.6f, 1.05f, 2 );
 		}
-		Growth( shoulders[0], new Vector3( -0.6f, 0.9f, 0.6f ), new Vector3( -0.3f, 1f, 0.2f ).Normalized(), 2 );
 		netPole = Sculpt.Joint( hands[1], Vector3.Zero, "Net Pole" );
 		var wood = Sculpt.Paint( new Color( 0.45f, 0.3f, 0.16f ), 0.8f );
 		Sculpt.Limb( netPole, new Vector3( 0f, 0f, 2f ), new Vector3( 0f, 0f, -9f ), 0.24f, 0.2f, wood, "Pole" );

@@ -65,7 +65,8 @@ line here with every change.
   (`SetBoss`). Joiners get the boss with the wave (`NetWorld` Pack slot 10).
 - The Deep Diver (pool boss, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
   `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
-  canvas and brass shaders, two soft folds per sleeve, no harness, patches, weeds or wing nuts, one starfish: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
+  canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
+  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
   corselet, a helmet with one great porthole of smoked glass that hides the face (the alien eye shows only once the glass shatters), two air hoses to a tank on its back, a specimen net on a pole,
   a belt of glowing jars), `DeepDiverFx.cs` (`SpecimenJar`). It wades in and rests `BossPace` between Boot Stomp (hurts under the boot, sand
   `ShockRing`s), Net Sweep (the hoop scoops a player, `Scripted`, and slams them), Specimen Jar (lobbed at a ring on the sand; a player

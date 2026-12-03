@@ -267,7 +267,6 @@ void fragment()
 			{
 				case 0:
 					PopBolts();
-					FlingNamed( chest, "Brail", 1, 6f );
 					Gash( 0 );
 					break;
 				case 1:
@@ -278,7 +277,6 @@ void fragment()
 				case 2:
 					BurstPort();
 					RuptureTank();
-					DropWeight();
 					break;
 				case 3:
 					SmashJars();
@@ -401,15 +399,6 @@ void fragment()
 	{
 		if ( on is null ) return;
 		foreach ( var m in on.FindChildren( name, "", true, false ).OfType<MeshInstance3D>().Where( m => m.Visible ).Take( count ).ToList() ) Fling( m, speed, heavy: true );
-	}
-
-	/// <summary> The front lead weight's hooks give: it drops off, frame and all. </summary>
-	void DropWeight()
-	{
-		if ( chest is null ) return;
-		var front = chest.GetChildren().OfType<MeshInstance3D>().Where( m => m.Visible && m.Position.Z < 0f && (m.Name.ToString().StartsWith( "Weight" ) || m.Name.ToString().StartsWith( "Lead Weight" )) ).ToList();
-		foreach ( var m in front ) Fling( m, 2f, heavy: true );
-		Sfx.Play( "kraken_slam", ChestAt, 0.8f, 1.3f );
 	}
 
 	/// <summary> A piece of the suit flies off as a loose gib (brass and lead sink). </summary>

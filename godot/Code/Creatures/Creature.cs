@@ -55,8 +55,9 @@ public abstract partial class Creature : Node3D, ICreature
 
 	/// <summary> Where it sees this player: the player, or while scared the point it is running to. </summary>
 	protected Vector3 Seen( PlayerSurvivor p ) => Scared ? fleeTo : p.WorldPosition;
-	/// <summary> Where to head for to reach this player: round its flank while further off (<see cref="Flank"/>), the player close up. </summary>
-	public Vector3 Approach( PlayerSurvivor p ) => Scared ? fleeTo : Flank.Point( this, p );
+	/// <summary> Where to head for to reach this player: round its flank while further off (<see cref="Flank"/>), the player
+	/// close up; either way moved off its neighbours (<see cref="Crowd"/>). </summary>
+	public Vector3 Approach( PlayerSurvivor p ) => Scared ? fleeTo : Flank.Point( this, p ) + Crowd.Offset( this );
 	/// <summary> Walks the navmesh itself (its agent finds the way round walls; the Abyss's route map is for the rest). </summary>
 	public bool PathsOnNav => this is JunkCrab or SeaSpider or PistolShrimp or MantisShrimp;
 	/// <summary>

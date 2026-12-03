@@ -923,6 +923,14 @@ line here with every change.
   (`RingShare` of the distance, at most `Radius` 9 m; one still far round from its bearing keeps its distance and circles), so they spiral in from all sides; close up they go straight in.
   Used by crabs and hermit crabs, spiders, Bloobers, Rocky Sharks and the pistol shrimp (the others already circle or
   ambush). Test: `--flank`.
+- Crowd spacing (`Creatures/Crowd.cs`, 12/3, user's ask: enemies spread out, not piled into one heap): once a physics
+  frame living enemies narrower than `MaxMember` (2.2 m, so not bosses) go in a 3 m grid; `Crowd.Push` is the shove off
+  neighbours closer than `Gap` (1.25) x their summed body radii (`RadiusOf`, from the spread of their hit parts, as the
+  bodies live in rigs of their own; a heavier neighbour shoves harder), cached per creature per frame. `Creature.Approach`
+  adds `Crowd.Offset` (up to `MaxOffset` 2.5 m) to every chaser's goal, so swimmers and walkers steer round each other and
+  fan out round the player; `NavAgent.Update` adds the flat push to a walker's velocity, so crabs and spiders at the player
+  shuffle into a ring instead of standing in each other. Host only. `--nocrowd` turns it off. Test `--crowd` (8 crabs and 6
+  Bloobers from one side): overlapping pairs 10.5 to 0.5 on average, about 0.08 ms a frame; `--chase` unchanged (19-20 of 36).
 - The Abyss's route map (`Creatures/ChaseMap.cs`, user's ask: enemies should hunt the player through the maze): the cave
   floor as 1.5 m cells, open or rock (read from the colliders on first use, again after the statue slides), and a
   distance map filled out from each hunted spot (Dijkstra, cells beside rock cost 2.5x, refreshed every 0.6 s, 8 kept).

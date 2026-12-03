@@ -93,7 +93,10 @@ line here with every change.
   during the wind-up (`Close`), jars and leaps lead a running player. New: Swipe (a quick backhand across the front, `SwipeReach`) and
   Anchor (a hook on a chain thrown at a far player along their run, `AnchorHook`; hooked, reeled to its feet `AnchorReel`, HUD HOOKED!,
   then a Swipe). HUD (`HudOverlays.DiverBar`): phase number and name in the title, notches at 70%/40%, its air bar from phase 2, the thing
-  to do now under the frame (`Objective`) and a banner as each phase starts (`PhaseAt`). Bot numbers (strafing at 6 m/s): about 74% of
+  to do now under the frame (`Objective`) and a banner as each phase starts (`PhaseAt`, phase 1 on landing; below the speech line).
+  Second pass: the last breath hooks a far player with the Anchor instead of grabbing at air; breaks and choking wait for a reel to
+  end; the anchor is brass with a glow and a bubble trail (dark iron was lost in the murk); a joiner's copy gets its walk speed from
+  how it moves (`PuppetMoving`), so its legs keep up with the stride. Bot numbers (strafing at 6 m/s): about 74% of
   attacks land (was 62%, jars 0 of 7).
   The brain: no fixed order; each move is scored (`Want`: range to its target, phase, limbs, what players do, recency) and drawn by
   weight; targets by threat (who hurts it lately), distance, isolation, mercy on the nearly dead; `Pressure` (damage rate against

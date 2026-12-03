@@ -606,11 +606,11 @@ public partial class HudOverlays : Control
 		UiStyle.DrawTag( this, new Vector2( x, bottom + 22f * Sc ), diver.Objective, S( urgent ? 17 : 14 ), tint, HorizontalAlignment.Center, width );
 		// The banner as a phase begins.
 		var since = (float)(Clock.Now - diver.PhaseAt);
-		if ( since < 4f && diver.Phase >= 2 )
+		if ( since < 4f )
 		{
 			var fade = MathX.Clamp( since / 0.25f, 0f, 1f ) * MathX.Clamp( (4f - since) / 0.6f, 0f, 1f );
-			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.3f ), $"PHASE {diver.Phase}: {diver.PhaseName}", (int)UiStyle.S( 54f ), DiverBrass with { A = fade }, HorizontalAlignment.Center, Size.X );
-			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.3f + UiStyle.S( 44f ) ), diver.Phase == 2 ? "Bubble geysers launch you. Cut his air line to make him choke." : "He's drowning and desperate: he leaps and grabs.", S( 18 ), new Color( 1f, 1f, 1f, fade ), HorizontalAlignment.Center, Size.X );
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.42f ), $"PHASE {diver.Phase}: {diver.PhaseName}", (int)UiStyle.S( 54f ), DiverBrass with { A = fade }, HorizontalAlignment.Center, Size.X );
+			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.42f + UiStyle.S( 44f ) ), diver.Phase switch { 1 => "Cut his air: shoot the hoses and the chest gauge.", 2 => "Bubble geysers launch you. Cut his air line to make him choke.", _ => "He's drowning and desperate: he leaps and grabs." }, S( 18 ), new Color( 1f, 1f, 1f, fade ), HorizontalAlignment.Center, Size.X );
 		}
 	}
 

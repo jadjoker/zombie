@@ -42,6 +42,7 @@ public partial class DeepDiver
 		_ => Phase switch
 		{
 			1 when GlassGone => "His eye is bare: shoot the eye!",
+			1 when PanelCracked => "Shoot his air hoses to flood his helmet",
 			1 => "Shoot his air hoses and the gauge on his chest",
 			2 when LineOn => "Shoot the green coupling on his back to cut his air",
 			2 when lineState == 1 => "His air line is coming back down: get ready",
@@ -118,7 +119,7 @@ public partial class DeepDiver
 		if ( GuardIndex >= 0 && ((float)guardFor > GuardTime || act != Act.Walk || armGone[guardArm] > 0) ) EndGuard();
 		// The breaks: wait for a leap or a grab to finish.
 		var f = health.Fraction;
-		var canBreak = act is not (Act.Break or Act.Leap or Act.Grab or Act.Suffocate);
+		var canBreak = act is not (Act.Break or Act.Leap or Act.Grab or Act.Suffocate or Act.Anchor);
 		if ( canBreak && Phase == 1 && f <= Phase2At ) { StartBreak( 2 ); return true; }
 		if ( canBreak && Phase == 2 && f <= Phase3At ) { StartBreak( 3 ); return true; }
 		if ( !lastBreath && Phase == 3 && f <= LastBreathAt && act is Act.Walk or Act.Stagger )
@@ -128,7 +129,9 @@ public partial class DeepDiver
 			Sfx.Play( "queen_scream", PortholeAt, 1.4f, 0.4f );
 			var who = MostThreat();
 			if ( who is not null ) target = who;
-			Begin( HasJarHand ? Act.Grab : Act.Leap );
+			// Far off, it hooks them in instead of grabbing at air.
+			var far = target is not null && (target.RealPosition - GlobalPosition).Flat().Length() > 14f;
+			Begin( far && AnyHand ? Act.Anchor : HasJarHand ? Act.Grab : Act.Leap );
 			return true;
 		}
 		Breathe( dt );
@@ -147,7 +150,7 @@ public partial class DeepDiver
 		if ( LineOn ) leak -= LineFill;
 		if ( act == Act.Suffocate ) leak = 0f;
 		Air = MathX.Clamp( Air - leak * dt, 0f, 1f );
-		if ( Air <= 0f && act is not (Act.Suffocate or Act.Break or Act.Leap or Act.Grab) ) Suffocate();
+		if ( Air <= 0f && act is not (Act.Suffocate or Act.Break or Act.Leap or Act.Grab or Act.Anchor) ) Suffocate();
 	}
 
 	/// <summary> The pressure gauge: damage taken against what a fight of <see cref="TargetFight"/> needs, and the players' state. </summary>

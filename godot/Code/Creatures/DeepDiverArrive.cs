@@ -24,7 +24,7 @@ public partial class DeepDiver
 			if ( u > 0f ) for ( var i = 0; i < 3; i++ ) GpuFx.Bubble( ChestAt + Rng.InSphere( 3f ) + Vector3.Up * Rng.Float( 0f, 8f ), Rng.Float( 0.15f, 0.4f ), 0f, Rng.Float( 0.6f, 1.4f ) );
 			return;
 		}
-		if ( !struck ) { struck = true; Landings++; Land( LandDamage, LandReach, 45f ); }
+		if ( !struck ) { struck = true; Landings++; PhaseAt = Clock.Now; Land( LandDamage, LandReach, 45f ); }
 		if ( !roared && a >= LandAt + 1.2f )
 		{
 			roared = true;

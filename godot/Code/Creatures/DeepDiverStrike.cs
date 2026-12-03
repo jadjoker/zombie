@@ -41,6 +41,19 @@ public partial class DeepDiver
 		GlobalPosition = next with { Y = MathX.Lerp( GlobalPosition.Y, GroundAt( next ), 1f - MathF.Exp( -8f * dt ) ) };
 	}
 
+	Vector3 puppetLast;
+
+	/// <summary> A joiner's copy: how fast it walks, from how it moves (its legs and lean follow it, the stride too). </summary>
+	void PuppetMoving( float dt )
+	{
+		var v = (GlobalPosition - puppetLast).Flat().Dot( Forward ) / MathF.Max( dt, 0.001f );
+		if ( puppetLast == Vector3.Zero ) v = 0f;
+		puppetLast = GlobalPosition;
+		var top = MathX.Lerp( WalkSpeed, StrideSpeed, Striding );
+		var want = act == Act.Walk ? MathX.Clamp( v / MathF.Max( 0.5f, top ), -0.5f, 1f ) : 0f;
+		moving = MathX.Lerp( moving, want, 1f - MathF.Exp( -4f * dt ) );
+	}
+
 	// ---- Swipe ----
 
 	void SwipeThink( PlayerSurvivor prey, float dt, float a )
@@ -175,6 +188,7 @@ public partial class DeepDiver
 		}
 		var at = AnchorAt( a );
 		var landAt = AnchorWindup + anchorFlight;
+		if ( a < landAt && Rng.Float() < 0.8f ) GpuFx.Bubble( at + Rng.InSphere( 0.6f ), Rng.Float( 0.1f, 0.25f ), 0f, Rng.Float( 0.6f, 1.1f ) );
 		if ( a >= landAt && !kicked )
 		{
 			kicked = true;
@@ -197,8 +211,9 @@ public partial class DeepDiver
 
 	void BuildAnchor()
 	{
-		ironMat ??= new StandardMaterial3D { AlbedoColor = new Color( 0.28f, 0.3f, 0.33f ), Roughness = 0.6f, Metallic = 0.4f };
-		anchor = new Node3D { Name = "Diver Anchor" };
+		// Brass with a little glow, so it reads in the murk (filmed: dark iron was lost against the sand).
+		ironMat ??= new StandardMaterial3D { AlbedoColor = new Color( 0.85f, 0.62f, 0.25f ), Roughness = 0.45f, Metallic = 0.5f, EmissionEnabled = true, Emission = new Color( 0.9f, 0.55f, 0.15f ), EmissionEnergyMultiplier = 0.6f };
+		anchor = new Node3D { Name = "Diver Anchor", Scale = Vector3.One * 1.5f };
 		GetTree().CurrentScene.AddChild( anchor );
 		// The anchor points along its flight (-Z): the ring at the back, the flukes ahead.
 		void Piece( Mesh mesh, Vector3 at, Vector3 rot )
@@ -211,7 +226,7 @@ public partial class DeepDiver
 		Piece( new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.12f, Height = 1.8f, RadialSegments = 6 }, new Vector3( 0f, 0f, 0.8f ), new Vector3( 0f, 0f, MathF.PI / 2f ) );
 		Piece( new BoxMesh { Size = new Vector3( 0.3f, 0.3f, 1.4f ) }, new Vector3( -0.7f, 0f, -1.1f ), new Vector3( 0f, -0.7f, 0f ) );
 		Piece( new BoxMesh { Size = new Vector3( 0.3f, 0.3f, 1.4f ) }, new Vector3( 0.7f, 0f, -1.1f ), new Vector3( 0f, 0.7f, 0f ) );
-		chain = new MeshInstance3D { Name = "Chain", Mesh = new CylinderMesh { TopRadius = 0.1f, BottomRadius = 0.1f, Height = 1f, RadialSegments = 6 }, MaterialOverride = ironMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		chain = new MeshInstance3D { Name = "Chain", Mesh = new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 1f, RadialSegments = 6 }, MaterialOverride = ironMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		anchor.AddChild( chain );
 		chain.TopLevel = true;
 	}

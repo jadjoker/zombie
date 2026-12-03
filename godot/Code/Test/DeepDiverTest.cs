@@ -239,15 +239,17 @@ public partial class AutoTest
 		var r = f.Cross( Vector3.Up );
 		// The player stands in front (the diver aims at them), the camera off to the side.
 		var home = g.GlobalPosition;
-		void Place() { if ( IsInstanceValid( g ) ) home = g.GlobalPosition; player.GlobalPosition = (home + f * 13f) with { Y = Sculpt.GroundAt( home + f * 13f ) + 0.1f }; player.Velocity = Vector3.Zero; }
+		var away = 13f;
+		void Place() { if ( IsInstanceValid( g ) ) home = g.GlobalPosition; player.GlobalPosition = (home + f * away) with { Y = Sculpt.GroundAt( home + f * away ) + 0.1f }; player.Velocity = Vector3.Zero; }
 		const float Step = 0.2f;
-		async Task Film( string name, float seconds, Action start )
+		async Task Film( string name, float seconds, Action start, float distance = 13f )
 		{
 			if ( only is not null && !only.Contains( name ) ) return;
+			away = distance;
 			Place();
 			await Wait( 0.8f );
 			var c = home + Vector3.Up * 8f;
-			var eye = c + r * 22f + f * 9f + Vector3.Up * 2f;
+			var eye = c + r * (22f + distance * 0.4f) + f * (9f + distance * 0.3f) + Vector3.Up * 2f;
 			var view = new Transform3D( Basis.LookingAt( (c - eye).Normalized(), Vector3.Up ), eye );
 			player.CameraOverride = _ => view;
 			Engine.TimeScale = 0.25;
@@ -282,6 +284,9 @@ public partial class AutoTest
 		await Film( "break3", 4.8f, () => g.SkipToPhase( 3 ) );
 		await Film( "leap", 3.2f, () => g.Force( "leap" ) );
 		await Film( "grab", 4f, () => g.Force( "grab" ) );
+		await Film( "swipe", 1.8f, () => g.Force( "swipe" ) );
+		await Film( "anchor", 3.4f, () => g.Force( "anchor" ), 26f );
+		await Film( "stride", 2.4f, () => { g.OnlyWhenTold = true; }, 34f );
 		await Film( "barge", 3.6f, () => { g.BreakLimb( 1, 0 ); g.Force( "barge" ); } );
 		await Film( "death", 7f, () => g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } ) );
 		Done();

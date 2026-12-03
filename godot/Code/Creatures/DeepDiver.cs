@@ -133,7 +133,7 @@ public partial class DeepDiver : Creature
 		UpdateGore( dt );
 		UpdateLine( dt );
 		if ( act == Act.Dead ) { Animate( dt ); Die( dt ); return; }
-		if ( Puppet ) PuppetActs();
+		if ( Puppet ) { PuppetActs(); PuppetMoving( dt ); }
 		else if ( !Frozen || act == Act.Arrive ) Think( dt );
 		Animate( dt );
 		HoldScooped();

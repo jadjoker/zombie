@@ -175,7 +175,7 @@ public partial class AutoTest
 		}
 		await Wait( 0.1f );
 		GD.Print( $"[autotest] hookbot: reloaded {gun.Ammo}/{gun.Reserve}, the barrels opened {opened:0} degrees, shut now {MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 0f ):0}" );
-		Check( gun.Ammo == 4 && gun.Reserve == 32, $"the reload left {gun.Ammo}/{gun.Reserve}, not 4/32" );
+		Check( gun.Ammo == 4 && gun.Reserve == 40, $"the reload left {gun.Ammo}/{gun.Reserve}, not 4/40" );   // 44 spare, 4 loaded
 		Check( opened > 30f && MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 99f ) < 1f, "the barrels did not break open and shut again" );
 
 		// ---- The cutlass: a click is a swipe; clicks in a row swipe, swipe back, jab ----

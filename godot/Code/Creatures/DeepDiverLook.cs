@@ -18,8 +18,10 @@ public partial class DeepDiver
 	static readonly Color Goo = new( 0.45f, 1f, 0.5f );
 	static readonly Color Rubber = new( 0.12f, 0.11f, 0.1f );
 
-	const float HipY = 7.2f, Thigh = 3.5f, Shin = 3.4f, AnkleY = 0.85f, HipX = 1.9f;
-	const float UpperArm = 3.3f, Forearm = 3.1f;
+	const float HipY = 9.4f, Thigh = 4.4f, Shin = 4.2f, AnkleY = 0.85f, HipX = 1.6f;
+	const float UpperArm = 4.2f, Forearm = 4.0f;
+	/// <summary> The torso and everything on it are drawn at this size (a man's build, not a barrel); the helmet smaller again. </summary>
+	const float ChestScale = 0.82f, HelmetScale = 0.72f;
 
 	Node3D body, chest, helmet, eyeBall, glass, netPole, hoop;
 	readonly Node3D[] shoulders = new Node3D[2], elbows = new Node3D[2], hands = new Node3D[2];
@@ -27,6 +29,8 @@ public partial class DeepDiver
 	readonly List<MeshInstance3D>[] hoses = { new(), new() };
 	readonly List<CreaturePart>[] hoseParts = { new(), new() };
 	MeshInstance3D glassMesh;
+	StandardMaterial3D glassPaint;
+	Node3D face;
 	StandardMaterial3D eyeGlow;
 	OmniLight3D portLight;
 	float dying;
@@ -213,14 +217,14 @@ void fragment()
 			var x = side == 0 ? -1f : 1f;
 			thighs[side] = new Node3D { Name = "Thigh", TopLevel = true };
 			AddChild( thighs[side] );
-			Sleeve( thighs[side], Vector3.Up * 0.3f, Vector3.Down * Thigh, 1.75f, 1.4f, 3, canvas, canvasDark );
-			SmoothKit.Ball( thighs[side], Vector3.Down * Thigh + Vector3.Forward * 0.55f, new Vector3( 2.4f, 2.1f, 1.6f ), leather, null, "Knee Pad" );
-			SmoothKit.Ball( thighs[side], Vector3.Down * Thigh, Vector3.One * 2.75f, canvasDark, null, "Knee" );
+			Sleeve( thighs[side], Vector3.Up * 0.3f, Vector3.Down * Thigh, 1.45f, 1.2f, 4, canvas, canvasDark );
+			SmoothKit.Ball( thighs[side], Vector3.Down * Thigh + Vector3.Forward * 0.55f, new Vector3( 2f, 1.8f, 1.3f ), leather, null, "Knee Pad" );
+			SmoothKit.Ball( thighs[side], Vector3.Down * Thigh, Vector3.One * 2.3f, canvasDark, null, "Knee" );
 			shins[side] = new Node3D { Name = "Shin", TopLevel = true };
 			AddChild( shins[side] );
-			Sleeve( shins[side], Vector3.Zero, Vector3.Down * (Shin - 0.4f), 1.4f, 1.15f, 3, canvas, canvasDark );
-			Sculpt.Limb( shins[side], Vector3.Down * (Shin - 0.75f), Vector3.Down * (Shin - 0.15f), 1.2f, 1.2f, leather, "Gaiter" );
-			foreach ( var y in new[] { 0.6f, 0.35f } ) Sculpt.Limb( shins[side], Vector3.Down * (Shin - y - 0.07f), Vector3.Down * (Shin - y + 0.07f), 1.23f, 1.23f, brassClean, "Gaiter Band" );
+			Sleeve( shins[side], Vector3.Zero, Vector3.Down * (Shin - 0.4f), 1.2f, 1.0f, 4, canvas, canvasDark );
+			Sculpt.Limb( shins[side], Vector3.Down * (Shin - 0.75f), Vector3.Down * (Shin - 0.15f), 1.05f, 1.05f, leather, "Gaiter" );
+			foreach ( var y in new[] { 0.6f, 0.35f } ) Sculpt.Limb( shins[side], Vector3.Down * (Shin - y - 0.07f), Vector3.Down * (Shin - y + 0.07f), 1.08f, 1.08f, brassClean, "Gaiter Band" );
 			boots[side] = new Node3D { Name = "Boot", TopLevel = true };
 			AddChild( boots[side] );
 			// The sole: a thick slab of lead, a little wider than the boot, so it reads heavy.
@@ -235,17 +239,18 @@ void fragment()
 				SmoothKit.Ball( boots[side], new Vector3( x * 1.08f, 0.7f, z ), new Vector3( 0.18f, 0.28f, 0.28f ), brassClean, null, "Buckle" );
 			}
 			Growth( boots[side], new Vector3( -x * 0.9f, 0.5f, 0.4f ), new Vector3( -x, 0.4f, 0f ).Normalized(), 0 );
-			Parts( thighs[side], LegIndex, Vector3.Down, Thigh, 1.5f, 3 );
-			Parts( shins[side], LegIndex, Vector3.Down, Shin, 1.25f, 3 );
+			Parts( thighs[side], LegIndex, Vector3.Down, Thigh, 1.3f, 3 );
+			Parts( shins[side], LegIndex, Vector3.Down, Shin, 1.1f, 3 );
 			var bootPart = CreaturePart.Create( this, BootIndex, "Diver Boot", 1.3f );
 			boots[side].AddChild( bootPart );
 			bootPart.Position = new Vector3( 0f, 0.2f, -0.4f );
 		}
 
 		// ---- The body: a baggy barrel of canvas, a leather harness, the belt of specimen jars ----
-		chest = Sculpt.Joint( body, new Vector3( 0f, HipY + 3.2f, 0f ), "Chest" );
-		SmoothKit.Ball( body, new Vector3( 0f, HipY + 0.4f, 0f ), new Vector3( 5.4f, 3f, 4.4f ), canvas, null, "Hips" );
-		SmoothKit.Ball( chest, new Vector3( 0f, -0.3f, 0f ), new Vector3( 7f, 6.4f, 5.6f ), canvas, null, "Barrel" );
+		chest = Sculpt.Joint( body, new Vector3( 0f, HipY + 3.1f, 0f ), "Chest" );
+		chest.Scale = Vector3.One * ChestScale;
+		SmoothKit.Ball( body, new Vector3( 0f, HipY + 0.5f, 0f ), new Vector3( 4.6f, 3.2f, 3.6f ), canvas, null, "Hips" );
+		SmoothKit.Ball( chest, new Vector3( 0f, -0.3f, 0f ), new Vector3( 6.6f, 6.8f, 5.2f ), canvas, null, "Barrel" );
 		for ( var k = 0; k < 3; k++ )
 			SmoothKit.Ball( chest, new Vector3( 0f, -2.3f + k * 0.55f, 0f ), new Vector3( 6.6f - k * 0.2f, 0.7f, 5.3f ), k % 2 == 0 ? canvasDark : canvas, null, "Waist Fold" );
 		SmoothKit.Ball( chest, new Vector3( -1.5f, -1f, -2.55f ), new Vector3( 1.5f, 1.3f, 0.35f ), canvasDark, null, "Patch" );
@@ -275,21 +280,21 @@ void fragment()
 		Growth( chest, new Vector3( -2.9f, 0.3f, 0.6f ), new Vector3( -1f, 0.1f, 0.2f ).Normalized(), 2 );
 		Growth( chest, new Vector3( 2.2f, -0.6f, 1.9f ), new Vector3( 0.6f, 0f, 0.8f ).Normalized(), 1 );
 		// The belt and its jars.
-		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, 0f ), new Vector3( 5.9f, 0.75f, 4.9f ), leather, null, "Belt" );
-		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, -2.5f ), new Vector3( 1.1f, 0.85f, 0.25f ), brassClean, null, "Buckle" );
+		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, 0f ), new Vector3( 5f, 0.75f, 4f ), leather, null, "Belt" );
+		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, -2.05f ), new Vector3( 1.1f, 0.85f, 0.25f ), brassClean, null, "Buckle" );
 		var glassJar = Sculpt.Membrane( new Color( 0.7f, 0.95f, 0.9f ), 0.35f );
 		for ( var k = 0; k < 5; k++ )
 		{
 			var a = MathX.Rad( -150f + k * 30f );
-			var at = new Vector3( MathF.Cos( a ) * 3f, HipY + 0.6f, MathF.Sin( a ) * 2.55f + 0.15f );
+			var at = new Vector3( MathF.Cos( a ) * 2.55f, HipY + 0.6f, MathF.Sin( a ) * 2.1f + 0.15f );
 			Sculpt.Limb( body, at + Vector3.Down * 0.55f, at + Vector3.Up * 0.55f, 0.42f, 0.42f, glassJar, "Jar" );
 			Sculpt.Limb( body, at + Vector3.Up * 0.55f, at + Vector3.Up * 0.72f, 0.46f, 0.46f, brassClean, "Jar Lid" );
 			Sculpt.Blob( body, at, new Vector3( 0.35f, 0.2f, 0.2f ), Sculpt.Glow( k % 2 == 0 ? Goo : new Color( 1f, 0.5f, 0.85f ), 1.6f ), name: "Specimen" );
 		}
-		Sculpt.Limb( body, new Vector3( 2.4f, HipY + 1.3f, -1.7f ), new Vector3( 2.6f, HipY - 0.6f, -1.9f ), 0.28f, 0.2f, leather, "Knife Sheath" );
-		Sculpt.Limb( body, new Vector3( 2.4f, HipY + 1.3f, -1.7f ), new Vector3( 2.35f, HipY + 1.9f, -1.65f ), 0.12f, 0.12f, brassClean, "Knife Handle" );
+		Sculpt.Limb( body, new Vector3( 2.1f, HipY + 1.3f, -1.3f ), new Vector3( 2.3f, HipY - 0.6f, -1.5f ), 0.28f, 0.2f, leather, "Knife Sheath" );
+		Sculpt.Limb( body, new Vector3( 2.1f, HipY + 1.3f, -1.3f ), new Vector3( 2.05f, HipY + 1.9f, -1.25f ), 0.12f, 0.12f, brassClean, "Knife Handle" );
 		Parts( chest, TorsoIndex, Vector3.Down, 3.4f, 3.1f, 2, Vector3.Up * 1.6f );
-		var hips = CreaturePart.Create( this, TorsoIndex, "Diver Hips", 2.6f );
+		var hips = CreaturePart.Create( this, TorsoIndex, "Diver Hips", 2.2f );
 		body.AddChild( hips );
 		hips.Position = new Vector3( 0f, HipY + 0.6f, 0f );
 
@@ -308,7 +313,8 @@ void fragment()
 		Sculpt.Limb( chest, new Vector3( 0f, 3.35f, 0f ), new Vector3( 0f, 3.85f, 0f ), 2.25f, 2.2f, brassClean, "Neck Ring" );
 
 		// ---- The helmet: a tall bonnet, one great bolted porthole, two barred side ports, a lamp on top ----
-		helmet = Sculpt.Joint( chest, new Vector3( 0f, 5.6f, 0f ), "Helmet" );
+		helmet = Sculpt.Joint( chest, new Vector3( 0f, 5.45f, 0f ), "Helmet" );
+		helmet.Scale = Vector3.One * HelmetScale;
 		SmoothKit.Ball( helmet, Vector3.Zero, new Vector3( 5f, 5.3f, 5f ), brass, null, "Bonnet" );
 		SmoothKit.Ball( helmet, new Vector3( 0f, -1.7f, 0f ), new Vector3( 4.7f, 1.4f, 4.7f ), brass, null, "Bonnet Skirt" );
 		Sculpt.Limb( helmet, new Vector3( 0f, -0.08f, 0f ), new Vector3( 0f, 0.08f, 0f ), 2.52f, 2.52f, brassClean, "Seam Band" );
@@ -342,8 +348,13 @@ void fragment()
 		Sculpt.Blob( almond, new Vector3( 0.28f, 0.45f, -0.42f ), Vector3.One * 0.22f, Sculpt.Glow( Colors.White, 2f ), name: "Glint" );
 		almond.Rotation = new Vector3( 0f, 0f, MathX.Rad( 20f ) );
 		glass = Sculpt.Joint( helmet, new Vector3( 0f, 0.1f, PortZ - 0.05f ), "Glass" );
-		var glassMat = new StandardMaterial3D { AlbedoColor = new Color( 0.6f, 0.95f, 0.8f, 0.12f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.3f, CullMode = BaseMaterial3D.CullModeEnum.Back, RimEnabled = true, Rim = 0.6f };
-		glassMesh = SmoothKit.Ball( glass, Vector3.Zero, new Vector3( 3.05f, 3.05f, 0.55f ), glassMat, null, "Porthole Glass" );
+		// Smoked glass: nothing of the face shows through it, only a faint glow inside that flares as the flash charges.
+		glassPaint = new StandardMaterial3D { AlbedoColor = new Color( 0.03f, 0.08f, 0.07f ), Roughness = 0.04f, Metallic = 0.55f, RimEnabled = true, Rim = 0.7f, RimTint = 0.3f,
+			ClearcoatEnabled = true, Clearcoat = 1f, EmissionEnabled = true, Emission = Goo, EmissionEnergyMultiplier = 0.15f };
+		glassMesh = SmoothKit.Ball( glass, Vector3.Zero, new Vector3( 3.05f, 3.05f, 0.55f ), glassPaint, null, "Porthole Glass" );
+		SmoothKit.Ball( glass, new Vector3( -0.55f, 0.6f, -0.3f ), new Vector3( 0.7f, 0.35f, 0.05f ), Sculpt.Glow( new Color( 0.85f, 1f, 0.95f ), 0.6f ), Basis.FromEuler( new Vector3( 0f, 0f, 0.6f ) ), "Glass Glint" );
+		almond.Visible = false;   // hidden behind the glass until it shatters
+		face = almond;
 		foreach ( var x in new[] { -1f, 1f } )
 		{
 			var port = new Vector3( x * 2.35f, 0.3f, -0.4f );
@@ -385,7 +396,7 @@ void fragment()
 		for ( var side = 0; side < 2; side++ )
 		{
 			var x = side == 0 ? -1f : 1f;
-			var from = new Vector3( x * 1.2f, 6.6f, 2.1f );   // the helmet's back
+			var from = new Vector3( x * 0.9f, 6.1f, 1.45f );   // the helmet's back
 			var to = new Vector3( x * 0.75f, 2.4f, 3.6f );      // the tank's top
 			var mid = (from + to) * 0.5f + new Vector3( x * 1.7f, 0.4f, 1.8f );
 			var steps = 8;
@@ -412,7 +423,7 @@ void fragment()
 		for ( var side = 0; side < 2; side++ )
 		{
 			var x = side == 0 ? -1f : 1f;
-			shoulders[side] = Sculpt.Joint( chest, new Vector3( x * 3.7f, 1.4f, 0f ), "Shoulder" );
+			shoulders[side] = Sculpt.Joint( chest, new Vector3( x * 3.5f, 1.6f, 0f ), "Shoulder" );
 			SmoothKit.Ball( shoulders[side], Vector3.Zero, Vector3.One * 2.9f, canvas, null, "Shoulder" );
 			Sleeve( shoulders[side], Vector3.Zero, Vector3.Down * UpperArm, 1.35f, 1.15f, 3, canvas, canvasDark );
 			elbows[side] = Sculpt.Joint( shoulders[side], Vector3.Down * UpperArm, "Elbow" );
@@ -491,6 +502,8 @@ void fragment()
 		var at = glass.GlobalPosition;
 		foreach ( var p in glass.GetChildren().OfType<CreaturePart>().ToList() ) p.QueueFree();
 		if ( glassMesh is not null && IsInstanceValid( glassMesh ) ) glassMesh.Visible = false;
+		foreach ( var c in glass.GetChildren().OfType<MeshInstance3D>() ) c.Visible = false;
+		if ( face is not null && IsInstanceValid( face ) ) face.Visible = true;   // the eye at last
 		gore?.GooBurst( at, Forward, new Color( 0.7f, 0.95f, 0.9f ), 16, 300f, 1f );
 		for ( var i = 0; i < 20; i++ ) GpuFx.Bubble( at + Rng.InSphere( 1.2f ), Rng.Float( 0.1f, 0.3f ), Rng.Float( 0f, 0.4f ), Rng.Float( 1f, 2f ) );
 	}
@@ -632,7 +645,8 @@ void fragment()
 		// The eye: it looks for the nearest player; it glows hot charging the flash.
 		var charge = FlashCharging ? MathX.Clamp( a / FlashCharge, 0f, 1f ) : 0f;
 		var flare = act == Act.Flash && a >= FlashCharge ? MathF.Max( 0f, 1f - (a - FlashCharge) * 2.5f ) : 0f;
-		eyeGlow.EmissionEnergyMultiplier = 2.5f + charge * 12f + flare * 40f;
+		eyeGlow.EmissionEnergyMultiplier = 1.4f + charge * 8f + flare * 30f;
+		if ( glassPaint is not null ) glassPaint.EmissionEnergyMultiplier = 0.15f + charge * 3f + flare * 12f + (Enraged ? 0.2f + 0.15f * MathF.Sin( t * 3f ) : 0f);
 		if ( portLight is not null ) { portLight.LightEnergy = 2f + charge * 10f + flare * 40f; portLight.OmniRange = 9f + flare * 30f; }
 		if ( Nearest is { } prey && eyeBall is not null )
 		{
@@ -642,7 +656,7 @@ void fragment()
 		// Cut hoses whip and vent.
 		for ( var s = 0; s < 2; s++ )
 			if ( ventSide[s] && Rng.Float() < 0.5f )
-				GpuFx.Bubble( chest.ToGlobal( new Vector3( s == 0 ? -1.2f : 1.2f, 6.6f, 2.1f ) ) + Rng.InSphere( 0.3f ), Rng.Float( 0.08f, 0.2f ), 0f, Rng.Float( 0.8f, 1.6f ) );
+				GpuFx.Bubble( chest.ToGlobal( new Vector3( s == 0 ? -0.9f : 0.9f, 6.1f, 1.45f ) ) + Rng.InSphere( 0.3f ), Rng.Float( 0.08f, 0.2f ), 0f, Rng.Float( 0.8f, 1.6f ) );
 		if ( act == Act.Walk && Rng.Float() < dt * 1.5f ) GpuFx.Bubble( PortholeAt + Vector3.Up * 2.5f, Rng.Float( 0.12f, 0.25f ), 0f, 2f );
 	}
 }

@@ -5,7 +5,7 @@ using Godot;
 /// staggers a heavy one (the shared boss stagger refuses a second inside its gap); a right click tap fires a stake and a
 /// hold squeezes (a crush kill pops and splashes the crab beside it, an airborne crab can't be squeezed); the anchor's
 /// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep lands.
-/// Crabs under 1000 health are the light ones (Creature.Pullable); 2000 is a heavy one.
+/// What flies is the Whiplash's list (`HookFx.WhipThrowable`), whatever its health: a Cave Warden only staggers.
 /// </summary>
 public partial class AutoTest
 {
@@ -59,33 +59,46 @@ public partial class AutoTest
 		await Wait( 1.5f );
 		Clear( a );
 
-		// ---- Eruption: a stake launches a light crab, only staggers a heavy one ----
+		// ---- Eruption: a stake launches a light crab and a 2000 health one (the Whiplash list, not weight), only staggers a Cave Warden ----
 		var light = Crab( a, a.Spot + a.Ahead * 6f, 800f );
-		var heavy = Crab( a, a.Spot + a.Ahead * 6f + a.Side * 1.4f, 2000f );
+		var tough = Crab( a, a.Spot + a.Ahead * 6f + a.Side * 1.2f, 2000f );
+		var heavy = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Warden, Nav.Closest( player, a.Spot + a.Ahead * 6.5f - a.Side * 1.6f ), a.Spot ) as Creature;
+		Check( heavy is not null && !KrakenFx.Launchable( heavy ) && KrakenFx.Launchable( tough ), "the launch list is not the Whiplash's (a Cave Warden can't fly, a 2000 health crab can)" );
+		heavy?.Health.ResetTo( 5000f );
 		await Wait( 0.8f );
-		var feet = (light.GlobalPosition + heavy.GlobalPosition) * 0.5f;
+		var feet = light.GlobalPosition;
 		await Face( a, feet );
-		launched = KrakenFx.Launched;
 		var staggers = KrakenFx.BossStaggers;
 		var lightHp = Hp( light );
-		var heavyHp = Hp( heavy );
+		var toughHp = Hp( tough );
+		var heavyHp = heavy is not null ? Hp( heavy ) : 0f;
 		gun.FireStake();
-		var lightFlew = false;
-		var heavyFlew = false;
+		bool lightFlew = false, toughFlew = false, heavyFlew = false;
 		for ( var t = 0f; t < 1.6f; t += 0.05f )
 		{
 			await Wait( 0.05f );
 			lightFlew |= KrakenFlight.Airborne( light );
-			heavyFlew |= KrakenFlight.Airborne( heavy );
+			toughFlew |= KrakenFlight.Airborne( tough );
+			heavyFlew |= heavy is not null && KrakenFlight.Airborne( heavy );
 		}
 		if ( shots is not null ) await Shot( "kraken_erupt" );
-		GD.Print( $"[autotest] krakenbot: fired {KrakenFx.Fired}, eruptions {KrakenFx.Eruptions}; light lost {lightHp - Hp( light ):0} flew {lightFlew}, heavy lost {heavyHp - Hp( heavy ):0} flew {heavyFlew}, boss staggers {KrakenFx.BossStaggers - staggers}" );
+		GD.Print( $"[autotest] krakenbot: fired {KrakenFx.Fired}, eruptions {KrakenFx.Eruptions}; light lost {lightHp - Hp( light ):0} flew {lightFlew}, tough lost {toughHp - Hp( tough ):0} flew {toughFlew}, warden lost {heavyHp - (heavy is not null ? Hp( heavy ) : 0f):0} flew {heavyFlew}, boss staggers {KrakenFx.BossStaggers - staggers}" );
 		Check( KrakenFx.Eruptions >= 1, "the stake never erupted" );
 		Check( lightFlew && lightHp - Hp( light ) >= KrakenFx.EruptDamage * 0.9f, "the eruption did not hurt and launch the light crab" );
-		Check( !heavyFlew && heavyHp - Hp( heavy ) > 0f, "the eruption launched the heavy crab or missed it" );
-		Check( KrakenFx.BossStaggers > staggers, "the eruption did not stagger the heavy crab" );
-		var refused = KrakenFx.BossStaggerRefused;
-		Check( IsInstanceValid( heavy ) && !KrakenFx.Stagger( heavy, 1f ) && KrakenFx.BossStaggerRefused > refused, "a heavy crab was staggered twice inside the shared gap (rule 5)" );
+		Check( toughFlew, "the eruption did not launch the 2000 health crab" );
+		if ( heavy is not null && heavyHp - Hp( heavy ) > 0f )
+		{
+			Check( !heavyFlew && KrakenFx.BossStaggers > staggers, "the eruption launched the Cave Warden or didn't stagger it" );
+			var refused = KrakenFx.BossStaggerRefused;
+			Check( !KrakenFx.Stagger( heavy, 1f ) && KrakenFx.BossStaggerRefused > refused, "the Cave Warden was staggered twice inside the shared gap (rule 5)" );
+		}
+		else if ( heavy is not null )
+		{
+			// Out of the ring: check the shared stagger gap directly.
+			Check( !heavyFlew, "the Cave Warden flew" );
+			Check( KrakenFx.Stagger( heavy, 1f ) && !KrakenFx.Stagger( heavy, 1f ), "the Cave Warden was staggered twice inside the shared gap (rule 5)" );
+		}
+		if ( heavy is not null && IsInstanceValid( heavy ) ) heavy.QueueFree();
 		await Wait( 1f );
 		Clear( a );
 

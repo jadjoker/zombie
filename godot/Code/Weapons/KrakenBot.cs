@@ -369,8 +369,7 @@ public partial class PlayerWeapon
 			var boss = KrakenFx.IsBoss( c );
 			var dps = MathX.Lerp( KrakenFx.CrushMin, KrakenFx.CrushMax, s.Ramp ) * (1f + KrakenFx.CrushPer * (rank - 1)) * (boss ? 0.5f : KrakenFx.Launchable( c ) ? 1f : 0.5f);
 			s.LastCrush = Clock.Now;
-			if ( KrakenFx.Launchable( c ) ) c.Stun( KrakenFx.SqueezeTick + 0.15f );
-			else if ( !boss && Rng.Float() < 0.25f ) c.Stun( 0.25f );
+			if ( KrakenFx.Launchable( c ) ) KrakenFx.Daze( c, KrakenFx.SqueezeTick + 0.15f );
 			var part = SkillFx.NearestPart( c, KEye );
 			SkillFx.HitPart( c, dps * KrakenFx.SqueezeTick * UpgradeScale, part + Vector3.Up * 0.3f, controller );
 			if ( Rng.Float() < 0.5f ) Sfx.Play( "kraken_squeeze", part, 0.35f + 0.35f * s.Ramp, 0.9f + 0.3f * s.Ramp );

@@ -48,9 +48,18 @@ public static class KrakenFx
 	/// <summary> Tests: how often each thing happened. </summary>
 	public static int Swats, SwatHits, Spikes, Knocked, Bowled, Fired, Eruptions, Launched, Aftershocks, Wraths, Squeezes, Pops, Swings, SwingHits, Casts, CastHits, Sinks, Vaults, Crashes, Calls, BossStaggers, BossStaggerRefused;
 
-	/// <summary> Small and mid mobs: the ones a swat or an eruption can send flying. </summary>
-	public static bool Launchable( Creature c ) => c is not null && c.Pullable && HookFx.WhipThrowable( c );
-	public static bool IsBoss( Creature c ) => c is not null && (HookFx.IsBoss( c ) || !c.Pullable);
+	/// <summary>
+	/// What can be sent flying: the same list as the Hook-Bot's Whiplash (`HookFx.WhipThrowable`), whatever its health,
+	/// so late-wave mobs still fly (user's ask). Bosses and the listed heavy mobs only stagger.
+	/// </summary>
+	public static bool Launchable( Creature c ) => c is not null && HookFx.WhipThrowable( c );
+	public static bool IsBoss( Creature c ) => c is not null && !HookFx.WhipThrowable( c );
+
+	/// <summary> Dazed for `seconds`, whatever its health (`Creature.Stun` skips mobs over 1000 health). </summary>
+	public static void Daze( Creature c, float seconds )
+	{
+		if ( c is not null && GodotObject.IsInstanceValid( c ) && !c.IsDead ) c.StunnedUntil = Math.Max( c.StunnedUntil, Clock.Now + seconds );
+	}
 
 	static readonly Dictionary<Creature, double> lastStagger = new();
 
@@ -61,7 +70,7 @@ public static class KrakenFx
 	public static bool Stagger( Creature c, float seconds )
 	{
 		if ( c is null || !GodotObject.IsInstanceValid( c ) || c.IsDead ) return false;
-		if ( !IsBoss( c ) ) { c.Stun( seconds ); return true; }
+		if ( !IsBoss( c ) ) { Daze( c, seconds ); return true; }
 		var now = Clock.Now;
 		if ( lastStagger.TryGetValue( c, out var last ) && now - last < BossStaggerGap ) { BossStaggerRefused++; return false; }
 		lastStagger[c] = now;
@@ -222,7 +231,7 @@ public partial class KrakenFlight : Node3D
 			if ( !c.IsDead )
 			{
 				SkillFx.Shove( c, velocity.SafeNormal() * 1.4f + Vector3.Up * 0.3f );
-				if ( KrakenFx.Launchable( c ) ) c.Stun( KrakenFx.BowlStun );
+				if ( KrakenFx.Launchable( c ) ) KrakenFx.Daze( c, KrakenFx.BowlStun );
 			}
 			PlayerPerks.Hurt( Victim, hurt * KrakenFx.BowlSelf, at, at, owner );
 			Sfx.Play( "stab_squish_1", at, 0.7f, Rng.Float( 0.8f, 1f ) );
@@ -241,7 +250,7 @@ public partial class KrakenFlight : Node3D
 			Victim.GlobalBasis = (flat == Vector3.Zero ? restBasis.Orthonormalized() : Shapes.LookAt( flat )) * Basis.FromScale( restBasis.Scale );
 			Victim.Grabbed = false;
 			Victim.Pull( Vector3.Zero );
-			Victim.Stun( KrakenFx.LandStun );
+			KrakenFx.Daze( Victim, KrakenFx.LandStun );
 			SeaStir.SiltRing( floor, 0.5f );
 		}
 		QueueFree();
@@ -584,14 +593,12 @@ public partial class KrakenEruption : Node3D
 			SkillFx.HitPart( c, damage, ground, owner );
 			if ( c.IsDead ) { weapon?.MarkKill(); continue; }
 			weapon?.MarkHit();
-			var launchable = KrakenFx.Launchable( c ) || (giant && c.Pullable && !HookFx.IsBoss( c ));
-			if ( launchable && c.Pullable )
+			if ( KrakenFx.Launchable( c ) )
 			{
 				var out_ = (c.GlobalPosition - ground).Flat().SafeNormal();
 				var up = aftershock ? KrakenFx.AftershockHop + (wasFlying ? 3f : 0f) : KrakenFx.LaunchSpeed * (wasSqueezed ? KrakenFx.EruptBreakLift : 1f) * (giant ? 1.25f : 1f);
 				var v = Vector3.Up * up + out_ * (giant ? 2.5f : 1.2f);
-				if ( KrakenFx.Launchable( c ) ) KrakenFlight.Launch( owner, weapon, c, v );
-				else { SkillFx.Shove( c, Vector3.Up * 0.6f + out_ * 0.8f ); KrakenFx.Stagger( c, 1f ); }
+				KrakenFlight.Launch( owner, weapon, c, v );
 			}
 			else KrakenFx.Stagger( c, 0.6f );
 		}
@@ -625,7 +632,7 @@ public partial class KrakenEruption : Node3D
 		if ( crackTick > 0f ) return;
 		crackTick = 0.5f;
 		foreach ( var c in KrakenFx.Near( ground + Vector3.Up * 0.4f, radius ) )
-			if ( KrakenFx.Launchable( c ) && !KrakenFlight.Airborne( c ) ) c.Stun( 0.22f );
+			if ( KrakenFx.Launchable( c ) && !KrakenFlight.Airborne( c ) ) KrakenFx.Daze( c, 0.22f );
 	}
 }
 

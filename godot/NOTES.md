@@ -563,8 +563,9 @@ line here with every change.
 - Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,
   brass trim; picked with 0). Numbers in `KrakenFx` (`Weapons/KrakenFx.cs`), models `KrakenModels` (`KrakenTentacle`,
   `KrakenFlail`). Octopus Gun (slot 1, `Weapons/KrakenBot.cs`): left click Swat, a tentacle lash over a 70 degree arc
-  (40, 4 m); `ArcSweep` hits each mob at the moment the tip reaches it, in order. Small and mid mobs (`KrakenFx.Launchable`:
-  `Pullable`, under 1000 health, and `HookFx.WhipThrowable`) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
+  (40, 4 m); `ArcSweep` hits each mob at the moment the tip reaches it, in order. Mobs on the Whiplash's list (`KrakenFx.Launchable` =
+  `HookFx.WhipThrowable`, whatever their health, user's ask; dazed with `KrakenFx.Daze`, since `Creature.Stun` skips
+  mobs over 1000 health) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
   bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
   Squeeze (Brawler row 3): tap still fires a stake, hold 0.2 s on a mob within 5 m coils it (`KrakenSqueeze`: five coils,

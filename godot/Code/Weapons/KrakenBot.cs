@@ -23,7 +23,7 @@ public partial class PlayerWeapon
 	public bool? TestRight;
 	/// <summary> The drum's turn (the model turns a notch with each stake). </summary>
 	public float DrumTurn { get; private set; }
-	/// <summary> -1 to 1 across the swat's lash (0 at rest), and 0 to 1 coiled back in its wind-up (the model's tentacles follow). </summary>
+	/// <summary> -1 to 1 across the swat's lash (0 at rest), and 0 to 1 coiled back in its wind-up. </summary>
 	public float SwatLash { get; private set; }
 	public float SwatWind { get; private set; }
 	/// <summary> Swinging (a swat or the anchor), for Anchored and the third person twist. </summary>
@@ -68,7 +68,7 @@ public partial class PlayerWeapon
 	{
 		if ( squeezes.Count > 0 ) EndSqueeze();
 		rightHeld = anchorHeld = -1f;
-		rightUsed = anchorUsed = false;
+		rightUsed = false;
 		swatClock = anchorClock = 99f;
 		swatHitting = anchorHitting = false;
 		if ( castLeg != 0 ) { castLeg = 0; castCooldown = KrakenFx.CastCooldown; }
@@ -137,7 +137,8 @@ public partial class PlayerWeapon
 		SwatWind = t < wind ? t / wind : 0f;
 		SwatLash = t < wind ? swatSide * SwatWind : t < end ? swatSide * (1f - 2f * (t - wind) / strike) : t < KrakenFx.SwatCooldown ? -swatSide * (1f - (t - end) / (KrakenFx.SwatCooldown - end)) : 0f;
 		KrakenTwist = SwatLash * -22f;
-		if ( t >= KrakenFx.SwatCooldown || DevFlags.HideWeapon ) { swatArm.Hide(); return; }
+		if ( DevFlags.HideWeapon || squeezes.Count > 0 ) { swatArm.Hide(); return; }
+		if ( t >= KrakenFx.SwatCooldown ) { IdleArm(); return; }
 		var eye = KEye;
 		var aim = KAim;
 		var reach = SwatReachNow;
@@ -157,6 +158,25 @@ public partial class PlayerWeapon
 			ArcSweep( eye, aim, reach, before, now, swatSide, SwatArcNow, swatHit, SwatHit );
 			if ( t >= end ) swatHitting = false;
 		}
+	}
+
+	/// <summary>
+	/// The tentacle at rest (user's ask, #54: one live tentacle instead of the model's curled ones): out of the gun's mouth,
+	/// writhing and curling slowly, seen in both views (it is drawn in the world from the muzzle of the view being drawn).
+	/// </summary>
+	void IdleArm()
+	{
+		// Hidden with the first person gun (a melee swing, the free camera).
+		if ( !controller.SeenFromOutside && !controller.IsRemote && ViewModel is { Visible: false } ) { swatArm.Hide(); return; }
+		var hand = KMuzzle();
+		var aim = KAim;
+		var right = aim.Cross( Vector3.Up ).SafeNormal();
+		if ( right == Vector3.Zero ) right = Vector3.Right;
+		var now = (float)Clock.Now;
+		var curl = 0.5f + 0.5f * MathF.Sin( now * 1.3f );
+		var tip = hand + aim * (0.42f + 0.1f * MathF.Sin( now * 1.7f )) + right * 0.12f * MathF.Sin( now * 2.1f ) + Vector3.Up * (0.05f + 0.16f * curl);
+		var bow = hand + aim * 0.3f + right * 0.08f * MathF.Cos( now * 1.5f ) + Vector3.Down * (0.06f + 0.04f * curl);
+		swatArm.Curve( hand, bow, tip, 0.055f, 0.018f, 0.025f );
 	}
 
 	/// <summary> The aim turned round the up axis (and kept level-ish) by `degrees`. </summary>
@@ -268,6 +288,9 @@ public partial class PlayerWeapon
 		if ( squeezeCooldown <= 0f && SqueezeTarget() is { } target ) StartSqueeze( target );
 		else FireStake();
 	}
+
+	/// <summary> Testing hook: the next stake is Kraken's Wrath's giant. </summary>
+	public void PrimeWrath() => eruptCount = KrakenFx.WrathEvery - 1;
 
 	/// <summary> A stake as if right clicked (and the testing hook). </summary>
 	public void FireStake()

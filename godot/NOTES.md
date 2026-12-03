@@ -572,15 +572,25 @@ line here with every change.
   its meshes swell and squash like a watermelon in rubber bands, since a mob's rig copies only its rotation), crush
   10 to 40 a second; a crush kill pops (`Pop`, 40 splash in 3 m). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
   left click a slow swing (70, 100 degrees, 1.1 s) with the anchor drawn in the world where the sweep is; right click
-  tap Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in); hold 0.35 s Sunken Ship
+  Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in), or Sunken Ship when ready
   (capstone: arcs onto the aimed spot, 150+ in 4 m, 15 s). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
-  capstone) on the blast key (`KrakenCall`, 25 s; Biden Blast keeps the key when ready). The 7 clash rules from the issue:
+  capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
   tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
   Swat is meant; Wrath's aftershock is normal size; one boss stagger cooldown shared by every move
   (`KrakenFx.Stagger`, 6 s); stacked bonuses capped at 2.5x (`Bonus`); pops splash only. Hit stop
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
   Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
+  Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
+  (`IdleArm`, first and third person). The squeeze wraps the waist with a strap over the back; meshes squash toward the
+  wrap from head and toe and bulge out beside it (`Deform`, after the mob poses); a pop knocks the rest out of the
+  middle (`PopKnock`). Kraken's Wrath (every 5th stake) grabs every launchable mob in the ring with its own tentacle and
+  crushes it for `WrathHold` (1.5 s, `KrakenSqueeze.GrabFor`, at most `WrathGrabMax`), heavy mobs are hit and
+  staggered. The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the outer half of
+  the chain, both grown by Long Chain), not in front of the robot. Right click fires Sunken Ship whenever it's ready,
+  else casts. Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
+  (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
+  (`PoseidonVortex`), not a Kraken move.
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
   the burrow lies face down in the sand digging, the eruption spins out with the arms up, the grapple reaches along
   the line, the Eel-Bot's ride and the splat jump fly superman (the splat lands in a

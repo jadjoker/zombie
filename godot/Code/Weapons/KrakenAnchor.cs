@@ -11,7 +11,7 @@ public partial class PlayerWeapon
 {
 	float anchorClock = 99f, castCooldown, sinkCooldown, anchorHeld = -1f, castThud, castReach, sinkClock;
 	int anchorSide = 1, castLeg;   // castLeg: 0 home, 1 out, 2 thud, 3 back, 4 sinking
-	bool anchorHitting, anchorUsed;
+	bool anchorHitting;
 	Vector3 castAt, castDir, sinkFrom, sinkTo;
 	readonly HashSet<Creature> anchorHit = new(), castOutHit = new(), castBackHit = new();
 	KrakenFlail flail;
@@ -21,6 +21,9 @@ public partial class PlayerWeapon
 	public float AnchorCooldownNow => KrakenFx.SwingCooldown * (1f - KrakenFx.QuickHaulPer * Skill( SkillId.QuickHaul ));
 	float SwingArcNow => KrakenFx.SwingArc + KrakenFx.BroadsidePer * Skill( SkillId.Broadside );
 	float CastRangeNow => KrakenFx.CastRange + KrakenFx.LongChainPer * Skill( SkillId.LongChain );
+	float SwingReachNow => KrakenFx.SwingReach + KrakenFx.LongChainReachPer * Skill( SkillId.LongChain );
+	/// <summary> How much bigger Long Chain makes the swing's hit box. </summary>
+	float SwingBoxScale => 1f + KrakenFx.LongChainSwingPer * Skill( SkillId.LongChain );
 	float IronBonus => 1f + KrakenFx.IronWeightPer * Skill( SkillId.IronWeight );
 	/// <summary> Tests: where the cast anchor is (0 home, 1 out, 2 thud, 3 back, 4 sinking). </summary>
 	public int CastLeg => castLeg;
@@ -81,7 +84,7 @@ public partial class PlayerWeapon
 		var side = Vector3.Up.Cross( aim ).SafeNormal();   // to the left
 		if ( side == Vector3.Zero ) side = Vector3.Left;
 		float AngleAt( float time ) => time < end ? anchorSide * half * (1f - 2f * MathX.Clamp( (time - wind) / strike, 0f, 1f )) : -anchorSide * half * (1f + 0.25f * MathX.Clamp( (time - end) / 0.2f, 0f, 1f ));
-		var reach = KrakenFx.SwingReach;
+		var reach = SwingReachNow;
 		Vector3 at, heading;
 		if ( t < wind )
 		{
@@ -107,8 +110,56 @@ public partial class PlayerWeapon
 		{
 			var before = AngleAt( MathF.Max( wind, t - dt ) );
 			var now = AngleAt( MathF.Min( t, end ) );
-			ArcSweep( eye, aim, reach, before, now, anchorSide, SwingArcNow, anchorHit, AnchorHit );
+			AnchorSweep( eye, aim, hand, reach, before, now );
 			if ( t >= end ) anchorHitting = false;
+		}
+	}
+
+	/// <summary>
+	/// The swing's hits (user's ask, #54): only where the anchor really is. Each step of the sweep between two angles, a
+	/// mob is hit if it is in the diamond round the anchor head (along its length and out to the flukes, as tall as a mob)
+	/// or along the outer half of the chain; Long Chain makes the box bigger. Hits come in the order the anchor reaches them.
+	/// </summary>
+	void AnchorSweep( Vector3 eye, Vector3 aim, Vector3 hand, float reach, float fromAngle, float toAngle )
+	{
+		krakenExclude ??= new Godot.Collections.Array<Rid> { controller.GetRid() };
+		var g = SwingBoxScale;
+		var longHalf = KrakenFx.SwingHeadLong * g;
+		var wideHalf = KrakenFx.SwingHeadWide * g;
+		var tallHalf = KrakenFx.SwingHeadTall * g;
+		var chainR = KrakenFx.SwingChainRadius * g;
+		var steps = Math.Max( 1, (int)MathF.Ceiling( MathF.Abs( toAngle - fromAngle ) / 4f ) );
+		for ( var k = 0; k <= steps; k++ )
+		{
+			var angle = MathX.Lerp( fromAngle, toAngle, k / (float)steps );
+			var dir = Sweep( aim, angle );
+			var head = eye + dir * reach + Vector3.Down * 0.25f;
+			var radial = dir.Flat().SafeNormal();
+			if ( radial == Vector3.Zero ) radial = Vector3.Forward;
+			var along = Vector3.Up.Cross( radial ).SafeNormal();   // the anchor's length lies along the sweep
+			var mid = hand.Lerp( head, 0.5f );
+			sweepHits.Clear();
+			foreach ( var c in Creature.Everyone )
+			{
+				if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || anchorHit.Contains( c ) ) continue;
+				var part = SkillFx.NearestPart( c, head );
+				var off = part - head;
+				var inHead = MathF.Abs( off.Dot( along ) ) / longHalf + MathF.Abs( off.Dot( radial ) ) / wideHalf <= 1f && MathF.Abs( off.Y ) <= tallHalf;
+				if ( !inHead )
+				{
+					var onChain = SkillFx.NearestPart( c, (mid + head) * 0.5f );
+					var seg = head - mid;
+					var u = MathX.Clamp( (onChain - mid).Dot( seg ) / MathF.Max( 0.0001f, seg.LengthSquared() ), 0f, 1f );
+					if ( onChain.DistanceTo( mid + seg * u ) > chainR ) continue;
+					part = onChain;
+				}
+				var wall = Trace.Ray( controller, eye, part, Layers.World, krakenExclude );
+				if ( wall.Hit && wall.Distance < eye.DistanceTo( part ) - 0.5f ) continue;
+				anchorHit.Add( c );
+				sweepHits.Add( (c, angle, part) );
+			}
+			// Hit after the scan (a hit can kill, and so change the list).
+			foreach ( var (c, a, part) in sweepHits ) if ( IsInstanceValid( c ) && !c.IsDead ) AnchorHit( c, part, dir, a );
 		}
 	}
 
@@ -150,28 +201,14 @@ public partial class PlayerWeapon
 
 	// ---- Right click: Cast Anchor (tap) or Sunken Ship (hold, once unlocked) ----
 
+	/// <summary> Right click: Sunken Ship whenever it is ready (once learned), Cast Anchor otherwise (user's ask, #54: a hold was missed and cast). </summary>
 	void UpdateAnchorRight( float dt, bool free )
 	{
-		var down = free && RightPressed;
-		var canSink = Skill( SkillId.SunkenShip ) > 0;
-		if ( !down )
-		{
-			if ( anchorHeld >= 0f && !anchorUsed ) CastAnchor();
-			anchorHeld = -1f;
-			anchorUsed = false;
-			return;
-		}
-		if ( anchorHeld < 0f )
-		{
-			anchorHeld = 0f;
-			anchorUsed = false;
-			if ( !canSink ) { CastAnchor(); anchorUsed = true; }
-			return;
-		}
-		anchorHeld += dt;
-		if ( anchorUsed || anchorHeld < KrakenFx.SinkHold ) return;
-		anchorUsed = true;
-		if ( sinkCooldown <= 0f ) SinkShip(); else CastAnchor();
+		if ( !(free && RightPressed) ) { anchorHeld = -1f; return; }
+		if ( anchorHeld >= 0f ) { anchorHeld += dt; return; }
+		anchorHeld = 0f;
+		if ( Skill( SkillId.SunkenShip ) > 0 && sinkCooldown <= 0f && castLeg == 0 ) SinkShip();
+		else CastAnchor();
 	}
 
 	bool AnchorBusy => castLeg != 0 || castCooldown > 0f || anchorClock < KrakenFx.SwingWindUp + KrakenFx.SwingStrike;

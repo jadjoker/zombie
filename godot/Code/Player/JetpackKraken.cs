@@ -3,8 +3,8 @@ using Godot;
 /// <summary>
 /// The Kraken-Bot's mouse 4 (issue #52): Tentacle Vault, a tentacle slapped down behind the robot flings it forward and
 /// up. Double Jump (Abyss tree) lets it vault again in the air (cheaper); Crash Landing makes the landing a slam that hurts
-/// and throws the small mobs round it. Call of the Deep (the Abyss capstone) is on the blast key: a giant tentacle rises
-/// where you aim and crashes down. Biden Blast, if you have it ready, keeps the key.
+/// and throws the small mobs round it. Call of the Deep (the Abyss capstone) comes with a vault when it is ready (user's
+/// ask, #54): a giant tentacle rises behind the robot as it flies and crashes down where it lands.
 /// </summary>
 public partial class Jetpack
 {
@@ -14,6 +14,7 @@ public partial class Jetpack
 	float vaultArmLeft;
 	Vector3 vaultFoot;
 	KrakenTentacle vaultArm;
+	KrakenCall pendingCall;
 	/// <summary> Tests: vaults made and when the last one landed. </summary>
 	public int Vaults { get; private set; }
 	public double VaultLanded { get; private set; } = -99;
@@ -21,7 +22,6 @@ public partial class Jetpack
 	public float CallCooldownLeft => MathF.Max( 0f, (float)(callAt + KrakenFx.CallCooldown - Clock.Now) );
 
 	public void TestVault() => TryVault();
-	public void TestCall() => TryCall( true );
 
 	void TryVault()
 	{
@@ -54,6 +54,18 @@ public partial class Jetpack
 		Juice?.Shake( 0.2f );
 		Juice?.KickFov( 9f );
 		Controls.Rumble( 0.3f );
+		CallWithVault( forward );
+	}
+
+	/// <summary> Call of the Deep, if ready: the giant tentacle follows the vault and comes down where it lands. </summary>
+	void CallWithVault( Vector3 forward )
+	{
+		var n = Skill( SkillId.CallOfTheDeep );
+		if ( n <= 0 || Clock.Now - callAt < KrakenFx.CallCooldown ) return;
+		if ( pendingCall is not null && GodotObject.IsInstanceValid( pendingCall ) && pendingCall.Waiting ) { pendingCall.Track( KrakenFx.Ground( controller, controller.GlobalPosition ), forward ); return; }   // a second (air) vault keeps the same one
+		callAt = Clock.Now;
+		var weapon = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.OctoGun || w.Anchor );
+		pendingCall = KrakenCall.Summon( controller, weapon, KrakenFx.Ground( controller, controller.GlobalPosition ), forward, KrakenFx.CallDamage( n ) * (weapon?.UpgradeScale ?? 1f), true );
 	}
 
 	/// <summary> Each frame: the vault's tentacle, its landing, and Call of the Deep's key. </summary>
@@ -70,8 +82,9 @@ public partial class Jetpack
 			if ( vaultArmLeft <= 0f || DevFlags.HideWeapon ) vaultArm.Hide();
 			else vaultArm.Curve( hip, hip.Lerp( foot, 0.5f ) + Vector3.Up * 0.5f, foot, 0.16f, 0.06f, 0.08f );
 		}
+		if ( vaulting && pendingCall is not null && GodotObject.IsInstanceValid( pendingCall ) && pendingCall.Waiting )
+			pendingCall.Track( KrakenFx.Ground( controller, controller.GlobalPosition ), controller.Velocity.Flat().SafeNormal() );
 		if ( vaulting && Clock.Now - vaultAt > 0.2 && (controller.IsOnGround || Clock.Now - vaultAt > 3.0) ) VaultLand();
-		if ( Skill( SkillId.CallOfTheDeep ) > 0 && controller.In.JustPressed( "blast" ) && !(PlayerPerks.Of( controller ) is { } perks && perks.Count( PerkKind.Blast ) > 0 && perks.BlastReady) ) TryCall( false );
 	}
 
 	/// <summary> Down: with Crash Landing a slam that hurts and throws the small mobs round it. </summary>
@@ -79,6 +92,8 @@ public partial class Jetpack
 	{
 		vaulting = false;
 		VaultLanded = Clock.Now;
+		if ( pendingCall is not null && GodotObject.IsInstanceValid( pendingCall ) ) pendingCall.Land( KrakenFx.Ground( controller, controller.GlobalPosition ) );
+		pendingCall = null;
 		var n = Skill( SkillId.CrashLanding );
 		if ( n <= 0 ) return;
 		KrakenFx.Crashes++;
@@ -97,22 +112,5 @@ public partial class Jetpack
 		SeaStir.SiltRing( at, 0.6f );
 		Sfx.Play( "anchor_slam", at, 0.8f, 0.8f );
 		Juice?.Shake( 0.35f );
-	}
-
-	/// <summary> Call of the Deep: a giant tentacle out of the sea bed where you aim, crashing down across the spot. </summary>
-	void TryCall( bool test )
-	{
-		var n = Skill( SkillId.CallOfTheDeep );
-		if ( n <= 0 ) return;
-		if ( Clock.Now - callAt < KrakenFx.CallCooldown ) { TimeSinceRefused = 0f; return; }
-		if ( !test && !controller.IsRemote && (DevMenu.IsOpen || PlayerWeapon.MouseFree || DockHouse.WeaponsHeld) ) return;
-		callAt = Clock.Now;
-		var eye = controller.EyeTransform.Origin;
-		var aim = controller.Camera is { } cam && !controller.IsRemote ? -cam.GlobalBasis.Z : controller.EyeAngles.Forward;
-		var tr = Trace.Ray( controller, eye, eye + aim * KrakenFx.CallReach, Layers.World, new Godot.Collections.Array<Rid> { controller.GetRid() } );
-		var spot = KrakenFx.Ground( controller, tr.Hit ? tr.HitPosition - aim * 0.3f : eye + aim * KrakenFx.CallReach );
-		var weapon = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.OctoGun || w.Anchor );
-		KrakenCall.Summon( controller, weapon, spot, aim.Flat().SafeNormal(), KrakenFx.CallDamage( n ) * (weapon?.UpgradeScale ?? 1f) );
-		Juice?.Shake( 0.3f );
 	}
 }

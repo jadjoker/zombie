@@ -112,12 +112,20 @@ public partial class Net : Node
 	{
 		SetStatus( "Connected" );
 		Patient( 1 );
-		RpcId( 1, MethodName.Hello, RobotClass.Current.Id, GameSettings.PlayerNameOrDefault );
+		RpcId( 1, MethodName.Hello, RobotClass.Current.Id, GameSettings.PlayerNameOrDefault, GameVersion.Number );
 	}
 
 	void OnConnectionFailed() { SetStatus( "Couldn't connect" ); Leave(); }
 
-	void OnServerGone() { Leave(); SetStatus( "The host left" ); }
+	void OnServerGone()
+	{
+		Leave();
+		SetStatus( refused ?? "The host left" );
+		refused = null;
+	}
+
+	/// <summary> Why the host turned this joiner away (a different build), kept over "The host left". </summary>
+	string refused;
 
 	void OnPeerConnected( long id )
 	{
@@ -159,10 +167,20 @@ public partial class Net : Node
 
 	/// <summary> A client arrived (on the host): tell it who is here, and tell everyone else about it. </summary>
 	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable )]
-	void Hello( string robot, string name )
+	void Hello( string robot, string name, string version )
 	{
 		if ( !IsHost ) return;
 		var id = Multiplayer.GetRemoteSenderId();
+		// Two different builds would drift apart (user's ask: build numbers, so neither of us has to think about it): turn
+		// the joiner away with both numbers, and let the packet go before the line drops.
+		if ( version != GameVersion.Number )
+		{
+			GD.Print( $"[net] peer {id} is on v{version}, this is v{GameVersion.Number}: turned away" );
+			SetStatus( $"{(string.IsNullOrWhiteSpace( name ) ? "A friend" : name)} is on v{version}, you're on v{GameVersion.Number}. Update both and try again" );
+			RpcId( id, MethodName.Refused, GameVersion.Number );
+			if ( Multiplayer.MultiplayerPeer is ENetMultiplayerPeer p && p.GetPeer( (int)id ) is { } peer ) peer.PeerDisconnectLater();
+			return;
+		}
 		foreach ( var (other, otherRobot) in peers ) RpcId( id, MethodName.Joined, other, otherRobot, names.GetValueOrDefault( other, "" ) );
 		RpcId( id, MethodName.Joined, 1L, RobotClass.Current.Id, GameSettings.PlayerNameOrDefault );
 		Rpc( MethodName.Joined, id, robot, name );
@@ -171,6 +189,15 @@ public partial class Net : Node
 		// Everything already swimming about, and where the run is.
 		foreach ( var c in Creature.Everyone ) if ( c.NetId > 0 && !c.IsDead ) SendCreatureTo( id, c );
 		NetWorld.SendWaveTo( id );
+	}
+
+	/// <summary> The host is on another build: say which, and what to do. </summary>
+	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable )]
+	void Refused( string hostVersion )
+	{
+		GD.Print( $"[net] the host is on v{hostVersion}, this is v{GameVersion.Number}: turned away" );
+		refused = $"The host is on v{hostVersion}, you're on v{GameVersion.Number}. Update (the itch app does it) and try again";
+		SetStatus( refused );
 	}
 
 	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable )]

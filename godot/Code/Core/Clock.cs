@@ -24,6 +24,7 @@ public partial class Clock : Node
 		AddChild( new Net() );        // online co-op (host or join); the same node path on every machine
 		// Collections that don't stop the game for long (fewer, shorter full pauses; the Deck's CPU is slower).
 		System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+		GD.Print( $"[version] {GameVersion.Full}" );
 		GameSettings.Load();
 		GameSettings.Apply();
 		if ( !AutoTest.Requested ) { GameSettings.FitWindow(); GD.Print( $"[display] screen {DisplayServer.ScreenGetSize()}, window {DisplayServer.WindowGetSize()} {DisplayServer.WindowGetMode()}, gamescope {GameSettings.Gamescope}, handheld {GameSettings.Handheld}" ); }

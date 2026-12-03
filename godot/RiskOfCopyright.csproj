@@ -6,4 +6,26 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <!-- The build number (user's ask: counts up on its own): the number of commits, read from git on every build, so CI,
+       exports and local builds all stamp it. CI checks out the full history for it. Without git it is 0. -->
+  <Target Name="StampBuild" BeforeTargets="CoreCompile">
+    <Exec Command="git rev-list --count HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ConsoleOutput" PropertyName="StampCount" />
+      <Output TaskParameter="ExitCode" PropertyName="StampCountExit" />
+    </Exec>
+    <Exec Command="git rev-parse --short HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ConsoleOutput" PropertyName="StampHash" />
+      <Output TaskParameter="ExitCode" PropertyName="StampHashExit" />
+    </Exec>
+    <PropertyGroup>
+      <StampCount Condition="'$(StampCountExit)' != '0'">0</StampCount>
+      <StampHash Condition="'$(StampHashExit)' != '0'">unknown</StampHash>
+      <StampFile>$(IntermediateOutputPath)BuildStamp.g.cs</StampFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(StampFile)" Overwrite="true" WriteOnlyWhenDifferent="true" Lines="/// &lt;summary&gt; Written on every build from git (RiskOfCopyright.csproj, StampBuild). &lt;/summary&gt;;public static class BuildStamp { public const int Count = $(StampCount)%3B public const string Hash = &quot;$(StampHash)&quot;%3B }" />
+    <ItemGroup>
+      <Compile Include="$(StampFile)" />
+      <FileWrites Include="$(StampFile)" />
+    </ItemGroup>
+  </Target>
 </Project>

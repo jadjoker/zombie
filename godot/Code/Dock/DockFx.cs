@@ -14,10 +14,18 @@ public partial class WaterWaves : MeshInstance3D
 	{
 		var x = -world.Z / U.In;
 		var y = -world.X / U.In;
-		var h = MathF.Sin( (x * 0.80f + y * 0.60f) * 0.0060f + t * 0.55f ) * 1.00f
-			+ MathF.Sin( (x * -0.50f + y * 0.87f) * 0.0110f + t * 0.80f ) * 0.65f
-			+ MathF.Sin( (x * 0.30f + y * -0.95f) * 0.0240f + t * 1.20f ) * 0.38f;
-		return h * 7f * U.In;   // crests stay under the pier's deck (18 inches up)
+		var h = Wave( x, y, 0.80f, 0.60f, 0.0060f, t ) * 1.00f
+			+ Wave( x, y, -0.50f, 0.87f, 0.0097f, t ) * 0.58f
+			+ Wave( x, y, 0.96f, -0.28f, 0.0150f, t ) * 0.34f
+			+ Wave( x, y, 0.30f, -0.95f, 0.0235f, t ) * 0.22f;
+		return h * 6.2f * U.In;   // crests stay under the pier's deck (18 inches up)
+	}
+
+	/// <summary> One sharp-crested wave train (wave() in the shader): deep water speed sqrt(g k), g in inches. </summary>
+	static float Wave( float x, float y, float dx, float dy, float k, float t )
+	{
+		var w = MathF.Sqrt( 386f * k ) * 0.8f;
+		return (MathF.Exp( 1.2f * (MathF.Sin( (x * dx + y * dy) * k + t * w ) - 1f) ) - 0.42f) / 0.58f;
 	}
 
 	public static WaterWaves Create( float sizeInches, int cells )

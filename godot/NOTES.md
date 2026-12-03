@@ -170,6 +170,18 @@ line here with every change.
   kelp and coral alien (neon green, black, purple, violet), and 230 glowing floating alien plants (`AlienFloaters`). The
   sea surface has a dark blue hole off the end of the diving board (`water.gdshader` hole uniforms,
   `DockHouse.BlueHoleRadius`), ringed by a low reef after the Great Blue Hole of Belize (`DockHouse.BuildReefRing`, show only).
+  Water pass (user's ask 12/3: better, more real wave physics, and why the stilts' outlines showed through): the swell is four
+  sharp-crested trains (`wave()`: exp of a sine, crests peaked and troughs flat, deep water speed sqrt(g k)), mirrored on the CPU
+  in `WaterWaves.Height` (floaters ride it; up to about 11 inches, under the deck); shading adds short chop trains, see-through
+  shallows (the screen behind, bent by the waves and lost in a few feet), light through crests, whitecaps and contact froth.
+  The outlines: the water reads the depth texture, so it was drawn in the transparent pass without writing depth, and the outline
+  pass (`stylize_compute`) saw the stilts under it; `depth_draw_always` fixes it. The blocky squares in the foam and glow (there
+  before too) were `hash21` running out of float precision far from the origin; it wraps the cell index (mod 289) first.
+  Sky (user's ask): `Dock/NightSky.cs` swaps the level's murk-only sky for `night_sky.gdshader` (two star layers, a galaxy band
+  with dust lanes, a teal aurora low on one side, a ringed gas giant at `planet_dir`, a moon at the level's light). Underwater it
+  draws the old murk gradient (same maths as the procedural sky); above the surface `FogSkyAffect` drops to `AirFog` 0.1 so the
+  haze stops painting over it. No TIME in it, so the reflection map only rebuilds on a change. Test: `--water` (checks the swell
+  stays under the deck and moves; `--shots` in a window films the dock at the level's light and at noon).
   `SeaTerrain.Fit` removes the arena's invisible crate and barricade boxes (they were invisible walls). Converted props keep their s&box name in `Level.Kind(node)` (Godot renames duplicates).
 - The teleporter and the wreck site (issue #35): after wave 10 `Teleporter.cs` zaps in near the landing spot on clear
   ground (`FindSpot`), and wave 11 waits (`WaveDirector.TeleportAfterWave`, `WaitingForTeleport`) until the player uses
@@ -586,6 +598,11 @@ line here with every change.
   will be liquidated", rusty bolts, alien goo dripping over the top, a pier post) held left of the camera with a slow sway, the view
   turned `ViewTurn` so the dock sits on the right. The menu is painted on its face: `MainMenu.OnSign` scales and turns a `FaceSize` box
   over the face's corners each frame; buttons are dark stencil text with a red painted bar on focus, the typing boxes pale panels.
+  Version (user's ask: build numbers that count up by themselves): `Core/GameVersion.cs`, "ALPHA v0.1.N" painted small along the
+  sign's bottom, where N is the commit count, stamped from git on every build (`StampBuild` in RiskOfCopyright.csproj writes
+  `BuildStamp.g.cs`; CI checks out the full history). CI and `release.sh` push to itch under the same number (Major.Minor read
+  from GameVersion.cs, so a milestone is one edit). Logged at start as `[version]`. Online, the joiner's `Hello` carries it; a
+  different build is turned away with both numbers on the menu (`Net.Refused`). Test the mismatch with `-- --asversion 0.0.1`.
 - Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the main menu's Multiplayer page, or
   `-- --host` / `-- --join <address>`. `Net` lives at /root/Clock/Net and carries every message with the sender's peer id.
   Each machine runs its own robot; others are `PlayerFactory.CreateRemote` copies (`PlayerController.IsRemote`, `PeerId`,

@@ -44,6 +44,12 @@ public partial class MainMenu : CanvasLayer
 		var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, Size = FaceSize };
 		column.AddThemeConstantOverride( "separation", 4 );
 		face.AddChild( column );
+		// The version, small along the bottom of the sign (user's ask), so both players can see they're on the same build.
+		var version = new Label { Name = "Version", Text = GameVersion.Text, HorizontalAlignment = HorizontalAlignment.Center, Position = new Vector2( 0f, FaceSize.Y - 46f ), Size = new Vector2( FaceSize.X, 40f ), MouseFilter = Control.MouseFilterEnum.Ignore };
+		version.AddThemeFontOverride( "font", UiStyle.LabelBold );
+		version.AddThemeFontSizeOverride( "font_size", 22 );
+		version.AddThemeColorOverride( "font_color", Paint with { A = 0.6f } );
+		face.AddChild( version );
 
 		front = Page( column );
 		single = Item( front, "Single player", () => Go() );

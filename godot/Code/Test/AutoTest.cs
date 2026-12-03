@@ -74,6 +74,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--tridentbot" ) ) { await TridentBotTest(); return; }
 		if ( args.Contains( "--pickups" ) ) { await PickupTest(); return; }
 		if ( args.Contains( "--mainmenu" ) ) { await MainMenuTest(); return; }
+		if ( args.Contains( "--water" ) ) { await WaterTest(); return; }
 		if ( args.Contains( "--looks" ) ) { await LooksTest(); return; }
 		if ( args.Contains( "--diver" ) ) { await DeepDiverTest(); return; }
 		if ( args.Contains( "--gooall" ) ) { await GooAllTest(); return; }

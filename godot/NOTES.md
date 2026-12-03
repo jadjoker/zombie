@@ -581,6 +581,11 @@ line here with every change.
 - The main menu (issue 49, `Game/MainMenu.cs`): opens once a launch on the dock (`DockHouse.MenuView`): Single player (the robots),
   Multiplayer (name, host, join, then the robots), Settings (the pause menu's page), Quit. `ClassPicker.IsOpen` covers it too, so
   everything that waits for the picker waits for it. The picker's Back and the pause menu's Main menu return to it. Test: `--mainmenu`.
+  The look (user's ask 12/3, the game to be called NO DUMPING; lore: aliens dumped radioactive garbage in our water, the robots clean
+  it up): a close-up NO DUMPING sign (`Game/NoDumpingSign.cs`, built in code: glowing cream enamel, red border and header, "violators
+  will be cleaned up", rusty bolts, alien goo dripping over the top, a pier post) held left of the camera with a slow sway, the view
+  turned `ViewTurn` so the dock sits on the right. The menu is painted on its face: `MainMenu.OnSign` scales and turns a `FaceSize` box
+  over the face's corners each frame; buttons are dark stencil text with a red painted bar on focus, the typing boxes pale panels.
 - Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the main menu's Multiplayer page, or
   `-- --host` / `-- --join <address>`. `Net` lives at /root/Clock/Net and carries every message with the sender's peer id.
   Each machine runs its own robot; others are `PlayerFactory.CreateRemote` copies (`PlayerController.IsRemote`, `PeerId`,

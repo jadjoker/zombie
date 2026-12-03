@@ -4,14 +4,14 @@ using Godot;
 /// The Kraken-Bot's Octopus Gun (slot 1, issue #52). Left click: Swat, a tentacle lashing across a short arc in front;
 /// each mob is hit as the tentacle reaches it (not before, not through thin air), knocked flying (small and mid ones),
 /// bowling over what it lands on; a mob in the air is spiked down into the crowd for half again. Right click: Eruption,
-/// a stake lobbed onto the sea bed that bursts into tentacles a beat later and launches the mobs round it. With Squeeze
-/// (the Brawler tree's row 3) a tap still fires a stake and holding right click on a mob close by wraps it instead
-/// (rule 1). The Anchor Flail is in KrakenAnchor.cs.
+/// a stake lobbed onto the sea bed that bursts into tentacles a beat later and launches the mobs round it. With Squeezin'
+/// (the Brawler capstone; nothing is squeezed before it) a tap still fires a stake and holding right click on a mob
+/// that can be thrown close by wraps it, then flings it out on letting go if it lived (rule 1). The Anchor Flail is in KrakenAnchor.cs.
 /// </summary>
 public partial class PlayerWeapon
 {
 	public bool OctoGun, Anchor;
-	float swatClock = 99f, rightHeld = -1f, squeezeCooldown, eruptCount;
+	float swatClock = 99f, rightHeld = -1f, squeezeCooldown;
 	int swatSide = 1;
 	bool swatHitting, rightUsed;
 	readonly HashSet<Creature> swatHit = new();
@@ -264,7 +264,7 @@ public partial class PlayerWeapon
 	void UpdateRight( float dt, bool free )
 	{
 		var down = free && RightPressed;
-		var canSqueeze = Skill( SkillId.Squeeze ) > 0;
+		var canSqueeze = Skill( SkillId.Squeezin ) > 0;
 		if ( !down )
 		{
 			// Let go: a tap that didn't squeeze fires a stake; a squeeze ends.
@@ -278,7 +278,7 @@ public partial class PlayerWeapon
 		{
 			rightHeld = 0f;
 			rightUsed = false;
-			// Without Squeeze the stake goes on the press (no wait for a hold that can't happen).
+			// Without Squeezin' the stake goes on the press (no wait for a hold that can't happen).
 			if ( !canSqueeze ) { FireStake(); rightUsed = true; }
 			return;
 		}
@@ -289,9 +289,6 @@ public partial class PlayerWeapon
 		else FireStake();
 	}
 
-	/// <summary> Testing hook: the next stake is Kraken's Wrath's giant. </summary>
-	public void PrimeWrath() => eruptCount = KrakenFx.WrathEvery - 1;
-
 	/// <summary> A stake as if right clicked (and the testing hook). </summary>
 	public void FireStake()
 	{
@@ -300,14 +297,11 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo--;
 		TimeSinceShot = 0f;
 		DrumTurn += MathF.Tau / 3f;
-		eruptCount++;
-		var wrath = Skill( SkillId.KrakensWrath );
-		var giant = wrath > 0 && eruptCount % KrakenFx.WrathEvery == 0;
-		var radius = EruptRadiusNow * (giant ? KrakenFx.WrathRadius : 1f);
-		var damage = KrakenFx.EruptDamage * ShotScale * (giant ? KrakenFx.WrathScale( wrath ) : 1f);
+		var radius = EruptRadiusNow;
+		var damage = KrakenFx.EruptDamage * ShotScale * (1f + KrakenFx.HeavyStakesPer * Skill( SkillId.HeavyStakes ));
 		var aim = KAim;
 		var from = KMuzzle();
-		KrakenEruption.Fire( this, controller, from, aim * KrakenFx.StakeSpeed + Vector3.Up * 2.2f, giant, damage, radius );
+		KrakenEruption.Fire( this, controller, from, aim * KrakenFx.StakeSpeed + Vector3.Up * 2.2f, damage, radius );
 		Sfx.Play2D( "kraken_stake", 0.8f, Rng.Float( 0.94f, 1.06f ), Sfx.GunBus );
 		juice?.Shake( 0.18f );
 		juice?.KickFov( 3f );
@@ -324,7 +318,7 @@ public partial class PlayerWeapon
 		var bestScore = float.MaxValue;
 		foreach ( var c in Creature.Everyone )
 		{
-			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || KrakenFlight.Airborne( c ) || KrakenSqueeze.Of( c ) is not null || c.Grabbed ) continue;
+			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || !KrakenFx.Launchable( c ) || KrakenFlight.Airborne( c ) || KrakenSqueeze.Of( c ) is not null || c.Grabbed ) continue;
 			var part = SkillFx.NearestPart( c, eye + aim * 2f );
 			var to = part - eye;
 			var d = to.Length();
@@ -342,8 +336,8 @@ public partial class PlayerWeapon
 		if ( KrakenSqueeze.Grab( this, controller, target ) is not { } s ) return;
 		squeezes.Add( s );
 		TimeSinceShot = 0f;
-		// The second arm (Squeeze rank 3 up): the nearest other squeezable mob by the first.
-		if ( Skill( SkillId.Squeeze ) >= KrakenFx.SecondArmAt )
+		// The second arm (Squeezin' rank 3): the nearest other squeezable mob by the first.
+		if ( Skill( SkillId.Squeezin ) >= KrakenFx.SecondArmAt )
 		{
 			Creature next = null;
 			var best = 3f;
@@ -359,7 +353,8 @@ public partial class PlayerWeapon
 
 	void EndSqueeze()
 	{
-		foreach ( var s in squeezes ) if ( IsInstanceValid( s ) ) s.Let();
+		// Let go: whatever lived is flung out away from the robot (Squeezin', user's ask).
+		foreach ( var s in squeezes ) if ( IsInstanceValid( s ) && !s.IsQueuedForDeletion() ) s.Fling( controller.GlobalPosition );
 		squeezes.Clear();
 		squeezeCooldown = KrakenFx.SqueezeCooldown;
 	}
@@ -384,7 +379,7 @@ public partial class PlayerWeapon
 		if ( crushTick > 0f ) return;
 		crushTick += KrakenFx.SqueezeTick;
 		if ( crushTick < 0f ) crushTick = 0f;
-		var rank = Skill( SkillId.Squeeze );
+		var rank = Skill( SkillId.Squeezin );
 		for ( var i = squeezes.Count - 1; i >= 0; i-- )
 		{
 			var s = squeezes[i];

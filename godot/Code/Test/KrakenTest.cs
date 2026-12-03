@@ -4,7 +4,7 @@ using Godot;
 /// --krakenbot (issue #52): the swat knocks a crab flying and spikes one in the air; an eruption launches a crab and only
 /// staggers a heavy one (the shared boss stagger refuses a second inside its gap); a right click tap fires a stake and a
 /// hold squeezes (a crush kill pops and splashes the crab beside it, an airborne crab can't be squeezed); the anchor's
-/// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; Kraken's Wrath grabs and lets go.
+/// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; nothing is squeezed before Squeezin', and a squeezed mob that lives is flung out.
 /// What flies is the Whiplash's list (`HookFx.WhipThrowable`), whatever its health: a Cave Warden only staggers.
 /// </summary>
 public partial class AutoTest
@@ -102,8 +102,21 @@ public partial class AutoTest
 		await Wait( 1f );
 		Clear( a );
 
-		// ---- Right click: a tap fires a stake, a hold squeezes (Squeeze unlocked) ----
-		skills.Set( SkillId.Squeeze, 1 );
+		// ---- Before Squeezin' nothing is squeezed: holding right click on a crab only fires a stake ----
+		var notYet = Crab( a, a.Spot + a.Ahead * 2.6f, 800f );
+		await Wait( 0.8f );
+		await Face( a, CrabBody( notYet ) );
+		var squeezesBefore = KrakenFx.Squeezes;
+		gun.TestRight = true;
+		for ( var t = 0f; t < 0.8f; t += 0.05f ) { AimAt( CrabBody( notYet ) ); await Wait( 0.05f ); }
+		gun.TestRight = false;
+		await Wait( 0.1f );
+		Check( KrakenFx.Squeezes == squeezesBefore && gun.Squeezing == 0, "a mob was squeezed before Squeezin' was bought" );
+		await Wait( 1.5f );
+		Clear( a );
+
+		// ---- Right click: a tap fires a stake, a hold squeezes (Squeezin' unlocked) ----
+		skills.Set( SkillId.Squeezin, 1 );
 		var held = Crab( a, a.Spot + a.Ahead * 2.6f, 800f );
 		await Wait( 0.8f );
 		await Face( a, CrabBody( held ) );
@@ -133,27 +146,10 @@ public partial class AutoTest
 		Check( gun.Squeezing == 0, "the squeeze held on after right click was let go" );
 		Check( scale > 1.1f, "the squeezed crab did not bulge" );
 		Check( IsInstanceValid( held ) && KrakenSqueeze.Of( held ) is null, "the crab stayed squeezed after letting go" );
+		Check( KrakenFlight.Airborne( held ), "the squeezed crab was not flung out when let go" );
+		await Wait( 1.5f );
 		Clear( a );
 
-		// ---- Kraken's Wrath (#54): the giant stake's tentacles grab the crabs in the ring and crush them for WrathHold, then let go ----
-		skills.Set( SkillId.KrakensWrath, 1 );
-		var grabbed = Crab( a, a.Spot + a.Ahead * 6f, 800f );
-		await Wait( 0.8f );
-		await Face( a, grabbed.GlobalPosition );
-		var wraths = KrakenFx.Wraths;
-		gun.PrimeWrath();
-		gun.FireStake();
-		for ( var t = 0f; t < 1.5f && KrakenSqueeze.Of( grabbed ) is null; t += 0.05f ) await Wait( 0.05f );
-		var grabHp = Hp( grabbed );
-		var wasHeld = false;
-		for ( var t = 0f; t < 1.5f; t += 0.05f ) { await Wait( 0.05f ); wasHeld |= KrakenSqueeze.Of( grabbed ) is not null; }
-		if ( shots is not null ) await Shot( "kraken_wrath" );
-		for ( var t = 0f; t < 1.5f && KrakenSqueeze.Of( grabbed ) is not null; t += 0.05f ) await Wait( 0.05f );
-		GD.Print( $"[autotest] krakenbot: wraths {KrakenFx.Wraths - wraths}, grabbed {wasHeld}, crushed {grabHp - Hp( grabbed ):0}, let go {KrakenSqueeze.Of( grabbed ) is null}" );
-		Check( KrakenFx.Wraths > wraths && wasHeld, "Kraken's Wrath did not grab the crab in its ring" );
-		Check( KrakenSqueeze.Of( grabbed ) is null, "Kraken's Wrath never let the crab go" );
-		skills.Set( SkillId.KrakensWrath, 0 );
-		Clear( a );
 
 		// ---- A crush kill pops and splashes the crab beside (rule 7: only once) ----
 		await Wait( KrakenFx.SqueezeCooldown );

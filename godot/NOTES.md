@@ -568,7 +568,9 @@ line here with every change.
   mobs over 1000 health) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
   bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
-  Squeeze (Brawler row 3): tap still fires a stake, hold 0.2 s on a mob within 5 m coils it (`KrakenSqueeze`: five coils,
+  Squeezin' (Brawler capstone, replaced Kraken's Wrath; nothing is squeezed before it; row 3 is Heavy Stakes, +10%
+  eruption damage a rank, a stand-in the user may swap): tap still fires a stake, hold 0.2 s on a mob the Whiplash can
+  throw within 5 m coils it, and one that lives is flung out on letting go (`Fling`) (`KrakenSqueeze`: five coils,
   its meshes swell and squash like a watermelon in rubber bands, since a mob's rig copies only its rotation), crush
   10 to 40 a second; a crush kill pops (`Pop`, 40 splash in 3 m). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
   left click a slow swing (70, 100 degrees, 1.1 s) with the anchor drawn in the world where the sweep is; right click
@@ -577,16 +579,14 @@ line here with every change.
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
   capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
   tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
-  Swat is meant; Wrath's aftershock is normal size; one boss stagger cooldown shared by every move
+  Swat is meant; one boss stagger cooldown shared by every move
   (`KrakenFx.Stagger`, 6 s); stacked bonuses capped at 2.5x (`Bonus`); pops splash only. Hit stop
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
   Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
   Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
   (`IdleArm`, first and third person). The squeeze wraps the waist with a strap over the back; meshes squash toward the
   wrap from head and toe and bulge out beside it (`Deform`, after the mob poses); a pop knocks the rest out of the
-  middle (`PopKnock`). Kraken's Wrath (every 5th stake) grabs every launchable mob in the ring with its own tentacle and
-  crushes it for `WrathHold` (1.5 s, `KrakenSqueeze.GrabFor`, at most `WrathGrabMax`), heavy mobs are hit and
-  staggered. The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the outer half of
+  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the outer half of
   the chain, both grown by Long Chain), not in front of the robot. Right click fires Sunken Ship whenever it's ready,
   else casts. Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool

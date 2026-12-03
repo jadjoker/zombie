@@ -58,7 +58,7 @@ public enum SkillId
 	// Chef-Bot: core
 	Apron, OvenMitts, DriveThru, RushHour, RoadRage, TipJar, GreaseTrail,
 	// Kraken-Bot: Octopus Gun
-	HeavyArm, LongReach, BowlingAlley, DeepRoots, Squeeze, Aftershock, KrakensWrath,
+	HeavyArm, LongReach, BowlingAlley, DeepRoots, HeavyStakes, Aftershock, Squeezin,
 	// Kraken-Bot: Anchor Flail
 	IronWeight, LongChain, Broadside, QuickHaul, BarnacleCrust, AnchorUndertow, SunkenShip,
 	// Kraken-Bot: core
@@ -380,9 +380,9 @@ public static class Skills
 			S( SkillId.LongReach, kraken, 0, 0, "Long Reach", "reach", Teal, n => $"+{KrakenFx.LongReachPer * n:0.0} m swat reach and +{KrakenFx.LongReachArcPer * n:0} degrees of arc" ),
 			S( SkillId.BowlingAlley, kraken, 0, 1, "Bowling Alley", "wreckingball", Gold, n => $"Swatted mobs hit what they land on {Pct( KrakenFx.BowlingAlleyPer * n )} harder and fly {Pct( KrakenFx.BowlingKnockPer * n )} further" ),
 			S( SkillId.DeepRoots, kraken, 0, 1, "Deep Roots", "geyser", Sky, n => $"+{KrakenFx.DeepRootsPer * n:0.0} m eruption radius (from {KrakenFx.EruptRadius:0} m)" ),
-			S( SkillId.Squeeze, kraken, 0, 2, "Squeeze", "towline", Pink, n => $"Hold right click on a mob close by to crush it ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second); a crush kill pops it{(n >= KrakenFx.SecondArmAt ? ", and a second arm grabs the mob next to it" : "")}" ),
+			S( SkillId.HeavyStakes, kraken, 0, 2, "Heavy Stakes", "heavyhitter", Pink, n => $"+{Pct( KrakenFx.HeavyStakesPer * n )} eruption damage" ),
 			S( SkillId.Aftershock, kraken, 0, 2, "Aftershock", "upheaval", Orange, n => $"Each eruption bursts again {KrakenFx.AftershockDelay:0.0} s later for {Pct( KrakenFx.AftershockShare + KrakenFx.AftershockPer * n )} damage" ),
-			S( SkillId.KrakensWrath, kraken, 0, 3, "Kraken's Wrath", "kraken", Ink, n => $"Every {KrakenFx.WrathEvery}th stake bursts into tentacles that grab every mob in twice the radius and crush them for {KrakenFx.WrathHold:0.0} s ({KrakenFx.WrathScale( n ):0.0}x damage); bosses are staggered", max: 3 ),
+			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Hold right click on a mob close by that can be thrown to crush it ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second); a crush kill pops it, one that lives is flung out when you let go{(n >= KrakenFx.SecondArmAt ? ", and a second arm grabs the mob next to it" : "")}", max: 3 ),
 			// ---- Kraken-Bot: Anchor Flail ----
 			S( SkillId.IronWeight, kraken, 1, 0, "Iron Weight", "cannonball", Steel, n => $"+{Pct( KrakenFx.IronWeightPer * n )} anchor damage" ),
 			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, n => $"+{KrakenFx.LongChainPer * n:0} m cast range (from {KrakenFx.CastRange:0} m), a longer swing and a {Pct( KrakenFx.LongChainSwingPer * n )} bigger anchor hit box" ),

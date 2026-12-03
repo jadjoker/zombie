@@ -19,11 +19,10 @@ public static class KrakenFx
 	public const int Stakes = 3;
 	public const float StakeReload = 1.8f, DeepRootsPer = 0.5f;
 	public const float AftershockDelay = 0.6f, AftershockShare = 0.3f, AftershockPer = 0.1f, AftershockHop = 3f;
-	public const int WrathEvery = 5;
-	public static float WrathScale( int n ) => 2f + 0.5f * n;
-	public const float WrathRadius = 2f, WrathHold = 1.5f;
-	public const int WrathGrabMax = 12;
-	// ---- Squeeze (Brawler row 3: hold right click on a mob close by) ----
+	public const float HeavyStakesPer = 0.1f;
+	// ---- Squeezin' (Brawler capstone, user's ask: replaces Kraken's Wrath; nothing is squeezed before it): hold right
+	// click on a mob that can be thrown (the Whiplash's list) close by; whatever lives through it is flung out on letting go ----
+	public const float SqueezinFling = 7f, SqueezinLift = 4.5f;
 	public const float HoldTime = 0.2f, SqueezeReach = 5f, SqueezeBreak = 7.5f, SqueezeTick = 0.25f, SqueezeRamp = 3f, SqueezeCooldown = 2f;
 	public const float CrushMin = 10f, CrushMax = 40f, CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
 	public const int SecondArmAt = 3;
@@ -49,7 +48,7 @@ public static class KrakenFx
 		Brass = new( 0.86f, 0.66f, 0.3f ), Teal = new( 0.2f, 0.95f, 0.85f ), Iron = new( 0.28f, 0.27f, 0.3f ), BarnacleColour = new( 0.82f, 0.8f, 0.72f );
 
 	/// <summary> Tests: how often each thing happened. </summary>
-	public static int Swats, SwatHits, Spikes, Knocked, Bowled, Fired, Eruptions, Launched, Aftershocks, Wraths, Squeezes, Pops, Swings, SwingHits, Casts, CastHits, Sinks, Vaults, Crashes, Calls, BossStaggers, BossStaggerRefused;
+	public static int Swats, SwatHits, Spikes, Knocked, Bowled, Fired, Eruptions, Launched, Aftershocks, Flung, Squeezes, Pops, Swings, SwingHits, Casts, CastHits, Sinks, Vaults, Crashes, Calls, BossStaggers, BossStaggerRefused;
 
 	/// <summary>
 	/// What can be sent flying: the same list as the Hook-Bot's Whiplash (`HookFx.WhipThrowable`), whatever its health,
@@ -263,11 +262,10 @@ public partial class KrakenFlight : Node3D
 /// <summary>
 /// Squeeze: a tentacle wrapped round a mob's waist and over its back, like rubber bands round a watermelon (user's ask,
 /// #54). The pressure pushes the head down and the feet up toward the wrap; what is pinched at the wrap narrows and the
-/// parts away from it bulge out further, more as the crush ramps, so each mob squeezes by its own shape. It is rooted
-/// while it lasts (a heavy one only flinches, a boss is crushed on a limb). A mob the crush kills pops (`Pop`), splashing
+/// parts away from it bulge out further, more as the crush ramps, so each mob squeezes by its own shape. Only mobs that
+/// can be thrown are squeezed (Squeezin', the Brawler capstone), rooted while it lasts and flung out when it's let go. A mob the crush kills pops (`Pop`), splashing
 /// the ones round it and knocking them out of the middle; only a crush kill pops, never the splash (rule 7). Drawn on every
-/// machine that runs the robot's weapon. Kraken's Wrath's grabs hold and crush themselves (`GrabFor`), each by a
-/// tentacle out of the sea bed.
+/// machine that runs the robot's weapon.
 /// </summary>
 public partial class KrakenSqueeze : Node3D
 {
@@ -287,14 +285,10 @@ public partial class KrakenSqueeze : Node3D
 	readonly MeshInstance3D[] coils = new MeshInstance3D[4];
 	KrakenTentacle arm;
 	float waistRadius = 0.5f, low, high, waist;
-	// Kraken's Wrath: held by a tentacle out of the sea bed for `holdLeft`, crushing itself.
-	bool selfHeld;
-	float holdLeft, rampTime = KrakenFx.SqueezeRamp, tickDamage, tick;
-	Vector3 root;
 	static bool popping;
 
 	public static KrakenSqueeze Of( Creature c ) => c is not null && held.TryGetValue( c, out var s ) && GodotObject.IsInstanceValid( s ) ? s : null;
-	public float Ramp => MathX.Clamp( Age / rampTime, 0f, 1f );
+	public float Ramp => MathX.Clamp( Age / KrakenFx.SqueezeRamp, 0f, 1f );
 
 	static KrakenSqueeze() => Creature.AnyKilled += Died;
 
@@ -314,20 +308,6 @@ public partial class KrakenSqueeze : Node3D
 		s.arm = KrakenTentacle.Make( s, "Squeeze Arm" );
 		KrakenFx.Squeezes++;
 		Sfx.Play( "kraken_squeeze", c.GlobalPosition, 0.8f, Rng.Float( 0.95f, 1.05f ) );
-		return s;
-	}
-
-	/// <summary> Kraken's Wrath: a tentacle from `rootAt` on the sea bed holds and crushes `c` for `seconds`, `damage` in all. </summary>
-	public static KrakenSqueeze GrabFor( PlayerWeapon weapon, PlayerController owner, Creature c, Vector3 rootAt, float seconds, float damage )
-	{
-		if ( Grab( weapon, owner, c ) is not { } s ) return null;
-		s.selfHeld = true;
-		s.root = rootAt;
-		s.holdLeft = seconds;
-		s.rampTime = seconds * 0.8f;
-		var ticks = MathF.Max( 1f, MathF.Floor( seconds / KrakenFx.SqueezeTick ) );
-		s.tickDamage = damage / ticks;
-		s.tick = KrakenFx.SqueezeTick;
 		return s;
 	}
 
@@ -369,7 +349,6 @@ public partial class KrakenSqueeze : Node3D
 
 	public override void _Process( double delta )
 	{
-		if ( selfHeld ) SelfHold( (float)delta );
 		if ( IsQueuedForDeletion() || press <= 0f || Victim is null || !GodotObject.IsInstanceValid( Victim ) ) return;
 		Deform();
 	}
@@ -410,28 +389,16 @@ public partial class KrakenSqueeze : Node3D
 		}
 	}
 
-	/// <summary> Kraken's Wrath: the sea bed tentacle holds and crushes on its own, then lets go. </summary>
-	void SelfHold( float dt )
+	/// <summary> Lets go and throws the mob (if it lived) out away from `middle` (Squeezin'). </summary>
+	public void Fling( Vector3 middle )
 	{
-		if ( Victim is null || !GodotObject.IsInstanceValid( Victim ) || Victim.IsDead ) { Let(); return; }
-		Hold( root, dt );
-		holdLeft -= dt;
-		tick -= dt;
-		if ( tick <= 0f )
-		{
-			tick += KrakenFx.SqueezeTick;
-			LastCrush = Clock.Now;
-			if ( KrakenFx.Launchable( Victim ) ) KrakenFx.Daze( Victim, KrakenFx.SqueezeTick + 0.15f );
-			SkillFx.HitPart( Victim, tickDamage, SkillFx.NearestPart( Victim, Victim.GlobalPosition + Vector3.Up * 0.5f ) + Vector3.Up * 0.3f, Squeezer );
-			if ( !GodotObject.IsInstanceValid( this ) || IsQueuedForDeletion() ) return;
-			if ( Rng.Float() < 0.4f ) Sfx.Play( "kraken_squeeze", Victim.GlobalPosition, 0.3f + 0.3f * Ramp, 0.9f + 0.3f * Ramp );
-			if ( Victim.IsDead ) return;
-		}
-		if ( holdLeft <= 0f )
-		{
-			KrakenFx.Daze( Victim, 0.4f );
-			Let();
-		}
+		var c = Victim;
+		Let();
+		if ( c is null || !GodotObject.IsInstanceValid( c ) || c.IsDead || !KrakenFx.Launchable( c ) ) return;
+		var out_ = (c.GlobalPosition - middle).Flat().SafeNormal();
+		if ( out_ == Vector3.Zero ) out_ = Rng.OnSphere().Flat().SafeNormal();
+		KrakenFx.Flung++;
+		KrakenFlight.Launch( Squeezer, weapon, c, out_ * KrakenFx.SqueezinFling + Vector3.Up * KrakenFx.SqueezinLift );
 	}
 
 	/// <summary> Lets go of `c` if something has it (a swat or an eruption breaks the squeeze, rule 2). </summary>
@@ -456,7 +423,7 @@ public partial class KrakenSqueeze : Node3D
 
 	public override void _ExitTree() => Restore();
 
-	/// <summary> Each frame (from the weapon, or itself for Kraken's Wrath): the pressure, the coils, the arm from `from`. </summary>
+	/// <summary> Each frame (from the weapon): the pressure, the coils, the arm from `from`. </summary>
 	public void Hold( Vector3 from, float dt )
 	{
 		if ( Victim is null || !GodotObject.IsInstanceValid( Victim ) || Victim.IsDead ) { Let(); return; }
@@ -486,7 +453,7 @@ public partial class KrakenSqueeze : Node3D
 		var strap = new Basis( across, 0.35f ) * new Basis( facing, across, Vector3.Up );
 		coils[3].GlobalTransform = new Transform3D( strap * Basis.FromScale( new Vector3( r * 0.9f, 1f * r, over ) ), centre + Vector3.Up * (wrapY + over * 0.3f) );
 		var top = centre + Vector3.Up * (wrapY + 0.1f) - facing * r;
-		arm.Curve( from, (from + top) * 0.5f + Vector3.Up * 0.6f, top, selfHeld ? 0.16f : 0.09f, 0.06f, 0.05f );
+		arm.Curve( from, (from + top) * 0.5f + Vector3.Up * 0.6f, top, 0.09f, 0.06f, 0.05f );
 	}
 
 	/// <summary> A crush-kill: the pop (rule 7: only a crush kill pops, the splash never sets off another). </summary>
@@ -540,15 +507,14 @@ public partial class KrakenSqueeze : Node3D
 /// <summary>
 /// An eruption: the stake lands, the ground glows and cracks in a ring through the fuse, then tentacles corkscrew up out
 /// of the sea bed through the mobs in the circle, launching the small and mid ones (a boss or a heavy one is hurt and
-/// staggered). Aftershock bursts again a beat later; Kraken's Wrath makes every fifth one a giant whose tentacles grab and
-/// crush every mob in its ring (`Wrath`).
+/// staggered). Aftershock bursts again a beat later.
 /// </summary>
 public partial class KrakenEruption : Node3D
 {
 	PlayerController owner;
 	PlayerWeapon weapon;
 	Vector3 velocity;
-	bool planted, burst, giant, aftershock;
+	bool planted, burst, aftershock;
 	float age, fuse, radius, damage;
 	Node3D stake;
 	MeshInstance3D ring;
@@ -559,9 +525,9 @@ public partial class KrakenEruption : Node3D
 	readonly HashSet<Creature> hit = new();
 	Godot.Collections.Array<Rid> stakeExclude;
 
-	public static KrakenEruption Fire( PlayerWeapon weapon, PlayerController owner, Vector3 from, Vector3 velocity, bool giant, float damage, float radius )
+	public static KrakenEruption Fire( PlayerWeapon weapon, PlayerController owner, Vector3 from, Vector3 velocity, float damage, float radius )
 	{
-		var e = new KrakenEruption { Name = "Kraken Eruption", owner = owner, weapon = weapon, velocity = velocity, giant = giant, damage = damage, radius = radius };
+		var e = new KrakenEruption { Name = "Kraken Eruption", owner = owner, weapon = weapon, velocity = velocity, damage = damage, radius = radius };
 		owner.GetTree().CurrentScene.AddChild( e );
 		e.GlobalPosition = from;
 		e.stake = new Node3D { Name = "Stake" };
@@ -648,39 +614,38 @@ public partial class KrakenEruption : Node3D
 		if ( stake is not null ) stake.Visible = false;
 		KrakenFx.Eruptions++;
 		if ( aftershock ) KrakenFx.Aftershocks++;
-		if ( giant ) KrakenFx.Wraths++;
-		// The tentacles: three round the ring (one giant in the middle for Kraken's Wrath, with one more for each mob it grabs), from the sea bed.
-		var count = giant ? 1 : aftershock ? 2 : 3;
+		// The tentacles: three round the ring (two for an aftershock), from the sea bed.
+		var count = aftershock ? 2 : 3;
 		var spin = Rng.Float( 0f, MathF.Tau );
 		for ( var i = 0; i < count; i++ )
 		{
 			var a = spin + i / (float)count * MathF.Tau;
-			roots.Add( giant ? ground : ground + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * radius * 0.45f );
+			roots.Add( ground + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * radius * 0.45f );
 			arms.Add( KrakenTentacle.Make( this ) );
 		}
-		Sfx.Play( "kraken_erupt", ground, giant ? 1f : aftershock ? 0.55f : 0.85f, giant ? 0.75f : Rng.Float( 0.95f, 1.08f ) );
+		Sfx.Play( "kraken_erupt", ground, aftershock ? 0.55f : 0.85f, Rng.Float( 0.95f, 1.08f ) );
 		Shockwave.Spawn( GetTree().CurrentScene, ground + Vector3.Up * 0.2f, radius, KrakenFx.Teal );
-		SeaStir.Blast( ground, giant ? 1f : 0.5f );
-		for ( var i = 0; i < (giant ? 50 : 24); i++ )
+		SeaStir.Blast( ground, 0.5f );
+		for ( var i = 0; i < 24; i++ )
 		{
-			var a = i / (giant ? 50f : 24f) * MathF.Tau;
+			var a = i / 24f * MathF.Tau;
 			var flat = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
 			GooDroplet.Spawn( ground + flat * radius * 0.4f + Vector3.Up * 0.1f, flat * Rng.Float( 2f, 5f ) + Vector3.Up * Rng.Float( 3f, 7f ), new Color( 0.76f, 0.68f, 0.5f ), Rng.Float( 0.6f, 1.4f ) );
 		}
 		if ( owner.GetNodeOrNull<CameraJuice>( "CameraJuice" ) is { } juice && !owner.IsRemote )
-			juice.Shake( MathX.Clamp( (giant ? 0.8f : 0.45f) - owner.GlobalPosition.DistanceTo( ground ) * 0.02f, 0.08f, 0.8f ) );
-		if ( giant ) Wrath(); else Strike();
+			juice.Shake( MathX.Clamp( 0.45f - owner.GlobalPosition.DistanceTo( ground ) * 0.02f, 0.08f, 0.8f ) );
+		Strike();
 		if ( !aftershock && Skills.Rank( owner, SkillId.Aftershock ) is var after && after > 0 )
 		{
 			var at = ground;
-			var dmg = damage / (giant ? KrakenFx.WrathScale( Skills.Rank( owner, SkillId.KrakensWrath ) ) : 1f) * (KrakenFx.AftershockShare + KrakenFx.AftershockPer * after);
-			var r = giant ? radius / KrakenFx.WrathRadius : radius;   // rule 6: the giant's aftershock is normal sized
+			var dmg = damage * (KrakenFx.AftershockShare + KrakenFx.AftershockPer * after);
+			var r = radius;
 			var tree = GetTree();
 			var w = weapon;
 			var o = owner;
-			tree.CreateTimer( KrakenFx.AftershockDelay + (giant ? KrakenFx.WrathHold : 0f) ).Timeout += () => { if ( GodotObject.IsInstanceValid( o ) ) Again( w, o, at, dmg, r ); };
+			tree.CreateTimer( KrakenFx.AftershockDelay ).Timeout += () => { if ( GodotObject.IsInstanceValid( o ) ) Again( w, o, at, dmg, r ); };
 		}
-		if ( ring is not null ) ring.Visible = giant;
+		if ( ring is not null ) ring.Visible = false;
 	}
 
 	/// <summary> The burst lands on everything in the circle: damage, then a launch (or a stagger for the big ones). </summary>
@@ -698,43 +663,11 @@ public partial class KrakenEruption : Node3D
 			if ( KrakenFx.Launchable( c ) )
 			{
 				var out_ = (c.GlobalPosition - ground).Flat().SafeNormal();
-				var up = aftershock ? KrakenFx.AftershockHop + (wasFlying ? 3f : 0f) : KrakenFx.LaunchSpeed * (wasSqueezed ? KrakenFx.EruptBreakLift : 1f) * (giant ? 1.25f : 1f);
-				var v = Vector3.Up * up + out_ * (giant ? 2.5f : 1.2f);
+				var up = aftershock ? KrakenFx.AftershockHop + (wasFlying ? 3f : 0f) : KrakenFx.LaunchSpeed * (wasSqueezed ? KrakenFx.EruptBreakLift : 1f) * 1f;
+				var v = Vector3.Up * up + out_ * 1.2f;
 				KrakenFlight.Launch( owner, weapon, c, v );
 			}
 			else KrakenFx.Stagger( c, 0.6f );
-		}
-	}
-
-	/// <summary>
-	/// Kraken's Wrath (user's ask, #54): a tentacle out of the sea bed beside each mob in the ring grabs it and crushes it
-	/// for `WrathHold` (the giant's damage in all; a crush kill pops and knocks the rest out). Bosses and heavy mobs are hit
-	/// and staggered instead. Runs on every machine like the rest of the eruption: the robot's own machine deals the damage.
-	/// </summary>
-	void Wrath()
-	{
-		var grabbed = 0;
-		foreach ( var c in KrakenFx.Near( ground + Vector3.Up * 0.6f, radius ) )
-		{
-			if ( !hit.Add( c ) ) continue;
-			if ( !KrakenFx.Launchable( c ) )
-			{
-				SkillFx.HitPart( c, damage * 0.5f, ground, owner );
-				if ( c.IsDead ) { weapon?.MarkKill(); continue; }
-				weapon?.MarkHit();
-				KrakenFx.Stagger( c, 0.8f );
-				continue;
-			}
-			if ( grabbed >= KrakenFx.WrathGrabMax || KrakenFlight.Airborne( c ) || c.Grabbed ) continue;
-			KrakenSqueeze.Release( c );
-			var side = (c.GlobalPosition - ground).Flat().SafeNormal();
-			if ( side == Vector3.Zero ) side = Rng.OnSphere().Flat().SafeNormal();
-			var rootAt = KrakenFx.Ground( owner, c.GlobalPosition + side * 0.9f );
-			if ( KrakenSqueeze.GrabFor( weapon, owner, c, rootAt, KrakenFx.WrathHold, damage ) is not null )
-			{
-				grabbed++;
-				weapon?.MarkHit();
-			}
 		}
 	}
 
@@ -742,7 +675,7 @@ public partial class KrakenEruption : Node3D
 	void Rise( float dt )
 	{
 		var t = age;
-		var height = giant ? 7f : aftershock ? 1.6f : 2.6f;
+		var height = aftershock ? 1.6f : 2.6f;
 		var up = t < 0.22f ? t / 0.22f : t < 0.9f ? 1f : MathX.Clamp( 1f - (t - 0.9f) / 0.6f, 0f, 1f );
 		up = up * up * (3f - 2f * up);
 		for ( var i = 0; i < arms.Count; i++ )
@@ -750,10 +683,10 @@ public partial class KrakenEruption : Node3D
 			var root = roots[i];
 			var tip = root + Vector3.Up * height * up;
 			var twist = t * 9f + i * 2.1f;
-			var bow = root + Vector3.Up * height * up * 0.55f + new Vector3( MathF.Cos( twist ), 0f, MathF.Sin( twist ) ) * (giant ? 1.4f : 0.5f) * up;
-			tip += new Vector3( MathF.Sin( t * 7f + i ), 0f, MathF.Cos( t * 6f + i ) ) * (giant ? 1.2f : 0.4f) * MathF.Sin( MathF.Min( 1f, t / 0.9f ) * MathF.PI );
+			var bow = root + Vector3.Up * height * up * 0.55f + new Vector3( MathF.Cos( twist ), 0f, MathF.Sin( twist ) ) * 0.5f * up;
+			tip += new Vector3( MathF.Sin( t * 7f + i ), 0f, MathF.Cos( t * 6f + i ) ) * 0.4f * MathF.Sin( MathF.Min( 1f, t / 0.9f ) * MathF.PI );
 			if ( up < 0.02f ) arms[i].Hide();
-			else arms[i].Curve( root + Vector3.Down * 0.3f, bow, tip, giant ? 0.75f : 0.2f, giant ? 0.18f : 0.05f, giant ? 0.3f : 0.12f );
+			else arms[i].Curve( root + Vector3.Down * 0.3f, bow, tip, 0.2f, 0.05f, 0.12f );
 		}
 	}
 }

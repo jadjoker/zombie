@@ -129,7 +129,7 @@ line here with every change.
   in tests). Used by MC-51, King Raymond, Davey, the Lantern Mother and the Leviathan (its head bursts, the carcass stays);
   the Kraken, Lighthouse Hermit, Mermaid Queen and Poseidon have their own bursts.
 - Playtest 11/11 (issue #41): the suit malfunction round (`WaveDirector.SuitMalfunctionEvery`, every 4 rounds, you
-  float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 25 (user's ask 12/3: weapons reach the old +400% cap over 25 buys, each worth a little less, +24% down to +8%, `PlayerWeapon.LevelBonusAt`; health +15 a purchase, `HealthPerPurchase`, and keeps healing past it; the skill trees' health skills +25 a point, `SkillFx.PlatingPer`),
+  float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 25 (user's ask 12/3: weapons reach the old +400% cap over 25 buys, each worth a little less, +24% down to +8%, `PlayerWeapon.LevelBonusAt`; prices climb 500 a buy for damage, 300 for health; health +15 a purchase, `HealthPerPurchase`, and keeps healing past it; the skill trees' health skills +25 a point, `SkillFx.PlatingPer`),
   slide is a comic head-first dive (lean, fall, bounce, propellers after the landing; `PlayerRig`, `FoldedSlide` is the old pose) with the gun held on the real aim, dock waves and gulls (`DockHouse.DockAmbience`),
   the gun's own bus (`Sfx.GunBus`) filtered underwater. Test: `--round11` (needs a window).
 - Controller support (issue #33): `Core/Controls.cs` adds a pad binding to every action at start, tracks the device last

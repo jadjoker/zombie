@@ -73,7 +73,7 @@ public partial class Squilien : Creature
 	sealed class Eye
 	{
 		public Node3D Go, Glint;
-		public Vector3 Scale, GlintScale;
+		public Vector3 Scale, GlintScale, RestAt, GlintAt;
 		public float Closed;
 		public float Start = -1f;
 		public float Length = 0.16f;
@@ -81,6 +81,10 @@ public partial class Squilien : Creature
 
 	Piece bell;
 	readonly List<Eye> eyes = new();
+	/// <summary> The glowing spots on the bell and where they sit with the bell at rest: they ride its squeeze and relax
+	/// (user's ask: they sank in and popped out as it swam, being fixed to the bell while its skin changed shape). </summary>
+	readonly List<(MeshInstance3D Dot, Transform3D At)> spotDots = new();
+	const float SpotRestWide = 1f, SpotRestTall = 0.78f;
 	float nextBlink;
 	bool doubleBlinkPending;
 	readonly List<Tentacle> tentacles = new();
@@ -167,7 +171,8 @@ public partial class Squilien : Creature
 			var up = Range( 0.25f, 0.9f );
 			var dirS = new Vector3( MathF.Cos( MathX.Rad( yaw ) ) * MathF.Sqrt( 1f - up * up ), MathF.Sin( MathX.Rad( yaw ) ) * MathF.Sqrt( 1f - up * up ), up ).Normalized();
 			if ( dirS.X > 0.55f && dirS.Z < 0.5f ) continue;
-			AddDot( bellGo, dirS, BellRadius, BellRadius * Range( 0.1f, 0.18f ), SpotColor );
+			var dot = AddDot( bellGo, dirS, BellRadius, BellRadius * Range( 0.1f, 0.18f ), SpotColor );
+			spotDots.Add( (dot, dot.Transform) );
 		}
 
 		foreach ( var side in new[] { -1f, 1f } )
@@ -185,12 +190,13 @@ public partial class Squilien : Creature
 					mesh.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color( 0.02f, 0.015f, 0.03f ), Roughness = 0.1f, Metallic = 0.3f };
 			}
 			var glint = AddDot( bellGo, (dirS + new Vector3( 0.02f, -side * 0.08f, 0.14f )).Normalized(), BellRadius * 1.04f, BellRadius * 0.05f, Shapes.Glow( Hue + 0.5f, 3f ), glow: true );
-			eyes.Add( new Eye { Go = eye, Glint = glint, Scale = eye.Scale, GlintScale = glint.Scale } );
+			eyes.Add( new Eye { Go = eye, Glint = glint, Scale = eye.Scale, GlintScale = glint.Scale, RestAt = eye.Position, GlintAt = glint.Position } );
 			nextBlink = (float)Clock.Now + Range( 1.5f, 4f );
 		}
 
 		// (No frill of spines round the bottom of the bell any more: user's ask 12/3.)
-		Shapes.Part( bellGo, "Crown", new Vector3( -BellRadius * 0.15f, 0, BellRadius * 0.62f ), Shapes.Ellipsoid( 0.45f * BellRadius, 0.45f * BellRadius, 0.18f * BellRadius ), GooColor.Lerp( Colors.White, 0.35f ), glow: true );
+		var crown = Shapes.Part( bellGo, "Crown", new Vector3( -BellRadius * 0.15f, 0, BellRadius * 0.62f ), Shapes.Ellipsoid( 0.45f * BellRadius, 0.45f * BellRadius, 0.18f * BellRadius ), GooColor.Lerp( Colors.White, 0.35f ), glow: true );
+		spotDots.Add( (crown, crown.Transform) );
 
 		var count = Math.Clamp( Tentacles, 1, 7 );
 		var segments = Math.Clamp( TentacleSegments, 1, 4 );
@@ -321,6 +327,16 @@ public partial class Squilien : Creature
 		NarrowestBell = MathF.Min( NarrowestBell, wide );
 		bell.Skin.Scale = Shapes.Ellipsoid( wide * r, wide * r, tall * r );
 		Tint( bell );
+		// The spots stretch and squash with the skin they are on (Godot axes: x and z across, y up).
+		var shape = Basis.FromScale( new Vector3( wide / SpotRestWide, tall / SpotRestTall, wide / SpotRestWide ) * (r / BellRadius) );
+		foreach ( var (dot, rest) in spotDots )
+			if ( IsInstanceValid( dot ) ) dot.Transform = new Transform3D( shape * rest.Basis, shape * rest.Origin );
+		// The eyes ride the surface too (only where they sit: their own shape is kept, and blinks scale them).
+		foreach ( var e in eyes )
+		{
+			if ( IsInstanceValid( e.Go ) ) e.Go.Position = shape * e.RestAt;
+			if ( IsInstanceValid( e.Glint ) ) e.Glint.Position = shape * e.GlintAt;
+		}
 
 		var time = (float)Clock.Now;
 		var frameDt = MathF.Min( dt, 1f / 20f );

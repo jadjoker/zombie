@@ -929,7 +929,9 @@ line here with every change.
   whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, portraits from the front, side and
   below, then a side-on frame every 0.1 s).
 - The Squilien's frill of spines round the bottom of the bell is gone (user's ask 12/3; a simpler smooth-dome remake
-  was tried and turned down: keep the bell, spots, eyes, crown and tentacles as they are).
+  was tried and turned down: keep the bell, spots, eyes, crown and tentacles as they are). The spots, the crown and the
+  eyes ride the bell's squeeze and relax (`Squilien.spotDots`, `SpotRestWide`/`SpotRestTall`; user's ask: they sank in
+  and popped out as it swam, fixed to the bell while its skin changed shape).
 - Sounds (`Tools/godot/make_sounds.py`, `godot/assets/sounds/README.md`): needs numpy only. Each recipe's randomness is seeded from its
   name (`Sounds`), so editing one leaves the others alone and a full run matches the files; the real recordings (`RECORDED`) are
   skipped unless named; `finish` eases the ends on a cosine (straight cuts clicked). The sound review (user's ask) dropped the dead

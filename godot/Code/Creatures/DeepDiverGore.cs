@@ -7,8 +7,9 @@ using Godot;
 /// leave a scorched dent with a bright scratched rim and throw sparks. As its health falls the suit darkens with soaked goo and
 /// the brass with soot (the shaders' `wear`), and it comes apart in stages (<see cref="Stages"/>): bolts and a brail ping off
 /// and its chest tears open on bulging, pulsing alien flesh with writhing tendrils and strings of goo across the rip; the lamp
-/// shorts and burns, a shoulder tears, the porthole glass cracks; a side port bursts, the tank ruptures and burns dropping
-/// burning oil (<see cref="GreekFire"/>, hurts on the host), a lead weight falls off; the belt jars smash, a thigh and a sleeve
+/// shorts and keeps arcing, a shoulder tears, the porthole glass cracks; a side port bursts, the tank splits, roaring air, its
+/// torn metal red-hot, dropping hot slag (<see cref="DiverSlag"/>, hurts on the host; all underwater-fitting, <see cref="DiverVent"/>);
+/// the belt jars smash, a thigh and a sleeve
 /// tear, the glass cracks more and it bleeds a trail. The death is DeepDiverDeath.cs. Every machine runs this from its own
 /// copy's health and hits.
 /// </summary>
@@ -31,7 +32,7 @@ public partial class DeepDiver
 	public int Fires => fires.Count( f => IsInstanceValid( f ) );
 	public int Dents => dents.Count( d => IsInstanceValid( d ) );
 	public int Cracks { get; private set; }
-	readonly List<DiverFlame> fires = new();
+	readonly List<DiverVent> fires = new();
 	bool lampOut, tankBurning, bleedingOut;
 	Node3D lampNode;
 	float wornTo = -1f;
@@ -419,7 +420,7 @@ void fragment()
 		return g;
 	}
 
-	/// <summary> The helmet lamp shorts: a shower of sparks, the light dies, and it catches fire. </summary>
+	/// <summary> The helmet lamp shorts: a shower of sparks, the light dies, and the broken lamp keeps arcing. </summary>
 	void ShortLamp()
 	{
 		if ( lampOut || helmet is null ) return;
@@ -430,7 +431,7 @@ void fragment()
 		if ( lampNode is MeshInstance3D lens ) lens.MaterialOverride = Sculpt.Paint( new Color( 0.15f, 0.13f, 0.1f ), 0.4f );
 		Sparks( at, Vector3.Up, 30 );
 		Sfx.Play( "eel_discharge", at, 1f, 0.8f );
-		fires.Add( DiverFlame.On( helmet, helmet.ToLocal( at ) + new Vector3( 0f, 0.3f, 0f ), 2.2f ) );
+		fires.Add( DiverVent.On( helmet, helmet.ToLocal( at ), 1.6f, DiverVent.Kind.Short, Vector3.Up ) );
 	}
 
 	/// <summary> A side port's glass bursts out. </summary>
@@ -448,7 +449,7 @@ void fragment()
 		Sfx.Play( "shield_break", at, 1.2f, 0.9f );
 	}
 
-	/// <summary> The tank on its back splits and burns: flames on it and burning oil dripping behind as it walks. </summary>
+	/// <summary> The tank on its back splits: air roars out of it, the torn metal glows red-hot, and hot slag drips behind as it walks. </summary>
 	void RuptureTank()
 	{
 		if ( tankBurning ) return;
@@ -457,11 +458,12 @@ void fragment()
 		if ( tank is null ) return;
 		var at = tank.GlobalPosition;
 		AlienBlast.Spawn( GetTree().CurrentScene, at, 0.7f );
-		DiverFireball.Spawn( GetTree().CurrentScene, at + Forward * -1f, 3.2f, 0.9f );
+		DiverAirBurst.Spawn( GetTree().CurrentScene, at + Forward * -1f, 3.2f, 0.9f );
 		Sfx.Play( "missile_boom", at, 1f, 0.7f );
-		fires.Add( DiverFlame.On( tank, new Vector3( 0.4f, 1.8f, 0.9f ), 3f ) );
-		fires.Add( DiverFlame.On( tank, new Vector3( -0.6f, -0.4f, 1.2f ), 2.2f ) );
-		fires.Add( DiverFlame.On( chest, new Vector3( 2.2f, 2.6f, 1.6f ), 1.8f ) );
+		var back = (tank.GlobalBasis * Vector3.Back).Normalized();
+		fires.Add( DiverVent.On( tank, new Vector3( 0.4f, 1.8f, 0.9f ), 2.2f, DiverVent.Kind.Air, (back + Vector3.Up * 0.6f).Normalized() ) );
+		fires.Add( DiverVent.On( tank, new Vector3( -0.6f, -0.4f, 1.25f ), 1.4f, DiverVent.Kind.Hot, back ) );
+		fires.Add( DiverVent.On( chest, new Vector3( 2.2f, 2.6f, 1.6f ), 1.2f, DiverVent.Kind.Short ) );
 		Dent( tank, tank.ToGlobal( new Vector3( 0.3f, 0.5f, 1.25f ) ), (tank.GlobalBasis * Vector3.Back).Normalized(), -(tank.GlobalBasis * Vector3.Back).Normalized() );
 		GibKit.Chips( Gibs, at, Vector3.Back, Vector3.Forward, 0.3f, 3, 1.2f );
 	}
@@ -477,9 +479,10 @@ void fragment()
 		Sfx.Play( "shield_break", at, 1.3f, 1.2f );
 	}
 
-	/// <summary> Each frame: holes spurt in beats and bubble, streaks run, tendrils writhe, the fires drop oil, it bleeds when low, it wears. </summary>
+	/// <summary> Each frame: holes spurt in beats and bubble, streaks run, tendrils writhe, the split tank drops slag, it bleeds when low, it wears. </summary>
 	void UpdateGore( float dt )
 	{
+		UpdatePanel( dt );
 		var t = (float)Clock.Now;
 		// Soaked and sooted as it is hurt (the paint's wear).
 		var wear = health is null ? 0f : MathF.Round( (1f - health.Fraction) * 40f ) / 40f;
@@ -513,12 +516,12 @@ void fragment()
 		}
 		foreach ( var (pivot, phase) in tendrils )
 			if ( IsInstanceValid( pivot ) ) pivot.Rotation = new Vector3( MathF.Sin( t * 2.6f + phase ) * 0.6f, phase, MathF.Cos( t * 1.9f + phase * 1.3f ) * 0.6f );
-		// The burning tank drips oil that keeps burning on the sand behind it.
+		// The split tank drips hot slag that glows and burns on the sand behind it.
 		if ( tankBurning && !IsDead && sinceFireDrop > 1.1f && chest?.GetNodeOrNull<Node3D>( "Tank" ) is { } tank )
 		{
 			sinceFireDrop = 0f;
 			var at = tank.GlobalPosition;
-			GreekFire.Light( GetTree().CurrentScene, at with { Y = ground + 0.5f }, 5f, 1.4f, Puppet ? 0f : 9f, this );
+			DiverSlag.Drop( GetTree().CurrentScene, at with { Y = ground + 0.5f }, 5f, 1.4f, Puppet ? 0f : 9f, this );
 		}
 		// Low on health it bleeds as it walks, and the corselet spits sparks.
 		if ( bleedingOut && !IsDead && sinceDrip > 0.35f )

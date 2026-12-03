@@ -352,17 +352,17 @@ public partial class AutoTest
 			player.CameraOverride = null;
 		}
 		await To( 0.55f, "dmg_55" );
-		Check( g.Fires >= 1, "the lamp did not catch fire" );
+		Check( g.Fires >= 1, "the lamp did not short" );
 		await Look( "dmg_55_helmet", 6f );
 		await To( 0.35f, "dmg_35" );
-		Check( g.Fires >= 3 && GetTree().CurrentScene.FindChildren( "Greek Fire", "", true, false ).Count + 1 > 0, "the tank did not burn" );
+		Check( g.Fires >= 3 && GetTree().CurrentScene.FindChildren( "Diver Slag", "", true, false ).Count + 1 > 0, "the tank did not split" );
 		DevFlags.FreezeEnemies = false;
 		g.OnlyWhenTold = true;
 		await Wait( 3f );
 		DevFlags.FreezeEnemies = true;
-		var burning = GetTree().CurrentScene.FindChildren( "Greek Fire", "", true, false ).Count;
-		GD.Print( $"[autotest] diver damage: {burning} patches of burning oil behind it" );
-		Check( burning > 0, "the burning tank dropped no oil" );
+		var burning = GetTree().CurrentScene.FindChildren( "Diver Slag", "", true, false ).Count;
+		GD.Print( $"[autotest] diver damage: {burning} patches of hot slag behind it" );
+		Check( burning > 0, "the split tank dropped no slag" );
 		await To( 0.12f, "dmg_12" );
 		Check( g.Stage == 4, $"it only came apart through {g.Stage} of 4 stages" );
 		{

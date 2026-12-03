@@ -209,6 +209,74 @@ void fragment()
 	}
 	StandardMaterial3D barnacleMat;
 
+	/// <summary> The chest panel's two needles (depth, air) and the air meter's glowing fill. </summary>
+	readonly Node3D[] needles = new Node3D[2];
+	Node3D airFill;
+	float airShown = 1f;
+
+	/// <summary>
+	/// A small instrument panel on its chest (user's ask: gauges and meters, clean and simple): a dark plate in a brass rim with a
+	/// depth gauge and an air gauge (cream faces, black needles) over a glass tube that glows with the air left in the suit.
+	/// </summary>
+	void BuildPanel( Material brassClean, Material rubber )
+	{
+		var tilt = Basis.FromEuler( new Vector3( -0.12f, 0f, 0f ) );
+		var at = new Vector3( 0f, 0.75f, -2.5f );
+		SmoothKit.Ball( chest, at, new Vector3( 3.3f, 1.95f, 0.3f ), brassClean, tilt, "Panel Rim" );
+		SmoothKit.Ball( chest, at + tilt * new Vector3( 0f, 0f, -0.07f ), new Vector3( 3.0f, 1.7f, 0.3f ), rubber, tilt, "Panel" );
+		var face = Sculpt.Paint( new Color( 0.93f, 0.89f, 0.76f ), 0.5f );
+		var ink = Sculpt.Paint( new Color( 0.08f, 0.07f, 0.06f ), 0.5f );
+		var red = Sculpt.Paint( new Color( 0.75f, 0.1f, 0.08f ), 0.5f );
+		var discTurn = tilt * Basis.FromEuler( new Vector3( MathF.PI / 2f, 0f, 0f ) );
+		for ( var k = 0; k < 2; k++ )
+		{
+			var c = at + tilt * new Vector3( k == 0 ? -0.68f : 0.68f, 0.22f, -0.22f );
+			var bezel = new MeshInstance3D { Name = "Gauge Bezel", Mesh = new TorusMesh { InnerRadius = 0.42f, OuterRadius = 0.56f, Rings = 28, RingSegments = 8 }, MaterialOverride = brassClean };
+			chest.AddChild( bezel );
+			bezel.Transform = new Transform3D( discTurn, c );
+			var dial = new MeshInstance3D { Name = "Gauge Face", Mesh = new CylinderMesh { TopRadius = 0.45f, BottomRadius = 0.45f, Height = 0.06f, RadialSegments = 28 }, MaterialOverride = face };
+			chest.AddChild( dial );
+			dial.Transform = new Transform3D( discTurn, c );
+			// A red danger arc on the air gauge, a few tick marks on both.
+			for ( var m = 0; m < 5; m++ )
+			{
+				var a = MathX.Lerp( -2.2f, 2.2f, m / 4f );
+				var dir = new Vector3( MathF.Sin( a ), MathF.Cos( a ), 0f );
+				Sculpt.Limb( chest, c + tilt * (dir * 0.3f + Vector3.Forward * 0.04f), c + tilt * (dir * 0.4f + Vector3.Forward * 0.04f), 0.025f, 0.025f, k == 1 && m == 0 ? red : ink, "Tick" );
+			}
+			var holder = new Node3D { Name = "Gauge" };
+			chest.AddChild( holder );
+			holder.Transform = new Transform3D( tilt, c );
+			var pivot = new Node3D { Name = "Needle", Position = Vector3.Forward * 0.06f };
+			holder.AddChild( pivot );
+			Sculpt.Limb( pivot, Vector3.Zero, Vector3.Up * 0.36f, 0.035f, 0.015f, ink, "Needle Hand" );
+			SmoothKit.Ball( pivot, Vector3.Zero, new Vector3( 0.1f, 0.1f, 0.05f ), brassClean, null, "Needle Cap" );
+			needles[k] = pivot;
+		}
+		// The air tube: brass end caps, clear glass, a glowing fill that shrinks as the suit loses air.
+		var tube = at + tilt * new Vector3( 0f, -0.5f, -0.2f );
+		var side = tilt * Vector3.Right;
+		Sculpt.Limb( chest, tube - side * 1.0f, tube + side * 1.0f, 0.17f, 0.17f, Sculpt.Membrane( new Color( 0.7f, 0.95f, 0.9f ), 0.3f ), "Air Tube" );
+		foreach ( var s in new[] { -1f, 1f } ) Sculpt.Limb( chest, tube + side * s * 0.98f, tube + side * s * 1.15f, 0.21f, 0.21f, brassClean, "Tube Cap" );
+		var fill = new Node3D { Name = "Air Level" };
+		chest.AddChild( fill );
+		fill.Transform = new Transform3D( tilt, tube - side * 0.95f );
+		SmoothKit.Ball( fill, Vector3.Right * 0.95f, new Vector3( 1.9f, 0.22f, 0.22f ), Sculpt.Glow( Goo, 1.6f ), null, "Air Fill" );
+		airFill = fill;
+	}
+
+	/// <summary> The panel lives: the depth needle wavers, the air needle and the tube fall with its health and shake when hit. </summary>
+	void UpdatePanel( float dt )
+	{
+		if ( airFill is null || !IsInstanceValid( airFill ) ) return;
+		var t = (float)Clock.Now;
+		var air = health?.Fraction ?? 1f;
+		airShown = MathX.Lerp( airShown, air, 1f - MathF.Exp( -dt * 3f ) );
+		if ( needles[0] is { } depth && IsInstanceValid( depth ) ) depth.Rotation = new Vector3( 0f, 0f, -0.6f + 0.06f * MathF.Sin( t * 0.7f ) + 0.02f * MathF.Sin( t * 5.3f ) );
+		if ( needles[1] is { } gauge && IsInstanceValid( gauge ) ) gauge.Rotation = new Vector3( 0f, 0f, MathX.Lerp( 2.2f, -2.2f, airShown ) + (air < 0.25f ? 0.08f * MathF.Sin( t * 23f ) : 0f) );
+		airFill.Scale = new Vector3( MathF.Max( 0.02f, airShown ), 1f, 1f );
+	}
+
 	void Build()
 	{
 		canvasMat = CanvasPaint( Canvas );
@@ -268,6 +336,7 @@ void fragment()
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 0.5f, 0f ), new Vector3( 4.6f, 3.2f, 3.6f ), canvas, null, "Hips" );
 		SmoothKit.Ball( chest, new Vector3( 0f, -0.3f, 0f ), new Vector3( 6.6f, 6.8f, 5.2f ), canvas, null, "Barrel" );
 		SmoothKit.Ball( chest, new Vector3( 0f, -2.0f, 0f ), new Vector3( 6.7f, 0.9f, 5.35f ), canvas, null, "Waist Fold" );
+		BuildPanel( brassClean, rubber );
 		// The belt and its jars.
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, 0f ), new Vector3( 5f, 0.75f, 4f ), leather, null, "Belt" );
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, -2.05f ), new Vector3( 1.1f, 0.85f, 0.25f ), brassClean, null, "Buckle" );

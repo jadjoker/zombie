@@ -85,11 +85,13 @@ line here with every change.
   canvas hit leaves a small crater hole (only where the shot meets the suit, `SurfaceHit`) that spurts in beats and streaks down, brass hits
   spark and dent, the glass cracks; at `Stages` (80/60/40/20% health) a pre-cut canvas plate (`BuildPrecut`, seam drawn on) falls off
   and leaves a simple dented hole that bleeds (chest, shoulder, thigh, elbow); bolts pop off; the
-  helmet lamp shorts and burns (`DiverFlame`) and a shoulder tears; a side port bursts and the tank ruptures and burns, dropping burning oil
-  (`GreekFire`, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
+  helmet lamp shorts and keeps arcing, a shoulder tears; a side port bursts and the tank splits (underwater versions, user's ask, no
+  fire: `DeepDiverVents.cs`, `DiverVent` Short arcs, Air jet, Hot red-hot split; `DiverAirBurst` for blasts; `DiverSlag` hot slag
+  on the sand, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
   beats `DeathRear`..`DeathBurst` 5.4 s): rears, clutches, staggers back, drops to its knees, swells as seams split and spurt, the tank
-  blows (`DiverFireball`), then bursts: flash, fireballs, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
-  burning pieces, `BossBurst.Explode`, fires and a smoke column left. `DiverFlame` is a shader flame card. Test: `--diver --damage`.
+  blows (`DiverAirBurst`), then bursts: flash, air bursts, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
+  pieces, `BossBurst.Explode`, slag and a silt column left. Chest panel (`BuildPanel`): depth and air gauges and an air tube that
+  drains with its health. Test: `--diver --damage`.
   Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
   wave). Test: `--diver` (also the pool's draws; shots need a window).
 - Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by

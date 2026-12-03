@@ -51,7 +51,7 @@ public partial class ClassPicker : CanvasLayer
 		for ( var i = 0; i < RobotClass.All.Length; i++ ) row.AddChild( Card( RobotClass.All[i], i + 1 ) );
 
 		var hint = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-		Live( hint, () => Controls.IsController ? $"Move to a robot and press {(Controls.IsPlayStation ? "Cross" : "A")} to pick it" : $"Press 1 to {RobotClass.All.Length}, or click a robot" );
+		Live( hint, () => Controls.IsController ? $"Move to a robot and press {(Controls.IsPlayStation ? "Cross" : "A")} to pick it" : (RobotClass.All.Length >= 10 ? "Press 1 to 9 or 0, or click a robot" : $"Press 1 to {RobotClass.All.Length}, or click a robot") );
 		hint.AddThemeColorOverride( "font_color", UiStyle.Readout with { A = 0.7f } );
 		hint.AddThemeFontOverride( "font", UiStyle.MonoWide );
 		column.AddChild( hint );
@@ -111,7 +111,7 @@ public partial class ClassPicker : CanvasLayer
 
 		rowAt = 0;
 		var name = UiStyle.Big( column, Grid ? 26 : RobotClass.All.Length > 3 ? 32 : 44, robot.Tint );
-		name.Text = $"{number}  {robot.Name.ToUpperInvariant()}";
+		name.Text = $"{number % 10}  {robot.Name.ToUpperInvariant()}";
 		Row( name );
 		Line( column, robot.Tagline, 20, UiStyle.Readout );
 		column.AddChild( new HSeparator() );
@@ -194,11 +194,16 @@ public partial class ClassPicker : CanvasLayer
 		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
 		if ( !open ) return;
 		if ( Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
-		if ( e is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode >= Key.Key1 && key.PhysicalKeycode < Key.Key1 + RobotClass.All.Length )
+		// 1 to 9 pick the first nine, 0 the tenth.
+		if ( e is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode >= Key.Key0 && key.PhysicalKeycode <= Key.Key9 )
 		{
-			GetViewport().SetInputAsHandled();
-			Choose( RobotClass.All[key.PhysicalKeycode - Key.Key1] );
-			return;
+			var index = key.PhysicalKeycode == Key.Key0 ? 9 : (int)(key.PhysicalKeycode - Key.Key1);
+			if ( index < RobotClass.All.Length )
+			{
+				GetViewport().SetInputAsHandled();
+				Choose( RobotClass.All[index] );
+				return;
+			}
 		}
 		// Esc does nothing here: a robot has to be picked (the pause menu waits).
 		if ( e.IsActionPressed( "pause" ) ) GetViewport().SetInputAsHandled();

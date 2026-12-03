@@ -15,6 +15,8 @@ change this file for a new rule or a new entry in the index below.
   `screenshots` ticked).
 - Ask before downloading packages. One agent per set of files.
 - Never store an API key in the repo or chat; the itch key lives only in the `BUTLER_API_KEY` repo secret.
+- Every GitHub issue you create starts with `cc @RockyShark69 @rockyxthexshark-cmd` and is assigned to both (user's ask:
+  they don't see issues otherwise).
 
 ## Build and test
 - Code in `godot/Code` (Core, Game, Player, Weapons, Creatures, Gore, Dock, Net, Test). Levels `godot/levels/*.json`,
@@ -58,7 +60,7 @@ change this file for a new rule or a new entry in the index below.
 - Mobs: crab, hermit crab, spider, Bloober, Squilien, Rocky Shark, fish swarms, puffer, cleaner wrasse, angler, sting
   ray, Cave Warden, pistol shrimp, the Champ, mermaids, Atlantean mobs; scenery mobs (garden eels, mimic octopus);
   flanking.
-- Robots (`RobotClass`): Ram, Vac, Trident, Hook (4 Barrel Harpoon, Whiplash), Coral, Goo, Pinball, Eel, Chef;
+- Robots (`RobotClass`): Ram, Vac, Trident, Hook (4 Barrel Harpoon, Whiplash), Coral, Goo, Pinball, Eel, Chef, Kraken;
   third person move poses; skill trees; Gore Vac; Bubble Cannon; pickups and perks; robot oil.
 - Systems: online co-op and downed/revive, controller support, main menu, UI themes, gibs, sounds, radio, emotes,
   performance and shader warmup, playtest batches, model viewer and model review board.

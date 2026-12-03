@@ -915,6 +915,34 @@ def build():
     gore_boom = mix((smack, 0, 1.0), (thump(1.3, 85, 24, 0.85), 0.005, 1.4), (blast, 0.008, 0.9), (squelch(0.7, 180, 1900, 1.5), 0.01, 1.3),
                     (crunch, 0.01, 0.8), *splats, *drips)
     s["whip_boom"] = presence(reverb(drive(gore_boom, 1.8), room=0.75, wet=0.3), 0.8)
+    # The Kraken-Bot (issue #52), after the rest so no other recipe's seed moves.
+    n = int(SR * 0.32)
+    s["kraken_swing"] = mix((whoosh(0.32, 260, 1500, 0.5, 0.5), 0, 1.0), (squelch(0.2, 200, 700, 0.5) * 0.4, 0.02, 1.0))
+    wet = spectral(noise(0.08), lo=300, hi=3200) * env(int(SR * 0.08), 0.0003, 0.03)
+    s["kraken_swat"] = reverb(drive(mix((wet, 0, 1.5), (thump(0.25, 160, 60, 0.1), 0, 1.1), (squelch(0.22, 260, 1200, 0.9), 0.005, 0.9)), 2.2), room=0.3, wet=0.2)
+    s["kraken_stake"] = reverb(mix((thump(0.2, 220, 90, 0.08), 0, 1.0), (click(1800, 0.04, 0.02), 0, 0.8), (whoosh(0.35, 900, 300, 0.4, 0.4), 0.01, 0.6),
+                                   (blub(300, 800, 0.08), 0.02, 0.5)), room=0.3, wet=0.2)
+    rumble = sweep_lp(noise(0.9), 200, 900) * env(int(SR * 0.9), 0.01, 0.6) + spectral(noise(0.9), hi=120) * env(int(SR * 0.9), 0.02, 0.7) * 0.8
+    s["kraken_erupt"] = presence(reverb(drive(mix((thump(0.6, 110, 32, 0.4), 0, 1.3), (rumble, 0, 1.0), (squelch(0.4, 150, 900, 1.2), 0.05, 0.9),
+                                                   (crackle(0.4, 300, 400, 3000) * env(int(SR * 0.4), 0.002, 0.25), 0, 0.5)), 1.8), room=0.6, wet=0.3), 0.7)
+    n = int(SR * 0.5)
+    creak = tone(0.5, 140, 110, "saw") * (0.6 + 0.4 * np.sin(2 * np.pi * 11 * t(0.5))) * env(n, 0.04, 0.4)
+    s["kraken_squeeze"] = reverb(mix((spectral(creak, lo=120, hi=1400) * 0.5, 0, 1.0), (squelch(0.45, 180, 800, 0.8), 0, 0.9)), room=0.3, wet=0.2)
+    n = int(SR * 0.5)
+    pop_blast = sweep_lp(noise(0.5), 7000, 300) * env(n, 0.0005, 0.25)
+    s["kraken_pop"] = presence(reverb(drive(mix((click(900, 0.03, 0.02), 0, 1.0), (thump(0.4, 200, 50, 0.25), 0, 1.2), (pop_blast, 0.002, 1.0),
+                                                (squelch(0.5, 220, 1800, 1.4), 0.01, 1.2),
+                                                *[(squelch(rng.uniform(0.12, 0.22), 250, 1500, 0.5), rng.uniform(0.15, 0.5), 0.4) for _ in range(4)]), 2.0), room=0.5, wet=0.25), 0.8)
+    s["anchor_swing"] = mix((whoosh(0.55, 120, 800, 0.6, 0.6), 0, 1.0), (spectral(noise(0.55), lo=60, hi=300) * bell(int(SR * 0.55), 0.55) * 0.4, 0, 1.0),
+                            *[(steel(rng.uniform(900, 1500), 0.04) * 0.25, 0.05 + i * 0.07, 1.0) for i in range(5)])
+    s["anchor_chain"] = reverb(mix(*[(mix((steel(rng.uniform(1100, 2200), 0.05), 0, 0.5), (click(rng.uniform(2500, 4000), 0.02, 0.01), 0, 0.6)), i * 0.035 + rng.uniform(0, 0.01), 1.0) for i in range(12)]),
+                               room=0.3, wet=0.2)
+    s["anchor_slam"] = presence(reverb(drive(mix((thump(0.5, 120, 38, 0.3), 0, 1.4), (steel(480, 0.4) * 0.5, 0, 1.0), (steel(730, 0.3) * 0.3, 0, 1.0),
+                                                 (spectral(noise(0.1), lo=400, hi=4000) * env(int(SR * 0.1), 0.0003, 0.03), 0, 1.2), (squelch(0.3, 220, 1000, 0.8), 0.01, 0.7)), 2.0),
+                                       room=0.45, wet=0.25), 0.8)
+    s["anchor_thud"] = presence(reverb(mix((thump(0.4, 100, 35, 0.25), 0, 1.3), (steel(380, 0.25) * 0.35, 0, 1.0),
+                                           (spectral(noise(0.3), lo=200, hi=1500) * env(int(SR * 0.3), 0.002, 0.15), 0, 0.6)), room=0.4, wet=0.25), 0.7)
+    s["kraken_vault"] = reverb(mix((squelch(0.25, 200, 900, 1.0), 0, 1.0), (thump(0.2, 180, 70, 0.08), 0, 0.9), (whoosh(0.45, 400, 1800, 0.5, 0.4), 0.04, 0.9)), room=0.3, wet=0.2)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

@@ -133,6 +133,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--goobot" ) || args.Contains( "--magnetbot" ) ) { await GooBotTest(); return; }
 		if ( args.Contains( "--eelbot" ) ) { await EelBotTest(); return; }
 		if ( args.Contains( "--chefbot" ) ) { await ChefBotTest(); return; }
+		if ( args.Contains( "--krakenbot" ) ) { await KrakenBotTest(); return; }
 		if ( args.Contains( "--pinballbot" ) ) { await PinballBotTest(); return; }
 		if ( args.Contains( "--fish" ) ) { await FishSwarmTest(); return; }
 		if ( args.Contains( "--moveposes" ) ) { await MovePosesTest(); return; }
@@ -2746,14 +2747,14 @@ public partial class AutoTest : Node
 		GetTree().Quit();
 	}
 
-	/// <summary> The dock radio (issue #42): three songs found, shuffled with no repeats, volume slider, plays on after the dive, quieter far from it on the dock. </summary>
+	/// <summary> The dock radio (issue #42): its songs found, shuffled with no repeats (one song repeats), volume slider, plays on after the dive, quieter far from it on the dock. </summary>
 	async Task RadioTest()
 	{
 		DevFlags.FreezeEnemies = true;
 		var radio = Radio.Instance;
 		Check( radio is not null, "no radio" );
 		GD.Print( $"[autotest] radio: songs found {radio.TrackCount}: {string.Join( ", ", radio.Titles )}" );
-		Check( radio.TrackCount >= 3, "the radio did not find the three songs" );
+		Check( radio.TrackCount >= 1, "the radio found no songs" );
 		var prop = GetTree().Root.FindChild( "Radio Prop", true, false ) as Node3D;
 		Check( prop is not null && Radio.Spot is not null, "the dock has no radio on its table" );
 		Check( !radio.Playing, "the radio started on its own in a scripted test" );
@@ -2774,15 +2775,21 @@ public partial class AutoTest : Node
 		Check( radio.Playing && Radio.NowPlaying is not null, "the radio did not start playing" );
 		GD.Print( $"[autotest] radio: playing {Radio.NowPlaying}" );
 
-		// Shuffle: through 3 full rounds every song comes up each round, and never the same song twice in a row.
+		// Shuffle: every song comes up each round and never the same song twice in a row; one song just repeats
+		// (playtest 12/3: the dock song on its own, on a loop).
 		var order = new List<string> { Radio.NowPlaying };
 		for ( var i = 0; i < 8; i++ ) { radio.Next(); order.Add( Radio.NowPlaying ); }
 		GD.Print( $"[autotest] radio: order {string.Join( " > ", order )}" );
-		var runs = Enumerable.Range( 1, order.Count - 1 ).Count( i => order[i] == order[i - 1] );
-		Check( runs == 0, "the radio played the same song twice running" );
-		for ( var round = 0; round < 3; round++ )
-			Check( order.Skip( round * 3 ).Take( 3 ).Distinct().Count() == 3, $"round {round + 1} of the shuffle repeated a song before playing them all" );
-		Check( order.Distinct().Count() == radio.TrackCount, "the shuffle does not use every song" );
+		var n = radio.TrackCount;
+		if ( n == 1 ) Check( order.All( t => t == order[0] ) && radio.Playing, "the one song did not repeat" );
+		else
+		{
+			var runs = Enumerable.Range( 1, order.Count - 1 ).Count( i => order[i] == order[i - 1] );
+			Check( runs == 0, "the radio played the same song twice running" );
+			for ( var round = 0; round < order.Count / n; round++ )
+				Check( order.Skip( round * n ).Take( n ).Distinct().Count() == n, $"round {round + 1} of the shuffle repeated a song before playing them all" );
+		}
+		Check( order.Distinct().Count() == n, "the shuffle does not use every song" );
 
 		// Volume: the music has its own setting and bus, separate from the master volume.
 		var bus = AudioServer.GetBusIndex( Radio.MusicBus );

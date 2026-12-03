@@ -66,7 +66,7 @@ public partial class AutoTest
 		var harpoon = inventory.Weapons.FirstOrDefault( w => w.HarpoonGun );
 		var lure = inventory.Weapons.FirstOrDefault( w => w.Lure );
 		Check( harpoon is not null && lure is not null, "Hook-Bot has no harpoon shotgun or lantern lure" );
-		Check( RobotClass.All.Length == 9 && me.Health.MaxHealth == RobotClass.HookBot.BaseHealth, $"Hook-Bot's health is {me.Health.MaxHealth}, not {RobotClass.HookBot.BaseHealth}" );
+		Check( RobotClass.All.Length == 10 && me.Health.MaxHealth == RobotClass.HookBot.BaseHealth, $"Hook-Bot's health is {me.Health.MaxHealth}, not {RobotClass.HookBot.BaseHealth}" );
 		if ( harpoon is null || lure is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
 		// The picker fits every robot on screen.
 		var picker = ClassPicker.Find( GetTree() );

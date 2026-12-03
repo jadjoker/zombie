@@ -79,6 +79,40 @@ public partial class AutoTest
 		var tall = g.PortholeAt.Y - g.GlobalPosition.Y;
 		GD.Print( $"[autotest] diver: health {g.Health.MaxHealth:0} (pool health on wave 10), porthole {tall:0.0} m up, hermit's lamp is about 9" );
 		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
+		if ( shots is not null && OS.GetCmdlineUserArgs().Contains( "--portrait" ) )
+		{
+			// Clean pictures: no HUD, no gun, the boss in its own light, from round about and close up.
+			foreach ( var n in GetTree().Root.FindChildren( "*", "", true, false ) )
+			{
+				if ( n is CanvasLayer cl ) cl.Visible = false;
+				if ( n is ViewModel or ViewModelAxe && n is Node3D vm ) vm.Visible = false;
+			}
+			foreach ( var n in player.Camera.GetChildren() ) if ( n is Node3D held ) held.Visible = false;
+			DevFlags.HideWeapon = true;
+			DevFlags.FreezeEnemies = true;
+			await Wait( 1.5f );
+			player.GlobalPosition = g.GlobalPosition - ahead * 40f;
+			var key = new DirectionalLight3D { LightEnergy = 0.9f, ShadowEnabled = true };
+			GetTree().CurrentScene.AddChild( key );
+			key.GlobalBasis = Basis.LookingAt( (-ahead * -1f + Vector3.Down * 1.2f + side * 0.6f).Normalized(), Vector3.Up );
+			var c = g.ChestAt;
+			var f = g.Forward;
+			var r = f.Cross( Vector3.Up );
+			foreach ( var (name, eye, look) in new[]
+			{
+				("pt_front", c + f * 26f + Vector3.Up * 1f, c + Vector3.Up * 1f),
+				("pt_three", c + f * 18f + r * 15f + Vector3.Up * 3f, c + Vector3.Up * 1f),
+				("pt_side", c + r * 24f, c),
+				("pt_back", c - f * 18f - r * 12f + Vector3.Up * 4f, c + Vector3.Up * 2f),
+				("pt_helmet", g.PortholeAt + f * 8f + r * 3f + Vector3.Up * 1f, g.PortholeAt + Vector3.Down * 1f),
+				("pt_hand", g.HandAt( 1 ) + f * 6f + r * 3f, g.HandAt( 1 )),
+				("pt_boots", g.FootAt( 0 ) + f * 8f + r * 2f + Vector3.Up * 2.5f, (g.FootAt( 0 ) + g.FootAt( 1 )) * 0.5f + Vector3.Up * 1f),
+				("pt_low", c + f * 12f - r * 4f + Vector3.Down * 7f, c + Vector3.Up * 5f),
+			} )
+				await From( name, eye, look );
+			Done();
+			return;
+		}
 		if ( shots is not null )
 		{
 			foreach ( var (name, from) in new[] { ("diver_front", g.GlobalPosition + ahead * -22f + side * 6f + Vector3.Up * 6f), ("diver_side", g.GlobalPosition + side * 24f + Vector3.Up * 8f), ("diver_back", g.GlobalPosition + ahead * 20f - side * 6f + Vector3.Up * 9f), ("diver_face", g.PortholeAt - ahead * 9f + side * 2f) } )

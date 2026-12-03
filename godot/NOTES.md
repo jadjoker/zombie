@@ -58,6 +58,13 @@ line here with every change.
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by
   `BossPlayerScale(players)`: 1x alone, 1.8x for 2, 2.6x for 3, 3.4x for 4 (`BossHealthPerExtraPlayer` 0.8).
+- Mob deaths (user's ask 12/3: every mob, now and later, bursts into gore like the first ones, the Rocky Shark, Squilien and eels):
+  `Gore/MobBurst.cs`, two goo bursts, a spray along the shot and one down, a squelch, the mob's own gibs, a shake and visor goo
+  within `SplatterRange`, the overkill on a point blank kill; scaled by size (1 is about a crab). `Creature` runs it after
+  `OnDied` (`GoreBurst( BurstCentre, BurstSize )`) for any mob that didn't and has no `OwnGore`, so a new mob gets it for free.
+  `OwnGore` (their own full burst): crab, hermit, spider, Bloober, Squilien, Rocky Shark, angler, sting ray, mermaid, garden eel,
+  mimic, missiles and the bosses. The shrimps, Charioteer, philosopher, turtle, Cave Warden, seahorse, wrasse, puffer and fish
+  swarms call `GoreBurst` themselves. Test: `--gibs` kills every mob kind and checks each one bursts.
 - Boss deaths (user's ask: every boss bursts like the Kraken): `Gore/BossBurst.cs`. `BossBurst.Swell` swells and shudders a
   boss's look for `SwellSeconds` with goo squirting from its seams, then calls back; `BossBurst.Explode` is the burst (lumps,
   gut ropes, pieces that burst again, goo blast, mist, streaks and a pool, goo rain, shake, visor splatter, slow motion off
@@ -602,7 +609,7 @@ line here with every change.
   stumps (`CreatureGore.AddStump(..., recipe)`). `Gib.Stuff` makes stone, armour and glass sink, shell drift down, jelly
   and flesh float, with their own landing sounds. Each recipe builds a few template variants once (in a hidden node,
   warmed a frame at a time for the shark, MC-51 and Kraken) and copies them; random creature colours are snapped to a
-  few shades so recipes are shared. Tests: `--gibs` (each creature blown apart, shots need a window), `--gibgallery`
+  few shades so recipes are shared. Tests: `--gibs` (every mob kind and MC-51 blown apart, each checked for a gory burst, shots need a window), `--gibgallery`
   (each recipe's pieces up close, and the burst build time).
 - UI themes (`Core/HudTheme.cs`, drawn by `Core/UiStyle.cs`): twelve HUD looks, picked in the dev menu (Look tab,
   "HUD theme") and saved in settings.cfg (`game/hud_theme`); `--hudtheme <name or letter>` forces one. Arcade Dive is

@@ -54,6 +54,7 @@ public partial class CreaturePart : StaticBody3D, IShootable
 /// </summary>
 public partial class Bloober : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override string Voice => "spot_bloober";
 	Blinker blinks;
 	/// <summary> The eyes' blinker, made when the first eye is built. </summary>

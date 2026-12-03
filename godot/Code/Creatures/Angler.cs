@@ -11,6 +11,7 @@ using Godot;
 /// </summary>
 public partial class Angler : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override string Voice => "spot_angler";
 	public static readonly List<Angler> All = new();
 

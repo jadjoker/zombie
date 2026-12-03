@@ -332,7 +332,7 @@ public partial class PhilosopherSquid : Creature
 		RaiseKilled();
 		Sfx.Play( "squid_hmm", GlobalPosition + Vector3.Up, 1f, 0.6f );
 		DropScroll();
-		GibKit.Burst( Gibs, GlobalPosition + Vector3.Up, lastShotDirection, 0.3f, 12, 0.5f );
+		GoreBurst( GlobalPosition + Vector3.Up, 1.3f );
 		QueueFree();
 	}
 }

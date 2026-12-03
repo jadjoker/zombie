@@ -13,6 +13,7 @@ using Godot;
 /// </summary>
 public partial class RockyShark : PartCreature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override string Voice => "spot_shark";
 	// ---- Tuning (s&box inches, speeds in inches per second) ----
 	public float MoveSpeed = 200f;

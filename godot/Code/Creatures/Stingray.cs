@@ -13,6 +13,7 @@ using Godot;
 /// </summary>
 public partial class Stingray : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override string Voice => "spot_ray";
 	public static readonly List<Stingray> All = new();
 

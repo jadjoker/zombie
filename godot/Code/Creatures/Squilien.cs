@@ -11,6 +11,7 @@ using Godot;
 /// </summary>
 public partial class Squilien : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override string Voice => "spot_squid";
 	public float BellRadius = 22f;
 	public int Tentacles = 6;

@@ -149,6 +149,21 @@ public abstract partial class Creature : Node3D, ICreature
 	protected bool diedLocally;
 	protected TimeSince timeSinceDeath;
 	protected Vector3 lastShotDirection = Vector3.Forward;
+	/// <summary> Has burst into gore (<see cref="MobBurst"/>). </summary>
+	public bool Gored { get; private set; }
+	/// <summary> Its death is its own full gory burst (the first mobs, the bosses): the shared one is skipped. </summary>
+	public virtual bool OwnGore => false;
+	/// <summary> Where the shared burst goes off, and how big it is (1 is about a crab). </summary>
+	protected virtual Vector3 BurstCentre => GlobalPosition + Vector3.Up * 0.6f;
+	protected virtual float BurstSize => 1f;
+
+	/// <summary> The shared gory death burst (<see cref="MobBurst"/>) here, with its own gibs and goo. </summary>
+	protected void GoreBurst( Vector3 at, float size, Color? goo = null )
+	{
+		if ( Gored ) return;
+		Gored = true;
+		MobBurst.Explode( at, lastShotDirection, Gibs, goo ?? Blood, size, lastShotPointBlank );
+	}
 	protected bool lastShotPointBlank;
 
 	/// <summary> Puts a new creature in the scene with its Health (the shared half of every Spawn). </summary>
@@ -228,6 +243,8 @@ public abstract partial class Creature : Node3D, ICreature
 	{
 		var t0 = Time.GetTicksUsec();
 		using ( Perf.Time( "on died" ) ) OnDied();
+		// Every mob bursts into gore (user's ask): one whose death didn't, and that has no full burst of its own, gets the shared one.
+		if ( !Gored && !OwnGore ) GoreBurst( BurstCentre, BurstSize );
 		deathMs += (Time.GetTicksUsec() - t0) / 1000.0;
 	}
 

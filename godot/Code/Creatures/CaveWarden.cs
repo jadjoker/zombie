@@ -860,9 +860,8 @@ void fragment() {
 	{
 		RaiseKilled();
 		Sfx.Play( "warden_scream", GlobalPosition, 0.6f, 1.4f );
-		var recipe = Gibs;
-		GibKit.Burst( recipe, At( 0f, 1.6f, -2.5f ), lastShotDirection, 0.3f, 6, 0.6f );
-		GibKit.Burst( recipe, At( 0f, 1.6f, 2f ), lastShotDirection, 0.3f, 6, 0.6f );
+		GibKit.Burst( Gibs, At( 0f, 1.6f, -2.5f ), lastShotDirection, 0.3f, 6, 0.6f );
+		GoreBurst( At( 0f, 1.6f, 2f ), 1.4f );
 		AlienBlast.Spawn( GetTree().CurrentScene, body.GlobalPosition, 0.7f );
 		QueueFree();
 	}

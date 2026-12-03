@@ -22,6 +22,7 @@ using Godot;
 /// </summary>
 public partial class LighthouseHermit : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public static readonly List<LighthouseHermit> All = new();
 	public override bool CanScare => false;
 	public override float AreaDamageScale => 0.6f;

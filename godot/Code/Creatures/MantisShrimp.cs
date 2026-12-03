@@ -279,7 +279,7 @@ public partial class MantisShrimp : Creature
 	{
 		RaiseKilled();
 		for ( var side = 0; side < 2; side++ ) if ( !gloveGone[side] ) KnockGloveOff( side, quiet: true );
-		GibKit.Burst( Gibs, body.GlobalPosition, lastShotDirection, 0.25f, 10, 0.5f );
+		GoreBurst( body.GlobalPosition, 1.2f );
 		QueueFree();
 	}
 }

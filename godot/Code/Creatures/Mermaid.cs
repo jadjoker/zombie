@@ -11,6 +11,7 @@ using Godot;
 /// </summary>
 public partial class Mermaid : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override string Voice => "spot_mermaid";
 	/// <summary> Playtest 12/2: their trill came far too often (they come in numbers). </summary>
 	public override float CallSpacing => 4f;

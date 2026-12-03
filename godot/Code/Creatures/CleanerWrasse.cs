@@ -282,10 +282,7 @@ public partial class CleanerWrasse : Creature
 	{
 		RaiseKilled();
 		var at = Centre;
-		var dir = lastShotDirection == Vector3.Zero ? Vector3.Up : lastShotDirection.Normalized();
-		gore?.GooBurst( at, Vector3.Up, GooColour, 10, 240f, 0.8f );
-		gore?.GooSpray( at, dir, 3, GooColour, 200f, 0.5f, 1f );
-		GibKit.Burst( Gibs, at, dir, 0.06f, 6 );
+		GoreBurst( at, 0.6f, GooColour );
 		Sfx.Play( "bubble_pop", at, 0.8f, 0.8f );
 		QueueFree();
 	}

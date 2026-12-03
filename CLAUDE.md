@@ -31,6 +31,7 @@ change this file for a new rule or a new entry in the index below.
 
 ## Code rules
 - Creatures derive from `Creature`; ones built of shootable limbs from `PartCreature`. Derive and override, don't copy.
+- Every mob bursts into gore on death (`MobBurst`, run by `Creature` unless it has `OwnGore`); a new mob gets it for free.
 - Place anything on the sea floor with `SeaTerrain.HeightAt(x, z)`; swimmers stay in with `Sculpt.InBounds`.
 - Balance (user's ask: nothing one-shots all game): skill blows go through `SkillFx.HitPart`, skill effects scale with
   `PlayerWeapon.UpgradeScale`. Boss pacing is `BossPace`; boss health online is `BossPlayerScale`.

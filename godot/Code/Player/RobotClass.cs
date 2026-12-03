@@ -82,10 +82,10 @@ public sealed class RobotClass
 	public static readonly RobotClass GooBot = new()
 	{
 		Id = "goobot", Name = "Goo-Bot", Tagline = "Stick around. Then pop.",
-		Weapons = "Goo Gun, Jelly Cannon", Movement = "Splat jump: tap mouse 4 to bounce up, then slam down, taking swimmers down with you in a wave of goo",
+		Weapons = "Goo Gun, Golem Launcher", Movement = "Splat jump: tap mouse 4 to bounce up, then slam down, taking swimmers down with you in a wave of goo",
 		Melee = "Axe. Goo Gun: hold left click to spray goo, right click sets off all of it",
 		Tint = new Color( 0.7f, 0.3f, 1f ), BaseHealth = 175f, Paint = "Goo", Splat = true, RechargeScale = 0.9f /* 10% slower, user's ask */,
-		Kit = () => new[] { PlayerWeapon.GooGun( 1 ), PlayerWeapon.JellyCannon( 2 ) },
+		Kit = () => new[] { PlayerWeapon.GooGun( 1 ), PlayerWeapon.GolemLauncher( 2 ) },
 	};
 
 	public static readonly RobotClass EelBot = new()

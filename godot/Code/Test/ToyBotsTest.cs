@@ -61,11 +61,11 @@ public partial class AutoTest
 		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
 		var a = await ToyArena( RobotClass.GooBot, "goobot_portrait" );
 		var goo = inventory.Weapons.FirstOrDefault( w => w.Goo );
-		var jelly = inventory.Weapons.FirstOrDefault( w => w.JellyGun );
+		var golems = inventory.Weapons.FirstOrDefault( w => w.Golems );
 		var me = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
-		Check( goo is not null && jelly is not null, "Goo-Bot has no goo gun or jelly cannon" );
+		Check( goo is not null && golems is not null, "Goo-Bot has no goo gun or golem launcher" );
 		Check( me.Health.MaxHealth == RobotClass.GooBot.BaseHealth, $"Goo-Bot's health is {me.Health.MaxHealth}" );
-		if ( goo is null || jelly is null ) { Done(); return; }
+		if ( goo is null || golems is null ) { Done(); return; }
 		Check( goo.Ammo == 32 && goo.MagazineSize == 32 && goo.Reserve == 320, $"the goo gun holds {goo.Ammo}/{goo.Reserve}, not 32/320" );
 		inventory.Select( goo, force: true );
 		await Wait( 0.4f );
@@ -202,36 +202,80 @@ public partial class AutoTest
 		GooFx.Splats = 0;
 		await Wait( 2f );
 
-		// ---- The jelly springs from crab to crab, gooing each ----
-		inventory.Select( jelly, force: true );
-		jelly.InfiniteAmmo = true;
+		// ---- Goo golems: one hops to a crab, swallows it (held still), digests it, goos it and pops; a big one; set off; Mother Gloop ----
+		inventory.Select( golems, force: true );
+		golems.InfiniteAmmo = true;
 		await Wait( 0.5f );
-		var line = new List<JunkCrab>();
-		for ( var i = 0; i < 4; i++ ) line.Add( Crab( a, a.Spot + a.Ahead * (7f + 2.8f * i) + a.Side * (i % 2 == 0 ? 0f : 1.5f), 2000f ) );
-		await Wait( 0.8f );
-		await Face( a, line[0].GlobalPosition + Vector3.Up * 0.3f );
-		var lineHp = line.Select( Hp ).ToList();
-		jelly.TestJelly();
-		if ( shots is not null ) { await Wait( 0.35f ); await Shot( "jelly_hop" ); }
-		for ( var k = 0; k < 60 && GooFx.JellyHits < 4; k++ ) await Wait( 0.05f );
-		await Wait( 0.2f );
-		var gooed = line.Count( c => GooBall.Of( c ) is not null );
-		GD.Print( $"[autotest] goobot: jelly hits {GooFx.JellyHits}, hops {GooFx.JellyHops}, crabs gooed {gooed}; lost {string.Join( ", ", line.Select( ( c, i ) => (lineHp[i] - Hp( c )).ToString( "0" ) ) )}" );
-		Check( GooFx.JellyHits >= 3 && GooFx.JellyHops >= 2, "the jelly did not spring on from crab to crab" );
-		Check( gooed >= 3, "the jelly's hits did not put goo on the crabs" );
-		// Volatile and Mother Jelly.
-		skills.Set( SkillId.VolatileJelly, 1 );
+		var prey = Crab( a, a.Spot + a.Ahead * 11f + a.Side * 3f, 800f );
+		DevFlags.FreezeEnemies = false;
+		await Wait( 0.6f );
+		DevFlags.FreezeEnemies = true;
+		await Face( a, a.Spot + a.Ahead * 6f );
+		var preyHp = Hp( prey );
+		var golem = golems.TestGolem( false );
+		if ( shots is not null && golem is not null )
+		{
+			await Wait( 1.1f );
+			var at = golem.GlobalPosition + Vector3.Up * 0.4f;
+			var path = (prey.GlobalPosition - at).Flat().Normalized();
+			var eye = at + path.Cross( Vector3.Up ) * 3.2f + path * 0.8f + Vector3.Up * 0.7f;
+			var view = new Transform3D( Basis.LookingAt( (at - eye).Normalized(), Vector3.Up ), eye );
+			DevFlags.HideWeapon = true;
+			player.CameraOverride = _ => view;
+			await Wait( 0.12f );
+			await Shot( "golem_hop" );
+			player.CameraOverride = null;
+			DevFlags.HideWeapon = false;
+		}
+		Check( golem is not null, "the Golem Launcher spat no golem" );
+		for ( var k = 0; k < 120 && golem is not null && IsInstanceValid( golem ) && !golem.Holding; k++ ) await Wait( 0.05f );
+		var held = golem is not null && IsInstanceValid( golem ) && golem.Holding && golem.Target == prey;
+		await Wait( 0.6f );
+		if ( shots is not null && golem is not null && IsInstanceValid( golem ) )
+		{
+			var at = golem.GlobalPosition + Vector3.Up * 0.6f;
+			var eye = at + (player.GlobalPosition - at).Flat().Normalized() * 2.6f + Vector3.Up * 0.9f;
+			var view = new Transform3D( Basis.LookingAt( (at - eye).Normalized(), Vector3.Up ), eye );
+			DevFlags.HideWeapon = true;
+			player.CameraOverride = _ => view;
+			await Wait( 0.12f );
+			await Shot( "golem_hold" );
+			player.CameraOverride = null;
+			DevFlags.HideWeapon = false;
+		}
+		var stunned = prey.StunnedUntil > Clock.Now;
+		await Wait( 1.5f );
+		GD.Print( $"[autotest] goobot: golem held the crab {held}, kept it still {stunned}, it lost {preyHp - Hp( prey ):0}, goo {GooBall.Of( prey )?.Blobs ?? 0}, golem damage {GooFx.GolemDamage:0}" );
+		Check( held && stunned, "the golem did not hop to the crab and swallow it" );
+		Check( preyHp - Hp( prey ) > 20f && GooBall.Of( prey ) is not null, "the golem did not digest and goo the crab" );
+		for ( var k = 0; k < 120 && golem is not null && IsInstanceValid( golem ); k++ ) await Wait( 0.05f );
+		Check( GooFx.GolemPops >= 1, "the golem never popped" );
+		foreach ( var b in GooBall.All.ToList() ) b.QueueFree();
+		// A big one, set off early by right click.
+		await Wait( 0.5f );
+		golems.TestGolem( true );
+		await Wait( 2.5f );
+		var pops = GooFx.GolemPops;
+		var bigHeld = GooGolem.All.Any( g => g.Holding && g.Size > 1.5f );
+		GooFx.Detonate( player );
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] goobot: big golem holding {bigHeld}, set off {GooFx.GolemPops - pops}" );
+		Check( GooFx.GolemPops > pops && GooGolem.All.Count == 0, "right click did not set the golem off" );
+		// Mother Gloop: a pop splits into little golems.
 		skills.Set( SkillId.MotherJelly, 1 );
-		await Wait( 4.5f );
-		AimAt( line[0].GlobalPosition + Vector3.Up * 0.3f );
-		await Wait( 0.1f );
-		jelly.TestJelly();
-		for ( var k = 0; k < 80 && GooFx.Volatiles == 0; k++ ) await Wait( 0.05f );
-		GD.Print( $"[autotest] goobot: mothers {GooFx.Mothers}, volatiles {GooFx.Volatiles}" );
-		Check( GooFx.Mothers == 1, "Mother Jelly did not bring the jelly to life" );
-		Check( GooFx.Volatiles == 1, "Volatile did not blow up the jelly's last hit" );
+		golems.TestGolem( false );
+		await Wait( 1.5f );
+		GooFx.Detonate( player );
+		await Wait( 0.4f );
+		GD.Print( $"[autotest] goobot: golems made {GooFx.GolemsMade}, split {GooFx.GolemSplits}, left {GooGolem.All.Count}" );
+		Check( GooFx.GolemSplits == 2 && GooGolem.All.Count == 2, "Mother Gloop did not split the golem" );
+		if ( shots is not null ) await Shot( "golem_split" );
+		skills.Set( SkillId.MotherJelly, 0 );
+		foreach ( var g in GooGolem.All.ToList() ) g.QueueFree();
 		Clear( a );
 		foreach ( var b in BotBall.All.ToList() ) b.End();
+		inventory.Select( goo, force: true );
+		await Wait( 0.5f );
 
 		// ---- The splat jump glues and goos a crab; Gooquake ----
 		var near = Crab( a, a.Spot + a.Ahead * 2.5f, 600f );
@@ -349,7 +393,6 @@ public partial class AutoTest
 		if ( IsInstanceValid( swarm ) ) swarm.QueueFree();
 		DevFlags.FreezeEnemies = true;
 		BalanceLine( goo );
-		BalanceLine( jelly );
 		GD.Print( $"[autotest] balance: a full goo ball is {string.Join( " + ", Enumerable.Range( 1, 6 ).Select( b => goo.BlobDamage( b ).ToString( "0" ) ) )} = {Enumerable.Range( 1, 6 ).Sum( b => goo.BlobDamage( b ) ):0} from its blobs and {GooFx.PopPerBlob * 6:0} from the pop" );
 		Done();
 	}

@@ -15,6 +15,7 @@ public static partial class GooFx
 			b.SetOff( MathX.Clamp( b.GlobalPosition.DistanceTo( from ) * 0.012f, 0.02f, 0.4f ) );
 		}
 		if ( GooCoat.Find( owner ) is { } coat && coat.SetOff( from ) ) any = true;
+		foreach ( var g in GooGolem.All.Where( g => g.Owner == owner && !g.Popping ).ToList() ) { g.Pop( true ); any = true; }
 		if ( !any ) return;
 		Detonations++;
 		Sfx.Play2D( "goo_stick", 0.5f, 1.5f );

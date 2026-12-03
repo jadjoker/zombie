@@ -35,7 +35,7 @@ public enum SkillId
 	ShellPlating, DeepDig, Upheaval, Sandstorm, Calcify, Regrowth, GreatBarrier,
 	// Goo-Bot: Goo Gun
 	ThickGoo, SlowSet, TarPit, Splatter, HeavyGoo, Feedback, BigBallEnergy,
-	// Goo-Bot: Jelly Cannon
+	// Goo-Bot: Golem Launcher
 	ExtraHop, LongHop, Jiggle, StickySplit, FatJelly, VolatileJelly, MotherJelly,
 	// Goo-Bot: core
 	GelArmour, Slick, SuperBounce, SoftLanding, GooeyShell, Puddle, Gooquake,
@@ -109,7 +109,7 @@ public static class Skills
 		new[] { "Gore Vac", "Bubble Cannon", "Blink, survival" },
 		new[] { "Harpoon & Cutlass", "Lantern Lure", "Grapple, survival" },
 		new[] { "Spine Gun", "Reef Seeds", "Burrow, survival" },
-		new[] { "Goo Gun", "Jelly Cannon", "Splat jump, survival" },
+		new[] { "Goo Gun", "Golem Launcher", "Splat jump, survival" },
 		new[] { "Arc Lance", "Capacitor Mine", "Ride the Current, survival" },
 		new[] { "Pinball Launcher", "Flipper Arms", "Roll, survival" },
 		new[] { "Fish Fryer", "Meat Tenderiser", "Food Truck, survival" },
@@ -277,14 +277,14 @@ public static class Skills
 			S( SkillId.HeavyGoo, goo, 0, 2, "Heavy Goo", "heavygoo", Steel, n => $"+{Pct( GooFx.HeavyPer * n )} pop damage and size" ),
 			S( SkillId.Feedback, goo, 0, 2, "Feedback", "feedback", Gold, n => $"Each blob in a pop has a {Pct( GooFx.FeedbackPer * n )} chance to put a shot back in the magazine" ),
 			S( SkillId.BigBallEnergy, goo, 0, 3, "Big Ball Energy", "bigball", Pink, n => $"A full ball (6 blobs) breaks off as a goo boulder that rolls through enemies for {GooFx.BoulderDamage( n ):0} each, gooing them, for {GooFx.BoulderTime( n ):0.0} s", max: 3 ),
-			// ---- Goo-Bot: Jelly Cannon ----
-			S( SkillId.ExtraHop, goo, 1, 0, "Extra Hop", "jellyhop", Magenta, n => $"The jelly springs on to {n} more enem{(n == 1 ? "y" : "ies")} ({GooFx.Hops + n} hops)" ),
-			S( SkillId.LongHop, goo, 1, 0, "Long Hop", "longhop", Sky, n => $"+{GooFx.LongHopPer * n:0.0} m hop reach (from {GooFx.HopReach:0} m)" ),
-			S( SkillId.Jiggle, goo, 1, 1, "Jiggle", "jiggle", Pink, n => $"A jelly hit stuns for {GooFx.JigglePer * n:0.00} s" ),
-			S( SkillId.StickySplit, goo, 1, 1, "Sticky Split", "sticky", Violet, n => $"Each enemy the jelly hits is left in a sticky puddle ({Pct( GooFx.StickySlow + 0.05f * n )} slower, {GooFx.StickyTime:0} s)" ),
-			S( SkillId.FatJelly, goo, 1, 2, "Fat Jelly", "fatjelly", Orange, n => $"The jelly keeps {Pct( MathF.Min( 1f, GooFx.HopKeep + GooFx.FatPer * n ) )} of its size and damage each hop (from {Pct( GooFx.HopKeep )})" ),
-			S( SkillId.VolatileJelly, goo, 1, 2, "Volatile", "volatile", Red, n => $"The jelly's last hit blows up for {GooFx.VolatileDamage( n ):0} within {GooFx.VolatileRadius:0} m" ),
-			S( SkillId.MotherJelly, goo, 1, 3, "Mother Jelly", "motherjelly", Gold, n => $"Out of hops, the jelly comes alive and hunts on: {GooFx.MotherHops( n )} more hops at twice the reach", max: 3 ),
+			// ---- Goo-Bot: Golem Launcher (the ids are the old Jelly Cannon's, so saved points carry over) ----
+			S( SkillId.ExtraHop, goo, 1, 0, "Big Family", "jellyhop", Magenta, n => $"{GooFx.GolemMax + n} golems out at once (from {GooFx.GolemMax})" ),
+			S( SkillId.LongHop, goo, 1, 0, "Long Legs", "longhop", Sky, n => $"Golems hop {Pct( GooFx.LegsPer * n )} faster and spot enemies {Pct( GooFx.LegsPer * n )} further off" ),
+			S( SkillId.Jiggle, goo, 1, 1, "Tight Hug", "jiggle", Pink, n => $"Golems hold on {GooFx.HugPer * n:0.0} s longer" ),
+			S( SkillId.StickySplit, goo, 1, 1, "Leaky", "sticky", Violet, n => $"Golems leave sticky goo as they hop ({Pct( GooFx.TrailSlow + 0.05f * n )} slower)" ),
+			S( SkillId.FatJelly, goo, 1, 2, "Thick Gloop", "fatjelly", Orange, n => $"+{Pct( GooFx.GloopPer * n )} golem damage and hold, and they swallow bigger enemies" ),
+			S( SkillId.VolatileJelly, goo, 1, 2, "Pop Goes the Golem", "volatile", Red, n => $"+{GooFx.PopPer * n:0} damage when a golem pops" ),
+			S( SkillId.MotherJelly, goo, 1, 3, "Mother Gloop", "motherjelly", Gold, n => $"A popped golem splits into {GooFx.Splits( n )} little golems that carry on", max: 3 ),
 			// ---- Goo-Bot: core ----
 			S( SkillId.GelArmour, goo, 2, 0, "Gel Armour", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
 			S( SkillId.Slick, goo, 2, 0, "Slick", "move", Green, n => $"+{PlayerPerks.MoveSpeedPerStack * n:0.0} m/s and +{Pct( PlayerPerks.StaminaPerStack * n )} stamina", perk: PerkKind.Move ),

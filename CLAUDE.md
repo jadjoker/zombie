@@ -396,7 +396,7 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
 - Skill trees (user's design, replacing the pickup drops): `Player/Skills.cs` (`SkillId`, `SkillDef`, `Skills.All`, the
   per-player `PlayerSkills` node: ranks, `Tokens`, `Earned`). Each robot has three trees (primary, secondary, core), each
   three rows of two skills and a capstone; a skill takes 5 points (3 for the capstones, Biden Blast, Trident Swarm,
-  Clusterfunk, Big Ball Energy, Mother Jelly, Gooquake), and `Skills.UnlockPoints` (3) in a row open the next. Clearing a wave gives a token
+  Clusterfunk, Big Ball Energy, Mother Gloop, Gooquake), and `Skills.UnlockPoints` (3) in a row open the next. Clearing a wave gives a token
   (`WaveDirector`, up to `Skills.MaxTokens` 50 a run); a new run clears them; no refunds (user's choice). Pausing opens
   the trees (`Game/SkillTreePage.cs`; click or A buys a point); the arrow on the right (or a bumper) goes to the menu
   page. Skills that were pickups (`SkillDef.Perk`) feed `PlayerPerks.Count`, so their code stays in PlayerPerks; the
@@ -446,8 +446,14 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   that stick are a blob, each hitting 10 harder (`BlobDamage`), up to 6; it slows) and coats the world (`GooCoat`: gel
   patches that spread, run down walls, dry after `CoatLife`). Right click, with either gun, sets off all of it
   (`GooFx.Detonate`): balls for `PopPerBlob` a blob in `PopRadius`, the coat for `CoatDamage` a patch (at most `CoatMost`); a
-  ball left alone goes off after `PopTime` (8 s), or if its enemy dies; a full one waits. the Jelly Cannon (70 a hit, 48 spare, user's ask; a `Jelly` that squashes on an enemy and arcs to the nearest one it hasn't hit, `Hops`
-  times, smaller each hop; each hit is a blob on that enemy's ball); mouse 4 is the splat jump (`RobotClass.Splat`,
+  ball left alone goes off after `PopTime` (8 s), or if its enemy dies; a full one waits. the Golem Launcher (replaced the Jelly Cannon, user's pick 12/2; 4 a mag, 36 spare;
+  `Weapons/GooGolem.cs`, constants in `GooFx.Golem*`): it spits a purple goo golem with googly eyes that hops after the nearest
+  enemy no other golem has and pounces. A small enemy (`Pullable`, not a boss) is swallowed whole, bigger ones get hugged; either
+  way it is stunned for `HoldTime`, takes `GolemDps` and gets goo on its ball every `GolemGooEvery`. When the hold ends, or right
+  click, it pops (`GolemPop` in `GolemPopRadius`). Holding fire charges a big golem (costs 2, `BigSize`, longer hold, bigger pop).
+  At most `GolemMax` (plus Big Family ranks) live; a new one pops the oldest. Its skills reuse the old jelly SkillIds (Big Family,
+  Long Legs, Tight Hug, Leaky, Thick Gloop, Pop Goes the Golem, capstone Mother Gloop: a popped golem splits in two). Tested in
+  `--goobot` (shots `golem_hop`, `golem_hold`); mouse 4 is the splat jump (`RobotClass.Splat`,
   `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (66%, playtest 12/1) of the power bar and Goo-Bot's bar refills 10% slower
   (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (12.5 m, playtest 12/1; under any roof), then a slam steered all the way at
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and

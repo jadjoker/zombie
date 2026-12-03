@@ -323,11 +323,11 @@ public partial class PlayerWeapon : Node
 			return;
 		}
 
-		if ( Goo || JellyGun || Pinball || Flippers )
+		if ( Goo || Golems || Pinball || Flippers )
 		{
 			// The Goo-Bot's and Pinball-Bot's guns work their own triggers (GooBot.cs, PinballBot.cs).
 			var free = !(DevFlags.Placing || melee || LocalBlocked);
-			if ( Goo || JellyGun ) UpdateGoo( dt, free );
+			if ( Goo || Golems ) UpdateGoo( dt, free );
 			else if ( Pinball ) UpdatePinball( dt, free );
 			else UpdateFlippers( dt, free );
 			ShowLoaded();
@@ -472,7 +472,7 @@ public partial class PlayerWeapon : Node
 	void ShowLoaded()
 	{
 		if ( Bubbles && ViewModel is not null ) { ShowBubbleLoaded(); return; }
-		if ( !(Projectile || Lure || CapMine || JellyGun || Pinball) || ViewModel is null ) return;
+		if ( !(Projectile || Lure || CapMine || Golems || Pinball) || ViewModel is null ) return;
 		if ( loaded is null || !IsInstanceValid( loaded ) ) loaded = ViewModel.FindChild( "Loaded", true, false ) as Node3D;
 		if ( loaded is not null ) loaded.Visible = Ammo > 0 && TimeSinceShot > 0.35f;
 	}

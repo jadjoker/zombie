@@ -214,6 +214,8 @@ public partial class PlayerAfflictions : Node
 	public readonly record struct Blot( float X, float Y, float Size, int Seed );
 	public readonly record struct ScreenDrip( float X, float Y, float Size, Color Color, float Born, float Slide );
 	public const float DripLife = 2.6f;
+	/// <summary> Splats on the visor at once (user's ask 12/3: 3 took up too much of the screen); a new one pushes out the oldest. </summary>
+	public const int MaxDrips = 2;
 
 	public float InkLeft { get; private set; }
 	public float BurnLeft { get; private set; }
@@ -245,9 +247,10 @@ public partial class PlayerAfflictions : Node
 	public void Splattered( Color color, int count )
 	{
 		var now = (float)Clock.Now;
+		count = Math.Min( count, MaxDrips );
 		for ( var i = 0; i < count; i++ )
-			drips.Add( new ScreenDrip( Rng.Float( 12f, 88f ), Rng.Float( 8f, 70f ), Rng.Float( 40f, 140f ), color, now - Rng.Float( 0f, 0.1f ), Rng.Float( 6f, 18f ) ) );
-		while ( drips.Count > 24 ) drips.RemoveAt( 0 );
+			drips.Add( new ScreenDrip( Rng.Float( 12f, 88f ), Rng.Float( 8f, 70f ), Rng.Float( 30f, 75f ), color, now - Rng.Float( 0f, 0.1f ), Rng.Float( 6f, 18f ) ) );
+		while ( drips.Count > MaxDrips ) drips.RemoveAt( 0 );
 	}
 
 	/// <summary> Another player's robot here: on the host, what its creatures do to it goes to its owner. </summary>

@@ -15,7 +15,7 @@ public partial class Angler : Creature
 	public override string Voice => "spot_angler";
 	public static readonly List<Angler> All = new();
 
-	public float Speed = 4.07f;            // m/s (8% up twice from 2.91, then 20% more in playtest 12/2, user's asks)
+	public float Speed = 4.67f;            // m/s (8% up twice from 2.91, 20% more in playtest 12/2, +0.6 on 12/3, user's asks)
 	public float HoverHeight = 1.5f;       // body centre over the floor: the mouth at the player's chest
 	public float SwingRange = 4.4f;        // from the mouth: the lantern reaches this far
 	public float SwingDamage = 16f;

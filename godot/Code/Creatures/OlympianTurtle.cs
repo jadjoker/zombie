@@ -344,7 +344,7 @@ public partial class GreekFire : Node3D
 {
 	float life, left, radius, burn, tick;
 	Node3D owner;
-	readonly List<MeshInstance3D> flames = new();
+	readonly List<DiverFlame> flames = new();
 	OmniLight3D light;
 
 	public static void Light( Node parent, Vector3 at, float life, float radius, float burn, Node3D owner )
@@ -353,16 +353,14 @@ public partial class GreekFire : Node3D
 		parent.AddChild( f );
 		var floor = Sculpt.FloorBelow( f, at + Vector3.Up * 1f, 4f );
 		f.GlobalPosition = new Vector3( at.X, floor + 0.05f, at.Z );
-		var hot = Sculpt.Glow( new Color( 1f, 0.55f, 0.1f ), 4f );
-		var core = Sculpt.Glow( new Color( 0.3f, 0.9f, 1f ), 3f );   // Greek fire burns blue at the heart, underwater too
-		for ( var i = 0; i < 4; i++ )
+		// Shader flames like the Deep Diver's, 20% bigger than the old glowing balls (user's ask 12/3).
+		for ( var i = 0; i < 3; i++ )
 		{
-			var off = Rng.InSphere( radius * 0.5f ).Flat();
-			f.flames.Add( SmoothKit.Ball( f, off + Vector3.Up * 0.2f, new Vector3( 0.18f, 0.35f, 0.18f ), i == 0 ? core : hot, null, "Flame" ) );
+			var off = i == 0 ? Vector3.Zero : Rng.InSphere( radius * 0.5f ).Flat();
+			f.flames.Add( DiverFlame.On( f, off, 0.31f, 3, quiet: true ) );
 		}
 		f.light = new OmniLight3D { LightColor = new Color( 1f, 0.6f, 0.2f ), LightEnergy = 1.2f, OmniRange = 3f, ShadowEnabled = false, Position = Vector3.Up * 0.5f };
 		f.AddChild( f.light );
-		foreach ( var m in f.flames ) m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 	}
 
 	public override void _Process( double delta )
@@ -372,11 +370,7 @@ public partial class GreekFire : Node3D
 		if ( left <= 0f ) { QueueFree(); return; }
 		var t = (float)Clock.Now;
 		var fade = MathF.Min( 1f, left / 0.8f );
-		for ( var i = 0; i < flames.Count; i++ )
-		{
-			var flick = 1f + 0.3f * MathF.Sin( t * 13f + i * 2f );
-			flames[i].Scale = new Vector3( fade, fade * flick, fade );
-		}
+		foreach ( var flame in flames ) flame.Boost = fade;
 		light.LightEnergy = 1.2f * fade;
 		if ( burn <= 0f ) return;
 		tick += dt;

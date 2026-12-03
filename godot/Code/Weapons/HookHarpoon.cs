@@ -5,7 +5,7 @@ using Godot;
 /// the left. Right click fires one harpoon on a line (one out at a time, `HarpoonLine`): a light enemy it hits is reeled
 /// in to the player and dropped dazed in front of them; a heavy one or a boss pulls the player to it instead. Left
 /// click swings the cutlass: one click is a swipe; keep clicking for a swipe, a swipe back and a jab. Four harpoons in
-/// the barrels, 36 spare: the reload breaks the gun open, kicks the spent shells out, puts the sword away a moment to
+/// the barrels, 44 spare: the reload breaks the gun open, kicks the spent shells out, puts the sword away a moment to
 /// push new shells in and snaps it shut (`HarpoonModel.PoseView`).
 /// </summary>
 public partial class PlayerWeapon
@@ -37,7 +37,7 @@ public partial class PlayerWeapon
 	/// <summary> Whiplash bought: the loaded and flying heads wear the explosive charge. </summary>
 	public bool Whiplashed => Skill( SkillId.Whiplash ) > 0;
 	public float HarpoonReach => HookFx.HarpoonRange + HookFx.LongArmPer * Skill( SkillId.LongArm );
-	public float ReelSpeed => HookFx.ReelSpeed * (1f + HookFx.StrongArmPer * Skill( SkillId.StrongArm ));
+	public float ReelSpeed => HookFx.ReelSpeed * (1f + HookFx.StrongArm( Skill( SkillId.StrongArm ) ));
 	/// <summary> Testing aids: a click of either button. </summary>
 	public void TestSwing() => forceSwing = true;
 	/// <summary> Testing aid: left click held down (true) or let go. </summary>
@@ -49,7 +49,7 @@ public partial class PlayerWeapon
 	{
 		Name = "HarpoonGun", DisplayName = "4 Barrel Harpoon", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
 		Damage = 60f /* a harpoon (70, then 65, then 55 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
-		MagazineSize = HarpoonModel.Barrels /* four barrels, playtest 12/2 (two before) */, StartingReserve = 36, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
+		MagazineSize = HarpoonModel.Barrels /* four barrels, playtest 12/2 (two before) */, StartingReserve = 44 /* +8, user's ask 12/3 */, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
 		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon_shotgun",
 	};
 
@@ -118,7 +118,7 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo = 0;
 		HookFx.Harpoons += HarpoonModel.Barrels;
 		Sfx.Play2D( ShootSound, 1f, 0.82f, Sfx.GunBus );
-		Sfx.Play2D( ShootSound, 0.7f, 0.95f, Sfx.GunBus );
+		Sfx.Play2D( ShootSound, 0.4f, 0.95f, Sfx.GunBus );
 		Controls.Rumble( 0.7f );
 		var eye = controller.Camera?.GlobalPosition ?? controller.EyeTransform.Origin;
 		var forward = -(controller.Camera?.GlobalBasis ?? controller.EyeTransform.Basis).Z;
@@ -159,7 +159,12 @@ public partial class PlayerWeapon
 		var p = ReloadPhase;
 		if ( !IsReloading ) { lastReloadPhase = 0f; return; }
 		bool Passed( float at ) => lastReloadPhase < at && p >= at;
-		if ( Passed( HarpoonModel.EjectAt ) ) { Sfx.Play2D( "shell_eject", 0.7f ); if ( ViewModel is not null ) HarpoonModel.EjectShells( ViewModel ); }
+		if ( Passed( HarpoonModel.EjectAt ) )
+		{
+			var spent = HarpoonModel.Barrels - Ammo;
+			for ( var i = 0; i < Math.Clamp( spent, 1, 2 ); i++ ) Sfx.Play2D( "shell_eject", 0.7f, Rng.Float( 0.92f, 1.08f ) );
+			if ( ViewModel is not null ) HarpoonModel.EjectShells( ViewModel, spent );
+		}
 		if ( Passed( HarpoonModel.InsertAt ) ) Sfx.Play2D( "shell_insert", 0.85f );
 		if ( Passed( HarpoonModel.CloseAt ) ) { Sfx.Play2D( "break_close", 0.9f ); juice?.Shake( 0.08f ); Controls.Rumble( 0.15f ); }
 		lastReloadPhase = p;
@@ -459,26 +464,43 @@ public static class HarpoonModel
 		var steel = GunKit.Paint( Steel, 0.3f, 0.8f );
 		var chrome = GunKit.Paint( new Color( 0.93f, 0.95f, 0.98f ), 0.15f, 0.6f );   // the loaded harpoon points
 		var rope = GunKit.Paint( Rope, 0.85f );
-		// The pistol grip (sawn-off: no stock), its brass cap, the action with brass side plates, hammers, the top lever.
+		// The pistol grip (sawn-off: no stock) and its brass cap.
 		GunKit.Box( gun, new Vector3( -0.6f, 0f, -3.4f ), new Vector3( 2.9f, 2.5f, 7.2f ), wood, 18f );
 		GunKit.Box( gun, new Vector3( -1.7f, 0f, -7.0f ), new Vector3( 3.2f, 2.7f, 0.7f ), brass, 18f );
-		GunKit.Box( gun, new Vector3( 2.6f, 0f, 2.5f ), new Vector3( 6.6f, 3.5f, 3.2f ), navy );
-		foreach ( var y in new[] { -1.78f, 1.78f } ) GunKit.Box( gun, new Vector3( 2.8f, y, 2.4f ), new Vector3( 4.6f, 0.08f, 2.4f ), brass );
-		foreach ( var y in new[] { -0.8f, 0.8f } )
+		// The action, sized to the four barrels' square (user's ask 12/3: it was the old two barrel action, the top pair
+		// stood over it): tall and wide enough to back the whole block, brass side plates, a brass-rimmed breech face with
+		// a firing pin behind each barrel, a hammer for each barrel (the top pair on top, the bottom pair on the sides)
+		// and the top lever on top.
+		var mid = Hinge.Z + BarrelUp;   // the block's middle, up the gun
+		var half = BarrelStack + 0.95f + 0.25f;   // half the block's height, with a lip
+		var wide = BarrelSide + 0.95f + 0.2f;      // half its width
+		var roof = mid + half;
+		const float Floor = 0.9f;   // down to the trigger guard and the grip, as the old action
+		GunKit.Box( gun, new Vector3( 2.4f, 0f, (Floor + roof) * 0.5f ), new Vector3( 6.2f, wide * 2f, roof - Floor ), navy );
+		foreach ( var y in new[] { -wide - 0.04f, wide + 0.04f } ) GunKit.Box( gun, new Vector3( 2.6f, y, (Floor + roof) * 0.5f ), new Vector3( 4.4f, 0.08f, roof - Floor - 0.6f ), brass );
+		GunKit.Box( gun, new Vector3( 5.55f, 0f, (Floor + roof) * 0.5f ), new Vector3( 0.12f, wide * 2f + 0.1f, roof - Floor + 0.1f ), brass );
+		for ( var i = 0; i < Barrels; i++ )
 		{
-			GunKit.Box( gun, new Vector3( 0.0f, y, 4.4f ), new Vector3( 1.1f, 0.5f, 1.4f ), steel, -25f );
-			GunKit.Box( gun, new Vector3( -0.6f, y, 5.0f ), new Vector3( 0.9f, 0.55f, 0.35f ), steel );
+			var (y, z) = BarrelAt( i );
+			GunKit.AlongX( gun, new Vector3( 5.62f, y, Hinge.Z + z ), 0.22f, 0.12f, steel, -1f, 10 );
 		}
-		GunKit.Box( gun, new Vector3( 1.8f, 0f, 4.25f ), new Vector3( 2.2f, 0.55f, 0.3f ), brass );
+		foreach ( var y in new[] { -BarrelSide, BarrelSide } )
+		{
+			GunKit.Box( gun, new Vector3( 0.2f, y, roof + 0.4f ), new Vector3( 1.1f, 0.5f, 1.4f ), steel, -25f );
+			GunKit.Box( gun, new Vector3( -0.4f, y, roof + 0.95f ), new Vector3( 0.9f, 0.55f, 0.35f ), steel );
+			GunKit.Box( gun, new Vector3( 0.4f, y * (wide + 0.3f) / BarrelSide, mid - BarrelStack ), new Vector3( 1.1f, 0.4f, 1.2f ), steel, -25f );
+			GunKit.Box( gun, new Vector3( -0.2f, y * (wide + 0.35f) / BarrelSide, mid - BarrelStack + 0.55f ), new Vector3( 0.8f, 0.45f, 0.3f ), steel );
+		}
+		GunKit.Box( gun, new Vector3( 2.2f, 0f, roof + 0.15f ), new Vector3( 2.6f, 0.6f, 0.3f ), brass );
 		// The trigger guard and trigger.
 		GunKit.Rod( gun, new Vector3( 0.6f, 0f, 0.8f ), new Vector3( 0.9f, 0f, -1.5f ), 0.2f, brass );
 		GunKit.Rod( gun, new Vector3( 0.9f, 0f, -1.5f ), new Vector3( 3.6f, 0f, -1.4f ), 0.2f, brass );
 		GunKit.Rod( gun, new Vector3( 3.6f, 0f, -1.4f ), new Vector3( 4.2f, 0f, 0.9f ), 0.2f, brass );
 		GunKit.Rod( gun, new Vector3( 2.4f, 0f, 0.8f ), new Vector3( 2.0f, 0f, -0.7f ), 0.16f, steel );
 		// The line reel on the side, its rope coil, and the hinge pin.
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.6f, Height = 0.9f, RadialSegments = 20 }, brass, new Vector3( 3.2f, -2.3f, 1.0f ), null, "Reel" );
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 1.3f, BottomRadius = 1.3f, Height = 1.0f, RadialSegments = 20 }, rope, new Vector3( 3.2f, -2.3f, 1.0f ), null, "Rope Coil" );
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 0.45f, BottomRadius = 0.45f, Height = 3.7f, RadialSegments = 12 }, brass, Hinge, null, "Hinge Pin" );
+		GunKit.Part( gun, new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.6f, Height = 0.9f, RadialSegments = 20 }, brass, new Vector3( 3.2f, -2.75f, 1.0f ), null, "Reel" );
+		GunKit.Part( gun, new CylinderMesh { TopRadius = 1.3f, BottomRadius = 1.3f, Height = 1.0f, RadialSegments = 20 }, rope, new Vector3( 3.2f, -2.75f, 1.0f ), null, "Rope Coil" );
+		GunKit.Part( gun, new CylinderMesh { TopRadius = 0.45f, BottomRadius = 0.45f, Height = (BarrelSide + 1.15f) * 2f + 0.3f, RadialSegments = 12 }, brass, Hinge, null, "Hinge Pin" );
 
 		// The barrels, on their hinge.
 		var barrels = new Node3D { Name = "Barrels", Position = Hinge };
@@ -510,7 +532,7 @@ public static class HarpoonModel
 		// A brass band round all four at the mouth and the breech holds them together.
 		foreach ( var x in new[] { 1.2f, BarrelLength - 2.2f } )
 			GunKit.Box( barrels, new Vector3( x, 0f, BarrelUp ), new Vector3( 0.6f, BarrelSide * 2f + 2.05f, BarrelStack * 2f + 2.05f ), brass );
-		GunKit.Box( barrels, new Vector3( 5.5f, 0f, BarrelUp - BarrelStack - 1.3f ), new Vector3( 9f, 2.4f, 1.2f ), wood );
+		GunKit.Box( barrels, new Vector3( 5.5f, 0f, BarrelUp - BarrelStack - 1.3f ), new Vector3( 9f, BarrelSide * 2f + 1.4f, 1.2f ), wood );
 		barrels.AddChild( new Node3D { Name = "Breech", Position = new Vector3( 0f, 0f, BarrelUp ) } );
 	}
 
@@ -674,17 +696,21 @@ public static class HarpoonModel
 		return st.Commit();
 	}
 
-	/// <summary> Two fresh harpoon shells held together (metres), pointing along +Y. </summary>
-	static Node3D BuildShells( Node parent, string name )
+	/// <summary> Fresh harpoon shells held together (metres), pointing along +Y: one, a pair, or up to four in a block (one a barrel). </summary>
+	static Node3D BuildShells( Node parent, string name, int count = 2 )
 	{
 		var root = new Node3D { Name = name };
+		root.SetMeta( "n", count );
 		parent.AddChild( root );
 		var orange = GunKit.Paint( Orange, 0.45f );
 		var brass = GunKit.Paint( Brass, 0.3f, 0.75f );
-		foreach ( var x in new[] { -0.01f, 0.01f } )
+		for ( var i = 0; i < count; i++ )
 		{
-			Sculpt.Limb( root, new Vector3( x, -0.022f, 0f ), new Vector3( x, 0.022f, 0f ), 0.0095f, 0.0095f, orange, "Hull" );
-			Sculpt.Limb( root, new Vector3( x, -0.027f, 0f ), new Vector3( x, -0.019f, 0f ), 0.0105f, 0.0105f, brass, "Rim" );
+			// Side by side in pairs, the second pair stacked behind the first.
+			var x = count == 1 ? 0f : (i % 2 == 0 ? -0.01f : 0.01f);
+			var z = i < 2 ? 0f : 0.02f;
+			Sculpt.Limb( root, new Vector3( x, -0.022f, z ), new Vector3( x, 0.022f, z ), 0.0095f, 0.0095f, orange, "Hull" );
+			Sculpt.Limb( root, new Vector3( x, -0.027f, z ), new Vector3( x, -0.019f, z ), 0.0105f, 0.0105f, brass, "Rim" );
 		}
 		return root;
 	}
@@ -804,7 +830,11 @@ public static class HarpoonModel
 		if ( target is null ) { target = new Node3D { Name = "Sword Target" }; vm.AddChild( target ); }
 		var cutlass = vm.GetNodeOrNull<Node3D>( "Hook Cutlass" ) ?? ViewLayered( BuildCutlass( vm, "Hook Cutlass", 1f ) );
 		var fist = vm.GetNodeOrNull<Node3D>( "Hook Fist" ) ?? ViewLayered( BuildFist( vm, "Hook Fist", 1f ) );
-		var shells = vm.GetNodeOrNull<Node3D>( "Hand Shells" ) ?? ViewLayered( BuildShells( vm, "Hand Shells" ) );
+		// The hand brings as many shells as barrels it fills (up to four, user's ask 12/3).
+		var fill = Math.Clamp( Math.Min( Barrels - w.Ammo, w.Reserve ), 1, Barrels );
+		var shells = vm.GetNodeOrNull<Node3D>( "Hand Shells" );
+		if ( w.IsReloading && shells is not null && (int)shells.GetMeta( "n", 2 ) != fill && !shells.Visible ) { vm.RemoveChild( shells ); shells.QueueFree(); shells = null; }
+		shells ??= ViewLayered( BuildShells( vm, "Hand Shells", fill ) );
 		var (at, rot) = SwingPose( w );
 		var showSword = true;
 		var showShells = false;
@@ -843,17 +873,18 @@ public static class HarpoonModel
 			}
 	}
 
-	/// <summary> The two spent shells kicked up and back out of the open breech. </summary>
-	public static void EjectShells( ViewModel vm )
+	/// <summary> The spent shells (one a fired barrel, up to four, user's ask 12/3) kicked up and back out of the open breech, tumbling. </summary>
+	public static void EjectShells( ViewModel vm, int count )
 	{
 		if ( vm.GetChildCount() == 0 || vm.GetChild( 0 ) is not Node3D model || model.FindChild( "Breech", true, false ) is not Node3D breech ) return;
 		var at = vm.ToLocal( breech.GlobalPosition );
-		for ( var i = 0; i < 2; i++ )   // the shells fly out in pairs: each spent pair is one of these
+		count = Math.Clamp( count, 1, Barrels );
+		for ( var i = 0; i < count; i++ )
 		{
-			var shell = ViewLayered( BuildShells( vm, $"Spent {i}" ) );
-			foreach ( var piece in shell.GetChildren().OfType<Node3D>().Where( c => c.Position.X * (i == 0 ? 1f : -1f) < 0f ).ToList() ) piece.QueueFree();
-			shell.Position = at + new Vector3( (i - 0.5f) * 0.02f, 0.02f, 0f );
-			shell.SetMeta( "v", new Vector3( (i - 0.5f) * 0.3f + 0.15f, 1.3f + 0.2f * i, 0.5f ) );
+			var shell = ViewLayered( BuildShells( vm, $"Spent {i}", 1 ) );
+			var side = (i % 2) - 0.5f;
+			shell.Position = at + new Vector3( side * 0.02f, 0.02f, (i / 2) * 0.02f );
+			shell.SetMeta( "v", new Vector3( side * 0.35f + 0.15f + Rng.Float( -0.06f, 0.06f ), 1.2f + 0.15f * i + Rng.Float( 0f, 0.15f ), 0.45f + Rng.Float( -0.1f, 0.1f ) ) );
 		}
 	}
 

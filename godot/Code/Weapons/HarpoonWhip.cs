@@ -31,9 +31,18 @@ public partial class HarpoonWhip : Node3D
 	{
 		public Node3D Head;
 		public MeshInstance3D Line;
+		/// <summary> The rope drawn as a bending curve: these pieces, its bow (lagging the way the line moves) and where its end was. </summary>
+		public MeshInstance3D[] Rope;
+		public Vector3 Bow, LastEnd;
+		public bool HasLast;
 		public Creature Target;
 		public Vector3 Offset, Point, From;
 	}
+
+	/// <summary> Pieces in each whipping rope, how far it bows behind its motion, and the crack's wave. </summary>
+	const int RopePieces = 12;
+	const float BowLag = 0.07f, BowMax = 0.3f, CrackWaves = 1.6f, CrackSpeed = 6f, CrackDecay = 4.5f;
+	float crackClock = 99f;
 
 	public static HarpoonWhip Fire( PlayerWeapon weapon, PlayerController owner, Vector3 eye, Vector3 forward )
 	{
@@ -48,7 +57,7 @@ public partial class HarpoonWhip : Node3D
 	int Rank => Skills.Rank( owner, SkillId.Whiplash );
 	// The rest of Catch of the Day feeds the whip (user's ask): Strong Arm whips faster, Barbed Hooks dig in (tender and
 	// bleeding on the line, a heavy anchor too), Bowling flings them further back out to bowl more over.
-	float Quick => 1f + HookFx.StrongArmPer * Skills.Rank( owner, SkillId.StrongArm );
+	float Quick => 1f + HookFx.StrongArm( Skills.Rank( owner, SkillId.StrongArm ) );
 	float Fling => HookFx.WhipFling * (1f + HookFx.WhipBowlPer * Skills.Rank( owner, SkillId.Bowling ));
 	float crushTick;
 
@@ -87,6 +96,9 @@ public partial class HarpoonWhip : Node3D
 			h.Head.GlobalPosition = GlobalPosition;
 			HarpoonModel.BuildHead( h.Head, 1f, true );
 			h.Line = GunKit.Line( this, Rope, 0.008f );
+			h.Line.Visible = false;
+			h.Rope = new MeshInstance3D[RopePieces];
+			for ( var k = 0; k < RopePieces; k++ ) h.Rope[k] = GunKit.Line( this, Rope, 0.009f );
 			if ( targets.Count > 0 )
 			{
 				h.Target = targets[i % targets.Count];
@@ -150,13 +162,48 @@ public partial class HarpoonWhip : Node3D
 					var to = home - h.Head.GlobalPosition;
 					var step = HookFx.ReturnSpeed * 1.2f * dt;
 					if ( to.Length() > step + 0.05f && to.Length() < HookFx.HarpoonRange * 2f ) { done = false; PlaceHead( h, h.Head.GlobalPosition + to.Normalized() * step, -to.Normalized() ); }
-					else { h.Head.Visible = false; h.Line.Visible = false; }
+					else h.Head.Visible = false;
 				}
 				if ( done || clock > 2f ) { Finish(); return; }
 				break;
 			}
 		}
-		foreach ( var h in hooks ) if ( h.Head.Visible ) GunKit.Lay( h.Line, weapon.LinePoint(), h.Head.GlobalPosition - h.Head.GlobalBasis.Y * 0.32f );
+		crackClock += dt;
+		foreach ( var h in hooks ) LayRope( h, dt );
+	}
+
+	/// <summary>
+	/// The rope as a whip (user's ask 12/3): it bows behind the way its end is moving (the enemy swung out, whipped in, lifted
+	/// and slammed), and each crack (the swing out, the whip) runs a wave down it from the gun to the hook.
+	/// </summary>
+	void LayRope( Hook h, float dt )
+	{
+		if ( !h.Head.Visible ) { foreach ( var piece in h.Rope ) piece.Visible = false; h.HasLast = false; return; }
+		var from = weapon.LinePoint();
+		var end = h.Head.GlobalPosition - h.Head.GlobalBasis.Y * 0.32f;
+		var axis = end - from;
+		var length = axis.Length();
+		if ( length < 0.05f ) { foreach ( var piece in h.Rope ) piece.Visible = false; return; }
+		axis /= length;
+		var velocity = h.HasLast && dt > 0f ? (end - h.LastEnd) / dt : Vector3.Zero;
+		h.LastEnd = end; h.HasLast = true;
+		var across = velocity - axis * velocity.Dot( axis );
+		var want = (-across * BowLag).LimitLength( BowMax * length );
+		h.Bow = h.Bow.Lerp( want, 1f - MathF.Exp( -10f * dt ) );
+		// The crack's wave runs sideways in the plane the rope is bowing in (or flat across it).
+		var side = h.Bow.LengthSquared() > 1e-4f ? h.Bow.Normalized() : axis.Cross( Vector3.Up ).SafeNormal();
+		if ( side == Vector3.Zero ) side = Vector3.Right;
+		var wave = MathF.Min( 0.5f, 0.07f * length ) * MathF.Exp( -CrackDecay * crackClock );
+		var last = from;
+		for ( var k = 0; k < RopePieces; k++ )
+		{
+			var u = (k + 1f) / RopePieces;
+			var bulge = MathF.Sin( MathF.PI * u );
+			var ripple = wave * MathF.Sin( MathF.Tau * (u * CrackWaves - crackClock * CrackSpeed) ) * bulge;
+			var at = from.Lerp( end, u ) + h.Bow * bulge + side * ripple;
+			GunKit.Lay( h.Rope[k], last, at );
+			last = at;
+		}
 	}
 
 	Vector3 Aim( Hook h )
@@ -184,16 +231,17 @@ public partial class HarpoonWhip : Node3D
 			SkillFx.HitPart( h.Target, weapon.HarpoonDamage, weapon.LinePoint(), owner );
 			HookFx.WhipHooks++;
 			if ( wasAlive ) { weapon.MarkHit(); if ( h.Target.IsDead ) weapon.MarkKill(); }
-			Sfx.Play( "trident_pierce", h.Point, 0.9f, Rng.Float( 0.95f, 1.1f ) );
+			Sfx.Play( "trident_pierce", h.Point, 0.45f, Rng.Float( 0.95f, 1.1f ) );
 			HookFx.Tenderise( h.Target, HookFx.TenderTime + HookFx.WhipTime );
 		}
-		Sfx.Play2D( "harpoon_reel", 0.9f, 1.15f );
+		// The whip's own sounds lead (user's ask 12/3: the old harpoon reel was drowning them out).
+		Sfx.Play2D( "whip_swing", 1.3f, Rng.Float( 1.05f, 1.15f ) );
 		Controls.Rumble( 0.35f );
 		targets.RemoveAll( c => !IsInstanceValid( c ) || c.IsDead );
 		if ( targets.Count == 0 ) Back();
 	}
 
-	static bool CanMove( Creature c ) => c.Pullable && !c.Puppet && !c.Grabbed && !HookFx.IsBoss( c );
+	static bool CanMove( Creature c ) => HookFx.WhipThrowable( c ) && !c.Puppet && !c.Grabbed;
 
 	/// <summary>
 	/// The lines catch and swing out (user's ask): each light one is swung at another enemy within `WhipSwingReach` of it
@@ -234,7 +282,8 @@ public partial class HarpoonWhip : Node3D
 			if ( away == Vector3.Zero ) away = (g.Centre - owner.GlobalPosition).Flat().SafeNormal();
 			swingTo[g] = best is not null ? SkillFx.NearestPart( best, g.Centre ) : g.Centre + away * HookFx.WhipSwingOut + Vector3.Up * 0.6f;
 		}
-		Sfx.Play2D( "whip_swing", 0.8f, Rng.Float( 0.95f, 1.08f ) );
+		Sfx.Play2D( "whip_swing", 1.6f, Rng.Float( 0.95f, 1.08f ) );
+		crackClock = 0f;
 	}
 
 	void Swing( float dt )
@@ -273,7 +322,9 @@ public partial class HarpoonWhip : Node3D
 	{
 		phase = Phase.Whip;
 		clock = 0f;
-		Sfx.Play2D( "whip_crack", 1f, Rng.Float( 0.96f, 1.05f ) );
+		Sfx.Play2D( "whip_crack", 2.2f, Rng.Float( 0.96f, 1.05f ) );
+		crackClock = 0f;
+		Sfx.Play( "whip_crack", meet, 1.5f, Rng.Float( 0.96f, 1.05f ) );
 		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.25f );
 		if ( targets.Count == 1 )
 		{
@@ -373,7 +424,7 @@ public partial class HarpoonWhip : Node3D
 			gore.Squelch( at, 1f, Rng.Float( 0.8f, 1f ) );
 		}
 		Sfx.Play( "whip_boom", meet, 1f, Rng.Float( 0.95f, 1.05f ) );
-		Sfx.Play2D( "whip_boom", 0.35f, 0.9f );
+		Sfx.Play2D( "whip_boom", 0.6f, 0.9f );
 		Jetpack.SlamBubbles( meet, Vector3.Up, 1f );
 		SeaStir.Blast( meet, HookFx.WhipRadius * 2.5f );
 		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.75f );

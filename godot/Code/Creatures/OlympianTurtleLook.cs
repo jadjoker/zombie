@@ -17,7 +17,7 @@ public partial class OlympianTurtle
 	public override GibRecipe Gibs => GibRecipes.Crab( ShellBrown, Plastron, Blood );
 
 	Node3D body, shell, head, armL, armR, legL, legR, ball, torch;
-	readonly List<MeshInstance3D> flames = new();
+	DiverFlame torchFlame;
 	CreaturePart shellPart;
 	MeshInstance3D ring;
 	StandardMaterial3D ringMat;
@@ -142,9 +142,8 @@ public partial class OlympianTurtle
 		torch = Sculpt.Joint( armL, new Vector3( -0.18f, -0.4f, -0.4f ), "Torch" );
 		Sculpt.Cone( torch, new Vector3( 0f, -0.25f, 0f ), new Vector3( 0f, 0.15f, 0f ), 0.07f, gold, 10, "Torch Handle" );
 		SmoothKit.Tube( torch, new Vector3( 0f, 0.15f, 0f ), new Vector3( 0f, 0.25f, 0f ), 0.1f, 0.12f, gold, "Torch Cup" );
-		var hot = Sculpt.Glow( new Color( 1f, 0.55f, 0.1f ), 4f );
-		var core = Sculpt.Glow( new Color( 0.3f, 0.9f, 1f ), 3f );
-		for ( var i = 0; i < 3; i++ ) flames.Add( SmoothKit.Ball( torch, new Vector3( 0f, 0.35f + i * 0.08f, 0f ), new Vector3( 0.1f - i * 0.025f, 0.16f, 0.1f - i * 0.025f ), i == 0 ? core : hot, null, "Torch Flame" ) );
+		// A small whippy flame licking out of the cup (user's ask 12/3: the old blue and orange balls read as one big glitching ball).
+		torchFlame = DiverFlame.On( torch, new Vector3( 0f, 0.24f, 0f ), 0.13f, 3, quiet: true );
 		torch.AddChild( new OmniLight3D { LightColor = new Color( 1f, 0.6f, 0.2f ), LightEnergy = 1.5f, OmniRange = 4f, ShadowEnabled = false, Position = Vector3.Up * 0.4f } );
 		var torchPart = CreaturePart.Create( this, 3, "Turtle Torch", 0.18f );
 		torch.AddChild( torchPart );
@@ -157,7 +156,7 @@ public partial class OlympianTurtle
 		// The shot put ball (top level while it flies) and its landing ring.
 		ball = new Node3D { Name = "Shot Put", TopLevel = true, Visible = false };
 		AddChild( ball );
-		SmoothKit.Ball( ball, Vector3.Zero, Vector3.One * 0.13f, iron, null, "Shot Put Ball" );   // 13 cm across: a real shot put is about 12
+		SmoothKit.Ball( ball, Vector3.Zero, Vector3.One * 0.2f, iron, null, "Shot Put Ball" );
 		ringMat = Sculpt.Glow( new Color( 1f, 0.75f, 0.2f ), 2f );
 		ringMat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
 		ring = SmoothKit.Ball( this, Vector3.Zero, new Vector3( ShotPutRadius, 0.02f, ShotPutRadius ), ringMat, null, "Shot Put Ring" );
@@ -186,7 +185,7 @@ public partial class OlympianTurtle
 
 		// The torch arm: held high, thrust forward on the run.
 		armL.Rotation = act == Act.Torch ? new Vector3( -1.3f, 0f, -0.2f ) : new Vector3( -0.9f + MathF.Sin( t * 1.5f ) * 0.08f, 0f, -0.15f );
-		for ( var i = 0; i < flames.Count; i++ ) flames[i].Scale = new Vector3( 1f, 1f + 0.3f * MathF.Sin( t * 14f + i * 2f ) + (act == Act.Torch ? 0.5f : 0f), 1f );
+		if ( IsInstanceValid( torchFlame ) ) torchFlame.Boost = act == Act.Torch ? 1.5f : 1f;
 
 		// The right arm: the discus fling, the shot put push from the neck, the slap.
 		var right = Vector3.Zero;

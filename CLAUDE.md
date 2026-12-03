@@ -453,8 +453,12 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
   is never left in the sand; the slam speeds up to `SlamTop` and catches the swimmers it meets (`CatchInTheWay`, pinned under the robot,
   `SlamHit` plus `SlamPerMetre` on landing, host side); the landing is a `GooWave` rolling out to `SplatRadius` (7 m, a dome, `SplatDamage` 85 as its front
-  arrives; it shoves, glues, goos and flings gibs) and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball stacks: a heart `HeartBase` m round, `HeartPer`
-  bigger a blob, each new lump plopping onto its skin (`GooBall.Lump`).
+  arrives; it shoves, glues, goos and flings gibs) and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball sits on one body part (`GooBall.Holder`: never a weak spot,
+  a part under 0.14 m or a dangling bit by name, `Danglers`: eyes, lanterns, hats, tentacles; they swung, blinked or were shot off), each lump pinned
+  where it landed and pressed onto the part's skin (`Surface`, inside the hit shape, which is drawn bigger than the body) and flattened along it; the
+  heart is never bigger than its part (`heartCap`). `--gooall` sprays every enemy kind and reports where the goo sat. The splat jump's third person pose:
+  a cannonball tuck going up that tips into a forward flip (`Jetpack.RiseFraction`), a head-first dive with both fists out coming down (`Slamming`),
+  eased between (`splatRot`); `--moveposes` checks no frame turns the body over 25 degrees. The slam's catch is swept along the path it came that frame.
   Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (they stir the sea).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).

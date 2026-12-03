@@ -84,9 +84,22 @@ public partial class AutoTest
 		var splats = GooFx.Splats;
 		jet.TestRefill();
 		jet.TestSplat();
-		await Wait( 0.3f );
-		await SideShot( "pose_splat" );
-		for ( var i = 0; i < 100 && GooFx.Splats == splats; i++ ) await Wait( 0.02f );
+		// How far the body turns from one frame to the next (the old pose snapped half round at the top).
+		var worst = 0f;
+		var lastTurn = Rig.BoneAt( "head" ) - Rig.BoneAt( "hips" );
+		var frame = 0;
+		var worstAt = "";
+		var began = Time.GetTicksMsec();
+		for ( var i = 0; GooFx.Splats == splats && Time.GetTicksMsec() - began < 20000; i++ )
+		{
+			await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame );
+			var turn = Rig.BoneAt( "head" ) - Rig.BoneAt( "hips" );
+			if ( i >= 3 && (shots is null || i % 8 > 2) && turn.LengthSquared() > 0.01f && lastTurn.LengthSquared() > 0.01f && MathX.Deg( turn.AngleTo( lastTurn ) ) > worst ) { worst = MathX.Deg( turn.AngleTo( lastTurn ) ); worstAt = $"frame {i}, slamming {jet.Slamming}, rise {jet.RiseFraction:0.00}, v {player.Velocity.Y:0.0}, ground {player.IsOnGround}"; }
+			lastTurn = turn;
+			if ( shots is not null && i % 8 == 0 && frame < 12 ) await SideShot( $"pose_splat_{frame++:00}" );
+		}
+		GD.Print( $"[autotest] moveposes: the splat jump turned the body at most {worst:0} degrees in a frame ({worstAt})" );
+		Check( worst < 25f, $"the splat jump's pose snapped ({worst:0} degrees in one frame)" );
 		await Wait( 0.12f );
 		var spread = Rig.BoneAt( "hand_L" ).DistanceTo( Rig.BoneAt( "hand_R" ) );
 		await SideShot( "pose_splat_land" );

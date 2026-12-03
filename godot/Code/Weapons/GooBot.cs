@@ -319,6 +319,9 @@ public partial class GooBall : Node3D
 	readonly List<float> lumpAge = new();
 
 	public int Blobs => blobs;
+	/// <summary> Tests: the heart's position, and each lump's holder and size. </summary>
+	public Vector3? HeartAt => lumps.Count > 0 && IsInstanceValid( lumps[0] ) ? lumps[0].GlobalPosition : null;
+	public IEnumerable<(Node Holder, Vector3 At, float Size)> Lumps => lumps.Where( IsInstanceValid ).Select( l => (l.GetParent(), l.GlobalPosition, l.GlobalBasis.Scale.X) );
 	public float Left => left;
 	public Creature Victim => victim;
 	int Skill( SkillId id ) => Skills.Rank( owner, id );
@@ -377,43 +380,98 @@ public partial class GooBall : Node3D
 		Grow();
 	}
 
-	void Lump( Vector3 at )
+	/// <summary>
+	/// Where goo can hold on: the creature's own body parts, not its eyes and other weak spots, lanterns, hats and other small
+	/// bits that swing, blink or get shot off (goo on them flapped about and vanished with them).
+	/// </summary>
+	CreaturePart Holder( Vector3 at )
 	{
-		Node3D holder = victim;
-		var bestD = float.MaxValue;
+		CreaturePart best = null, any = null;
+		float bestD = float.MaxValue, anyD = float.MaxValue;
 		foreach ( var p in CreaturePart.All )
 		{
-			if ( p.Creature != victim || !IsInstanceValid( p ) ) continue;
-			var d = p.GlobalPosition.DistanceSquaredTo( at );
-			if ( d < bestD ) { bestD = d; holder = p; }
+			if ( p.Creature != victim || !IsInstanceValid( p ) || p.CollisionLayer == 0 ) continue;
+			var d = Surface( p, at ).DistanceTo( at );
+			if ( d < anyD ) { anyD = d; any = p; }
+			if ( victim.WeakSpot( p.Index ) || Size( p ) < 0.14f || Dangly( p.Name ) ) continue;
+			if ( d < bestD ) { bestD = d; best = p; }
 		}
-		if ( lumps.Count > 0 && IsInstanceValid( lumps[0] ) && lumps[0].GetParent() is Node3D heartHolder ) holder = heartHolder;
-		var lump = GooFx.Blob( holder, Vector3.Zero, 0.1f, null, "Goo Lump" );
-		// Blobs stack on the first one (the heart): each new lump sits on its skin on the side it came from, a little
-		// up, so the ball piles up into one big blob that grows with every shot rather than coating the whole body.
-		var dir = Vector3.Up;
+		return best ?? any;
+	}
+
+	static readonly string[] Danglers = { "Eye", "Lantern", "Lure", "Hat", "Crown", "Stalk", "Antenna", "Feeler", "Barb", "Whisker", "Lamp", "Horn", "Glove", "Scroll", "Bulb", "Shield", "Tentacle" };
+	/// <summary> A bit that swings, blinks or comes off (by its name). </summary>
+	static bool Dangly( string name ) => Danglers.Any( d => name.Contains( d, StringComparison.OrdinalIgnoreCase ) );
+
+	/// <summary> A part's hit shape's radius in metres (its smallest half size). </summary>
+	static float Size( CreaturePart p )
+	{
+		var scale = p.GlobalBasis.Scale.X;
+		return (p.Collider?.Shape switch
+		{
+			SphereShape3D sp => sp.Radius,
+			CapsuleShape3D cp => cp.Radius,
+			CylinderShape3D cy => cy.Radius,
+			BoxShape3D bx => MathF.Min( bx.Size.X, MathF.Min( bx.Size.Y, bx.Size.Z ) ) * 0.5f,
+			_ => 0.3f,
+		}) * scale;
+	}
+
+	/// <summary> The point on a part's skin nearest `p` (a little inside its hit shape, which is drawn a bit bigger than the body). </summary>
+	static Vector3 Surface( CreaturePart part, Vector3 p )
+	{
+		var shape = part.Collider is { } c && IsInstanceValid( c ) ? c : null;
+		var frame = shape?.GlobalTransform ?? part.GlobalTransform;
+		var r = Size( part ) * 0.8f;
+		var core = frame.Origin;
+		if ( shape?.Shape is CapsuleShape3D cap )
+		{
+			var half = MathF.Max( 0f, cap.Height * 0.5f - cap.Radius ) * frame.Basis.Scale.Y;
+			var axis = frame.Basis.Y.Normalized();
+			core = frame.Origin + axis * MathX.Clamp( (p - frame.Origin).Dot( axis ), -half, half );
+		}
+		var off = p - core;
+		return core + (off.LengthSquared() > 1e-6f ? off.Normalized() : Vector3.Up) * r;
+	}
+
+	void Lump( Vector3 at )
+	{
+		// Every lump sits on the part the heart is on, so the ball moves as one with it.
+		var part = heartPart is not null && IsInstanceValid( heartPart ) ? heartPart : Holder( at );
+		Node3D holder = part is not null ? part : victim;
+		if ( part is not null && heartPart is null ) { heartPart = part; heartCap = MathF.Max( 0.12f, Size( part ) * 1.1f ); }
+		// The first blob is the heart where it hit; later ones land round it, pulled in toward it, all pressed onto the skin.
+		var spot = at;
 		if ( lumps.Count > 0 && IsInstanceValid( lumps[0] ) )
 		{
 			var heart = lumps[0].GlobalPosition;
-			var world = ((at - heart).SafeNormal() + Vector3.Up * 0.6f + Rng.InSphere( 0.35f )).SafeNormal();
-			if ( world == Vector3.Zero ) world = Vector3.Up;
-			dir = holder.GlobalBasis.Orthonormalized().Inverse() * world;
-			lump.GlobalPosition = heart + world * HeartRadius();
+			var toward = at - heart;
+			var reach = HeartRadius() * 1.1f;
+			spot = heart + (toward.LengthSquared() > 1e-4f ? toward.LimitLength( reach ) : Rng.InSphere( reach ));
 		}
-		else lump.GlobalPosition = at;
+		if ( part is not null ) spot = Surface( part, spot );
+		var normal = part is not null ? (spot - Surface( part, spot ) + (spot - part.GlobalPosition)).SafeNormal() : Vector3.Up;
+		if ( normal == Vector3.Zero ) normal = Vector3.Up;
+		var lump = GooFx.Blob( holder, Vector3.Zero, 0.1f, null, "Goo Lump" );
+		lump.GlobalPosition = spot;
+		var inv = holder.GlobalTransform.AffineInverse();
 		lumps.Add( lump );
-		lumpSize.Add( lumps.Count == 1 ? 1f : Rng.Float( 0.55f, 0.7f ) );   // the heart, then shares of its size
-		lumpDir.Add( dir );
+		lumpSize.Add( lumps.Count == 1 ? 1f : Rng.Float( 0.6f, 0.8f ) );
+		lumpDir.Add( (holder.GlobalBasis.Orthonormalized().Inverse() * normal).Normalized() );
+		lumpAt.Add( inv * spot );
 		lumpAge.Add( 0f );
 	}
+	CreaturePart heartPart;
+	float heartCap = 1f;
+	readonly List<Vector3> lumpAt = new();   // each lump's spot in its holder's space
 
 	/// <summary> The heart's radius in metres: it swells a good step with every blob. </summary>
-	float HeartRadius() => GooFx.HeartBase + GooFx.HeartPer * (blobs - 1);
+	float HeartRadius() => MathF.Min( heartCap, GooFx.HeartBase + GooFx.HeartPer * (blobs - 1) );   // never bigger than the part it is on
 
 	/// <summary> Drops lumps freed with their part. </summary>
 	void Grow()
 	{
-		for ( var i = lumps.Count - 1; i >= 0; i-- ) if ( !IsInstanceValid( lumps[i] ) ) { lumps.RemoveAt( i ); lumpSize.RemoveAt( i ); lumpDir.RemoveAt( i ); lumpAge.RemoveAt( i ); }
+		for ( var i = lumps.Count - 1; i >= 0; i-- ) if ( !IsInstanceValid( lumps[i] ) ) { lumps.RemoveAt( i ); lumpSize.RemoveAt( i ); lumpDir.RemoveAt( i ); lumpAt.RemoveAt( i ); lumpAge.RemoveAt( i ); }
 	}
 
 	public override void _ExitTree() => All.Remove( this );
@@ -468,12 +526,17 @@ public partial class GooBall : Node3D
 			var a = lumpAge[i];
 			var plop = a < 0.3f ? 1f + 0.35f * MathF.Sin( a / 0.3f * MathF.PI ) - 0.6f * MathF.Max( 0f, 1f - a / 0.12f ) : 1f;
 			var r = lumpSize[i] * heartR * swell * plop;
-			if ( i > 0 && l.GetParent() is Node3D holder )
+			// Pinned where it landed on the part (it rides the limb), flattened onto the skin, swelling outward.
+			if ( l.GetParent() is Node3D holder )
 			{
-				var world = holder.GlobalBasis.Orthonormalized() * lumpDir[i];
-				l.GlobalPosition = heartAt + world * heartR * swell * 0.8f;   // on the heart's skin, riding out as it swells
+				var basis = holder.GlobalBasis.Orthonormalized();
+				var normal = (basis * lumpDir[i]).Normalized();
+				var flat = i == 0 ? 0.75f : 0.6f;
+				l.GlobalPosition = holder.GlobalTransform * lumpAt[i] + normal * r * flat * 0.35f;
+				var y = normal;
+				var x = y.Cross( MathF.Abs( y.Y ) < 0.95f ? Vector3.Up : Vector3.Right ).Normalized();
+				l.GlobalBasis = new Basis( x, y, x.Cross( y ) ) * Basis.FromScale( new Vector3( r * (1f + squash), r * flat * (1f - squash), r * (1f + squash) ) );   // in metres, whatever the part's scale
 			}
-			l.GlobalBasis = Basis.FromScale( new Vector3( r * (1f + squash), r * (1f - squash), r * (1f + squash) ) );   // in metres, whatever the part's scale
 			l.SetInstanceShaderParameter( "glow", MathF.Max( warn * (0.5f + 0.5f * pulse), MathF.Max( 0f, 1f - a / 0.25f ) * 0.6f ) );
 			l.SetInstanceShaderParameter( "wobble", 0.06f + 0.04f * blobs / 6f + MathF.Abs( squash ) * 0.4f + 0.1f * warn );
 		}
@@ -492,6 +555,7 @@ public partial class GooBall : Node3D
 		lumps.Clear();
 		lumpSize.Clear();
 		lumpDir.Clear();
+		lumpAt.Clear();
 		lumpAge.Clear();
 	}
 

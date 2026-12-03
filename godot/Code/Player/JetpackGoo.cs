@@ -23,6 +23,10 @@ public partial class Jetpack
 	double splatAt = -99, quakeAt = -1;
 	Vector3 quakeFrom;
 	public bool Splatting => splatting;
+	/// <summary> Coming down (the third person dive pose). </summary>
+	public bool Slamming => splatting && slamming;
+	/// <summary> How far up the rise it is, 0 to 1 (the third person tuck tips over toward the top). </summary>
+	public float RiseFraction => splatting && !slamming ? MathX.Clamp( SplatPeak / MathF.Max( 1f, GooFx.SplatHeight * Bounce ), 0f, 1f ) : 1f;
 	/// <summary> When the last splat landed (for tests). </summary>
 	public double SplattedAt { get; private set; } = -99;
 
@@ -216,8 +220,14 @@ public partial class Jetpack
 	{
 		using var counts = NetCreatures.OwnerRuns( controller );
 		var at = controller.GlobalPosition + Vector3.Up * 0.8f;
-		foreach ( var c in GooFx.Near( at + slamDir * 0.4f, GooFx.SlamCatch ) )
+		// Along the whole way it came this frame (at full speed that is over half a metre a tick; a check at one point skipped enemies).
+		var from = slamPrev == Vector3.Zero ? at : slamPrev;
+		slamPrev = at;
+		foreach ( var c in Creature.Everyone.ToList() )
 		{
+			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead ) continue;
+			var near = SkillFx.NearestPart( c, at );
+			if ( Geometry3D.GetClosestPointToSegment( near, from, at + slamDir * 0.4f ).DistanceTo( near ) > GooFx.SlamCatch ) continue;
 			if ( c.Carried || c.Puppet || bumped.Contains( c ) ) continue;
 			var part = SkillFx.NearestPart( c, at );
 			if ( part.Y - GooFx.Ground( controller, part ).Y < GooFx.SlamLift ) continue;   // on the sand: the splat has it
@@ -257,7 +267,9 @@ public partial class Jetpack
 		}
 		dragged.Clear();
 		bumped.Clear();
+		slamPrev = Vector3.Zero;
 	}
+	Vector3 slamPrev;
 
 	void Release( Drag d )
 	{
@@ -269,7 +281,7 @@ public partial class Jetpack
 		d.Who.Pull( Vector3.Zero );
 	}
 
-	void DropDragged() { foreach ( var d in dragged ) Release( d ); dragged.Clear(); bumped.Clear(); }
+	void DropDragged() { foreach ( var d in dragged ) Release( d ); dragged.Clear(); bumped.Clear(); slamPrev = Vector3.Zero; }
 
 	/// <summary> The slam's wake: drops and bubbles torn off behind it, rushing up past the view. </summary>
 	void SlamTrail( float dt )

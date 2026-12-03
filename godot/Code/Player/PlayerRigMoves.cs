@@ -8,7 +8,9 @@ using Godot;
 /// </summary>
 public partial class PlayerRig
 {
-	float burrowBlend, rollBlend, slingBlend, zipBlend, rollAngle, rollHeading, downBlend;
+	float burrowBlend, rollBlend, slingBlend, zipBlend, rollAngle, rollHeading, downBlend, tuckBlend, diveBlend;
+	Quaternion splatRot = Quaternion.Identity;
+	bool splatPosed;
 	float eruptKick, flopKick;
 	Basis flopYaw = Basis.Identity;
 	Vector3 lastFeet;
@@ -29,7 +31,7 @@ public partial class PlayerRig
 	static float Ease( float t ) { t = MathX.Clamp( t, 0f, 1f ); return t * t * (3f - 2f * t); }
 
 	/// <summary> Hides the gun while a move needs both hands (or there is nothing to hold it in). </summary>
-	bool MoveHidesGun => downBlend > 0.3f || burrowBlend > 0.3f || rollBlend > 0.3f || eruptKick > 0.3f || flopKick > 0.3f;
+	bool MoveHidesGun => downBlend > 0.3f || tuckBlend > 0.3f || diveBlend > 0.3f || burrowBlend > 0.3f || rollBlend > 0.3f || eruptKick > 0.3f || flopKick > 0.3f;
 
 	void MoveBlends( float dt )
 	{
@@ -39,7 +41,10 @@ public partial class PlayerRig
 		var alive = survivor?.IsAlive ?? true;
 		burrowBlend = MathX.Approach( burrowBlend, jet.Burrowed && alive ? 1f : 0f, dt * (jet.Burrowed ? 6f : 5f) );
 		rollBlend = MathX.Approach( rollBlend, jet.Rolling && alive ? 1f : 0f, dt * (jet.Rolling ? 8f : 5f) );
-		slingBlend = MathX.Approach( slingBlend, (jet.Slinging || jet.Splatting) && !controller.IsOnGround && alive ? 1f : 0f, dt * 7f );
+		slingBlend = MathX.Approach( slingBlend, jet.Slinging && !controller.IsOnGround && alive ? 1f : 0f, dt * 7f );
+		// The splat jump: tucked into a cannonball going up, a head-first dive coming down (no snap between them).
+		tuckBlend = MathX.Approach( tuckBlend, jet.Splatting && !jet.Slamming && alive ? 1f : 0f, dt * 6f );
+		diveBlend = MathX.Approach( diveBlend, jet.Slamming && alive ? 1f : 0f, dt * 8f );
 		zipBlend = MathX.Approach( zipBlend, jet.Zipping ? 1f : 0f, dt * 12f );
 		eruptKick = Kick( jet.EruptedAt, 0.8f );
 		flopKick = Kick( jet.FloppedAt, 0.75f, 0.03f );
@@ -96,6 +101,25 @@ public partial class PlayerRig
 			pos = middle - rot * (Vector3.Up * centre);
 		}
 		else rollAngle = 0f;
+		if ( tuckBlend + diveBlend > 0.001f )
+		{
+			// Up as a ball tipping forward (head-down by the top), then down head first along the slam, belly to the sand.
+			Basis want;
+			var v = controller.Velocity;
+			if ( jet.Slamming && v.Length() > 1f )
+			{
+				var dir = v.Normalized();
+				var belly = Vector3.Down - dir * Vector3.Down.Dot( dir );
+				if ( belly.Length() < 0.2f ) belly = -yawRot.Z;
+				want = Basis.LookingAt( belly.Normalized(), dir );
+			}
+			else want = yawRot * new Angles( 20f + 150f * Ease( jet.RiseFraction ), 0f, 0f ).ToBasis();
+			if ( !splatPosed ) { splatRot = rot.GetRotationQuaternion(); splatPosed = true; }
+			splatRot = splatRot.SafeSlerp( want.GetRotationQuaternion(), 1f - MathF.Exp( -12f * dt ) );
+			rot = new Basis( rot.GetRotationQuaternion().SafeSlerp( splatRot, Ease( MathF.Max( tuckBlend, diveBlend ) ) ) );
+			pos = feet + Vector3.Up * hips - rot * (Vector3.Up * hips);
+		}
+		else splatPosed = false;
 		if ( slingBlend > 0.001f && controller.Velocity.Length() > 0.5f )
 		{
 			// Superman along the flight: head first, belly down.
@@ -124,12 +148,12 @@ public partial class PlayerRig
 	/// <summary> The spine for the moves: hunched for the roll, back for the eruption. </summary>
 	Basis MoveSpine( Basis spineRot )
 	{
-		var pitch = 45f * Ease( rollBlend ) - 12f * eruptKick;
+		var pitch = 45f * Ease( rollBlend ) + 40f * Ease( tuckBlend ) - 12f * eruptKick;
 		return MathF.Abs( pitch ) < 0.01f ? spineRot : SAng( pitch, 0f, 0f ) * spineRot;
 	}
 
 	/// <summary> The head tucks down into the roll. </summary>
-	Basis MoveHead( Basis head ) => rollBlend > 0.001f ? SAng( 40f * Ease( rollBlend ), 0f, 0f ) * head : head;
+	Basis MoveHead( Basis head ) => rollBlend + tuckBlend > 0.001f ? SAng( 40f * Ease( MathF.Max( rollBlend, tuckBlend ) ), 0f, 0f ) * head : head;
 
 	/// <summary> An arm's wrist target and elbow pole for the moves (character space, inches). </summary>
 	void MoveArm( string s, float side, Vector3 shoulder, float reach, ref Vector3 wristRef, ref Vector3 poleRef )
@@ -160,6 +184,9 @@ public partial class PlayerRig
 		if ( s == "L" && zipBlend > 0.001f && jet is not null ) To( CharDir( jet.SurgeDirection ), 0.95f, new Vector3( 0f, side, -1f ), zipBlend );
 		// The sling: one fist punched out ahead like a flying hero (the other keeps the gun).
 		if ( s == "L" ) To( new Vector3( 0.3f, side * 0.2f, 1f ), 0.95f, new Vector3( -0.3f, side, 0f ), Ease( slingBlend ) );
+		// The splat jump: hugging the knees on the way up, both fists out ahead diving down.
+		To( new Vector3( 0.7f, side * 0.15f, -0.75f ), 0.75f, new Vector3( 0f, side, 0.2f ), Ease( tuckBlend ) );
+		To( new Vector3( 0.25f, side * 0.25f, 1f ), 0.97f, new Vector3( -0.3f, side, 0f ), Ease( diveBlend ) );
 		// The belly flop: spread like a starfish.
 		To( new Vector3( 0.1f, side, 0.7f ), 0.95f, new Vector3( 0f, 0f, 1f ), flopKick );
 		// The roll: hugging the knees.
@@ -190,6 +217,9 @@ public partial class PlayerRig
 		To( hip + new Vector3( -3f, side * 1.2f, -length * 0.97f ), new Vector3( 30f, 0f, 0f ), zipBlend );
 		// The sling: straight back, a little flutter.
 		To( hip + new Vector3( -2f + MathF.Sin( now * 14f + side ) * 1.5f, side * 1.5f, -length * 0.96f ), new Vector3( 30f, 0f, 0f ), Ease( slingBlend ) );
+		// The splat jump: knees to the chest going up, legs straight back diving down.
+		To( hip + new Vector3( 13f, side * 3f, -7f ), new Vector3( 30f, 0f, 20f ), Ease( tuckBlend ) );
+		To( hip + new Vector3( -2f + MathF.Sin( now * 18f + side ) * 1.2f, side * 1.2f, -length * 0.97f ), new Vector3( 30f, 0f, 0f ), Ease( diveBlend ) );
 		// The belly flop: spread wide.
 		To( hip + new Vector3( 0f, side * 0.55f, -1f ).Normalized() * length * 0.97f, new Vector3( 0f, 0f, 30f ), flopKick );
 		// The roll: knees tucked up to the chest.

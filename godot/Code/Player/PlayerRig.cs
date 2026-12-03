@@ -738,6 +738,12 @@ public partial class PlayerRig : Node
 		// The gun in hand: held at the chest and pointing along the aim; the hands go where the gun's hands are.
 		var held = Held;
 		var gunShown = held is not null && !(worldAxe?.Visible ?? false) && !MoveHidesGun && !EmoteHidesGun;
+		// Guns of weapons the robot no longer carries (another robot was picked): gone, not left hanging in the water.
+		foreach ( var stale in worldGuns.Keys.Where( w => !IsInstanceValid( w ) || w.GetParent() != controller ).ToList() )
+		{
+			if ( IsInstanceValid( worldGuns[stale].Root ) ) worldGuns[stale].Root.QueueFree();
+			worldGuns.Remove( stale );
+		}
 		Vector3? gripR = null, gripL = null;
 		foreach ( var weapon in controller.GetChildren().OfType<PlayerWeapon>() )
 		{

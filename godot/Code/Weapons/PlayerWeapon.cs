@@ -226,6 +226,7 @@ public partial class PlayerWeapon : Node
 		// (Its bubbles pop when the robot is swapped: WeaponInventory.Replace. Not here, where a level being torn down
 		// would be handed new pieces.)
 		if ( HarpoonGun ) DropHarpoon();
+		if ( OctoGun || Anchor ) { KrakenOff(); KrakenFree(); }
 	}
 
 	void OnEnabled()
@@ -242,6 +243,7 @@ public partial class PlayerWeapon : Node
 		Sucking = false;
 		ReleaseCaught();
 		DropHarpoon();
+		if ( OctoGun || Anchor ) KrakenOff();
 		Blowing = false;
 		charging = false;
 		suckSound?.Stop();
@@ -277,6 +279,7 @@ public partial class PlayerWeapon : Node
 		{
 			if ( ViewModel is not null ) ViewModel.Visible = false;
 			AimAmount = ScopeAmount = 0f;
+			if ( OctoGun || Anchor ) KrakenOff();
 			return;
 		}
 		var dt = (float)delta;
@@ -311,6 +314,14 @@ public partial class PlayerWeapon : Node
 		{
 			// The Hook-Bot's harpoon shotgun and cutlass (HookHarpoon.cs): right click fires, left click swings; no aiming.
 			UpdateHarpoonGun( dt, !(DevFlags.Placing || melee || LocalBlocked) );
+			return;
+		}
+
+		if ( OctoGun || Anchor )
+		{
+			// The Kraken-Bot's Octopus Gun and Anchor Flail work their own triggers (KrakenBot.cs, KrakenAnchor.cs).
+			UpdateKraken( dt, !(DevFlags.Placing || melee || LocalBlocked) );
+			ShowLoaded();
 			return;
 		}
 

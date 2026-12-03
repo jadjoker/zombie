@@ -32,7 +32,7 @@ public static class WeaponModels
 	{
 		// The trident shooter has no file of its own: it is the Blaster's rig with its own gun (TridentModel).
 		var trident = name is "trident" or "gorevac" or "bubble" or "spear" or "harpoongun" or "lure" or "spines" or "seeds"
-			or "goo" or "golem" or "arclance" or "capmine" or "fryer" or "mallet" or "pinball" or "flippers";   // the spear too   // the Gore Vac and Bubble Cannon borrow the same rig
+			or "goo" or "golem" or "arclance" or "capmine" or "fryer" or "mallet" or "pinball" or "flippers" or "octogun" or "anchor";   // the spear too   // the Gore Vac and Bubble Cannon borrow the same rig
 		var file = trident ? TridentModel.Rig : name;
 		var scene = GD.Load<PackedScene>( $"res://assets/models/weapons/{file}/{file}.fbx" );
 		var model = scene.Instantiate<Node3D>();
@@ -62,6 +62,8 @@ public static class WeaponModels
 			else if ( skeleton is not null && name == "mallet" ) GunKit.Attach( skeleton, "Meat Tenderiser", ChefModels.MalletHead, ChefModels.MalletMuzzle );
 			else if ( skeleton is not null && name == "pinball" ) GunKit.Attach( skeleton, "Pinball Launcher", PinballModels.Launcher, PinballModels.LauncherMuzzle );
 			else if ( skeleton is not null && name == "flippers" ) GunKit.Attach( skeleton, "Flipper Arms", PinballModels.Flippers, PinballModels.FlipperMuzzle );
+			else if ( skeleton is not null && name == "octogun" ) GunKit.Attach( skeleton, "Octopus Gun", KrakenModels.OctopusGun, KrakenModels.GunMuzzle );
+			else if ( skeleton is not null && name == "anchor" ) GunKit.Attach( skeleton, "Anchor Flail", KrakenModels.AnchorFlail, KrakenModels.AnchorMuzzle );
 			else if ( skeleton is not null ) TridentModel.Attach( skeleton );
 		}
 		var player = new AnimationPlayer { Name = "AnimationPlayer" };

@@ -100,6 +100,14 @@ public partial class Jetpack : Node
 	// A hit stop cut short (level change, respawn) must not leave the game in slow motion.
 	public override void _ExitTree() { if ( hitStopUntil > 0 ) Engine.TimeScale = 1f; }
 
+	/// <summary> A brief near freeze on a clean melee hit (the Kraken's swat and anchor). Never stacks past `seconds` from now. </summary>
+	public void HitStop( float seconds )
+	{
+		if ( controller.IsRemote || Net.Online ) return;
+		Engine.TimeScale = MathF.Min( (float)Engine.TimeScale, 0.15f );
+		hitStopUntil = Math.Max( hitStopUntil, Clock.Real + seconds );
+	}
+
 	Vector3 Feet => controller.GlobalPosition;
 
 	public override void _Ready()
@@ -215,6 +223,7 @@ public partial class Jetpack : Node
 			else if ( pressed && robot.Ride ) TryRide();
 			else if ( pressed && robot.Truck ) TryTruck();
 			else if ( pressed && robot.Roll ) ToggleRoll();
+			else if ( pressed && robot.Vault ) TryVault();
 			return;
 		}
 		if ( !Charging && pressed && !Surging )

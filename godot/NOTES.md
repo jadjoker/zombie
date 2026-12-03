@@ -560,6 +560,26 @@ line here with every change.
   per stage), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
   `--eelbot`, `--chefbot` (each prints its damage a second on paper); `--netrobots` runs the beam, ride, fryer and mallet
   from the joiner.
+- Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,
+  brass trim; picked with 0). Numbers in `KrakenFx` (`Weapons/KrakenFx.cs`), models `KrakenModels` (`KrakenTentacle`,
+  `KrakenFlail`). Octopus Gun (slot 1, `Weapons/KrakenBot.cs`): left click Swat, a tentacle lash over a 70 degree arc
+  (40, 4 m); `ArcSweep` hits each mob at the moment the tip reaches it, in order. Small and mid mobs (`KrakenFx.Launchable`:
+  `Pullable`, under 1000 health, and `HookFx.WhipThrowable`) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
+  bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
+  (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
+  Squeeze (Brawler row 3): tap still fires a stake, hold 0.2 s on a mob within 5 m coils it (`KrakenSqueeze`: five coils,
+  its meshes swell and squash like a watermelon in rubber bands, since a mob's rig copies only its rotation), crush
+  10 to 40 a second; a crush kill pops (`Pop`, 40 splash in 3 m). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
+  left click a slow swing (70, 100 degrees, 1.1 s) with the anchor drawn in the world where the sweep is; right click
+  tap Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in); hold 0.35 s Sunken Ship
+  (capstone: arcs onto the aimed spot, 150+ in 4 m, 15 s). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
+  forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
+  capstone) on the blast key (`KrakenCall`, 25 s; Biden Blast keeps the key when ready). The 7 clash rules from the issue:
+  tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
+  Swat is meant; Wrath's aftershock is normal size; one boss stagger cooldown shared by every move
+  (`KrakenFx.Stagger`, 6 s); stacked bonuses capped at 2.5x (`Bonus`); pops splash only. Hit stop
+  (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
+  Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
   the burrow lies face down in the sand digging, the eruption spins out with the arms up, the grapple reaches along
   the line, the Eel-Bot's ride and the splat jump fly superman (the splat lands in a

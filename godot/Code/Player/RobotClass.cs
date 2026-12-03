@@ -34,7 +34,9 @@ public sealed class RobotClass
 	/// <summary> Mouse 4 curls you into a ball that bowls enemies over (Pinball-Bot). </summary>
 	public bool Roll;
 	/// <summary> Mouse 4 is a tap move of its own, not the charged surge. </summary>
-	public bool OwnMove => Blink || Grapple || Burrow || Splat || Ride || Truck || Roll;
+	/// <summary> Kraken-Bot: mouse 4 is a tentacle vault (JetpackKraken.cs). </summary>
+	public bool Vault;
+	public bool OwnMove => Blink || Grapple || Burrow || Splat || Ride || Truck || Roll || Vault;
 	public Func<PlayerWeapon[]> Kit;
 
 	public static readonly RobotClass RamBot = new()
@@ -114,7 +116,15 @@ public sealed class RobotClass
 		Kit = () => new[] { PlayerWeapon.PinballLauncher( 1 ), PlayerWeapon.FlipperArms( 2 ) },
 	};
 
-	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, CoralBot, GooBot, PinballBot, EelBot, ChefBot };
+	public static readonly RobotClass KrakenBot = new()
+	{
+		Id = "krakenbot", Name = "Kraken-Bot", Tagline = "Release me.",
+		Weapons = "Octopus Gun, Anchor Flail", Movement = "Tentacle Vault: tap mouse 4 to fling yourself forward off a tentacle",
+		Tint = new Color( 0.62f, 0.16f, 0.24f ), BaseHealth = 250f, Paint = "Kraken", Vault = true,
+		Kit = () => new[] { PlayerWeapon.OctopusGun( 1 ), PlayerWeapon.AnchorFlail( 2 ) },
+	};
+
+	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, CoralBot, GooBot, PinballBot, EelBot, ChefBot, KrakenBot };
 
 	public static RobotClass Find( string id ) => string.Equals( id, "magnetbot", StringComparison.OrdinalIgnoreCase ) ? GooBot : string.Equals( id, "plungerbot", StringComparison.OrdinalIgnoreCase ) ? EelBot : All.FirstOrDefault( c => string.Equals( c.Id, id, StringComparison.OrdinalIgnoreCase ) || string.Equals( c.Name, id, StringComparison.OrdinalIgnoreCase ) ) ?? RamBot;
 

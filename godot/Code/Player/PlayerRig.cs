@@ -314,6 +314,8 @@ public partial class PlayerRig : Node
 		["Chef"] = new[] { new Color( 0.62f, 0.64f, 0.68f ), new Color( 0.96f, 0.96f, 0.93f ), new Color( 0.80f, 0.12f, 0.14f ), new Color( 0.85f, 0.87f, 0.9f ) },
 		// The Pinball-Bot: a purple playfield, a dark cabinet frame, neon yellow shoulders, chrome.
 		["Pinball"] = new[] { new Color( 0.10f, 0.08f, 0.16f ), new Color( 0.36f, 0.14f, 0.72f ), new Color( 1f, 0.86f, 0.12f ), new Color( 0.90f, 0.92f, 0.95f ) },
+		// The Kraken-Bot: a maroon hide with pale sucker rings, a dark wine frame, brass shoulders and trim.
+		["Kraken"] = new[] { new Color( 0.18f, 0.05f, 0.08f ), new Color( 0.47f, 0.1f, 0.17f ), new Color( 0.86f, 0.66f, 0.3f ), new Color( 0.86f, 0.7f, 0.4f ) },
 		["Hazard"] = new[] { new Color( 0.14f, 0.14f, 0.16f ), new Color( 0.96f, 0.80f, 0.14f ), new Color( 0.12f, 0.12f, 0.14f ), new Color( 0.80f, 0.80f, 0.84f ) },
 		["Frost"] = new[] { new Color( 0.30f, 0.38f, 0.50f ), new Color( 0.90f, 0.94f, 0.98f ), new Color( 0.30f, 0.58f, 0.90f ), new Color( 0.80f, 0.88f, 0.96f ) },
 		["Gold"] = new[] { new Color( 0.20f, 0.17f, 0.14f ), new Color( 0.92f, 0.70f, 0.22f ), new Color( 0.70f, 0.12f, 0.14f ), new Color( 0.98f, 0.86f, 0.50f ) },
@@ -375,6 +377,31 @@ public partial class PlayerRig : Node
 	/// The Coral-Bot's suit: coral pink scattered with polyps, round orange cups with a pale ring and a dark mouth, the
 	/// way a living coral head looks up close (a jittered grid, so it wraps).
 	/// </summary>
+	/// <summary> The Kraken-Bot's hide: rows of pale sucker rings (a darker cup in each) on maroon. </summary>
+	public static ImageTexture SuckerTexture( Color hide, Color ring )
+	{
+		const int size = 256, cells = 8;
+		var image = Image.CreateEmpty( size, size, false, Image.Format.Rgba8 );
+		var cup = hide.Darkened( 0.35f );
+		for ( var y = 0; y < size; y++ )
+			for ( var x = 0; x < size; x++ )
+			{
+				var v = (y + 0.5f) / size * cells;
+				// Every other row shifted half a cell: suckers in staggered pairs like an arm's underside.
+				var u = (x + 0.5f) / size * cells + ((int)MathF.Floor( v ) % 2 == 0 ? 0f : 0.5f);
+				var du = u - MathF.Floor( u ) - 0.5f;
+				var dv = v - MathF.Floor( v ) - 0.5f;
+				var d = MathF.Sqrt( du * du + dv * dv );
+				var c = hide;
+				if ( d < 0.36f ) c = ring;
+				if ( d < 0.26f ) c = hide.Lightened( 0.12f );
+				if ( d < 0.13f ) c = cup;
+				image.SetPixel( x, y, c );
+			}
+		image.GenerateMipmaps();
+		return ImageTexture.CreateFromImage( image );
+	}
+
 	public static ImageTexture PolypTexture( Color pink, Color orange, Color pale )
 	{
 		const int size = 256, cells = 8;
@@ -530,7 +557,8 @@ public partial class PlayerRig : Node
 			: appliedSkin == "Goo" ? GooTexture( paint[1], new Color( 0.92f, 0.3f, 0.78f ), new Color( 1f, 0.75f, 0.95f ) )
 			: appliedSkin == "Eel" ? EelTexture( paint[1], new Color( 0.98f, 0.85f, 0.25f ), new Color( 0.55f, 0.9f, 1f ) )
 			: appliedSkin == "Chef" ? GinghamTexture( paint[1], new Color( 0.82f, 0.14f, 0.16f ) )
-			: appliedSkin == "Pinball" ? PlayfieldTexture( paint[1], new Color( 1f, 0.86f, 0.12f ), new Color( 1f, 0.3f, 0.85f ), new Color( 0.2f, 0.9f, 1f ) ) : null;
+			: appliedSkin == "Pinball" ? PlayfieldTexture( paint[1], new Color( 1f, 0.86f, 0.12f ), new Color( 1f, 0.3f, 0.85f ), new Color( 0.2f, 0.9f, 1f ) )
+			: appliedSkin == "Kraken" ? SuckerTexture( paint[1], new Color( 0.96f, 0.7f, 0.72f ) ) : null;
 		// About three tiles of camo from head to foot, whatever units the model's meshes are in.
 		var extent = meshes.Select( m => m.Mesh.GetAabb().GetLongestAxisSize() ).DefaultIfEmpty( 1f ).Max();
 		foreach ( var mesh in meshes )
@@ -557,7 +585,7 @@ public partial class PlayerRig : Node
 					m.Uv1Triplanar = true;
 					m.Uv1WorldTriplanar = false;
 					m.Uv1Scale = Vector3.One * 3f / MathF.Max( 0.01f, extent );
-					m.Metallic = appliedSkin is "Hook" or "Coral" or "Eel" or "Chef" or "Pinball" or "Goo" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
+					m.Metallic = appliedSkin is "Hook" or "Coral" or "Eel" or "Chef" or "Pinball" or "Goo" or "Kraken" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
 				}
 				if ( slot == "frame" && frameCamo )
 				{
@@ -720,6 +748,8 @@ public partial class PlayerRig : Node
 		var swinging = melee is not null && melee.IsSwinging;
 		(Vector3 Grip, Basis Rot, float Twist, float Weight) axePose = swinging ? SwingPose() : default;
 		if ( swinging ) spineRot = SAxis( SUp, axePose.Twist * axePose.Weight ) * spineRot;
+		// The Kraken-Bot's swat and anchor swing turn the body into the blow.
+		if ( !swinging && Held is { } kraken && (kraken.OctoGun || kraken.Anchor) && kraken.KrakenTwist != 0f ) spineRot = SAxis( SUp, kraken.KrakenTwist ) * spineRot;
 		spineRot = EmoteSpine( MoveSpine( spineRot ) );
 		Put( "spine", spinePos, spineRot );
 
@@ -784,6 +814,7 @@ public partial class PlayerRig : Node
 				gripL = Char( BoneWorld( gun.Skeleton, "hand_L" ) );
 			}
 			if ( weapon.Flippers || weapon.Pinball ) PinballParts( weapon, gun.Root );
+			if ( weapon.OctoGun || weapon.Anchor ) KrakenModels.Pose( weapon, gun.Root );
 			if ( weapon.HarpoonGun ) HarpoonParts( weapon, gun.Root, pivot, aimS, ref gripL );
 			var anim = weapon.IsReloading && !weapon.HarpoonGun ? "reload" : "idle";
 			if ( gun.Player.HasAnimation( anim ) && gun.Player.CurrentAnimation != anim ) gun.Player.Play( anim );

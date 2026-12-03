@@ -1049,6 +1049,7 @@ public static class CharacterSkins
 		"Eel" => new Color( 0.45f, 0.85f, 1f ),    // electric blue
 		"Chef" => new Color( 1f, 0.55f, 0.15f ),   // the fryer's flame
 		"Pinball" => new Color( 1f, 0.3f, 0.85f ), // neon pink
+		"Kraken" => new Color( 0.86f, 0.66f, 0.3f ), // brass
 		_ => new Color( 0.3f, 1f, 0.9f ),
 	};
 }

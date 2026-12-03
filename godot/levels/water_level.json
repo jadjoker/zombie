@@ -8317,7 +8317,7 @@
    },
    "buy_station": {
     "Cost": 500,
-    "CostIncrease": 250,
+    "CostIncrease": 200,
     "HealthPerPurchase": 15,
     "Kind": "Health",
     "MaxPurchases": 25,
@@ -8423,7 +8423,7 @@
    },
    "buy_station": {
     "Cost": 500,
-    "CostIncrease": 500,
+    "CostIncrease": 400,
     "HealthPerPurchase": 20,
     "Kind": "Damage",
     "MaxPurchases": 25,

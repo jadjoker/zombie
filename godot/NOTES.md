@@ -852,6 +852,18 @@ line here with every change.
   glow shader is `SpiderLaser.GlowShader`; `--spawnlag --record` spawns one so it's in the warmup. Test `--spiderlaser`
   (slow motion shots with `--shots`, needs a window). You can no longer bounce off the ally by dropping onto it (user's
   ask; `Jetpack.UpdateDock` still docks and refills power).
+  Ally brain deep pass (12/3, user's ask; `Creatures/SeaSpiderAlly.cs`, `ThinkAlly`, host only): follows a slot behind and to
+  one side of its robot (`FollowDistance` 3.2 m, `FollowSlack` 1.4 m, led by the robot's speed, out of the line of fire),
+  sprints to catch up (`CatchUpScale`, up to `SprintScale` 2.6x: it used to top out at 5 m/s, slower than a walk, and stood
+  still until 9.6 m behind); in a corridor where that spot is through a wall it follows the robot's breadcrumb trail
+  (`TrailBack`). When the robot stands still it pokes about near it, mostly on its own side, and looks where the robot looks.
+  Targets are scored every 0.3 s (`PickTarget`: near the robot first, sticks with its pick, high ones cost more; follow
+  leash `LeashRange` 16 m, `GuardRange` 7 m round a downed owner it now guards), it lasers anything out of reach past
+  `LaserMin` 4.5 m, and steps round its enemy between jabs. Stuck (`WatchProgress`): replans, steps aside, then pops back
+  beside the robot in bubbles (`PopTo`, also when over `TeleportRange` 30 m behind and out of sight). Test `--allyai`
+  (follow walk/run, idle, a pack of crabs, a lone crab at 10 m; `--maze` adds a walk through the Abyss; `--shots` films).
+  Before/after: 5.3 to 3.5 m behind at a walk, 2 s to 0 s standing still while left behind, 13 to 0 target flips, 123 to
+  303 damage on the crab pack in 12 s; in the Abyss 5.8 m behind on average (16.7 m at worst round corners).
 - The mimic octopus (`Creatures/MimicOctopus.cs`, `MimicLook.cs`, user's pick): scenery like the garden eels (never in the
   round). Each sea mine (`SeaMine.PlaceRandom`, respawns too) and glow bulb (`AlienFloaters.AddBulb`) laid is a mimic
   `MimicOctopus.Chance` (0.2%) of the time, host and offline only, disguised with the mine's own ball and chain

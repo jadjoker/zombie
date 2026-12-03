@@ -778,7 +778,6 @@ public partial class SeaSpider : PartCreature
 	// ---- Ally brain ----
 
 	Node3D currentEnemy;
-	bool catchingUp;
 	TimeUntil nextScan;
 	TimeUntil nextMove;
 	TimeSince timeSinceHarpoon = 999f;
@@ -847,6 +846,8 @@ public partial class SeaSpider : PartCreature
 	bool Lasering => timeSinceLaser < SpiderLaser.Charge + SpiderLaser.Fire;
 	public bool LaserBusy => Lasering;
 	public float LaserTime => (float)timeSinceLaser;
+	/// <summary> Tests: the enemy the ally is after. </summary>
+	public Node3D AllyTarget => currentEnemy;
 	public bool LaserFxAlive => laserFx is not null && IsInstanceValid( laserFx );
 
 	/// <summary> Test hook: shoot at this enemy now. </summary>
@@ -1059,90 +1060,7 @@ public partial class SeaSpider : PartCreature
 		return MathX.Deg( MathF.Atan2( -f.X, -f.Z ) );
 	}
 
-	void ThinkAlly( float dt )
-	{
-		Stabbing = false;
-		var owner = OwnerPlayer?.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" );
-		if ( owner is null || !owner.IsAlive ) owner = PlayerSurvivor.FindNearestAlive( GlobalPosition );
-		var ownerPos = owner?.WorldPosition ?? GlobalPosition;
-		var velocity = agent.Velocity.Flat();
-
-		var shooting = UpdateLaser( dt, steer: climbPhase == ClimbPhase.None );
-		if ( ClimbThink( owner, ownerPos, dt ) ) { NetVelocity = climbVelocity; return; }
-		if ( shooting ) { NetVelocity = Vector3.Zero; return; }
-
-		if ( AllyMode == ModeAttack )
-		{
-			currentEnemy = AttackTarget;
-			if ( EnemyDead( currentEnemy ) ) { AllyMode = ModeFollow; currentEnemy = null; }
-		}
-		if ( AllyMode != ModeAttack && nextScan <= 0f )
-		{
-			nextScan = 0.25f;
-			currentEnemy = AllyMode == ModeHold ? FindEnemy( HoldPoint, 380f, maxRise: HarpoonRise ) : FindEnemy( GlobalPosition, 460f, ownerPos, 800f, maxRise: HarpoonRise );
-		}
-		if ( currentEnemy is not null && EnemyDead( currentEnemy ) ) currentEnemy = null;
-
-		if ( currentEnemy is not null && (currentEnemy.GlobalPosition.Y - GlobalPosition.Y) / U.In > 70f )
-			Harpoon( currentEnemy, owner );
-		else if ( currentEnemy is null && nextHarpoonScan <= 0f )
-		{
-			nextHarpoonScan = 0.4f;
-			if ( FindEnemy( GlobalPosition + Vector3.Up * 200f * U.In, HarpoonRange, flat: false, maxRise: HarpoonRise ) is { } high && (high.GlobalPosition.Y - GlobalPosition.Y) / U.In > 70f )
-				Harpoon( high, owner );
-		}
-
-		var speedScale = 1f;
-		if ( currentEnemy is not null )
-		{
-			var toEnemy = (currentEnemy.GlobalPosition - GlobalPosition).Flat();
-			if ( toEnemy.Length() <= AttackRange * S * 0.9f && LowestRise( currentEnemy ) <= ReachHeight * S )
-			{
-				agent.Stop();
-				Face( toEnemy, 10f, dt );
-				Stabbing = true;
-				if ( timeSinceAttack >= AttackCooldown ) { timeSinceAttack = 0f; timeSinceStab = 0f; Strike( currentEnemy, owner ); }
-			}
-			else
-			{
-				speedScale = 1.1f;
-				if ( nextMove <= 0f ) { nextMove = 0.25f; agent.MoveTo( currentEnemy.GlobalPosition ); }
-				if ( velocity.Length() > 10f * U.In ) Face( velocity, 8f, dt ); else Face( toEnemy, 8f, dt );
-			}
-		}
-		else
-		{
-			Vector3 goal;
-			float stopRange;
-			if ( AllyMode == ModeHold ) { goal = HoldPoint; stopRange = 60f; }
-			else
-			{
-				var fromOwner = (GlobalPosition - ownerPos).Flat();
-				var ownerDistance = fromOwner.Length() / U.In;
-				if ( ownerDistance > 380f ) catchingUp = true;
-				else if ( ownerDistance < 260f ) catchingUp = false;
-				var side = fromOwner.IsNearlyZero() ? Vector3.Right : fromOwner.Normalized();
-				goal = ownerPos + side * 210f * U.In;
-				stopRange = catchingUp ? 40f : 100000f;
-			}
-			var distance = (goal - GlobalPosition).Flat().Length() / U.In;
-			if ( AllyMode != ModeHold && distance > 1100f ) agent.SetAgentPosition( ownerPos + Rng.OnSphere().Flat().SafeNormal() * 150f * U.In );
-			if ( distance > stopRange )
-			{
-				speedScale = distance > 450f ? 1.15f : 1f;
-				if ( nextMove <= 0f ) { nextMove = 0.25f; agent.MoveTo( goal ); }
-				if ( velocity.Length() > 10f * U.In ) Face( velocity, 7f, dt );
-			}
-			else
-			{
-				agent.Stop();
-				var look = AllyMode == ModeHold ? (HoldPoint - ownerPos) : (ownerPos - GlobalPosition);
-				Face( look.Flat(), 4f, dt );
-			}
-		}
-		agent.MaxSpeed = MoveSpeed * speedScale * S;
-		NetVelocity = agent.Velocity;
-	}
+	// The ally brain (ThinkAlly) is in SeaSpiderAlly.cs.
 
 	/// <summary> How far the enemy's lowest hit part is above this spider's feet (m). </summary>
 	float LowestRise( Node3D enemy )

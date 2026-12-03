@@ -372,9 +372,8 @@ public partial class HarpoonWhip : Node3D
 			if ( floor.Hit ) gore.GooSplat( floor.HitPosition + away * Rng.Float( 0.4f, 1.6f ), floor.Normal, Rng.Float( 1.4f, 2.2f ), c.Blood );
 			gore.Squelch( at, 1f, Rng.Float( 0.8f, 1f ) );
 		}
-		Sfx.Play( "missile_boom", meet, 1f, 0.8f );
-		Sfx.Play( "dive_impact", meet, 1f, 0.75f );
-		Sfx.Play2D( "missile_boom", 0.35f, 0.7f );
+		Sfx.Play( "whip_boom", meet, 1f, Rng.Float( 0.95f, 1.05f ) );
+		Sfx.Play2D( "whip_boom", 0.35f, 0.9f );
 		Jetpack.SlamBubbles( meet, Vector3.Up, 1f );
 		SeaStir.Blast( meet, HookFx.WhipRadius * 2.5f );
 		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.75f );

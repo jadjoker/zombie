@@ -462,7 +462,7 @@ public partial class AutoTest
 		DevFlags.FreezeEnemies = false;
 		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
 
-		SoundsPlayed( "hookbot", "harpoon_shotgun", "harpoon_reel", "harpoon_unhook", "lure_throw", "lure_land", "grapple_fire", "whip_swing", "whip_crack" );
+		SoundsPlayed( "hookbot", "harpoon_shotgun", "harpoon_reel", "harpoon_unhook", "lure_throw", "lure_land", "grapple_fire", "whip_swing", "whip_crack", "whip_boom" );
 		BalanceLine( harpoon );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();

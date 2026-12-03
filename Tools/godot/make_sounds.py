@@ -897,6 +897,18 @@ def build():
     s["shotput_land"] = reverb(drive(mix((thump(0.45, 120, 35, 0.3), 0, 1.0), (crackle(0.4, 300, 300, 2500) * env(int(SR * 0.4), 0.002, 0.25), 0, 0.6)), 2.0), room=0.6, wet=0.35)
     n = int(SR * 1.0)
     s["torch_roar"] = reverb(spectral(noise(1.0), lo=150, hi=2400) * bell(n, 0.3) * (0.7 + 0.3 * np.sin(2 * np.pi * 6 * t(1.0))) * 0.7, room=0.4, wet=0.25)
+    # The Whiplash slam (user's ask: its own gory boom): a meaty smack of bodies meeting, a crunch of shell and bone, a
+    # big wet blast with a deep sub boom under it, then gibs splattering down and goo dripping. Last, so no other recipe's
+    # seed moves.
+    n = int(SR * 0.7)
+    blast = sweep_lp(noise(0.7), 6500, 160) * env(n, 0.001, 0.45)
+    smack = mix((thump(0.35, 170, 55, 0.12), 0, 1.0), (spectral(noise(0.06), lo=400, hi=3500) * env(int(SR * 0.06), 0.0003, 0.02), 0, 1.2))
+    crunch = crackle(0.3, 420, 500, 5200) * env(int(SR * 0.3), 0.001, 0.16)
+    splats = [(squelch(rng.uniform(0.14, 0.26), 220, 1600, 0.6), rng.uniform(0.28, 1.15), 0.55 * (1 - i / 10)) for i in range(8)]
+    drips = [(blub(rng.uniform(250, 420), rng.uniform(700, 1100), 0.05), rng.uniform(0.6, 1.5), 0.25) for _ in range(5)]
+    gore_boom = mix((smack, 0, 1.0), (thump(1.3, 85, 24, 0.85), 0.005, 1.4), (blast, 0.008, 0.9), (squelch(0.7, 180, 1900, 1.5), 0.01, 1.3),
+                    (crunch, 0.01, 0.8), *splats, *drips)
+    s["whip_boom"] = presence(reverb(drive(gore_boom, 1.8), room=0.75, wet=0.3), 0.8)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

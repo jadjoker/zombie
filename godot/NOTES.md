@@ -900,7 +900,10 @@ line here with every change.
   Victory Lap (`VictoryMultiplier`). A seahorse (parts 2, 3) shot for `HorseShare` swims off; with both gone the chariot
   crashes and the crab fights on foot (pinches, `OnFootMultiplier`). Head weak (0), chariot armour (4).
   The Philosopher Squid (`Creatures/PhilosopherSquid.cs`, `PhilosopherSquidLook.cs`, `EnemyKind.Philosopher`, at most `MaxPhilosopher` 1, health
-  450 + 45 a wave): a purple squid in a toga, laurel wreath and gold spectacles with a tentacle beard and a scroll. It hovers 3 to 5 m up
+  450 + 45 a wave): a purple squid in a toga, laurel wreath and gold spectacles with a tentacle beard and a scroll (deep pass 12/3, user's ask: a lofted mantle swept back to a point, diamond fins,
+  wreath at its base, spectacles and moving brows, a pale skinned beard in front of a draped gold hemmed toga, skinned arms (beard
+  stroke, scroll on rods), 8 skinned tentacles and 2 club tentacles; each move eases into its own pose, `Pose`; portraits
+  `--philoshots --shots dir`, needs a window). It hovers 3 to 5 m up
   (no navmesh, `Sculpt.InBounds`), keeps 10 to 16 m off and jets up (`HighHover`) and back from anyone within `JetRange`, then throws a volley from up there and
   fights for `HighTime` instead of jetting again (playtest 12/2: rushed, it only ever backed off). The Question: a "?" hangs `QuestionSide`
   (60 degrees) off the player's view; looking at it for `AnswerTime` answers it, left `QuestionTime` it hurts and curses Slow. Scroll Volley:

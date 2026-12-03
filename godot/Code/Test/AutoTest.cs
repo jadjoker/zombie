@@ -97,6 +97,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--mantis" ) ) { await MantisTest(); return; }
 		if ( args.Contains( "--charioteer" ) ) { await CharioteerTest(); return; }
 		if ( args.Contains( "--philosopher" ) ) { await PhilosopherTest(); return; }
+		if ( args.Contains( "--philoshots" ) ) { await PhilosopherShots(); return; }
 		if ( args.Contains( "--turtle" ) ) { await TurtleTest(); return; }
 		if ( args.Contains( "--flank" ) ) { await FlankTest(); return; }
 		if ( args.Contains( "--wardenplace" ) ) { await WardenPlaceTest(); return; }

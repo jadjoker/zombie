@@ -613,7 +613,7 @@ public partial class WaveDirector : Node3D
 	public int NextBossWave => BossEvery > 0 ? (Wave / BossEvery + 1) * BossEvery : 0;
 
 	/// <summary> The Deep Diver (user's design): a giant brass diving suit, in the shore's and the wreck's pools. Health on wave 15; other waves scale it (`PoolHealth`). </summary>
-	public float DiverHealth = 15000f;
+	public float DiverHealth = 32000f;
 	public const int DiverHomeWave = 15;
 
 	/// <summary>

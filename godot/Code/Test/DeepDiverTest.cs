@@ -71,7 +71,9 @@ public partial class AutoTest
 		if ( g is null ) { Done(); return; }
 		Check( GameHud.BossArrives( WaveDirector.EnemyKind.Diver ).Contains( "DEEP DIVER" ), "the banner doesn't name the Deep Diver" );
 		g.OnlyWhenTold = true;
-		for ( var t = 0f; t < 4f && g.Doing == DeepDiver.Act.Arrive; t += 0.1f ) await Wait( 0.1f );
+		for ( var t = 0f; t < 7f && g.Doing == DeepDiver.Act.Arrive; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] diver: dropped in and landed {DeepDiver.Landings} time(s)" );
+		Check( DeepDiver.Landings > 0, "the Deep Diver did not drop in and land" );
 		var at = open + ahead * 12f;
 		g.GlobalPosition = at with { Y = Sculpt.GroundAt( at ) };
 		g.GlobalBasis = Shapes.LookAt( -ahead );
@@ -81,6 +83,8 @@ public partial class AutoTest
 		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
 		if ( OS.GetCmdlineUserArgs().Contains( "--damage" ) ) { await DiverDamage( g, survivor ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--moves" ) ) { await DiverMoves( g, ahead ); return; }
+		if ( OS.GetCmdlineUserArgs().Contains( "--phases" ) ) { await DiverPhases( g, survivor, ahead, open, Stand ); return; }
+		if ( OS.GetCmdlineUserArgs().Contains( "--fight" ) ) { await DiverFight( g, survivor ); return; }
 		if ( shots is not null && OS.GetCmdlineUserArgs().Contains( "--portrait" ) )
 		{
 			// Clean pictures: no HUD, no gun, the boss in its own light, from round about and close up.
@@ -268,6 +272,17 @@ public partial class AutoTest
 		await Film( "flash", 2.7f, () => g.Force( "flash" ) );
 		await Film( "stagger", 2.4f, () => g.CutHose( 0 ) );
 		await Film( "walk", 2.4f, () => { g.OnlyWhenTold = true; } );
+		g.PressureOverride = 0f;
+		await Film( "break2", 4.8f, () => g.SkipToPhase( 2 ) );
+		await Film( "trawl", 3.8f, () => g.Force( "trawl" ) );
+		await Film( "short", 3f, () => g.Force( "short" ) );
+		await Film( "release", 2.2f, () => g.Force( "release" ) );
+		await Film( "pound", 2.4f, () => g.Force( "pound" ) );
+		await Film( "choke", 3f, () => g.Choke() );
+		await Film( "break3", 4.8f, () => g.SkipToPhase( 3 ) );
+		await Film( "leap", 3.2f, () => g.Force( "leap" ) );
+		await Film( "grab", 4f, () => g.Force( "grab" ) );
+		await Film( "barge", 3.6f, () => { g.BreakLimb( 1, 0 ); g.Force( "barge" ); } );
 		await Film( "death", 7f, () => g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } ) );
 		Done();
 	}
@@ -308,6 +323,25 @@ public partial class AutoTest
 		}
 		await Look( "dmg_100" );
 		var max = g.Health.MaxHealth;
+		// Limbs: shot until the net forearm, the left boot and then the left leg at the knee break off.
+		async Task Break( int index, Func<Vector3> at, Func<bool> gone )
+		{
+			for ( var i = 0; i < 200 && !gone() && !g.IsDead; i++ )
+			{
+				var p = at();
+				g.ReceiveShot( index, 40f, -f, p, p + f * 10f, survivor, true );
+				await Wait( 0.02f );
+			}
+		}
+		await Break( DeepDiver.ArmIndex, () => g.HandAt( 1 ) + Vector3.Up * 1.5f, () => g.ArmGone( 1 ) >= 1 );
+		await Break( DeepDiver.BootIndex, () => g.FootAt( 0 ), () => g.LegGone( 0 ) >= 1 );
+		await Wait( 1f );
+		await Look( "dmg_limbs" );
+		await Break( DeepDiver.LegIndex, () => g.FootAt( 0 ) + Vector3.Up * 2.5f, () => g.LegGone( 0 ) >= 2 );
+		await Wait( 2.5f );
+		GD.Print( $"[autotest] diver damage: limbs lost {DeepDiver.LimbsLost} (net arm {g.ArmGone( 1 )}, left leg {g.LegGone( 0 )}), net {g.HasNet}, {g.Health.Fraction:P0} health" );
+		Check( !g.HasNet && g.LegGone( 0 ) == 2, "shooting its arm and leg did not break them off" );
+		await Look( "dmg_kneel" );
 		async Task To( float fraction, string name )
 		{
 			var need = g.Health.Current - max * fraction;
@@ -319,18 +353,29 @@ public partial class AutoTest
 		}
 		await To( 0.75f, "dmg_75" );
 		Check( g.Stage >= 1 && g.BleedingHoles > 3, "shots did not leave it bleeding and torn" );
+		{
+			// Close on the chest, where the first chunk came off.
+			var c = g.ChestAt;
+			var gf = g.ChestFront;
+			var eye = c + gf * 9f - gf.Cross( Vector3.Up ) * 3f + Vector3.Up * 1f;
+			var view = new Transform3D( Basis.LookingAt( (c - Vector3.Up * 1.5f - eye).Normalized(), Vector3.Up ), eye );
+			player.CameraOverride = _ => view;
+			await Wait( 0.4f );
+			if ( shots is not null ) await Shot( "dmg_gash" );
+			player.CameraOverride = null;
+		}
 		await To( 0.55f, "dmg_55" );
-		Check( g.Fires >= 1, "the lamp did not catch fire" );
+		Check( g.Fires >= 1, "the lamp did not short" );
 		await Look( "dmg_55_helmet", 6f );
 		await To( 0.35f, "dmg_35" );
-		Check( g.Fires >= 3 && GetTree().CurrentScene.FindChildren( "Greek Fire", "", true, false ).Count + 1 > 0, "the tank did not burn" );
+		Check( g.Fires >= 3 && GetTree().CurrentScene.FindChildren( "Diver Slag", "", true, false ).Count + 1 > 0, "the tank did not split" );
 		DevFlags.FreezeEnemies = false;
 		g.OnlyWhenTold = true;
 		await Wait( 3f );
 		DevFlags.FreezeEnemies = true;
-		var burning = GetTree().CurrentScene.FindChildren( "Greek Fire", "", true, false ).Count;
-		GD.Print( $"[autotest] diver damage: {burning} patches of burning oil behind it" );
-		Check( burning > 0, "the burning tank dropped no oil" );
+		var burning = GetTree().CurrentScene.FindChildren( "Diver Slag", "", true, false ).Count;
+		GD.Print( $"[autotest] diver damage: {burning} patches of hot slag behind it" );
+		Check( burning > 0, "the split tank dropped no slag" );
 		await To( 0.12f, "dmg_12" );
 		Check( g.Stage == 4, $"it only came apart through {g.Stage} of 4 stages" );
 		{

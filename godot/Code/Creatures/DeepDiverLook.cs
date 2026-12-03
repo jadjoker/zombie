@@ -16,6 +16,8 @@ public partial class DeepDiver
 	static readonly Color Patina = new( 0.32f, 0.6f, 0.5f );
 	static readonly Color Lead = new( 0.24f, 0.25f, 0.28f );
 	static readonly Color Goo = new( 0.45f, 1f, 0.5f );
+	/// <summary> Its blood: red (user's ask, it is a man in there, technically). </summary>
+	static readonly Color BloodRed = new( 0.72f, 0.04f, 0.05f );
 	static readonly Color Rubber = new( 0.12f, 0.11f, 0.1f );
 
 	const float HipY = 9.4f, Thigh = 4.4f, Shin = 4.2f, AnkleY = 0.85f, HipX = 1.6f;
@@ -43,12 +45,14 @@ public partial class DeepDiver
 
 
 	public Vector3 PortholeAt => helmet is not null && IsInstanceValid( helmet ) ? helmet.ToGlobal( new Vector3( 0f, 0.1f, -3f ) ) : GlobalPosition + Vector3.Up * 15f;
+	/// <summary> Which way the chest faces (where the first chunk comes off). </summary>
+	public Vector3 ChestFront => chest is not null && IsInstanceValid( chest ) ? (chest.GlobalBasis * Vector3.Forward).Flat().SafeNormal() : Forward;
 	public Vector3 ChestAt => chest is not null && IsInstanceValid( chest ) ? chest.GlobalPosition : GlobalPosition + Vector3.Up * 10f;
 	public Vector3 HoopAt => hoop is not null && IsInstanceValid( hoop ) ? hoop.GlobalPosition : GlobalPosition + Forward * 10f;
 	public Vector3 HandAt( int side ) => hands[side] is { } h && IsInstanceValid( h ) ? h.GlobalPosition : GlobalPosition + Vector3.Up * 8f;
 	public Vector3 FootAt( int side ) => feetSet ? foot[side] : GlobalPosition + GlobalBasis.X * (side == 0 ? -HipX : HipX);
 	/// <summary> The boot it stomps with: the right one. </summary>
-	int StompFoot => 1;
+	int StompFoot => legGone[1] == 0 ? 1 : 0;
 
 	// ---- Paint: brass that tarnishes green in its creases and low down, and weathered canvas, grimier toward the boots ----
 
@@ -72,12 +76,12 @@ float vnoise( vec3 p )
 void vertex() { wp = (MODEL_MATRIX * vec4( VERTEX, 1.0 )).xyz; wn = normalize( (MODEL_MATRIX * vec4( NORMAL, 0.0 )).xyz ); }
 void fragment()
 {
-	float n = vnoise( wp * 0.7 ) * 0.6 + vnoise( wp * 2.3 ) * 0.3 + vnoise( wp * 7.0 ) * 0.1;
+	float n = vnoise( wp * 0.5 ) * 0.75 + vnoise( wp * 1.6 ) * 0.25;
 	// Verdigris gathers where water sits: on undersides and in blotches.
 	float g = smoothstep( 0.5, 0.75, n + (0.5 - 0.5 * wn.y) * 0.25 ) * patina_amount;
 	float rim = pow( 1.0 - clamp( dot( NORMAL, VIEW ), 0.0, 1.0 ), 3.0 );
-	vec3 metal = mix( brass, shine, smoothstep( 0.55, 0.9, vnoise( wp * 4.0 ) ) * 0.35 );
-	vec3 c = mix( metal, patina * (0.85 + 0.3 * vnoise( wp * 9.0 )), g );
+	vec3 metal = mix( brass, shine, smoothstep( 0.55, 0.9, vnoise( wp * 1.2 ) ) * 0.25 );
+	vec3 c = mix( metal, patina, g );
 	// Hurt, soot blackens it in spreading blotches and fine scratches catch the light.
 	float soot = smoothstep( 0.72 - wear * 0.45, 0.8 - wear * 0.45, vnoise( wp * 0.9 + 11.0 ) * 0.7 + vnoise( wp * 3.1 ) * 0.3 ) * min( 1.0, wear * 3.0 );
 	float scratch = (1.0 - smoothstep( 0.0, 0.02, abs( vnoise( vec3( wp.x * 6.0, wp.y * 0.8, wp.z * 6.0 ) ) - 0.5 ) )) * wear;
@@ -96,7 +100,7 @@ uniform vec3 grime : source_color = vec3(0.27, 0.23, 0.18);
 uniform vec3 stain : source_color = vec3(0.35, 0.42, 0.3);
 uniform float ground_y = 0.0;
 uniform float wear = 0.0;
-uniform vec3 goo : source_color = vec3(0.45, 1.0, 0.5);
+uniform vec3 goo : source_color = vec3(0.6, 0.04, 0.04);
 varying vec3 wp;
 float h3( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
 float vnoise( vec3 p )
@@ -110,22 +114,22 @@ void fragment()
 {
 	// A coarse weave, water stains, and silt rubbed into it from the boots up.
 	float weave = (sin( wp.x * 18.0 + wp.z * 18.0 ) * sin( wp.y * 18.0 )) * 0.5 + 0.5;
-	float blot = vnoise( wp * 0.45 ) * 0.7 + vnoise( wp * 1.6 ) * 0.3;
+	float blot = vnoise( wp * 0.3 );
 	float up = wp.y - ground_y;
 	float dirt = 1.0 - smoothstep( 0.5, 7.0, up );
-	vec3 c = mix( cloth, stain, smoothstep( 0.55, 0.8, blot ) * 0.7 );
-	c = mix( c, grime, dirt * 0.8 + smoothstep( 0.7, 0.95, vnoise( wp * 3.0 ) ) * 0.25 );
-	c *= 0.9 + weave * 0.12;
+	vec3 c = mix( cloth, stain, smoothstep( 0.35, 0.85, blot ) * 0.25 );
+	c = mix( c, grime, dirt * 0.7 );
+	c *= 0.96 + weave * 0.04;
 	// Hurt, goo soaks through it in dark wet blotches that spread, faintly glowing at their edges, and burn marks.
 	float soak = vnoise( wp * 0.7 + 7.0 ) * 0.75 + vnoise( wp * 2.6 ) * 0.25;
 	float at = 0.8 - wear * 0.3;
 	float wet = smoothstep( at, at + 0.03, soak ) * min( 1.0, wear * 4.0 );
 	float edge = wet * (1.0 - smoothstep( at + 0.01, at + 0.025, soak ));
-	c = mix( c, vec3( 0.1, 0.12, 0.07 ), wet * 0.75 );
+	c = mix( c, vec3( 0.13, 0.04, 0.03 ), wet * 0.7 );
 	float burn = smoothstep( 0.8 - wear * 0.25, 0.84 - wear * 0.25, vnoise( wp * 1.3 + 31.0 ) ) * step( 0.3, wear );
 	c = mix( c, vec3( 0.05, 0.04, 0.03 ), burn * 0.85 );
 	ALBEDO = c;
-	EMISSION = goo * edge * 0.35;
+	EMISSION = goo * edge * 0.08;
 	ROUGHNESS = mix( 0.95, 0.6, wet );
 }";
 
@@ -159,8 +163,8 @@ void fragment()
 		for ( var k = 0; k < folds; k++ )
 		{
 			var t = (k + 0.5f) / folds;
-			var r = MathX.Lerp( r0, r1, t ) * Rng.Float( 1.08f, 1.16f );
-			SmoothKit.Ball( on, from.Lerp( to, t ) + Rng.InSphere( 0.05f ), new Vector3( r * 2f, r * 0.55f, r * 2f ), k % 2 == 0 ? fold : cloth, turn, "Fold" );
+			var r = MathX.Lerp( r0, r1, t ) * 1.07f;
+			SmoothKit.Ball( on, from.Lerp( to, t ), new Vector3( r * 2f, r * 0.7f, r * 2f ), cloth, turn, "Fold" );
 		}
 	}
 
@@ -205,20 +209,87 @@ void fragment()
 	}
 	StandardMaterial3D barnacleMat;
 
+	/// <summary> The chest panel's two needles (depth, air) and the air meter's glowing fill. </summary>
+	readonly Node3D[] needles = new Node3D[2];
+	Node3D airFill;
+	float airShown = 1f;
+
+	/// <summary>
+	/// A small instrument panel on its chest (user's ask: gauges and meters, clean and simple): a dark plate in a brass rim with a
+	/// depth gauge and an air gauge (cream faces, black needles) over a glass tube that glows with the air left in the suit.
+	/// </summary>
+	void BuildPanel( Material brassClean, Material rubber )
+	{
+		var tilt = Basis.FromEuler( new Vector3( -0.12f, 0f, 0f ) );
+		var at = new Vector3( 0f, 0.75f, -2.5f );
+		SmoothKit.Ball( chest, at, new Vector3( 3.3f, 1.95f, 0.3f ), brassClean, tilt, "Panel Rim" );
+		SmoothKit.Ball( chest, at + tilt * new Vector3( 0f, 0f, -0.07f ), new Vector3( 3.0f, 1.7f, 0.3f ), rubber, tilt, "Panel" );
+		var face = Sculpt.Paint( new Color( 0.93f, 0.89f, 0.76f ), 0.5f );
+		var ink = Sculpt.Paint( new Color( 0.08f, 0.07f, 0.06f ), 0.5f );
+		var red = Sculpt.Paint( new Color( 0.75f, 0.1f, 0.08f ), 0.5f );
+		var discTurn = tilt * Basis.FromEuler( new Vector3( MathF.PI / 2f, 0f, 0f ) );
+		for ( var k = 0; k < 2; k++ )
+		{
+			var c = at + tilt * new Vector3( k == 0 ? -0.68f : 0.68f, 0.22f, -0.22f );
+			var bezel = new MeshInstance3D { Name = "Gauge Bezel", Mesh = new TorusMesh { InnerRadius = 0.42f, OuterRadius = 0.56f, Rings = 28, RingSegments = 8 }, MaterialOverride = brassClean };
+			chest.AddChild( bezel );
+			bezel.Transform = new Transform3D( discTurn, c );
+			var dial = new MeshInstance3D { Name = "Gauge Face", Mesh = new CylinderMesh { TopRadius = 0.45f, BottomRadius = 0.45f, Height = 0.06f, RadialSegments = 28 }, MaterialOverride = face };
+			chest.AddChild( dial );
+			dial.Transform = new Transform3D( discTurn, c );
+			// A red danger arc on the air gauge, a few tick marks on both.
+			for ( var m = 0; m < 5; m++ )
+			{
+				var a = MathX.Lerp( -2.2f, 2.2f, m / 4f );
+				var dir = new Vector3( MathF.Sin( a ), MathF.Cos( a ), 0f );
+				Sculpt.Limb( chest, c + tilt * (dir * 0.3f + Vector3.Forward * 0.04f), c + tilt * (dir * 0.4f + Vector3.Forward * 0.04f), 0.025f, 0.025f, k == 1 && m == 0 ? red : ink, "Tick" );
+			}
+			var holder = new Node3D { Name = "Gauge" };
+			chest.AddChild( holder );
+			holder.Transform = new Transform3D( tilt, c );
+			var pivot = new Node3D { Name = "Needle", Position = Vector3.Forward * 0.06f };
+			holder.AddChild( pivot );
+			Sculpt.Limb( pivot, Vector3.Zero, Vector3.Up * 0.36f, 0.035f, 0.015f, ink, "Needle Hand" );
+			SmoothKit.Ball( pivot, Vector3.Zero, new Vector3( 0.1f, 0.1f, 0.05f ), brassClean, null, "Needle Cap" );
+			needles[k] = pivot;
+		}
+		// The air tube: brass end caps, clear glass, a glowing fill that shrinks as the suit loses air.
+		var tube = at + tilt * new Vector3( 0f, -0.5f, -0.2f );
+		var side = tilt * Vector3.Right;
+		Sculpt.Limb( chest, tube - side * 1.0f, tube + side * 1.0f, 0.17f, 0.17f, Sculpt.Membrane( new Color( 0.7f, 0.95f, 0.9f ), 0.3f ), "Air Tube" );
+		foreach ( var s in new[] { -1f, 1f } ) Sculpt.Limb( chest, tube + side * s * 0.98f, tube + side * s * 1.15f, 0.21f, 0.21f, brassClean, "Tube Cap" );
+		var fill = new Node3D { Name = "Air Level" };
+		chest.AddChild( fill );
+		fill.Transform = new Transform3D( tilt, tube - side * 0.95f );
+		SmoothKit.Ball( fill, Vector3.Right * 0.95f, new Vector3( 1.9f, 0.22f, 0.22f ), Sculpt.Glow( Goo, 1.6f ), null, "Air Fill" );
+		airFill = fill;
+	}
+
+	/// <summary> The panel lives: the depth needle wavers, the air needle and the tube fall with its health and shake when hit. </summary>
+	void UpdatePanel( float dt )
+	{
+		if ( airFill is null || !IsInstanceValid( airFill ) ) return;
+		var t = (float)Clock.Now;
+		var air = Air;
+		airShown = MathX.Lerp( airShown, air, 1f - MathF.Exp( -dt * 3f ) );
+		if ( needles[0] is { } depth && IsInstanceValid( depth ) ) depth.Rotation = new Vector3( 0f, 0f, PanelCracked ? 1.5f * MathF.Sin( t * 3.1f ) + 0.4f * MathF.Sin( t * 17f ) : -0.6f + 0.06f * MathF.Sin( t * 0.7f ) + 0.02f * MathF.Sin( t * 5.3f ) );
+		if ( needles[1] is { } gauge && IsInstanceValid( gauge ) ) gauge.Rotation = new Vector3( 0f, 0f, MathX.Lerp( 2.2f, -2.2f, airShown ) + (air < 0.25f ? 0.08f * MathF.Sin( t * 23f ) : 0f) );
+		airFill.Scale = new Vector3( MathF.Max( 0.02f, airShown ), 1f, 1f );
+	}
+
 	void Build()
 	{
 		canvasMat = CanvasPaint( Canvas );
 		canvasDarkMat = CanvasPaint( CanvasDark );
 		var canvas = canvasMat;
 		var canvasDark = canvasDarkMat;
-		var brass = brassMat = BrassPaint( 0.5f );
-		var brassClean = brassCleanMat = BrassPaint( 0.15f );
+		var brass = brassMat = BrassPaint( 0.2f );
+		var brassClean = brassCleanMat = BrassPaint( 0.05f );
 		var patina = Sculpt.Paint( Patina, 0.6f, 0.3f );
 		var lead = Sculpt.Paint( Lead, 0.55f, 0.55f );
 		var rubber = Sculpt.Paint( Rubber, 0.6f );
 		var leather = Sculpt.Paint( new Color( 0.32f, 0.2f, 0.12f ), 0.7f );
 		barnacleMat = Sculpt.Paint( new Color( 0.84f, 0.82f, 0.74f ), 0.85f );
-		var weed = Sculpt.Paint( new Color( 0.2f, 0.42f, 0.22f ), 0.8f );
 		var black = new StandardMaterial3D { AlbedoColor = new Color( 0.01f, 0.01f, 0.015f ), Roughness = 0.06f, ClearcoatEnabled = true, Clearcoat = 1f };
 		eyeGlow = Sculpt.Glow( Goo, 1.4f );
 
@@ -231,14 +302,14 @@ void fragment()
 			var x = side == 0 ? -1f : 1f;
 			thighs[side] = new Node3D { Name = "Thigh", TopLevel = true };
 			AddChild( thighs[side] );
-			Sleeve( thighs[side], Vector3.Up * 0.3f, Vector3.Down * Thigh, 1.45f, 1.2f, 4, canvas, canvasDark );
+			Sleeve( thighs[side], Vector3.Up * 0.3f, Vector3.Down * Thigh, 1.45f, 1.2f, 2, canvas, canvasDark );
 			SmoothKit.Ball( thighs[side], Vector3.Down * Thigh + Vector3.Forward * 0.55f, new Vector3( 2f, 1.8f, 1.3f ), leather, null, "Knee Pad" );
 			SmoothKit.Ball( thighs[side], Vector3.Down * Thigh, Vector3.One * 2.3f, canvasDark, null, "Knee" );
 			shins[side] = new Node3D { Name = "Shin", TopLevel = true };
 			AddChild( shins[side] );
-			Sleeve( shins[side], Vector3.Zero, Vector3.Down * (Shin - 0.4f), 1.2f, 1.0f, 4, canvas, canvasDark );
+			Sleeve( shins[side], Vector3.Zero, Vector3.Down * (Shin - 0.4f), 1.2f, 1.0f, 2, canvas, canvasDark );
 			Sculpt.Limb( shins[side], Vector3.Down * (Shin - 0.75f), Vector3.Down * (Shin - 0.15f), 1.05f, 1.05f, leather, "Gaiter" );
-			foreach ( var y in new[] { 0.6f, 0.35f } ) Sculpt.Limb( shins[side], Vector3.Down * (Shin - y - 0.07f), Vector3.Down * (Shin - y + 0.07f), 1.08f, 1.08f, brassClean, "Gaiter Band" );
+			foreach ( var y in new[] { 0.45f } ) Sculpt.Limb( shins[side], Vector3.Down * (Shin - y - 0.07f), Vector3.Down * (Shin - y + 0.07f), 1.08f, 1.08f, brassClean, "Gaiter Band" );
 			boots[side] = new Node3D { Name = "Boot", TopLevel = true };
 			AddChild( boots[side] );
 			// The sole: a thick slab of lead, a little wider than the boot, so it reads heavy.
@@ -246,13 +317,12 @@ void fragment()
 			SmoothKit.Ball( boots[side], new Vector3( 0f, 0.35f, -0.25f ), new Vector3( 2.15f, 1.5f, 3.2f ), leather, null, "Upper" );
 			SmoothKit.Ball( boots[side], new Vector3( 0f, 0.25f, -1.55f ), new Vector3( 1.95f, 1.15f, 1.25f ), brass, null, "Toe Cap" );
 			SmoothKit.Ball( boots[side], new Vector3( 0f, 0.4f, 1.1f ), new Vector3( 1.7f, 1.2f, 0.9f ), lead, null, "Heel Weight" );
-			for ( var k = 0; k < 3; k++ )
+			for ( var k = 0; k < 1; k++ )
 			{
-				var z = -0.9f + k * 0.55f;
+				var z = -0.35f;
 				Sculpt.Limb( boots[side], new Vector3( -1.08f, 0.7f, z ), new Vector3( 1.08f, 0.7f, z ), 0.09f, 0.09f, leather, "Strap" );
 				SmoothKit.Ball( boots[side], new Vector3( x * 1.08f, 0.7f, z ), new Vector3( 0.18f, 0.28f, 0.28f ), brassClean, null, "Buckle" );
 			}
-			Growth( boots[side], new Vector3( -x * 0.9f, 0.5f, 0.4f ), new Vector3( -x, 0.4f, 0f ).Normalized(), 0 );
 			Parts( thighs[side], LegIndex, Vector3.Down, Thigh, 1.3f, 3 );
 			Parts( shins[side], LegIndex, Vector3.Down, Shin, 1.1f, 3 );
 			var bootPart = CreaturePart.Create( this, BootIndex, "Diver Boot", 1.3f );
@@ -265,34 +335,8 @@ void fragment()
 		chest.Scale = Vector3.One * ChestScale;
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 0.5f, 0f ), new Vector3( 4.6f, 3.2f, 3.6f ), canvas, null, "Hips" );
 		SmoothKit.Ball( chest, new Vector3( 0f, -0.3f, 0f ), new Vector3( 6.6f, 6.8f, 5.2f ), canvas, null, "Barrel" );
-		for ( var k = 0; k < 3; k++ )
-			SmoothKit.Ball( chest, new Vector3( 0f, -2.3f + k * 0.55f, 0f ), new Vector3( 6.6f - k * 0.2f, 0.7f, 5.3f ), k % 2 == 0 ? canvasDark : canvas, null, "Waist Fold" );
-		SmoothKit.Ball( chest, new Vector3( -1.5f, -1f, -2.55f ), new Vector3( 1.5f, 1.3f, 0.35f ), canvasDark, null, "Patch" );
-		SmoothKit.Ball( chest, new Vector3( 1.7f, 0.6f, -2.45f ), new Vector3( 1.1f, 1.4f, 0.35f ), canvasDark, null, "Patch" );
-		foreach ( var (p, sz) in new[] { (new Vector3( -1.5f, -1f, -2.72f ), 0.75f), (new Vector3( 1.7f, 0.6f, -2.62f ), 0.7f) } )
-			for ( var k = 0; k < 4; k++ ) Sculpt.Limb( chest, p + new Vector3( -sz, (k - 1.5f) * 0.32f, 0f ), p + new Vector3( sz, (k - 1.5f) * 0.32f, 0f ), 0.025f, 0.025f, leather, "Stitch" );
-		// The harness: straps over the shoulders crossing the front, down to the belt.
-		foreach ( var x in new[] { -1f, 1f } )
-		{
-			Sculpt.Limb( chest, new Vector3( x * 1.6f, 2.2f, -2.2f ), new Vector3( -x * 1.2f, -2.4f, -2.75f ), 0.18f, 0.18f, leather, "Harness" );
-			Sculpt.Limb( chest, new Vector3( x * 1.6f, 2.2f, 2.2f ), new Vector3( x * 1.1f, -2.4f, 2.75f ), 0.18f, 0.18f, leather, "Harness" );
-		}
-		SmoothKit.Ball( chest, new Vector3( 0f, -0.2f, -2.85f ), new Vector3( 0.7f, 0.7f, 0.25f ), brassClean, null, "Harness Ring" );
-		// Lead weights, front and back, hung off the corselet.
-		// Lead weights, front and back: a flat slab in a brass frame, hung off the corselet on two hooks.
-		foreach ( var z in new[] { -1f, 1f } )
-		{
-			var w = new Vector3( 0f, 0.4f, z * 2.8f );
-			var face = Basis.FromEuler( new Vector3( z * 0.15f, 0f, 0f ) );
-			Sculpt.Block( chest, w, new Vector3( 2.6f, 1.5f, 0.4f ), lead, face, "Lead Weight" );
-			Sculpt.Block( chest, w + face * new Vector3( 0f, 0.82f, 0f ), new Vector3( 2.8f, 0.18f, 0.5f ), brassClean, face, "Weight Frame" );
-			Sculpt.Block( chest, w - face * new Vector3( 0f, 0.82f, 0f ), new Vector3( 2.8f, 0.18f, 0.5f ), brassClean, face, "Weight Frame" );
-			foreach ( var x in new[] { -0.9f, 0.9f } ) Sculpt.Limb( chest, w + new Vector3( x, 0.85f, 0f ), new Vector3( x * 1.3f, 2.15f, z * 2.6f ), 0.09f, 0.09f, brassClean, "Weight Hook" );
-		}
-		for ( var k = 0; k < 4; k++ ) Sculpt.Limb( chest, new Vector3( Rng.Float( -2.4f, 2.4f ), -2.2f, -2.5f ), new Vector3( Rng.Float( -2.4f, 2.4f ), -4.2f, -2.6f ), 0.12f, 0.03f, weed, "Weed" );
-		Growth( chest, new Vector3( 2.6f, -1.5f, -1.4f ), new Vector3( 0.8f, 0f, -0.6f ).Normalized(), 0 );
-		Growth( chest, new Vector3( -2.9f, 0.3f, 0.6f ), new Vector3( -1f, 0.1f, 0.2f ).Normalized(), 2 );
-		Growth( chest, new Vector3( 2.2f, -0.6f, 1.9f ), new Vector3( 0.6f, 0f, 0.8f ).Normalized(), 1 );
+		SmoothKit.Ball( chest, new Vector3( 0f, -2.0f, 0f ), new Vector3( 6.7f, 0.9f, 5.35f ), canvas, null, "Waist Fold" );
+		BuildPanel( brassClean, rubber );
 		// The belt and its jars.
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, 0f ), new Vector3( 5f, 0.75f, 4f ), leather, null, "Belt" );
 		SmoothKit.Ball( body, new Vector3( 0f, HipY + 1.3f, -2.05f ), new Vector3( 1.1f, 0.85f, 0.25f ), brassClean, null, "Buckle" );
@@ -305,8 +349,6 @@ void fragment()
 			Sculpt.Limb( body, at + Vector3.Up * 0.55f, at + Vector3.Up * 0.72f, 0.46f, 0.46f, brassClean, "Jar Lid" );
 			Sculpt.Blob( body, at, new Vector3( 0.35f, 0.2f, 0.2f ), Sculpt.Glow( k % 2 == 0 ? Goo : new Color( 1f, 0.5f, 0.85f ), 1.6f ), name: "Specimen" );
 		}
-		Sculpt.Limb( body, new Vector3( 2.1f, HipY + 1.3f, -1.3f ), new Vector3( 2.3f, HipY - 0.6f, -1.5f ), 0.28f, 0.2f, leather, "Knife Sheath" );
-		Sculpt.Limb( body, new Vector3( 2.1f, HipY + 1.3f, -1.3f ), new Vector3( 2.05f, HipY + 1.9f, -1.25f ), 0.12f, 0.12f, brassClean, "Knife Handle" );
 		Parts( chest, TorsoIndex, Vector3.Down, 3.4f, 3.1f, 2, Vector3.Up * 1.6f );
 		var hips = CreaturePart.Create( this, TorsoIndex, "Diver Hips", 2.2f );
 		body.AddChild( hips );
@@ -315,14 +357,11 @@ void fragment()
 		// ---- The corselet: a brass yoke over the shoulders, its rim bolted with wing nuts, brass brails on the front ----
 		SmoothKit.Ball( chest, new Vector3( 0f, 2.6f, 0f ), new Vector3( 7.4f, 2.4f, 6.2f ), brass, null, "Corselet" );
 		SmoothKit.Ball( chest, new Vector3( 0f, 2.15f, 0f ), new Vector3( 7.55f, 0.55f, 6.35f ), brassClean, null, "Corselet Rim" );
-		for ( var k = 0; k < 14; k++ )
+		for ( var k = 0; k < 10; k++ )
 		{
-			var a = k / 14f * MathF.Tau;
-			var p = new Vector3( MathF.Cos( a ) * 3.65f, 2.2f, MathF.Sin( a ) * 3.05f );
-			SmoothKit.Ball( chest, p, new Vector3( 0.32f, 0.3f, 0.32f ), brassClean, null, "Bolt" );
-			SmoothKit.Ball( chest, p + Vector3.Up * 0.25f, new Vector3( 0.6f, 0.14f, 0.18f ), brassClean, Basis.FromEuler( new Vector3( 0f, -a, 0f ) ), "Wing Nut" );
+			var a = k / 10f * MathF.Tau;
+			SmoothKit.Ball( chest, new Vector3( MathF.Cos( a ) * 3.65f, 2.2f, MathF.Sin( a ) * 3.05f ), new Vector3( 0.36f, 0.32f, 0.36f ), brassClean, null, "Bolt" );
 		}
-		foreach ( var x in new[] { -1f, 1f } ) SmoothKit.Ball( chest, new Vector3( x * 1.9f, 2.4f, -2.75f ), new Vector3( 1.5f, 0.55f, 0.3f ), brassClean, null, "Brail" );
 		// The neck ring the helmet screws onto.
 		Sculpt.Limb( chest, new Vector3( 0f, 3.35f, 0f ), new Vector3( 0f, 3.85f, 0f ), 2.25f, 2.2f, brassClean, "Neck Ring" );
 
@@ -386,8 +425,6 @@ void fragment()
 		helmet.AddChild( lamp );
 		lamp.Position = new Vector3( 0f, 2.9f, -1.1f );
 		lamp.Rotation = new Vector3( MathX.Rad( -18f ), 0f, 0f );
-		Growth( helmet, new Vector3( -1.5f, 1.9f, 1.1f ), new Vector3( -0.5f, 0.8f, 0.4f ).Normalized(), 1 );
-		Growth( helmet, new Vector3( 1.2f, -1.4f, -1.9f ), new Vector3( 0.4f, -0.3f, -0.8f ).Normalized(), 0 );
 		Parts( helmet, HelmetIndex, Vector3.Up, 0.1f, 2.6f, 1 );
 		var eyePart = CreaturePart.Create( this, EyeIndex, "Diver Eye", 1.1f );
 		eyeBall.AddChild( eyePart );
@@ -458,7 +495,6 @@ void fragment()
 			Parts( shoulders[side], ArmIndex, Vector3.Down, UpperArm, 1.2f, 2 );
 			Parts( elbows[side], ArmIndex, Vector3.Down, Forearm + 0.6f, 1.05f, 2 );
 		}
-		Growth( shoulders[0], new Vector3( -0.6f, 0.9f, 0.6f ), new Vector3( -0.3f, 1f, 0.2f ).Normalized(), 2 );
 		netPole = Sculpt.Joint( hands[1], Vector3.Zero, "Net Pole" );
 		var wood = Sculpt.Paint( new Color( 0.45f, 0.3f, 0.16f ), 0.8f );
 		Sculpt.Limb( netPole, new Vector3( 0f, 0f, 2f ), new Vector3( 0f, 0f, -9f ), 0.24f, 0.2f, wood, "Pole" );
@@ -518,7 +554,7 @@ void fragment()
 		if ( glassMesh is not null && IsInstanceValid( glassMesh ) ) glassMesh.Visible = false;
 		foreach ( var c in glass.GetChildren().OfType<MeshInstance3D>() ) c.Visible = false;
 		if ( face is not null && IsInstanceValid( face ) ) face.Visible = true;   // the eye at last
-		gore?.GooBurst( at, Forward, new Color( 0.7f, 0.95f, 0.9f ), 16, 300f, 1f );
+		gore?.GooBurst( at, Forward, new Color( 0.7f, 0.95f, 0.9f ), 16, 300f, 0.5f );
 		for ( var i = 0; i < 20; i++ ) GpuFx.Bubble( at + Rng.InSphere( 1.2f ), Rng.Float( 0.1f, 0.3f ), Rng.Float( 0f, 0.4f ), Rng.Float( 1f, 2f ) );
 	}
 }

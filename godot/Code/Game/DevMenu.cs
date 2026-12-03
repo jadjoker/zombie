@@ -511,6 +511,10 @@ public partial class DevMenu : CanvasLayer
 			foreach ( var attack in DeepDiver.Attacks )
 				Action( $"Deep Diver: {attack}", () => { foreach ( var g in DeepDiver.All ) if ( !g.IsDead ) g.Force( attack ); } );
 			Action( "Deep Diver: cut both hoses", () => { foreach ( var g in DeepDiver.All ) if ( !g.IsDead ) g.CutBoth(); } );
+			Action( "Deep Diver: to phase 2", () => { foreach ( var g in DeepDiver.All ) g.SkipToPhase( 2 ); } );
+			Action( "Deep Diver: to phase 3", () => { foreach ( var g in DeepDiver.All ) g.SkipToPhase( 3 ); } );
+			Action( "Deep Diver: cut the air line", () => { foreach ( var g in DeepDiver.All ) g.CutAirLine(); } );
+			Action( "Deep Diver: crack the panel", () => { foreach ( var g in DeepDiver.All ) g.CrackPanel(); } );
 			foreach ( var attack in Stingray.KingAttacks )
 				Action( $"King Raymond: {attack}", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceAttack( attack ); } );
 			foreach ( var move in new[] { CaveWarden.Act.Charge, CaveWarden.Act.Clap, CaveWarden.Act.Flick, CaveWarden.Act.ShellUp } )

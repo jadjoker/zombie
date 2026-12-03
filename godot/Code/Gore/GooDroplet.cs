@@ -71,7 +71,7 @@ public partial class GooDroplet : Node3D
 		var speed = velocity[i].Length() / U.In;
 		var stretch = 1f + MathF.Min( speed / 160f, 3f );
 		var basis = speed > 1f ? Shapes.LookAt( velocity[i] ) : Basis.Identity;
-		view.Multimesh.SetInstanceTransform( i, new Transform3D( basis.Scaled( new Vector3( r, r, r * stretch ) ), position[i] ) );
+		view.Multimesh.SetInstanceTransform( i, new Transform3D( basis * Basis.FromScale( new Vector3( r, r, r * stretch ) ), position[i] ) );
 		view.Multimesh.SetInstanceColor( i, colour[i] );
 	}
 

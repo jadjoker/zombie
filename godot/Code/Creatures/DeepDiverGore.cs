@@ -7,8 +7,9 @@ using Godot;
 /// leave a scorched dent with a bright scratched rim and throw sparks. As its health falls the suit darkens with soaked goo and
 /// the brass with soot (the shaders' `wear`), and it comes apart in stages (<see cref="Stages"/>): bolts and a brail ping off
 /// and its chest tears open on bulging, pulsing alien flesh with writhing tendrils and strings of goo across the rip; the lamp
-/// shorts and burns, a shoulder tears, the porthole glass cracks; a side port bursts, the tank ruptures and burns dropping
-/// burning oil (<see cref="GreekFire"/>, hurts on the host), a lead weight falls off; the belt jars smash, a thigh and a sleeve
+/// shorts and keeps arcing, a shoulder tears, the porthole glass cracks; a side port bursts, the tank splits, roaring air, its
+/// torn metal red-hot, dropping hot slag (<see cref="DiverSlag"/>, hurts on the host; all underwater-fitting, <see cref="DiverVent"/>);
+/// the belt jars smash, a thigh and a sleeve
 /// tear, the glass cracks more and it bleeds a trail. The death is DeepDiverDeath.cs. Every machine runs this from its own
 /// copy's health and hits.
 /// </summary>
@@ -31,7 +32,7 @@ public partial class DeepDiver
 	public int Fires => fires.Count( f => IsInstanceValid( f ) );
 	public int Dents => dents.Count( d => IsInstanceValid( d ) );
 	public int Cracks { get; private set; }
-	readonly List<DiverFlame> fires = new();
+	readonly List<DiverVent> fires = new();
 	bool lampOut, tankBurning, bleedingOut;
 	Node3D lampNode;
 	float wornTo = -1f;
@@ -42,9 +43,9 @@ public partial class DeepDiver
 	const string FleshCode = @"
 shader_type spatial;
 render_mode diffuse_toon;
-uniform vec3 flesh : source_color = vec3(0.66, 0.2, 0.36);
-uniform vec3 deep : source_color = vec3(0.2, 0.02, 0.12);
-uniform vec3 vein : source_color = vec3(0.45, 1.0, 0.5);
+uniform vec3 flesh : source_color = vec3(0.62, 0.1, 0.1);
+uniform vec3 deep : source_color = vec3(0.2, 0.01, 0.02);
+uniform vec3 vein : source_color = vec3(0.35, 0.02, 0.04);
 varying vec3 lp;
 float h3( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
 float vnoise( vec3 p )
@@ -61,30 +62,32 @@ void fragment()
 	float v = vnoise( lp * 2.2 + 3.0 );
 	float line = 1.0 - smoothstep( 0.0, 0.035, abs( v - 0.5 ) );
 	ALBEDO = mix( deep, flesh, n );
-	EMISSION = vein * line * (0.7 + 2.0 * beat());
+	ALBEDO = mix( ALBEDO, vein, line * 0.6 );
+	EMISSION = vec3( 0.25, 0.0, 0.0 ) * beat() * 0.3;
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.8;
 }";
-	static StandardMaterial3D holeDark, oozeGlow, streakMat, sootMat, dentDark, scratchMat, crackMat, stringMat;
+	static StandardMaterial3D seamMat, wetMat, holeDark, oozeGlow, streakMat, sootMat, dentDark, scratchMat, crackMat, stringMat;
 	ShaderMaterial fleshMat;
 	void WoundPaint()
 	{
 		if ( fleshMat is not null ) return;
 		fleshMat = new ShaderMaterial { Shader = ShaderPrep.Shared( FleshCode ) };
 		if ( holeDark is not null ) return;
-		holeDark = Sculpt.Paint( new Color( 0.03f, 0.06f, 0.04f ), 0.15f );
-		oozeGlow = Sculpt.Glow( Goo, 1.3f );
-		oozeGlow.AlbedoColor = Goo.Darkened( 0.2f );
-		streakMat = Sculpt.Glow( Goo, 0.9f );
+		holeDark = Sculpt.Paint( new Color( 0.02f, 0.03f, 0.02f ), 0.15f );
+		wetMat = Sculpt.Paint( new Color( 0.22f, 0.03f, 0.03f ), 0.2f );
+		seamMat = Sculpt.Paint( new Color( 0.12f, 0.1f, 0.07f ), 0.9f );
+		oozeGlow = Sculpt.Paint( BloodRed.Lightened( 0.08f ), 0.08f );
+		streakMat = Sculpt.Paint( BloodRed, 0.15f );
 		streakMat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-		streakMat.AlbedoColor = Goo with { A = 0.85f };
+		streakMat.AlbedoColor = BloodRed with { A = 0.85f };
 		sootMat = Sculpt.Paint( new Color( 0.07f, 0.06f, 0.05f ), 0.9f );
 		dentDark = Sculpt.Paint( new Color( 0.3f, 0.2f, 0.08f ), 0.5f, 0.6f );
 		scratchMat = Sculpt.Glow( new Color( 1f, 0.85f, 0.5f ), 0.8f );
 		crackMat = Sculpt.Glow( new Color( 0.75f, 1f, 0.9f ), 1.6f );
-		stringMat = Sculpt.Glow( Goo, 1.1f );
+		stringMat = Sculpt.Glow( BloodRed, 1.1f );
 		stringMat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-		stringMat.AlbedoColor = Goo with { A = 0.7f };
+		stringMat.AlbedoColor = BloodRed with { A = 0.7f };
 	}
 
 	/// <summary> A wound node pinned on a limb at a world point, its +Y out of the surface (so it moves with the limb). </summary>
@@ -107,15 +110,14 @@ void fragment()
 			// Brass: it rings, sparks fly and a scorched dent is left where it struck.
 			Sfx.Play( "shield_block", position, 0.35f, Rng.Float( 0.6f, 0.8f ) );
 			if ( sinceSpark > 0.05f ) { sinceSpark = 0f; Sparks( position, outward, 12 ); }
-			if ( on is not null && index != GlassIndex && sinceDent > 0.12f ) { sinceDent = 0f; Dent( on, position, outward ); }
+			if ( on is not null && index != GlassIndex && sinceDent > 0.12f ) { sinceDent = 0f; Dent( on, position, outward, direction ); }
 			return;
 		}
 		if ( on is null || sinceHole < 0.08f ) return;
 		sinceHole = 0f;
-		var hole = BulletHole( on, position, outward );
-		holes.Add( new Hole { At = hole, Age = 0f, Life = Rng.Float( 5f, 8f ) } );
-		gore?.GooBurst( position, outward, Goo, 8, 340f, 2.4f );
-		GibKit.Chips( Gibs, position, outward, -outward, 0.12f, 1, 0.8f );
+		var hole = BulletHole( on, position, outward, direction );
+		if ( hole is not null ) holes.Add( new Hole { At = hole, Age = 0f, Life = Rng.Float( 5f, 8f ) } );
+		gore?.GooBurst( position, outward, BloodRed, 14, 380f, 0.45f );
 		while ( holes.Count( h => !h.Gash ) > MaxHoles )
 		{
 			var oldest = holes.First( h => !h.Gash );
@@ -124,23 +126,75 @@ void fragment()
 		}
 	}
 
-	/// <summary> A torn hole in the canvas: goo-soaked cloth round a dark hole, frayed edges, flesh glimpsed inside, a streak running down. </summary>
-	Node3D BulletHole( Node3D on, Vector3 at, Vector3 outward )
+	/// <summary>
+	/// A bullet hole in the canvas (second pass, user's ask: smaller, cleaner, bleeding a lot): a real crater punched into the
+	/// sleeve's mesh (<see cref="DentedMesh"/>), a small dark hole with flesh glistening at the bottom and a bead of goo, a thin
+	/// dark wet ring round it, a thin streak running down, and a jet of goo that pulses out of it.
+	/// </summary>
+	Node3D BulletHole( Node3D on, Vector3 at, Vector3 outward, Vector3 direction )
 	{
-		var r = Rng.Float( 0.32f, 0.5f );
-		var w = Pin( on, at, outward, "Bullet Hole" );
-		SmoothKit.Ball( w, Vector3.Down * 0.08f, new Vector3( r * 2.7f, r * 0.45f, r * 2.5f ), oozeGlow, null, "Soaked" );
-		SmoothKit.Ball( w, Vector3.Up * 0.02f, new Vector3( r * 1.7f, r * 0.35f, r * 1.6f ), holeDark, null, "Hole" );
-		SmoothKit.Ball( w, Vector3.Up * 0.05f + Rng.InSphere( r * 0.15f ).Flat(), new Vector3( r * 0.9f, r * 0.35f, r * 0.8f ), fleshMat, null, "Flesh" );
-		for ( var k = 0; k < 6; k++ )
+		var r = Rng.Float( 0.16f, 0.22f );
+		if ( SurfaceHit( on, at - direction * 4f, direction ) is not { } hit ) return null;   // off the suit: no hole hanging in the water
+		at = hit.Position; outward = hit.Normal;
+		var shape = hit.Shape;
+		var depth = r * 0.9f;
+		var dented = DentedMesh.Dent( shape, at, outward, r * 2.2f / U.In, depth / U.In );
+		var ring = Pin( on, at + outward * 0.015f, outward, "Bullet Hole" );
+		SmoothKit.Ball( ring, Vector3.Zero, new Vector3( r * 3.6f, r * 0.08f, r * 3.4f ), wetMat, null, "Wet" );
+		var w = new Node3D { Name = "Hole" };
+		ring.AddChild( w );
+		w.Position = Vector3.Down * (dented ? depth * 0.75f : 0.01f);
+		SmoothKit.Ball( w, Vector3.Zero, new Vector3( r * 1.5f, r * 0.3f, r * 1.5f ), holeDark, null, "Hole" );
+		SmoothKit.Ball( w, Vector3.Up * 0.025f, new Vector3( r * 0.85f, r * 0.25f, r * 0.85f ), fleshMat, null, "Flesh" );
+		SmoothKit.Ball( w, Vector3.Up * 0.05f + Rng.InSphere( r * 0.2f ).Flat(), new Vector3( r * 0.45f, r * 0.2f, r * 0.45f ), oozeGlow, null, "Bead" );
+		Streak( on, at, outward, r * 0.4f, Rng.Float( 1.2f, 2.4f ) );
+		// It bleeds hard: a pulsing jet out of the hole, angled a little down.
+		jets.RemoveAll( j => !IsInstanceValid( j ) );
+		if ( jets.Count < MaxJets )
 		{
-			var a = (k + Rng.Float( -0.3f, 0.3f )) / 6f * MathF.Tau;
-			var dir = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
-			var rim = dir * r * 0.85f + Vector3.Up * 0.04f;
-			Sculpt.Cone( w, rim, rim + dir * r * Rng.Float( 0.4f, 0.75f ) + Vector3.Up * r * Rng.Float( 0.2f, 0.5f ), r * 0.24f, k % 2 == 0 ? canvasDarkMat : canvasMat, 3, "Fray" );
+			var jet = new GooJet { Size = 0.4f, Color = BloodRed, Lifetime = Rng.Float( 1.8f, 2.6f ), Strength = 0.8f };
+			ring.AddChild( jet );
+			var dir = (outward + Vector3.Down * 0.35f).SafeNormal();
+			jet.GlobalTransform = new Transform3D( Basis.LookingAt( dir, MathF.Abs( dir.Y ) > 0.95f ? Forward : Vector3.Up ), at + outward * 0.05f );
+			jets.Add( jet );
 		}
-		Streak( on, at, outward, r * 0.7f, Rng.Float( 1.6f, 3f ) );
-		return w;
+		return ring;
+	}
+	readonly List<GooJet> jets = new();
+	const int MaxJets = 8;
+
+	/// <summary> Where a shot along a line meets the skin of one limb's own shapes (not wounds, not the next joint down), and the normal there. </summary>
+	(Vector3 Position, Vector3 Normal, MeshInstance3D Shape)? SurfaceHit( Node3D on, Vector3 origin, Vector3 direction )
+	{
+		(Vector3, Vector3, MeshInstance3D)? best = null;
+		var bestDistance = float.MaxValue;
+		foreach ( var child in on.GetChildren() )
+		{
+			if ( child is not MeshInstance3D mesh || mesh.Mesh is null || !mesh.Visible ) continue;
+			var aabb = mesh.GetAabb();
+			var center = aabb.GetCenter();
+			var extent = aabb.Size * 0.5f * 0.95f;
+			if ( extent.X < 1e-4f || extent.Y < 1e-4f || extent.Z < 1e-4f ) continue;
+			var inv = mesh.GlobalTransform.AffineInverse();
+			var o = (inv * origin - center) / extent;
+			var d = (inv * (origin + direction) - center - (inv * origin - center)) / extent;
+			var a = d.Dot( d );
+			if ( a < 1e-9f ) continue;
+			var b = 2f * o.Dot( d );
+			var c = o.Dot( o ) - 1f;
+			var disc = b * b - 4f * a * c;
+			if ( disc < 0f ) continue;
+			var t = (-b - MathF.Sqrt( disc )) / (2f * a);
+			if ( t < 0f ) t = (-b + MathF.Sqrt( disc )) / (2f * a);
+			if ( t < 0f ) continue;
+			var unit = o + d * t;
+			var world = mesh.GlobalTransform * (unit * extent + center);
+			var distance = world.DistanceSquaredTo( origin );
+			if ( distance >= bestDistance || distance > 64f ) continue;   // within 8 m of where the shot came in
+			bestDistance = distance;
+			best = (world, (mesh.GlobalBasis.Inverse().Transposed() * (unit / extent)).SafeNormal(), mesh);
+		}
+		return best;
 	}
 
 	/// <summary> A glowing streak of goo running down the suit from a wound; it grows down over a few seconds. </summary>
@@ -161,21 +215,23 @@ void fragment()
 		while ( streaks.Count > MaxStreaks ) { if ( IsInstanceValid( streaks[0].Streak ) ) streaks[0].Streak.QueueFree(); streaks.RemoveAt( 0 ); }
 	}
 
-	/// <summary> A dent in the brass: scorched round, pressed in, a bright scratched rim and scrapes. </summary>
-	void Dent( Node3D on, Vector3 at, Vector3 outward )
+	/// <summary> A dent in the brass: a real crater pressed into the metal, a ring of soot, a bright scratched rim. </summary>
+	void Dent( Node3D on, Vector3 at, Vector3 outward, Vector3 direction )
 	{
-		var r = Rng.Float( 0.35f, 0.55f );
-		var w = Pin( on, at, outward, "Dent" );
-		SmoothKit.Ball( w, Vector3.Down * 0.04f, new Vector3( r * 2.6f, r * 0.22f, r * 2.6f ), sootMat, null, "Soot" );
-		SmoothKit.Ball( w, Vector3.Down * 0.02f, new Vector3( r * 1.3f, r * 0.2f, r * 1.3f ), dentDark, null, "Pressed" );
-		var ring = new MeshInstance3D { Name = "Scratched Rim", Mesh = new TorusMesh { InnerRadius = r * 0.62f, OuterRadius = r * 0.78f, Rings = 16, RingSegments = 4 }, MaterialOverride = scratchMat };
+		var r = Rng.Float( 0.2f, 0.3f );
+		if ( SurfaceHit( on, at - direction * 4f, direction ) is not { } hit ) return;
+		at = hit.Position; outward = hit.Normal;
+		DentedMesh.Dent( hit.Shape, at, outward, r * 2f / U.In, r * 0.5f / U.In );
+		var w = Pin( on, at + outward * 0.01f, outward, "Dent" );
+		SmoothKit.Ball( w, Vector3.Zero, new Vector3( r * 2.4f, r * 0.08f, r * 2.4f ), sootMat, null, "Soot" );
+		var ring = new MeshInstance3D { Name = "Scratched Rim", Mesh = new TorusMesh { InnerRadius = r * 0.8f, OuterRadius = r * 0.92f, Rings = 16, RingSegments = 4 }, MaterialOverride = scratchMat };
 		w.AddChild( ring );
-		ring.Scale = new Vector3( 1f, 0.35f, 1f );
-		for ( var k = 0; k < 3; k++ )
+		ring.Scale = new Vector3( 1f, 0.25f, 1f );
+		for ( var k = 0; k < 2; k++ )
 		{
 			var a = Rng.Float( 0f, MathF.Tau );
 			var dir = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
-			Sculpt.Limb( w, dir * r * 0.7f + Vector3.Up * 0.03f, dir * r * Rng.Float( 1.4f, 2.1f ) + Vector3.Up * 0.03f, 0.035f, 0.015f, scratchMat, "Scrape" );
+			Sculpt.Limb( w, dir * r * 0.9f + Vector3.Up * 0.02f, dir * r * Rng.Float( 1.4f, 1.9f ) + Vector3.Up * 0.02f, 0.025f, 0.01f, scratchMat, "Scrape" );
 		}
 		dents.Add( w );
 		while ( dents.Count > MaxDents ) { if ( IsInstanceValid( dents[0] ) ) dents[0].QueueFree(); dents.RemoveAt( 0 ); }
@@ -188,7 +244,7 @@ void fragment()
 		var bestD = float.MaxValue;
 		foreach ( var p in CreaturePart.All )
 		{
-			if ( p.Creature != this || p.Index != index || !IsInstanceValid( p ) ) continue;
+			if ( p.Creature != this || p.Index != index || !IsInstanceValid( p ) || !IsAncestorOf( p ) ) continue;   // not a piece that came off
 			var d = p.GlobalPosition.DistanceSquaredTo( near );
 			if ( d < bestD ) { bestD = d; best = p; }
 		}
@@ -212,23 +268,21 @@ void fragment()
 			{
 				case 0:
 					PopBolts();
-					FlingNamed( chest, "Brail", 1, 6f );
-					Gash( chest, new Vector3( -1.3f, -1f, -2.55f ), new Vector3( -0.3f, 0f, -1f ), 1.6f );
+					Gash( 0 );
 					break;
 				case 1:
 					ShortLamp();
-					Gash( shoulders[0], new Vector3( 0f, -2.2f, -1.2f ), new Vector3( -0.2f, 0f, -1f ), 1.1f );
+					Gash( 1 );
 					Crack( 4 );
 					break;
 				case 2:
 					BurstPort();
 					RuptureTank();
-					DropWeight();
 					break;
 				case 3:
 					SmashJars();
-					Gash( thighs[1], new Vector3( 0f, -2f, -1.3f ), new Vector3( 0.2f, 0f, -1f ), 1.1f );
-					Gash( elbows[0], new Vector3( 0f, -1.8f, -1f ), new Vector3( -0.3f, 0f, -1f ), 0.8f );
+					Gash( 2 );
+					Gash( 3 );
 					Crack( 5 );
 					bleedingOut = true;
 					break;
@@ -239,57 +293,68 @@ void fragment()
 		}
 	}
 
-	/// <summary> A rip in the canvas: torn flaps curling out round bulging alien flesh that pulses, tendrils writhing, strings of goo across it. </summary>
-	void Gash( Node3D on, Vector3 local, Vector3 normal, float size )
+	/// <summary> The patches of suit that come away at each stage: where, on what, which way out, how big. </summary>
+	sealed class Precut { public Node3D Chunk, On; public Vector3 Local, Normal; public float Size; public MeshInstance3D Shape; }
+	readonly List<Precut> precut = new();
+
+	/// <summary>
+	/// Built with the suit (user's ask: pre-cut chunks that fall off): patches of canvas plate over the places it will tear,
+	/// each rimmed by a faint dark seam, so a sharp eye sees where it will come apart.
+	/// </summary>
+	void BuildPrecut()
 	{
-		if ( on is null || !IsInstanceValid( on ) ) return;
-		var at = on.ToGlobal( local );
-		var outward = (on.GlobalBasis.Orthonormalized() * normal).Normalized();
-		var wound = Pin( on, at, outward, "Gash" );
-		// The hole, and the flesh inside bulging out of it, a pool of glowing goo in its fold.
-		SmoothKit.Ball( wound, Vector3.Down * size * 0.1f, new Vector3( size * 2.3f, size * 0.5f, size * 1.5f ), holeDark, null, "Cavity" );
-		SmoothKit.Ball( wound, Vector3.Up * size * 0.02f, new Vector3( size * 1.8f, size * 0.75f, size * 1.05f ), fleshMat, null, "Flesh" );
-		SmoothKit.Ball( wound, new Vector3( size * 0.35f, size * 0.2f, size * 0.1f ), new Vector3( size * 0.8f, size * 0.3f, size * 0.5f ), fleshMat, null, "Flesh Lump" );
-		SmoothKit.Ball( wound, new Vector3( -size * 0.4f, size * 0.18f, -size * 0.15f ), new Vector3( size * 0.6f, size * 0.22f, size * 0.4f ), oozeGlow, null, "Goo Pool" );
-		// Tendrils of the thing inside, feeling about.
-		var tip = Sculpt.Glow( Goo, 2f );
-		for ( var k = 0; k < 4; k++ )
+		WoundPaint();
+		void Add( Node3D on, Vector3 local, Vector3 normal, float size )
 		{
-			var pivot = new Node3D { Name = "Tendril" };
-			wound.AddChild( pivot );
-			pivot.Position = new Vector3( Rng.Float( -0.6f, 0.6f ) * size, size * 0.25f, Rng.Float( -0.35f, 0.35f ) * size );
-			var len = size * Rng.Float( 0.7f, 1.2f );
-			Sculpt.Limb( pivot, Vector3.Zero, Vector3.Up * len * 0.55f, size * 0.1f, size * 0.07f, fleshMat, "Tendril" );
-			Sculpt.Limb( pivot, Vector3.Up * len * 0.55f, Vector3.Up * len, size * 0.07f, size * 0.03f, fleshMat, "Tendril" );
-			SmoothKit.Ball( pivot, Vector3.Up * len, Vector3.One * size * 0.12f, tip, null, "Tendril Tip" );
-			tendrils.Add( (pivot, Rng.Float( 0f, 10f )) );
+			var outward = (on.GlobalBasis.Orthonormalized() * normal).Normalized();
+			var at = on.ToGlobal( local );
+			var hit = SurfaceHit( on, at + outward * 5f, -outward );
+			if ( hit is { } h ) { at = h.Position; outward = h.Normal; }
+			var chunk = Pin( on, at, outward, "Precut Chunk" );
+			SmoothKit.Ball( chunk, Vector3.Down * size * 0.06f, new Vector3( size * 1.7f, size * 0.3f, size * 1.25f ), canvasMat, null, "Plate" );
+			var seam = new MeshInstance3D { Name = "Seam", Mesh = new TorusMesh { InnerRadius = size * 0.8f, OuterRadius = size * 0.86f, Rings = 24, RingSegments = 4 }, MaterialOverride = seamMat };
+			chunk.AddChild( seam );
+			seam.Position = Vector3.Down * size * 0.02f;
+			seam.Scale = new Vector3( 1f, 0.2f, 0.74f );
+			precut.Add( new Precut { Chunk = chunk, On = on, Local = on.ToLocal( at ), Normal = on.GlobalBasis.Orthonormalized().Inverse() * outward, Size = size, Shape = hit?.Shape } );
 		}
-		// Strings of goo stretched across the rip.
-		for ( var k = 0; k < 3; k++ )
-		{
-			var a = Rng.Float( 0f, MathF.Tau );
-			var p0 = new Vector3( MathF.Cos( a ) * size * 0.95f, size * 0.15f, MathF.Sin( a ) * size * 0.65f );
-			var p1 = new Vector3( -p0.X * Rng.Float( 0.7f, 1f ), size * 0.15f, -p0.Z * Rng.Float( 0.7f, 1f ) );
-			var sag = (p0 + p1) * 0.5f + Vector3.Up * size * 0.45f;
-			Sculpt.Limb( wound, p0, sag, size * 0.035f, size * 0.02f, stringMat, "Goo String" );
-			Sculpt.Limb( wound, sag, p1, size * 0.02f, size * 0.035f, stringMat, "Goo String" );
-		}
-		// Torn canvas, curling out and up off the rim, so the rip reads from far off.
-		for ( var k = 0; k < 11; k++ )
-		{
-			var a = (k + Rng.Float( -0.25f, 0.25f )) / 11f * MathF.Tau;
-			var dir = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) * 0.68f );
-			var rim = dir * size * 1.02f + Vector3.Up * 0.05f;
-			Sculpt.Cone( wound, rim, rim + dir * size * Rng.Float( 0.3f, 0.6f ) + Vector3.Up * size * Rng.Float( 0.25f, 0.6f ), size * Rng.Float( 0.17f, 0.27f ), k % 3 == 0 ? canvasDarkMat : canvasMat, 3, "Flap" );
-		}
-		var lip = new MeshInstance3D { Name = "Lip", Mesh = new TorusMesh { InnerRadius = size * 0.92f, OuterRadius = size * 1.1f, Rings = 24, RingSegments = 6 }, MaterialOverride = canvasDarkMat };
-		wound.AddChild( lip );
-		lip.Scale = new Vector3( 1f, 0.5f, 0.7f );
-		Streak( on, at + outward * 0.05f + Vector3.Down * size * 0.5f, outward, size * 0.6f, size * 3.5f );
-		holes.Add( new Hole { At = wound, Age = 0f, Life = 999f, Gash = true } );
-		gore?.GooBurst( at, outward, Goo, 28, 420f, 2f );
-		gore?.GooSpray( at, outward, 8, Goo, 360f, 1f, 2.6f );
-		GibKit.Chips( Gibs, at, outward, -outward, 0.3f, 4, 1.2f );
+		Add( chest, new Vector3( -1.3f, -1f, -2.55f ), new Vector3( -0.3f, 0f, -1f ), 1.3f );
+		Add( shoulders[0], new Vector3( 0f, -2.2f, -1.2f ), new Vector3( -0.2f, 0f, -1f ), 0.65f );
+		Add( thighs[1], new Vector3( 0f, -2f, -1.3f ), new Vector3( 0.2f, 0f, -1f ), 0.7f );
+		Add( elbows[0], new Vector3( 0f, -1.8f, -1f ), new Vector3( -0.3f, 0f, -1f ), 0.55f );
+	}
+
+	/// <summary> A pre-cut chunk breaks loose and falls, and leaves a simple dented hole behind that bleeds. </summary>
+	void Gash( int i )
+	{
+		if ( i >= precut.Count ) return;
+		var p = precut[i];
+		if ( p.On is null || !IsInstanceValid( p.On ) || !IsAncestorOf( p.On ) ) return;
+		var on = p.On;
+		var size = p.Size;
+		var at = on.ToGlobal( p.Local );
+		var outward = (on.GlobalBasis.Orthonormalized() * p.Normal).Normalized();
+		// The chunk comes away.
+		if ( p.Chunk is not null && IsInstanceValid( p.Chunk ) ) Detach( p.Chunk, outward * 7f + Vector3.Up * 4f + Rng.InSphere( 1.5f ), size, 25f, GibKind.Shell );
+		// The hole: pressed into the shape under it, dark, red flesh at the bottom, a blood-soaked rim.
+		var depth = size * 0.45f;
+		var dented = p.Shape is not null && IsInstanceValid( p.Shape ) && DentedMesh.Dent( p.Shape, at, outward, size * 1.15f / U.In, depth / U.In );
+		var rim = Pin( on, at + outward * 0.02f, outward, "Gash" );
+		var ring = new MeshInstance3D { Name = "Rim", Mesh = new TorusMesh { InnerRadius = size * 0.8f, OuterRadius = size * 1.08f, Rings = 24, RingSegments = 6 }, MaterialOverride = wetMat };
+		rim.AddChild( ring );
+		ring.Scale = new Vector3( 1f, 0.15f, 0.72f );
+		var hole = new Node3D { Name = "Hole" };
+		rim.AddChild( hole );
+		hole.Position = Vector3.Down * (dented ? depth * 0.8f : 0.05f);
+		SmoothKit.Ball( hole, Vector3.Zero, new Vector3( size * 1.65f, size * 0.2f, size * 1.15f ), holeDark, null, "Cavity" );
+		SmoothKit.Ball( hole, Vector3.Up * size * 0.05f, new Vector3( size * 1.15f, size * 0.25f, size * 0.8f ), fleshMat, null, "Flesh" );
+		SmoothKit.Ball( hole, new Vector3( -size * 0.2f, size * 0.12f, size * 0.15f ), new Vector3( size * 0.45f, size * 0.12f, size * 0.35f ), oozeGlow, null, "Pool" );
+		Streak( on, at + Vector3.Down * size * 0.6f, outward, size * 0.4f, size * 3f );
+		holes.Add( new Hole { At = rim, Age = 0f, Life = 999f, Gash = true } );
+		var jet = new GooJet { Size = 0.4f, Color = BloodRed, Lifetime = 3f, Strength = 1.6f };
+		rim.AddChild( jet );
+		jet.GlobalTransform = new Transform3D( Basis.LookingAt( (outward + Vector3.Down * 0.2f).SafeNormal(), Vector3.Up ), at + outward * 0.1f );
+		gore?.GooBurst( at, outward, BloodRed, 30, 450f, 0.45f );
 		Sfx.Play( "gib", at, 1f, 0.6f );
 		Sfx.Play( "trident_flesh", at, 1f, 0.5f );
 	}
@@ -337,15 +402,6 @@ void fragment()
 		foreach ( var m in on.FindChildren( name, "", true, false ).OfType<MeshInstance3D>().Where( m => m.Visible ).Take( count ).ToList() ) Fling( m, speed, heavy: true );
 	}
 
-	/// <summary> The front lead weight's hooks give: it drops off, frame and all. </summary>
-	void DropWeight()
-	{
-		if ( chest is null ) return;
-		var front = chest.GetChildren().OfType<MeshInstance3D>().Where( m => m.Visible && m.Position.Z < 0f && (m.Name.ToString().StartsWith( "Weight" ) || m.Name.ToString().StartsWith( "Lead Weight" )) ).ToList();
-		foreach ( var m in front ) Fling( m, 2f, heavy: true );
-		Sfx.Play( "kraken_slam", ChestAt, 0.8f, 1.3f );
-	}
-
 	/// <summary> A piece of the suit flies off as a loose gib (brass and lead sink). </summary>
 	Gib Fling( MeshInstance3D piece, float speed, bool heavy = false )
 	{
@@ -359,12 +415,12 @@ void fragment()
 		copy.GlobalTransform = at;
 		piece.Visible = false;
 		var away = (at.Origin - ChestAt).SafeNormal();
-		var g = Gib.Attach( holder, gore, 0.25f / U.In, 20f, heavy ? 8f : 2f, (away + Vector3.Up * 0.6f).SafeNormal() * speed, Goo );
+		var g = Gib.Attach( holder, gore, 0.25f / U.In, 20f, heavy ? 8f : 2f, (away + Vector3.Up * 0.6f).SafeNormal() * speed, BloodRed );
 		if ( heavy ) g.Stuff = GibKind.Armour;
 		return g;
 	}
 
-	/// <summary> The helmet lamp shorts: a shower of sparks, the light dies, and it catches fire. </summary>
+	/// <summary> The helmet lamp shorts: a shower of sparks, the light dies, and the broken lamp keeps arcing. </summary>
 	void ShortLamp()
 	{
 		if ( lampOut || helmet is null ) return;
@@ -375,7 +431,7 @@ void fragment()
 		if ( lampNode is MeshInstance3D lens ) lens.MaterialOverride = Sculpt.Paint( new Color( 0.15f, 0.13f, 0.1f ), 0.4f );
 		Sparks( at, Vector3.Up, 30 );
 		Sfx.Play( "eel_discharge", at, 1f, 0.8f );
-		fires.Add( DiverFlame.On( helmet, helmet.ToLocal( at ) + new Vector3( 0f, 0.3f, 0f ), 2.2f ) );
+		fires.Add( DiverVent.On( helmet, helmet.ToLocal( at ), 1.6f, DiverVent.Kind.Short, Vector3.Up ) );
 	}
 
 	/// <summary> A side port's glass bursts out. </summary>
@@ -385,15 +441,15 @@ void fragment()
 		if ( port is null ) return;
 		var at = port.GlobalPosition;
 		Fling( port, 6f );
-		gore?.GooBurst( at, (at - PortholeAt).SafeNormal(), new Color( 0.7f, 0.95f, 0.9f ), 14, 300f, 0.8f );
-		var jet = new GooJet { Color = Goo, Lifetime = 2.5f, Strength = 1.2f };
+		gore?.GooBurst( at, (at - PortholeAt).SafeNormal(), new Color( 0.7f, 0.95f, 0.5f ), 14, 300f, 0.4f );
+		var jet = new GooJet { Size = 0.4f, Color = BloodRed, Lifetime = 2.5f, Strength = 1.2f };
 		helmet.AddChild( jet );
 		jet.GlobalTransform = new Transform3D( Basis.LookingAt( (at - helmet.GlobalPosition).SafeNormal(), Vector3.Up ), at );
 		for ( var i = 0; i < 16; i++ ) GpuFx.Bubble( at + Rng.InSphere( 0.6f ), Rng.Float( 0.1f, 0.3f ), Rng.Float( 0f, 0.3f ), Rng.Float( 1f, 2f ) );
 		Sfx.Play( "shield_break", at, 1.2f, 0.9f );
 	}
 
-	/// <summary> The tank on its back splits and burns: flames on it and burning oil dripping behind as it walks. </summary>
+	/// <summary> The tank on its back splits: air roars out of it, the torn metal glows red-hot, and hot slag drips behind as it walks. </summary>
 	void RuptureTank()
 	{
 		if ( tankBurning ) return;
@@ -402,12 +458,13 @@ void fragment()
 		if ( tank is null ) return;
 		var at = tank.GlobalPosition;
 		AlienBlast.Spawn( GetTree().CurrentScene, at, 0.7f );
-		DiverFireball.Spawn( GetTree().CurrentScene, at + Forward * -1f, 3.2f, 0.9f );
+		DiverAirBurst.Spawn( GetTree().CurrentScene, at + Forward * -1f, 3.2f, 0.9f );
 		Sfx.Play( "missile_boom", at, 1f, 0.7f );
-		fires.Add( DiverFlame.On( tank, new Vector3( 0.4f, 1.8f, 0.9f ), 3f ) );
-		fires.Add( DiverFlame.On( tank, new Vector3( -0.6f, -0.4f, 1.2f ), 2.2f ) );
-		fires.Add( DiverFlame.On( chest, new Vector3( 2.2f, 2.6f, 1.6f ), 1.8f ) );
-		Dent( tank, tank.ToGlobal( new Vector3( 0.3f, 0.5f, 1.25f ) ), (tank.GlobalBasis * Vector3.Back).Normalized() );
+		var back = (tank.GlobalBasis * Vector3.Back).Normalized();
+		fires.Add( DiverVent.On( tank, new Vector3( 0.4f, 1.8f, 0.9f ), 2.2f, DiverVent.Kind.Air, (back + Vector3.Up * 0.6f).Normalized() ) );
+		fires.Add( DiverVent.On( tank, new Vector3( -0.6f, -0.4f, 1.25f ), 1.4f, DiverVent.Kind.Hot, back ) );
+		fires.Add( DiverVent.On( chest, new Vector3( 2.2f, 2.6f, 1.6f ), 1.2f, DiverVent.Kind.Short ) );
+		Dent( tank, tank.ToGlobal( new Vector3( 0.3f, 0.5f, 1.25f ) ), (tank.GlobalBasis * Vector3.Back).Normalized(), -(tank.GlobalBasis * Vector3.Back).Normalized() );
 		GibKit.Chips( Gibs, at, Vector3.Back, Vector3.Forward, 0.3f, 3, 1.2f );
 	}
 
@@ -417,14 +474,15 @@ void fragment()
 		foreach ( var jar in body.FindChildren( "Jar", "", false, false ).OfType<MeshInstance3D>().Concat( body.FindChildren( "Jar Lid", "", false, false ).OfType<MeshInstance3D>() ).ToList() ) jar.Visible = false;
 		foreach ( var s in body.FindChildren( "Specimen", "", false, false ).OfType<MeshInstance3D>().ToList() ) Fling( s, 3f );
 		var at = body.ToGlobal( new Vector3( 0f, HipY + 0.6f, -2f ) );
-		gore?.GooBurst( at, Vector3.Forward, new Color( 0.7f, 0.95f, 0.9f ), 20, 300f, 1f );
-		gore?.GooBurst( at, Vector3.Forward, new Color( 1f, 0.5f, 0.85f ), 12, 300f, 1.4f );
+		gore?.GooBurst( at, Vector3.Forward, new Color( 0.7f, 0.95f, 0.5f ), 20, 300f, 0.5f );
+		gore?.GooBurst( at, Vector3.Forward, new Color( 1f, 0.5f, 0.5f ), 12, 300f, 0.7f );
 		Sfx.Play( "shield_break", at, 1.3f, 1.2f );
 	}
 
-	/// <summary> Each frame: holes spurt in beats and bubble, streaks run, tendrils writhe, the fires drop oil, it bleeds when low, it wears. </summary>
+	/// <summary> Each frame: holes spurt in beats and bubble, streaks run, tendrils writhe, the split tank drops slag, it bleeds when low, it wears. </summary>
 	void UpdateGore( float dt )
 	{
+		UpdatePanel( dt );
 		var t = (float)Clock.Now;
 		// Soaked and sooted as it is hurt (the paint's wear).
 		var wear = health is null ? 0f : MathF.Round( (1f - health.Fraction) * 40f ) / 40f;
@@ -444,9 +502,9 @@ void fragment()
 				var outward = h.At.GlobalBasis.Y.Normalized();
 				var at = h.At.GlobalPosition + outward * 0.1f;
 				var fade = h.Gash ? 1f : MathX.Clamp( 1f - age / h.Life, 0f, 1f );
-				if ( beat > 0.4f ) gore?.GooBurst( at, outward * 2f + Vector3.Up * 0.2f, Goo, h.Gash ? 7 : 3, (h.Gash ? 560f : 400f) * (0.3f + beat) * (0.4f + 0.6f * fade), h.Gash ? 3.8f : 2.4f );
+				if ( beat > 0.4f ) gore?.GooBurst( at, outward * 2f + Vector3.Up * 0.2f, BloodRed, h.Gash ? 9 : 5, (h.Gash ? 560f : 400f) * (0.3f + beat) * (0.4f + 0.6f * fade), h.Gash ? 1.4f : 0.9f );
 				if ( Rng.Float() < (h.Gash ? 0.8f : 0.35f) * fade ) GpuFx.Bubble( at + Rng.InSphere( 0.3f ), Rng.Float( 0.1f, 0.25f ), 0f, Rng.Float( 1f, 2f ) );
-				if ( h.Gash && Rng.Float() < 0.3f ) gore?.GooDrip( at + Vector3.Down * 0.5f, Goo );
+				if ( h.Gash && Rng.Float() < 0.3f ) gore?.GooDrip( at + Vector3.Down * 0.5f, BloodRed );
 			}
 		}
 		// Streaks run down; tendrils feel about.
@@ -458,20 +516,20 @@ void fragment()
 		}
 		foreach ( var (pivot, phase) in tendrils )
 			if ( IsInstanceValid( pivot ) ) pivot.Rotation = new Vector3( MathF.Sin( t * 2.6f + phase ) * 0.6f, phase, MathF.Cos( t * 1.9f + phase * 1.3f ) * 0.6f );
-		// The burning tank drips oil that keeps burning on the sand behind it.
+		// The split tank drips hot slag that glows and burns on the sand behind it.
 		if ( tankBurning && !IsDead && sinceFireDrop > 1.1f && chest?.GetNodeOrNull<Node3D>( "Tank" ) is { } tank )
 		{
 			sinceFireDrop = 0f;
 			var at = tank.GlobalPosition;
-			GreekFire.Light( GetTree().CurrentScene, at with { Y = ground + 0.5f }, 5f, 1.4f, Puppet ? 0f : 9f, this );
+			DiverSlag.Drop( GetTree().CurrentScene, at with { Y = ground + 0.5f }, 5f, 1.4f, Puppet ? 0f : 9f, this );
 		}
 		// Low on health it bleeds as it walks, and the corselet spits sparks.
 		if ( bleedingOut && !IsDead && sinceDrip > 0.35f )
 		{
 			sinceDrip = 0f;
 			var from = ChestAt + Rng.InSphere( 2f ) with { Y = 0f } + Vector3.Down * 2f;
-			gore?.GooDrip( from, Goo );
-			if ( Rng.Float() < 0.4f && gore?.TraceWorld( from, from + Vector3.Down * 20f ) is { } floor ) gore.GooSplat( floor.Position + Rng.InSphere( 1f ).Flat(), floor.Normal, Rng.Float( 1.2f, 2.4f ), Goo );
+			gore?.GooDrip( from, BloodRed );
+			if ( Rng.Float() < 0.4f && gore?.TraceWorld( from, from + Vector3.Down * 20f ) is { } floor ) gore.GooSplat( floor.Position + Rng.InSphere( 1f ).Flat(), floor.Normal, Rng.Float( 1.2f, 2.4f ), BloodRed );
 			if ( Rng.Float() < 0.3f && chest is not null ) Sparks( chest.ToGlobal( new Vector3( Rng.Float( -3f, 3f ), 2.2f, Rng.Float( -2.5f, 2.5f ) ) ), Vector3.Up, 5 );
 		}
 		// The lamp still crackles after it shorted.

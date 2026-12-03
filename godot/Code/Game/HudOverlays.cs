@@ -420,6 +420,16 @@ public partial class HudOverlays : Control
 			UiStyle.DrawBig( this, new Vector2( 0f, jarY ), $"MASH {Controls.Label( "jump" )}!", (int)UiStyle.S( 44f ), DiverBrass with { A = jarPulse }, HorizontalAlignment.Center, Size.X );
 			if ( !Net.IsClient ) UiStyle.DrawTag( this, new Vector2( 0f, jarY + UiStyle.S( 30f ) ), $"CRACK THE JAR  {jar.Mashes} / {jar.MashesNeeded}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
 		}
+		// In its hand: mash to get out; a teammate in its hand: shoot the hand.
+		if ( !PlayerSurvivor.LocalDead && DeepDiver.LocalGrabber is { } grabber )
+		{
+			var squeeze = 0.75f + 0.25f * MathF.Sin( now * 16f );
+			var y = Size.Y * 0.6f;
+			UiStyle.DrawBig( this, new Vector2( 0f, y ), $"MASH {Controls.Label( "jump" )}!", (int)UiStyle.S( 44f ), DiverBrass with { A = squeeze }, HorizontalAlignment.Center, Size.X );
+			if ( !Net.IsClient ) UiStyle.DrawTag( this, new Vector2( 0f, y + UiStyle.S( 30f ) ), $"PRY HIS FINGERS  {grabber.GrabMashCount} / {grabber.GrabMashes}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
+		}
+		else if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.Grabbing is not null ) is not null )
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "SHOOT HIS HAND!", (int)UiStyle.S( 38f ), DiverBrass with { A = 0.7f + 0.3f * MathF.Sin( now * 10f ) }, HorizontalAlignment.Center, Size.X );
 		if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.FlashCharging ) is not null )
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "LOOK AWAY!", (int)UiStyle.S( 40f ), DiverBrass with { A = 0.7f + 0.3f * MathF.Sin( now * 10f ) }, HorizontalAlignment.Center, Size.X );
 		if ( DeepDiver.BlindLeft > 0f ) DrawRect( new Rect2( Vector2.Zero, Size ), new Color( 0.92f, 1f, 0.9f, MathF.Pow( DeepDiver.BlindLeft, 0.7f ) * 0.95f ) );

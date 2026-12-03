@@ -341,6 +341,8 @@ public partial class GooJet : Node3D
 	public Color Color;
 	public float Lifetime = 2.4f;
 	public float Strength = 1f;
+	/// <summary> Drop size scale (the Deep Diver bleeds finer, red drops). </summary>
+	public float Size = 1f;
 	TimeSince age;
 	float owed;
 
@@ -364,7 +366,7 @@ public partial class GooJet : Node3D
 			owed -= 1f;
 			var dir = (outward + Rng.InSphere( 1f ) * (0.035f + 0.06f * (1f - surge))).SafeNormal();
 			GooDroplet.Spawn( GlobalPosition + dir * Rng.Float( 0f, 2f ) * U.In, dir * speed * Rng.Float( 0.85f, 1.1f ) * U.In, Color,
-				Rng.Float( 0.45f, 0.95f ) * MathF.Sqrt( Strength ), 1.8f );
+				Rng.Float( 0.45f, 0.95f ) * MathF.Sqrt( Strength ) * Size, 1.8f );
 		}
 	}
 }

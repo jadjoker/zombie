@@ -64,25 +64,54 @@ line here with every change.
   autotest unless `--randombosses`; the dev menu (World, Waves) toggles it, shows the draw, and its boss wave buttons set the boss first
   (`SetBoss`). Joiners get the boss with the wave (`NetWorld` Pack slot 10).
 - The Deep Diver (pool boss, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
-  `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall: a barnacled baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
+  `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
+  canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
+  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
   corselet, a helmet with one great porthole of smoked glass that hides the face (the alien eye shows only once the glass shatters), two air hoses to a tank on its back, a specimen net on a pole,
   a belt of glowing jars), `DeepDiverFx.cs` (`SpecimenJar`). It wades in and rests `BossPace` between Boot Stomp (hurts under the boot, sand
   `ShockRing`s), Net Sweep (the hoop scoops a player, `Scripted`, and slams them), Specimen Jar (lobbed at a ring on the sand; a player
   caught is held in a jar until they mash jump `JarMashes`, a teammate shoots it open (`JarIndex`, `JarHealth`) or `JarTime` runs out; the
   air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; the HUD
   says LOOK AWAY!). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
-  (part 0) takes `EyeMultiplier` (3x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 15000 on wave 15.
+  (part 0) takes `EyeMultiplier` (2.2x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 32000 on wave 15
+  (raised for the phased fight: the `--diver --fight` bot, a rifle at 55%, takes about 3.7 min, phases about 82/54/86 s).
+  Phased fight (`DeepDiverBrain.cs`, user's ask 12/3: the best boss so far, intelligent, interactive, adaptive to lost limbs, never on
+  rails): phase 1 The Collector to `Phase2At` 70%; a break (`Act.Break`, `BreakTime`, hits x`BreakMultiplier`): the tank splits, bubble
+  geysers (`DiverGeyser`, every `GeyserEvery` near a player, they launch you 20 m up) and an air line from a buoy plugs into a green
+  coupling on its back (`DeepDiverAirLine.cs`, part 11 `CouplingIndex`); phase 2 Leaking to `Phase3At` 40%: shoot the coupling
+  (`CouplingShare`) and the line whips away, the suit vents (`Frantic`: shorter rests) and it suffocates (`Act.Suffocate`,
+  x`SuffocateMultiplier`), then the line comes back; a second break tears off the lead weights and the line, shatters the glass; phase 3
+  Drowning Man: it chokes every ~30 s, leaps, grabs; `LastBreathAt` 10% one last grab. `Air` (0 to 1, shown on the chest panel) leaks from
+  cut hoses, the cracked panel (part 12 `PanelIndex`, `PanelShare`), the split tank. New moves (`DeepDiverMoves.cs`): Trawl (net dragged
+  through the sand, the whole pole is a wall: jump), Short Circuit (lines on the sand, then arcs: jump), Specimen Release (crab adds,
+  `AddCap`, only when players do well), Leap (marked, chained 1 to 3 by pressure, shorter on hurt legs), Grab (lifted to its eye; mash
+  `GrabMashes` or teammates shoot the hand `GrabFreeShare`; HUD MASH / SHOOT HIS HAND), Ground Pound (fists, rings), Barge (no net arm).
+  The brain: no fixed order; each move is scored (`Want`: range to its target, phase, limbs, what players do, recency) and drawn by
+  weight; targets by threat (who hurts it lately), distance, isolation, mercy on the nearly dead; `Pressure` (damage rate against
+  `TargetFight` 200 s, downs, players' health) sets rests, combos, adds, windows and geysers; it covers a weak spot shot hard while it
+  rests (`GuardIndex`, x`GuardBlock`). Limbs: no net arm, no net/trawl (barge); no left hand, no jars/grabs (pound); right boot gone, it
+  stomps with the left (`StompFoot`). Online: phase, air, line, guard, hop, grab victim and geysers ride the snapshot (`WriteMore`).
+  Dev menu: to phase 2/3, cut the air line, crack the panel; the model viewer has both breaks. Tests: `--diver --phases` (every piece
+  above, shots need a window), `--diver --fight` (`--speed`, `--dps`; checks length, each phase over 25 s, at least 7 moves, none over a
+  third); `--diver --moves --only break2,trawl,short,release,pound,choke,break3,leap,grab,barge` films them.
   Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
   slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
   films each move from the side (`--only stomp,net,...`, shots need a window).
-  Damage (`DeepDiverGore.cs`, user's ask): the suit wears as it is hurt (`wear` uniform: soot on brass, goo soaking the canvas); each
-  canvas hit leaves a hole that spurts goo in beats and streaks down, brass hits spark and dent, the glass cracks;
-  at `Stages` (80/60/40/20% health) it comes apart: bolts pop off and a gash tears open on its chest (flaps peeled back over flesh); the
-  helmet lamp shorts and burns (`DiverFlame`) and a shoulder tears; a side port bursts and the tank ruptures and burns, dropping burning oil
-  (`GreekFire`, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
+  Arrival (`DeepDiverArrive.cs`): a ring and growing shadow mark the spot, it drops from `DropHeight` and slams down (shake, sand
+  `ShockRing`, `LandDamage` within `LandReach`), rises and roars. Limbs (`DeepDiverLimbs.cs`): shares of its health into a forearm,
+  upper arm, boot or shin tear that piece off (`ForearmShare` etc.); it loses the net or the jar hand, limps or kneels; stumps keep spurting.
+  Blood is red (`BloodRed`, it is a man inside): finer drops (`GooJet.Size` 0.4, bursts halved), no shell chips.
+  Damage (`DeepDiverGore.cs`, user's ask): the suit wears as it is hurt (`wear` uniform: soot on brass, blood soaking the canvas); each
+  canvas hit leaves a small crater hole (only where the shot meets the suit, `SurfaceHit`) that spurts in beats and streaks down, brass hits
+  spark and dent, the glass cracks; at `Stages` (80/60/40/20% health) a pre-cut canvas plate (`BuildPrecut`, seam drawn on) falls off
+  and leaves a simple dented hole that bleeds (chest, shoulder, thigh, elbow); bolts pop off; the
+  helmet lamp shorts and keeps arcing, a shoulder tears; a side port bursts and the tank splits (underwater versions, user's ask, no
+  fire: `DeepDiverVents.cs`, `DiverVent` Short arcs, Air jet, Hot red-hot split; `DiverAirBurst` for blasts; `DiverSlag` hot slag
+  on the sand, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
   beats `DeathRear`..`DeathBurst` 5.4 s): rears, clutches, staggers back, drops to its knees, swells as seams split and spurt, the tank
-  blows (`DiverFireball`), then bursts: flash, fireballs, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
-  burning pieces, `BossBurst.Explode`, fires and a smoke column left. `DiverFlame` is a shader flame card. Test: `--diver --damage`.
+  blows (`DiverAirBurst`), then bursts: flash, air bursts, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
+  pieces, `BossBurst.Explode`, slag and a silt column left. Chest panel (`BuildPanel`): depth and air gauges and an air tube that
+  show its `Air` (the depth needle spins once the panel is cracked). Test: `--diver --damage`.
   Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
   wave). Test: `--diver` (also the pool's draws; shots need a window).
 - Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by
@@ -839,8 +868,9 @@ line here with every change.
 - Sea floor props come from `Tools/blender/sea_props.py` and are placed by `godot/Code/Game/SeaDressing.cs`
   (fixed seed). Dock wood textures: `python Tools/blender/wood_textures.py`.
 - Model viewer (dev menu, Enemies, Model viewer; `Game/ModelViewer.cs`): every model in `Game/ModelCatalogue.cs` (each entry's
-  variants and moves, shared with `--modelboard`) on a clear lane of sand in the game's own light, an orbit camera (drag, wheel,
-  right drag to pan), its moves, Free/Hold still/Death, speeds, turntable. Waves stop, the robot can't be hurt, the ally spider is
+  variants and moves, shared with `--modelboard`) on a clear lane of sand in the game's own light, a free noclip fly camera by
+  default (user's ask: drag to look, WASD fly, Q/E or Ctrl/Space down/up, Shift fast, wheel speed; "Orbit" for the old drag/wheel/pan
+  camera), creatures held still on arrival (user's ask; a move frees them for its length), its moves, Free/Hold still/Death, speeds, turntable. Waves stop, the robot can't be hurt, the ally spider is
   sent away; Esc or Close puts it all back. The Abyss bosses only in the Abyss. Test: `--modelviewer` (shots need a window).
 - Model review board (art review artifact): `--modelboard` (needs a window, run with `--fixed-fps 30`) spawns every model on open sand
   and runs it through its moves; with `--glb` (`Test/ModelExport.cs`) each one is saved as a .glb with its motion baked into named
@@ -873,7 +903,7 @@ line here with every change.
   faster (`AtlantisHeart.BeatRate`).
 - Performance (`--perf`, a window: frame times idle, in a gore-heavy fight, with the Gore Vac sucking and in a
   shot barrage, plus per-label code times from `Core/Perf.cs`; `--perfsplit` shows what each big subtree and the
-  per-frame nodes cost). Patterns kept on purpose: goo drops are one `GooDroplet` system drawn as a MultiMesh (no node
+  per-frame nodes cost). Patterns kept on purpose: goo drops are one `GooDroplet` system drawn as a MultiMesh, each drop stretched along its own flight (no node
   per drop); `AlienBlast` shards and smoke are MultiMesh batches with shared per-colour materials; `GoreBall` reads
   enemy part positions once per frame (`EnemyParts`); gibs set gravity/drag only on change and use continuous
   collision only while fast; all `Sway` plants are moved by one driver; `UiStyle.DrawFrame` and the HUD widgets reuse

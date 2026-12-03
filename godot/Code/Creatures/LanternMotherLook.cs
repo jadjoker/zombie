@@ -30,6 +30,7 @@ public partial class LanternMother
 	ShaderMaterial skin;
 	CreaturePart lure2Part;
 	float jawOpen, jawVel, lurePulse, lureVel, lureDrop, lureDropVel, pitch, pitchVel, shake, wake, grow;
+	float puff, puffVel;   // the Snuffing Breath: she swells drawing the water in, and empties as she blows
 
 	static readonly Vector3 Hinge = new( 0f, -0.32f, -0.12f );
 	static readonly Vector3 StalkBase = new( 0f, 0.82f, -0.38f );
@@ -215,7 +216,8 @@ public partial class LanternMother
 			Act.Lunge => a < LungeWindUp ? 1.1f : 1.2f,
 			Act.Hooks => a < 1.6f ? 1.1f : 0.3f,
 			Act.Lure => 0.35f,
-			Act.Gulp => 0.15f + 0.1f * MathF.Sin( t * 3f ),
+			Act.Breath => a < BreathWindUp ? 0.25f : 0.8f,
+			Act.Snap => a < SnapWindUp ? 1.15f : 0.1f,
 			Act.Brood => 0.5f,
 			Act.Unveil => 0.9f,
 			_ => 0.12f + 0.06f * MathF.Sin( t * 0.9f ),
@@ -233,6 +235,8 @@ public partial class LanternMother
 		grow = MathX.Approach( grow, Unveiled ? 1f : 0f, dt * 0.5f );
 
 		var swim = t * (2.2f + speed * 0.4f);
+		SmoothKit.Spring( ref puff, ref puffVel, act == Act.Breath && a < BreathWindUp ? 1f : 0f, act == Act.Breath && a >= BreathWindUp ? 6f : 2.5f, 0.55f, dt );
+		if ( !IsDead ) body.Scale = new Vector3( 1f + 0.14f * puff, 1f + 0.1f * puff, 1f + 0.06f * puff ) * Size;
 		body.Rotation = new Vector3( pitch + MathF.Sin( swim * 0.5f ) * 0.03f, MathF.Sin( swim ) * 0.05f + MathF.Sin( t * 30f ) * 0.02f * shake, MathF.Sin( t * 27f ) * 0.025f * shake );
 		jaw.Rotation = new Vector3( jawOpen * 0.75f, 0f, 0f );
 		tailFin.Rotation = new Vector3( 0f, MathF.Sin( swim ) * (0.35f + MathF.Min( speed, 10f ) * 0.03f), 0f );

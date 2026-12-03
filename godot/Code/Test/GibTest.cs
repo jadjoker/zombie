@@ -380,7 +380,8 @@ public partial class AutoTest
 		var (spot, yaw) = OpenLane( 16f );
 		var ahead = new Vector3( -MathF.Sin( MathX.Rad( yaw ) ), 0f, -MathF.Cos( MathX.Rad( yaw ) ) );
 		var only = OS.GetCmdlineUserArgs().SkipWhile( a => a != "--only" ).Skip( 1 ).FirstOrDefault();
-		var kinds = new[] { WaveDirector.EnemyKind.Crab, WaveDirector.EnemyKind.Bloober, WaveDirector.EnemyKind.Squilien, WaveDirector.EnemyKind.RockyShark, WaveDirector.EnemyKind.Spider, WaveDirector.EnemyKind.Mermaid, WaveDirector.EnemyKind.Seahorse, WaveDirector.EnemyKind.Boss };
+		// Every mob (user's ask: all of them burst into gore like the first ones), and MC-51 for a boss.
+		var kinds = Enum.GetValues<WaveDirector.EnemyKind>().Where( k => k != WaveDirector.EnemyKind.Zombie && !WaveDirector.IsBossKind( k ) ).Append( WaveDirector.EnemyKind.Boss ).ToArray();
 		foreach ( var kind in kinds )
 		{
 			if ( only is not null && !kind.ToString().Equals( only, StringComparison.OrdinalIgnoreCase ) ) continue;
@@ -391,6 +392,7 @@ public partial class AutoTest
 			if ( enemy is null ) { GD.Print( $"[autotest] gibs: no {kind}" ); continue; }
 			await Wait( kind == WaveDirector.EnemyKind.Boss ? 3f : 1.2f );
 			var gibsBefore = GetTree().CurrentScene.FindChildren( "*", "RigidBody3D", true, false ).OfType<Gib>().Count();
+			var burstsBefore = MobBurst.Count;
 			var centre = enemy.GlobalPosition + Vector3.Up * (kind == WaveDirector.EnemyKind.Boss ? 2.5f : 0.6f);
 			var size = kind == WaveDirector.EnemyKind.Boss ? 9f : 4f;
 			var side = (ahead.Cross( Vector3.Up ) * size + Vector3.Up * size * 0.45f - ahead * size * 0.2f);
@@ -406,6 +408,8 @@ public partial class AutoTest
 				p.ReceiveShot( 400f, p, ahead, p.GlobalPosition, p.GlobalPosition - ahead * 0.4f, player, true );
 				await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame );
 			}
+			// A mob with no shootable parts left (or none at all): finished off outright.
+			if ( IsInstanceValid( enemy ) && !enemy.IsDead ) enemy.Health?.OnDamage( new DamageInfo { Damage = 1_000_000f } );
 			Engine.TimeScale = 0.2f;
 			await Wait( 0.05f );
 			await Shot( $"gibs_{kind.ToString().ToLower()}_flying" );
@@ -414,6 +418,8 @@ public partial class AutoTest
 			var gibs = GetTree().CurrentScene.FindChildren( "*", "RigidBody3D", true, false ).OfType<Gib>().Count();
 			GD.Print( $"[autotest] gibs: {kind} left {gibs - gibsBefore} pieces" );
 			Check( gibs > gibsBefore, $"killing a {kind} left no pieces" );
+			Check( enemy.OwnGore || (enemy.Gored && MobBurst.Count > burstsBefore), $"a {kind} died without a gory burst" );
+			GD.Print( $"[autotest] gibs: {kind} {(enemy.OwnGore ? "its own burst" : "the shared burst")}" );
 			FreeView( at + Vector3.Up * 3.2f - ahead * 2.2f + ahead.Cross( Vector3.Up ) * 1.5f, at + Vector3.Up * 0.8f );
 			await Wait( 0.05f );
 			await Shot( $"gibs_{kind.ToString().ToLower()}_landed" );

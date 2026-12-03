@@ -434,7 +434,7 @@ public partial class FishSwarm : Creature
 	{
 		RaiseKilled();
 		Thin( centre );
-		gore?.GooBurst( centre, Vector3.Up, new Color( 0.85f, 0.2f, 0.25f ), 10, 200f, 0.8f );
+		GoreBurst( centre, 0.7f, new Color( 0.85f, 0.2f, 0.25f ) );
 		// Back later, at home (the host's copy brings a new puppet to the joiners).
 		if ( !Puppet && !Hunter && GetParent() is Node parent )
 		{

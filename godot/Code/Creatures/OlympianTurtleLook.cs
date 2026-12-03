@@ -53,9 +53,21 @@ public partial class OlympianTurtle
 
 		// The body, the plastron in front with its seams.
 		SmoothKit.Ball( body, new Vector3( 0f, 1.0f, 0f ), new Vector3( 0.46f, 0.6f, 0.36f ), skin, null, "Torso" );
-		SmoothKit.Ball( body, new Vector3( 0f, 1.0f, -0.24f ), new Vector3( 0.42f, 0.56f, 0.14f ), cream, null, "Plastron" );
-		for ( var k = 0; k < 4; k++ ) Sculpt.Block( body, new Vector3( 0f, 0.7f + k * 0.18f, -0.375f + MathF.Abs( k - 1.5f ) * 0.02f ), new Vector3( 0.5f - MathF.Abs( k - 1.5f ) * 0.08f, 0.015f, 0.015f ), spots, null, "Plastron Seam" );
-		Sculpt.Block( body, new Vector3( 0f, 1.0f, -0.38f ), new Vector3( 0.015f, 0.8f, 0.015f ), spots, null, "Plastron Seam" );
+		// The plastron is flush with the belly (playtest 12/2: it was a separate cream ball that read as a giant egg), its seams
+		// laid on its surface. Sizes here are whole widths: SmoothKit balls are one across.
+		SmoothKit.Ball( body, new Vector3( 0f, 1.0f, -0.04f ), new Vector3( 0.42f, 0.54f, 0.3f ), cream, null, "Plastron" );
+		static float PlastronFront( float dy ) => -0.04f - 0.15f * MathF.Sqrt( MathF.Max( 0f, 1f - dy * dy / (0.27f * 0.27f) ) );
+		for ( var k = 0; k < 4; k++ )
+		{
+			var dy = (k - 1.5f) * 0.12f;
+			var half = 0.21f * MathF.Sqrt( MathF.Max( 0f, 1f - dy * dy / (0.27f * 0.27f) ) );
+			Sculpt.Block( body, new Vector3( 0f, 1.0f + dy, PlastronFront( dy ) + 0.01f ), new Vector3( half * 1.6f, 0.012f, 0.012f ), spots, null, "Plastron Seam" );
+		}
+		for ( var k = 0; k < 5; k++ )
+		{
+			var dy = (k - 2f) * 0.09f;
+			Sculpt.Block( body, new Vector3( 0f, 1.0f + dy, PlastronFront( dy ) + 0.01f ), new Vector3( 0.012f, 0.1f, 0.012f ), spots, null, "Plastron Seam" );
+		}
 		var plastron = CreaturePart.Create( this, 2, "Turtle Plastron", 0.45f );
 		body.AddChild( plastron );
 		plastron.Position = new Vector3( 0f, 1.0f, -0.18f );
@@ -64,22 +76,34 @@ public partial class OlympianTurtle
 		// The shell: a dome of scutes with a gold rim. It is the discus.
 		shellRest = new Vector3( 0f, 1.05f, 0.22f );
 		shell = Sculpt.Joint( body, shellRest, "Shell" );
-		SmoothKit.Ball( shell, Vector3.Zero, new Vector3( 0.56f, 0.7f, 0.3f ), shellMat, null, "Shell Dome" );
+		// Playtest 12/2: the rim and scutes were laid out as if the dome were twice its size, so they floated off it and the
+		// back looked hollow. Now a filled dome a little wider than the body, an underside that closes the gap to the body,
+		// scutes on its surface and the gold rim round its edge.
+		const float HalfW = 0.35f, HalfH = 0.43f, HalfD = 0.18f;
+		SmoothKit.Ball( shell, Vector3.Zero, new Vector3( HalfW * 2f, HalfH * 2f, HalfD * 2f ), shellMat, null, "Shell Dome" );
+		SmoothKit.Ball( shell, new Vector3( 0f, 0f, -0.1f ), new Vector3( HalfW * 1.75f, HalfH * 1.8f, 0.3f ), Sculpt.Paint( ShellBrown.Darkened( 0.25f ), 0.5f ), null, "Shell Under" );
 		for ( var row = -1; row <= 1; row++ )
 			for ( var col = -1; col <= 1; col++ )
 			{
-				if ( row != 0 && col != 0 && Math.Abs( row ) + Math.Abs( col ) > 1 && (row + col) % 2 != 0 ) continue;
-				var at = new Vector3( col * 0.26f, row * 0.36f, 0.24f - (Math.Abs( col ) * 0.05f + Math.Abs( row ) * 0.05f) );
-				SmoothKit.Ball( shell, at, new Vector3( 0.14f, 0.16f, 0.05f ), scute, null, "Scute" );
+				if ( row != 0 && col != 0 ) continue;
+				var x = col * 0.16f;
+				var y = row * 0.22f;
+				var z = HalfD * MathF.Sqrt( MathF.Max( 0f, 1f - x * x / (HalfW * HalfW) - y * y / (HalfH * HalfH) ) ) - 0.012f;
+				SmoothKit.Ball( shell, new Vector3( x, y, z ), new Vector3( 0.15f, 0.17f, 0.05f ), scute, null, "Scute" );
 			}
+		foreach ( var (x, y) in new[] { (-0.2f, -0.24f), (0.2f, -0.24f), (-0.2f, 0.24f), (0.2f, 0.24f) } )
+		{
+			var z = HalfD * MathF.Sqrt( MathF.Max( 0f, 1f - x * x / (HalfW * HalfW) - y * y / (HalfH * HalfH) ) ) - 0.015f;
+			SmoothKit.Ball( shell, new Vector3( x, y, z ), new Vector3( 0.12f, 0.13f, 0.045f ), scute, null, "Scute" );
+		}
 		for ( var k = 0; k < 16; k++ )
 		{
 			float A( int i ) => i / 16f * MathF.Tau;
-			var p0 = new Vector3( MathF.Cos( A( k ) ) * 0.55f, MathF.Sin( A( k ) ) * 0.69f, -0.02f );
-			var p1 = new Vector3( MathF.Cos( A( k + 1 ) ) * 0.55f, MathF.Sin( A( k + 1 ) ) * 0.69f, -0.02f );
-			Sculpt.Limb( shell, p0, p1, 0.035f, 0.035f, gold, "Shell Rim" );
+			var p0 = new Vector3( MathF.Cos( A( k ) ) * (HalfW - 0.01f), MathF.Sin( A( k ) ) * (HalfH - 0.01f), 0f );
+			var p1 = new Vector3( MathF.Cos( A( k + 1 ) ) * (HalfW - 0.01f), MathF.Sin( A( k + 1 ) ) * (HalfH - 0.01f), 0f );
+			Sculpt.Limb( shell, p0, p1, 0.03f, 0.03f, gold, "Shell Rim" );
 		}
-		shellPart = CreaturePart.Create( this, 1, "Turtle Shell", 0.55f );
+		shellPart = CreaturePart.Create( this, 1, "Turtle Shell", 0.42f );
 		shell.AddChild( shellPart );
 		shellPart.Position = new Vector3( 0f, 0f, 0.08f );
 
@@ -133,7 +157,7 @@ public partial class OlympianTurtle
 		// The shot put ball (top level while it flies) and its landing ring.
 		ball = new Node3D { Name = "Shot Put", TopLevel = true, Visible = false };
 		AddChild( ball );
-		SmoothKit.Ball( ball, Vector3.Zero, Vector3.One * 0.2f, iron, null, "Shot Put Ball" );
+		SmoothKit.Ball( ball, Vector3.Zero, Vector3.One * 0.13f, iron, null, "Shot Put Ball" );   // 13 cm across: a real shot put is about 12
 		ringMat = Sculpt.Glow( new Color( 1f, 0.75f, 0.2f ), 2f );
 		ringMat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
 		ring = SmoothKit.Ball( this, Vector3.Zero, new Vector3( ShotPutRadius, 0.02f, ShotPutRadius ), ringMat, null, "Shot Put Ring" );

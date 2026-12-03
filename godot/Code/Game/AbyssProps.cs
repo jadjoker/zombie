@@ -212,6 +212,8 @@ public static class AbyssProps
 
 	/// <summary> The least distance between two treasure chests, or a chest and a chest mimic (user's ask). </summary>
 	public const float ChestGap = 20f;
+	/// <summary> How far (m, past a wall's half thickness) chests and chest mimics keep off the maze walls. </summary>
+	public const float ChestWallClear = 2f;
 	/// <summary> Where the chests and chest mimics went (for tests). </summary>
 	public static readonly List<Vector3> ChestSpots = new();
 
@@ -230,7 +232,8 @@ public static class AbyssProps
 				var roll = random.NextDouble();
 				if ( roll < 0.3 )
 				{
-					if ( Spot( random, c, 0.8f, 3.5f ) is not { } p ) continue;
+					// Well off the walls: their boulders stick out past the wall's middle (playtest 12/2: chests in the rock).
+					if ( Spot( random, c, ChestWallClear, 3.5f ) is not { } p ) continue;
 					// Chests and chest mimics keep `ChestGap` apart (one was found inside another). Mimics count on joiners
 					// too, so every machine skips the same spots and the layout matches.
 					if ( chestSpots.Any( q => q.DistanceTo( p ) < ChestGap ) ) continue;

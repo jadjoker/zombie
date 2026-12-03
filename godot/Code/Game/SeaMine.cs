@@ -84,6 +84,16 @@ public partial class SeaMine : Node3D
 				// Atlantis: down in the dry canals (inner or outer).
 				at = Atlantis.Polar( random.NextDouble() < 0.35 ? R( 20.5f, 23.5f ) : R( 47.5f, 52.5f ), R( 0f, 360f ), Atlantis.CanalFloorY );
 			}
+			else if ( SeaTerrain.Area == SeaTerrain.Caves )
+			{
+				// The Abyss: in the maze's corridors, well off the rock walls and the props (playtest 12/2: mines were inside
+				// the cave walls, and out in the solid rock past the last ring).
+				var radius = R( Abyss.HubRadius + 4f, Abyss.Rings[3] - 5f );
+				at = Abyss.Polar( radius, R( 0f, 360f ) );
+				if ( Abyss.InWall( at, CaveWallClear ) ) continue;
+				if ( AbyssProps.Solids.Any( s => s.Centre.Flat().DistanceTo( at.Flat() ) < s.Reach + 1.5f ) ) continue;
+				at.Y = SeaTerrain.HeightAt( at );
+			}
 			else
 			{
 				// Anywhere over the sea floor, out of the middle basin, inside the edge (spread evenly over the area).
@@ -95,9 +105,20 @@ public partial class SeaMine : Node3D
 				at.Y = SeaTerrain.Active ? SeaTerrain.HeightAt( at ) : 0f;
 			}
 			if ( keepOff.Any( o => o.Item1.Flat().DistanceTo( at.Flat() ) < o.Item2 ) ) continue;
+			if ( InRock( level, at ) ) continue;
 			return at;
 		}
 		return null;
+	}
+
+	/// <summary> How far (m, past a wall's rough half thickness) a mine keeps off the Abyss's maze walls. </summary>
+	public const float CaveWallClear = 2.5f;
+
+	/// <summary> Something solid (rock, a cliff, a prop) where the mine's ball would hang. </summary>
+	static bool InRock( Node3D level, Vector3 at )
+	{
+		var from = at + Vector3.Up * 1.4f;
+		return Trace.Sphere( level, 1f, from, from + Vector3.Up * 0.05f, Layers.World | Layers.Plant ).StartedSolid;
 	}
 
 	/// <summary> A mine at a random free spot, on a chain of a random length (some high up). </summary>

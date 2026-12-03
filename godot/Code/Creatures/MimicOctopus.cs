@@ -11,6 +11,7 @@ using Godot;
 /// </summary>
 public partial class MimicOctopus : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override bool CanScare => false;
 	public static readonly List<MimicOctopus> All = new();
 

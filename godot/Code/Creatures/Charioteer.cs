@@ -371,7 +371,7 @@ public partial class Charioteer : Creature
 		Sfx.Play( "chariot_crash", GlobalPosition, 0.9f, 0.7f );
 		for ( var side = 0; side < 2; side++ ) if ( !horseGone[side] ) { horseGone[side] = true; LooseHorse( side ); }
 		if ( chariot is not null && IsInstanceValid( chariot ) && chariot.Visible ) ThrowChariot();
-		GibKit.Burst( Gibs, crab.GlobalPosition, lastShotDirection, 0.3f, 12, 0.5f );
+		GoreBurst( crab.GlobalPosition, 1.4f );
 		QueueFree();
 	}
 }

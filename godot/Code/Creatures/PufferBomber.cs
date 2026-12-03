@@ -196,10 +196,7 @@ public partial class PufferBomber : Creature
 		var hurts = !Puppet;
 		AlienBlast.Spawn( scene, at, 0.9f + 0.25f * swell );
 		Sfx.Play( "puffer_burst", at, 1f, Rng.Float( 0.92f, 1.06f ) );
-		var dir = lastShotDirection == Vector3.Zero ? Vector3.Up : lastShotDirection.Normalized();
-		gore?.GooBurst( at, Vector3.Up, GooColour, 14, 300f, 1.1f );
-		gore?.GooSpray( at, dir, 4, GooColour, 220f, 0.6f, 1.2f );
-		GibKit.Burst( Gibs, at, dir, 0.1f * swell, 7 );
+		GoreBurst( at, 0.6f * swell, GooColour );
 		if ( ring is not null ) ring.Visible = false;
 
 		// The ring of spines, level all round, and a few slanted up and down.

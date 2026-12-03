@@ -10,6 +10,7 @@ using Godot;
 /// </summary>
 public partial class HomingMissile : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override bool CanScare => false;
 	public static readonly List<HomingMissile> All = new();
 

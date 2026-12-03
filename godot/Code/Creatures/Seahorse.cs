@@ -176,8 +176,7 @@ public partial class Seahorse : Creature
 	{
 		RaiseKilled();
 		// Pops: goo and a few loose pieces of it.
-		gore?.GooBurst( GlobalPosition, lastShotDirection, GooColor, 12, 260f, 0.8f );
-		GibKit.Burst( Gibs, GlobalPosition, lastShotDirection, 0.13f, 4 );
+		GoreBurst( GlobalPosition, 0.7f, GooColor );
 		QueueFree();
 	}
 }

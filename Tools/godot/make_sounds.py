@@ -872,6 +872,20 @@ def build():
     s["chariot_hooves"] = reverb(mix(*[(mix((thump(0.08, rng.uniform(160, 220), 70, 0.04), 0, 1.0), (click(1400, 0.02, 0.006), 0, 0.3)), i * 0.11 + (0.035 if i % 2 else 0), rng.uniform(0.7, 1.0)) for i in range(10)]), room=0.35, wet=0.2)
     s["chariot_whip"] = reverb(mix((bandsweep(noise(0.22), 900, 5200, 0.4) * np.linspace(0, 1, int(SR * 0.22)) ** 2 * 0.6, 0, 1.0),
                                    (click(5600, 0.02, 0.003), 0.22, 1.5), (spectral(noise(0.06), lo=2500, hi=10000) * env(int(SR * 0.06), 0.0002, 0.02), 0.22, 1.0)), room=0.3, wet=0.2)
+    # Hook-Bot's Whiplash (user's ask: a cool bullwhip crack, adventure film style): the lash whooshes in rising and
+    # speeding up, then the tip breaks the sound barrier (a sharp N-wave snap with a hiss of air), and a slap echoes back.
+    # whip_swing is the lighter lash for the swing out.
+    def lash(seconds, lo, hi):
+        n_ = int(SR * seconds)
+        return bandsweep(noise(seconds), lo, hi, 0.5) * np.linspace(0, 1, n_) ** 3
+    def snap():
+        k = int(SR * 0.0012)
+        nwave = np.linspace(1, -1, k) * np.hanning(k + 2)[1:-1] ** 0.3
+        air = spectral(noise(0.07), lo=3000, hi=14000) * env(int(SR * 0.07), 0.0002, 0.03)
+        return mix((nwave, 0, 1.6), (click(4400, 0.025, 0.004), 0, 1.1), (air, 0.0005, 0.9), (thump(0.06, 900, 300, 0.02), 0, 0.4))
+    crack = mix((lash(0.26, 600, 6500), 0, 0.75), (snap(), 0.26, 1.0))
+    s["whip_crack"] = reverb(mix((crack, 0, 1.0), (snap() * 0.22, 0.26 + 0.11, 1.0)), room=0.45, wet=0.3, bright=7000)
+    s["whip_swing"] = reverb(mix((lash(0.2, 500, 4200), 0, 0.8), (snap() * 0.45, 0.2, 1.0)), room=0.3, wet=0.2, bright=6000)
     s["chariot_crash"] = reverb(drive(mix((thump(0.5, 140, 40, 0.3), 0, 1.0), (crackle(0.6, 400, 800, 5000) * env(int(SR * 0.6), 0.002, 0.35), 0, 0.9),
                                           *[(steel(rng.uniform(900, 1800), 0.3) * 0.35, rng.uniform(0, 0.3), 1.0) for _ in range(4)]), 2.2), room=0.55, wet=0.35)
     n = int(SR * 0.9)
@@ -889,6 +903,18 @@ def build():
     s["shotput_land"] = reverb(drive(mix((thump(0.45, 120, 35, 0.3), 0, 1.0), (crackle(0.4, 300, 300, 2500) * env(int(SR * 0.4), 0.002, 0.25), 0, 0.6)), 2.0), room=0.6, wet=0.35)
     n = int(SR * 1.0)
     s["torch_roar"] = reverb(spectral(noise(1.0), lo=150, hi=2400) * bell(n, 0.3) * (0.7 + 0.3 * np.sin(2 * np.pi * 6 * t(1.0))) * 0.7, room=0.4, wet=0.25)
+    # The Whiplash slam (user's ask: its own gory boom): a meaty smack of bodies meeting, a crunch of shell and bone, a
+    # big wet blast with a deep sub boom under it, then gibs splattering down and goo dripping. Last, so no other recipe's
+    # seed moves.
+    n = int(SR * 0.7)
+    blast = sweep_lp(noise(0.7), 6500, 160) * env(n, 0.001, 0.45)
+    smack = mix((thump(0.35, 170, 55, 0.12), 0, 1.0), (spectral(noise(0.06), lo=400, hi=3500) * env(int(SR * 0.06), 0.0003, 0.02), 0, 1.2))
+    crunch = crackle(0.3, 420, 500, 5200) * env(int(SR * 0.3), 0.001, 0.16)
+    splats = [(squelch(rng.uniform(0.14, 0.26), 220, 1600, 0.6), rng.uniform(0.28, 1.15), 0.55 * (1 - i / 10)) for i in range(8)]
+    drips = [(blub(rng.uniform(250, 420), rng.uniform(700, 1100), 0.05), rng.uniform(0.6, 1.5), 0.25) for _ in range(5)]
+    gore_boom = mix((smack, 0, 1.0), (thump(1.3, 85, 24, 0.85), 0.005, 1.4), (blast, 0.008, 0.9), (squelch(0.7, 180, 1900, 1.5), 0.01, 1.3),
+                    (crunch, 0.01, 0.8), *splats, *drips)
+    s["whip_boom"] = presence(reverb(drive(gore_boom, 1.8), room=0.75, wet=0.3), 0.8)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

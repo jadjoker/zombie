@@ -19,6 +19,9 @@ public partial class Charioteer
 
 	static readonly string[] VictoryLines = { "VENI, VIDI, VICI!", "VICTORY LAP!", "HAIL ME!", "TO THE COLOSSEUM!", "ROAD KILL!" };
 
+	/// <summary> Playtest 12/2: the crab was hidden in the chariot and its claws went through the front. The chariot is
+	/// drawn `ChariotSize` up, the crab `CrabSize` up and riding at `RideHeight`, its claws over the front rim. </summary>
+	public const float ChariotSize = 1.2f, CrabSize = 1.3f, RideHeight = 1.5f;
 	Node3D body, crab, chariot, whip, armL, armR;
 	readonly Node3D[] horses = new Node3D[2], horseHeads = new Node3D[2], wheels = new Node3D[2];
 	readonly List<Node3D>[] horseTails = { new(), new() };
@@ -49,6 +52,7 @@ public partial class Charioteer
 
 		// The chariot: a marble tub with a gold rim and a curved gold front, on two spoked wheels.
 		chariot = Sculpt.Joint( body, new Vector3( 0f, 0f, 0.45f ), "Chariot" );
+		chariot.Scale = Vector3.One * ChariotSize;
 		Sculpt.Block( chariot, new Vector3( 0f, 0.58f, 0f ), new Vector3( 1.2f, 0.08f, 0.9f ), wood, null, "Chariot Floor" );
 		for ( var k = 0; k < 5; k++ )
 		{
@@ -84,7 +88,8 @@ public partial class Charioteer
 		armour.Position = new Vector3( 0f, 0.8f, -0.2f );
 
 		// The crab: red, a gold helmet with a red crest, alien eyes on stalks, a whip in its left claw.
-		crab = Sculpt.Joint( body, new Vector3( 0f, 0.95f, 0.45f ), "Crab" );
+		crab = Sculpt.Joint( body, new Vector3( 0f, RideHeight, 0.45f ), "Crab" );
+		crab.Scale = Vector3.One * CrabSize;
 		SmoothKit.Ball( crab, Vector3.Zero, new Vector3( 0.72f, 0.36f, 0.58f ), red, null, "Crab Shell" );
 		SmoothKit.Ball( crab, new Vector3( 0f, -0.1f, 0f ), new Vector3( 0.62f, 0.2f, 0.5f ), belly, null, "Crab Belly" );
 		SmoothKit.Ball( crab, new Vector3( 0f, 0.16f, 0.02f ), new Vector3( 0.46f, 0.26f, 0.44f ), gold, null, "Helmet" );
@@ -229,8 +234,8 @@ public partial class Charioteer
 		}
 
 		// The crab: rides high in the chariot, thrown out and down on its legs when it crashes.
-		var ride = new Vector3( 0f, 0.95f + MathF.Abs( MathF.Sin( gallop * 2.2f ) ) * 0.05f * MathF.Min( 1f, speed / 5f ), 0.45f );
-		var foot = new Vector3( 0f, 0.45f + MathF.Abs( MathF.Sin( t * 6f ) ) * 0.03f, 0f );
+		var ride = new Vector3( 0f, RideHeight + MathF.Abs( MathF.Sin( gallop * 2.2f ) ) * 0.05f * MathF.Min( 1f, speed / 5f ), 0.45f );
+		var foot = new Vector3( 0f, 0.45f * CrabSize + MathF.Abs( MathF.Sin( t * 6f ) ) * 0.03f, 0f );
 		crab.Position = ride.Lerp( foot, MathX.Clamp( footBlend, 0f, 1.2f ) );
 		var dizzy = act == Act.Dazed || act == Act.Crash ? MathF.Sin( t * 9f ) * 0.25f : 0f;
 		var lean = act == Act.Charge ? -0.25f : act == Act.Victory ? 0.15f : 0f;
@@ -240,7 +245,9 @@ public partial class Charioteer
 			var sx = (float)crabLegs[i].GetMeta( "side" );
 			var step = footBlend > 0.5f ? MathF.Min( 1f, speed / 2f ) : 0f;
 			var ph = t * 10f + (i % 3) * 2f + (sx < 0f ? 0f : MathF.PI);
-			crabLegs[i].Rotation = new Vector3( 0f, MathF.Sin( ph ) * 0.4f * step, sx * MathF.Max( 0f, MathF.Cos( ph ) ) * 0.3f * step );
+			// Riding, the legs tuck in under it (they stuck out through the chariot's sides).
+			var tuck = -sx * 0.5f * (1f - MathX.Clamp( footBlend, 0f, 1f ));
+			crabLegs[i].Rotation = new Vector3( 0f, MathF.Sin( ph ) * 0.4f * step, sx * MathF.Max( 0f, MathF.Cos( ph ) ) * 0.3f * step + tuck );
 		}
 
 		// The whip: raised and twirled while it lines up or winds up, lashed forward on the crack; the claw snaps.

@@ -16,6 +16,7 @@ using Godot;
 /// </summary>
 public partial class Leviathan : Creature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public static readonly List<Leviathan> All = new();
 	public override bool CanScare => false;
 	public override Color Blood => new( 0.2f, 0.55f, 0.85f );

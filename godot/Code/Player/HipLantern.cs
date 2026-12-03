@@ -16,6 +16,17 @@ public partial class HipLantern : Node3D
 	PlayerController controller;
 	public OmniLight3D Light { get; private set; }
 	bool hung;
+	double outUntil;
+	/// <summary> Blown out (the Lantern Mother's breath) until this time. </summary>
+	public bool Out => Clock.Now < outUntil;
+
+	/// <summary> Blows out this robot's lantern for a while (it relights by itself). </summary>
+	public static void BlowOut( PlayerController c, float seconds )
+	{
+		if ( c?.GetNodeOrNull<HipLantern>( NodeName ) is not { } l ) return;
+		if ( !l.Out ) Sfx.Play( "mother_snuff", l.GlobalPosition, 0.7f, 2f );
+		l.outUntil = Math.Max( l.outUntil, Clock.Now + seconds );
+	}
 	float phase;
 
 	public static void Ensure( PlayerController c )
@@ -75,7 +86,7 @@ public partial class HipLantern : Node3D
 		// A flame's flicker, small.
 		var t = (float)Clock.Now + phase;
 		var alive = controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.IsAlive ?? true;
-		Light.Visible = alive;
+		Light.Visible = alive && !Out;
 		Light.OmniRange = Range * (!controller.IsRemote && Relics.Has( RelicId.AnglersLantern ) ? Relics.LanternReach : 1f);
 		Light.LightEnergy = Energy * (1f + 0.05f * MathF.Sin( t * 7.3f ) + 0.03f * MathF.Sin( t * 17.1f ));
 	}

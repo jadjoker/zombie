@@ -8,6 +8,7 @@ using Godot;
 /// </summary>
 public partial class JunkCrab : PartCreature
 {
+	public override bool OwnGore => true;   // its own full death burst (MobBurst)
 	public override string Voice => "spot_crab";
 	public float MoveSpeed = 210f;
 	public float AttackRange = 70f;

@@ -9,6 +9,8 @@ using Godot;
 /// </summary>
 public partial class PistolShrimp
 {
+	/// <summary> Drawn this many times the model (playtest 12/2: 60% bigger, easier to see and hit). </summary>
+	public const float Size = 1.6f;
 	static readonly Color Shell = new( 0.92f, 0.36f, 0.16f );
 	static readonly Color Stripe = new( 0.75f, 0.12f, 0.1f );
 	static readonly Color Belly = new( 1f, 0.78f, 0.6f );
@@ -28,7 +30,7 @@ public partial class PistolShrimp
 	float snapFlash, cock, cockVel, raise, raiseVel, twirl, gait, lean, leanVel, lastJingle;
 
 	/// <summary> The mouth of the big claw (where the bubble comes from), in the world. </summary>
-	public Vector3 MuzzleAt => bigWrist is not null && IsInstanceValid( bigWrist ) && !ClawGone ? bigWrist.GlobalTransform * new Vector3( 0f, 0f, -0.34f ) : GlobalPosition + Vector3.Up * 0.5f;
+	public Vector3 MuzzleAt => bigWrist is not null && IsInstanceValid( bigWrist ) && !ClawGone ? bigWrist.GlobalTransform * new Vector3( 0f, 0f, -0.34f ) : GlobalPosition + Vector3.Up * 0.5f * Size;
 
 	void Build()
 	{
@@ -45,7 +47,7 @@ public partial class PistolShrimp
 		var rim = Sculpt.Glow( new Color( 0.3f, 1f, 0.35f ), 2.5f );
 		glint = Sculpt.Glow( new Color( 1f, 0.95f, 0.7f ), 0f );
 
-		body = new Node3D { Name = "Body", Position = new Vector3( 0f, 0.42f, 0f ) };
+		body = new Node3D { Name = "Body", Position = new Vector3( 0f, 0.42f * Size, 0f ), Scale = Vector3.One * Size };
 		AddChild( body );
 		// The carapace and its stripes, the rostrum spike, the pale belly.
 		SmoothKit.Ball( body, new Vector3( 0f, 0f, -0.05f ), new Vector3( 0.36f, 0.32f, 0.62f ), shell, null, "Carapace" );
@@ -182,7 +184,7 @@ public partial class PistolShrimp
 		{
 			Name = "Draw Sign", Text = "DRAW!", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 64, PixelSize = 0.004f,
 			Modulate = new Color( 1f, 0.85f, 0.3f ), OutlineModulate = new Color( 0.3f, 0.1f, 0.02f ), OutlineSize = 14, NoDepthTest = true,
-			Position = new Vector3( 0f, 1.05f, 0f ), Visible = false, Font = UiStyle.Display,
+			Position = new Vector3( 0f, 1.05f * Size, 0f ), Visible = false, Font = UiStyle.Display,
 		};
 		AddChild( drawSign );
 	}
@@ -203,7 +205,7 @@ public partial class PistolShrimp
 
 		var speed = Puppet ? puppetSpeed : agent?.Velocity.Flat().Length() ?? 0f;
 		gait += dt * (2f + speed * 5f);
-		body.Position = new Vector3( 0f, 0.42f + MathF.Abs( MathF.Sin( gait ) ) * 0.015f * MathF.Min( 1f, speed ), 0f );
+		body.Position = new Vector3( 0f, (0.42f + MathF.Abs( MathF.Sin( gait ) ) * 0.015f * MathF.Min( 1f, speed )) * Size, 0f );
 		body.Rotation = new Vector3( lean * 0.3f - snapFlash * 0.15f, 0f, MathF.Sin( gait * 0.5f ) * 0.03f * MathF.Min( 1f, speed ) );
 		for ( var i = 0; i < legs.Count; i++ )
 		{

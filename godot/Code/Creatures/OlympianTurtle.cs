@@ -334,7 +334,7 @@ public partial class OlympianTurtle : Creature
 		RaiseKilled();
 		Sfx.Play( "turtle_grunt", GlobalPosition + Vector3.Up, 1f, 0.6f );
 		ThrowShell();
-		GibKit.Burst( Gibs, GlobalPosition + Vector3.Up, lastShotDirection, 0.3f, 12, 0.5f );
+		GoreBurst( GlobalPosition + Vector3.Up, 1.4f );
 		QueueFree();
 	}
 }

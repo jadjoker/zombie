@@ -311,7 +311,7 @@ public partial class PistolShrimp : Creature
 		RaiseKilled();
 		Sfx.Play( "shrimp_whistle", GlobalPosition, 0.8f, 0.6f );
 		if ( !HatGone ) KnockHatOff( lastShotDirection, slow: true );
-		GibKit.Burst( Gibs, body.GlobalPosition, lastShotDirection, 0.2f, 8, 0.5f );
+		GoreBurst( body.GlobalPosition, 1.1f );
 		QueueFree();
 	}
 }

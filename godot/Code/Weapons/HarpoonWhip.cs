@@ -290,12 +290,15 @@ public partial class HarpoonWhip : Node3D
 	{
 		pulled.RemoveAll( g => !IsInstanceValid( g ) || !g.IsHeld );
 		var over = clock * Quick >= HookFx.WhipSwingTime;
+		// It builds up like a real swing (user's ask 12/3: slower and more real): slow off the mark, gathering speed.
+		var p = MathF.Min( clock * Quick / HookFx.WhipSwingTime, 1f );
+		var pull = 0.45f + 1.1f * p;
 		foreach ( var g in pulled )
 		{
 			if ( !swingTo.TryGetValue( g, out var goal ) ) continue;
 			var victim = swatAt.GetValueOrDefault( g );
 			if ( victim is not null && IsInstanceValid( victim ) && !victim.IsDead ) goal = SkillFx.NearestPart( victim, g.Centre );
-			g.HoldAt( goal, dt * Quick * 1.6f );
+			g.HoldAt( goal, dt * Quick * pull );
 			if ( !IsInstanceValid( g ) || !g.IsHeld ) continue;
 			// It lands on the swing's enemy when they touch (or as the swing ends).
 			if ( victim is not null && IsInstanceValid( victim ) && !victim.IsDead && !swatted.Contains( victim )

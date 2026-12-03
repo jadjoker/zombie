@@ -52,7 +52,7 @@ public static class HookFx
 	public const float WhipBowlPer = 0.1f;   // Bowling: each point flings the whipped ones 10% further back out
 	// The swing out (user's ask): before they whip in, each hooked one swings at another enemy within WhipSwingReach of it
 	// (or a little out from the middle if none) and swats it for WhipSwatDamage.
-	public const float WhipSwingTime = 0.3f, WhipSwingReach = 4f, WhipSwatDamage = 30f, WhipSwingOut = 2.5f;   // +1 m out, user's ask 12/3
+	public const float WhipSwingTime = 0.5f, WhipSwingReach = 4f, WhipSwatDamage = 30f, WhipSwingOut = 2.5f;   // +1 m out, user's ask 12/3; swing 0.3 to 0.5 s, slower and more real
 	/// <summary> Why the last Whiplash passed over enemies (for tests). </summary>
 	public static string WhipSkipped = "";
 	public static float WhipDamage( int n ) => 90f + 55f * n;

@@ -353,7 +353,7 @@ public partial class HudOverlays : Control
 		var b = Boss;
 		if ( b is not null ) BossBar( 0f, "MC-51", b.HealthFraction, UiStyle.Pink, UiStyle.PinkTop );
 		else if ( DeepDiver.All.FirstOrDefault( g => !g.IsDead ) is { Health: not null } diver )
-			BossBar( 0f, "THE DEEP DIVER", diver.HealthFraction, DiverBrass, new Color( "ffe3a8" ) );
+			DiverBar( diver );
 		else if ( LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { Health: not null } hermit )
 			BossBar( 0f, "THE LIGHTHOUSE HERMIT", hermit.HealthFraction, LampGold, new Color( "fff0c0" ), hermit.TowerStanding ? hermit.TowerFraction : -1f );
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
@@ -421,14 +421,16 @@ public partial class HudOverlays : Control
 			if ( !Net.IsClient ) UiStyle.DrawTag( this, new Vector2( 0f, jarY + UiStyle.S( 30f ) ), $"CRACK THE JAR  {jar.Mashes} / {jar.MashesNeeded}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
 		}
 		// In its hand: mash to get out; a teammate in its hand: shoot the hand.
-		if ( !PlayerSurvivor.LocalDead && DeepDiver.LocalGrabber is { } grabber )
+		if ( !PlayerSurvivor.LocalDead && DeepDiver.LocalGrabber is { Hooking: true } )
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.6f ), "HOOKED!", (int)UiStyle.S( 44f ), DiverBrass with { A = 0.75f + 0.25f * MathF.Sin( now * 16f ) }, HorizontalAlignment.Center, Size.X );
+		else if ( !PlayerSurvivor.LocalDead && DeepDiver.LocalGrabber is { } grabber )
 		{
 			var squeeze = 0.75f + 0.25f * MathF.Sin( now * 16f );
 			var y = Size.Y * 0.6f;
 			UiStyle.DrawBig( this, new Vector2( 0f, y ), $"MASH {Controls.Label( "jump" )}!", (int)UiStyle.S( 44f ), DiverBrass with { A = squeeze }, HorizontalAlignment.Center, Size.X );
 			if ( !Net.IsClient ) UiStyle.DrawTag( this, new Vector2( 0f, y + UiStyle.S( 30f ) ), $"PRY HIS FINGERS  {grabber.GrabMashCount} / {grabber.GrabMashes}", 18, UiStyle.Teal, HorizontalAlignment.Center, Size.X );
 		}
-		else if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.Grabbing is not null ) is not null )
+		else if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.Grabbing is not null && !g.Hooking ) is not null )
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "SHOOT HIS HAND!", (int)UiStyle.S( 38f ), DiverBrass with { A = 0.7f + 0.3f * MathF.Sin( now * 10f ) }, HorizontalAlignment.Center, Size.X );
 		if ( !PlayerSurvivor.LocalDead && DeepDiver.All.FirstOrDefault( g => !g.IsDead && g.FlashCharging ) is not null )
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), "LOOK AWAY!", (int)UiStyle.S( 40f ), DiverBrass with { A = 0.7f + 0.3f * MathF.Sin( now * 10f ) }, HorizontalAlignment.Center, Size.X );
@@ -553,7 +555,7 @@ public partial class HudOverlays : Control
 	}
 
 	/// <summary> A boss bar across the top: the theme's word and the name, the percentage, a bar (and a thinner second one, the Kraken's dome or the Hermit's lighthouse). </summary>
-	void BossBar( float down, string name, float fraction, Color fill, Color top, float second = -1f, string numeral = null )
+	void BossBar( float down, string name, float fraction, Color fill, Color top, float second = -1f, string numeral = null, float[] marks = null )
 	{
 		var width = MathF.Min( Size.X * 0.4f * Sc, 760f * Sc );
 		var rect = new Rect2( (Size.X - width) * 0.5f, (136f + down) * Sc, width, (second >= 0f ? 70f : 58f) * Sc );
@@ -564,7 +566,15 @@ public partial class HudOverlays : Control
 		UiStyle.DrawTag( this, at, title, S( 15 ), text, onPanel: true );
 		if ( numeral is not null ) RomanNumeral( at + new Vector2( UiStyle.TagWidth( title + " ", S( 15 ) ), 0f ), numeral, S( 15 ), fill );
 		UiStyle.DrawTag( this, rect.Position + new Vector2( 0f, 24f * Sc ), $"{MathF.Ceiling( fraction * 100f ):0}%", S( 15 ), text, HorizontalAlignment.Right, width - 18f * Sc, true, onPanel: true );
-		UiStyle.DrawPills( this, new Rect2( rect.Position + new Vector2( 18f, 34f ) * Sc, new Vector2( width - 36f * Sc, 12f * Sc ) ), 24, fraction, fill, top, 1f, -1f, 3f );
+		var pills = new Rect2( rect.Position + new Vector2( 18f, 34f ) * Sc, new Vector2( width - 36f * Sc, 12f * Sc ) );
+		UiStyle.DrawPills( this, pills, 24, fraction, fill, top, 1f, -1f, 3f );
+		// Where the next phases begin: a notch through the bar.
+		if ( marks is not null )
+			foreach ( var m in marks )
+			{
+				var mx = pills.Position.X + pills.Size.X * m;
+				DrawRect( new Rect2( mx - 1.5f * Sc, pills.Position.Y - 5f * Sc, 3f * Sc, pills.Size.Y + 10f * Sc ), fraction > m ? Colors.White : new Color( 1f, 1f, 1f, 0.35f ) );
+			}
 		if ( second >= 0f )
 			UiStyle.DrawPills( this, new Rect2( rect.Position + new Vector2( 18f, 52f ) * Sc, new Vector2( width - 36f * Sc, 6f * Sc ) ), 24, second, new Color( "bfeaff" ), Colors.White, 1f, -1f, 3f );
 	}
@@ -575,6 +585,34 @@ public partial class HudOverlays : Control
 	static readonly Color QueenPink = new( "ff6ae6" );
 	static readonly Color LampGold = new( "ffd36a" );
 	static readonly Color DiverBrass = new( "f0b44c" );
+	static readonly float[] DiverMarks = { DeepDiver.Phase2At, DeepDiver.Phase3At };
+
+	/// <summary>
+	/// The Deep Diver's bar (playtest: hard to follow the phases and what to do): the phase in the title, marks on the bar
+	/// where the next phases start, its air under it from phase 2, the thing to do now below the frame, and a big banner as
+	/// each phase begins.
+	/// </summary>
+	void DiverBar( DeepDiver diver )
+	{
+		var air = diver.Phase >= 2 ? diver.Air : -1f;
+		BossBar( 0f, $"THE DEEP DIVER  {diver.Phase}/3 {diver.PhaseName}", diver.HealthFraction, DiverBrass, new Color( "ffe3a8" ), air, marks: DiverMarks );
+		var width = MathF.Min( Size.X * 0.4f * Sc, 760f * Sc );
+		var x = (Size.X - width) * 0.5f;
+		var bottom = (136f + (air >= 0f ? 70f : 58f)) * Sc;
+		var now = (float)Clock.Now;
+		if ( air >= 0f ) UiStyle.DrawTag( this, new Vector2( x + width - 18f * Sc, bottom - 4f * Sc ), "AIR", S( 11 ), new Color( "bfeaff" ), HorizontalAlignment.Left, -1f, true, onPanel: true );
+		var urgent = diver.Doing is DeepDiver.Act.Break or DeepDiver.Act.Suffocate;
+		var tint = urgent ? new Color( "ffe3a8" ) with { A = 0.75f + 0.25f * MathF.Sin( now * 9f ) } : new Color( 1f, 1f, 1f, 0.9f );
+		UiStyle.DrawTag( this, new Vector2( x, bottom + 22f * Sc ), diver.Objective, S( urgent ? 17 : 14 ), tint, HorizontalAlignment.Center, width );
+		// The banner as a phase begins.
+		var since = (float)(Clock.Now - diver.PhaseAt);
+		if ( since < 4f && diver.Phase >= 2 )
+		{
+			var fade = MathX.Clamp( since / 0.25f, 0f, 1f ) * MathX.Clamp( (4f - since) / 0.6f, 0f, 1f );
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.3f ), $"PHASE {diver.Phase}: {diver.PhaseName}", (int)UiStyle.S( 54f ), DiverBrass with { A = fade }, HorizontalAlignment.Center, Size.X );
+			UiStyle.DrawTag( this, new Vector2( 0f, Size.Y * 0.3f + UiStyle.S( 44f ) ), diver.Phase == 2 ? "Bubble geysers launch you. Cut his air line to make him choke." : "He's drowning and desperate: he leaps and grabs.", S( 18 ), new Color( 1f, 1f, 1f, fade ), HorizontalAlignment.Center, Size.X );
+		}
+	}
 
 	/// <summary>
 	/// A Roman numeral as carved on a monument (King Raymond's "IV"): gold capitals in the display font with a bar

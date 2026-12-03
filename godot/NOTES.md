@@ -85,7 +85,16 @@ line here with every change.
   cut hoses, the cracked panel (part 12 `PanelIndex`, `PanelShare`), the split tank. New moves (`DeepDiverMoves.cs`): Trawl (net dragged
   through the sand, the whole pole is a wall: jump), Short Circuit (lines on the sand, then arcs: jump), Specimen Release (crab adds,
   `AddCap`, only when players do well), Leap (marked, chained 1 to 3 by pressure, shorter on hurt legs), Grab (lifted to its eye; mash
-  `GrabMashes` or teammates shoot the hand `GrabFreeShare`; HUD MASH / SHOOT HIS HAND), Ground Pound (fists, rings), Barge (no net arm).
+  `GrabMashes` or teammates shoot the hand `GrabFreeShare`; HUD MASH / SHOOT HIS HAND; squeezes land every `SqueezeEvery` 0.6 s, not every
+  frame: the hurt sound every frame was a loud buzz), Ground Pound (fists, rings), Barge (no net arm, or a charge at a far player).
+  Playtest pass 12/3 (`DeepDiverStrike.cs`; "make him a threat, attacks miss, more variety, hard to follow"): rests `PhaseRest` x`BossPace`
+  (0.4/0.33/0.27), staggers `StaggerTime` 2.4 s; past `ChaseAt` 18 m it breaks into a fast stride (`Striding`, `StrideSpeed` 8 m/s, more
+  each phase; longer, quicker, heavier steps); the charge steers after its target (`BargeTurn`); leaps (phase 1 only past 16 m) and charges close the gap from phase 1; close moves step in
+  during the wind-up (`Close`), jars and leaps lead a running player. New: Swipe (a quick backhand across the front, `SwipeReach`) and
+  Anchor (a hook on a chain thrown at a far player along their run, `AnchorHook`; hooked, reeled to its feet `AnchorReel`, HUD HOOKED!,
+  then a Swipe). HUD (`HudOverlays.DiverBar`): phase number and name in the title, notches at 70%/40%, its air bar from phase 2, the thing
+  to do now under the frame (`Objective`) and a banner as each phase starts (`PhaseAt`). Bot numbers (strafing at 6 m/s): about 74% of
+  attacks land (was 62%, jars 0 of 7).
   The brain: no fixed order; each move is scored (`Want`: range to its target, phase, limbs, what players do, recency) and drawn by
   weight; targets by threat (who hurts it lately), distance, isolation, mercy on the nearly dead; `Pressure` (damage rate against
   `TargetFight` 200 s, downs, players' health) sets rests, combos, adds, windows and geysers; it covers a weak spot shot hard while it
@@ -93,7 +102,7 @@ line here with every change.
   stomps with the left (`StompFoot`). Online: phase, air, line, guard, hop, grab victim and geysers ride the snapshot (`WriteMore`).
   Dev menu: to phase 2/3, cut the air line, crack the panel; the model viewer has both breaks. Tests: `--diver --phases` (every piece
   above, shots need a window), `--diver --fight` (`--speed`, `--dps`; checks length, each phase over 25 s, at least 7 moves, none over a
-  third); `--diver --moves --only break2,trawl,short,release,pound,choke,break3,leap,grab,barge` films them.
+  third, prints attacks landed and how often it attacks); `--diver --moves --only break2,trawl,short,release,pound,choke,break3,leap,grab,barge` films them.
   Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
   slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
   films each move from the side (`--only stomp,net,...`, shots need a window).
@@ -110,7 +119,9 @@ line here with every change.
   on the sand, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
   beats `DeathRear`..`DeathBurst` 5.4 s): rears, clutches, staggers back, drops to its knees, swells as seams split and spurt, the tank
   blows (`DiverAirBurst`), then bursts: flash, air bursts, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
-  pieces, `BossBurst.Explode`, slag and a silt column left. Chest panel (`BuildPanel`): depth and air gauges and an air tube that
+  pieces, `BossBurst.Explode`, slag and a silt column left. A beat that throws is skipped, never retried (playtest: a shin shot off
+  and since freed as a gib threw in the kneel beat every frame, and it shook on the sand and never burst); `--phases` kills it 30 s
+  after a leg comes off, `--fight` checks it bursts, and `--netsoak --only deep` checks a joiner's copy goes too. Chest panel (`BuildPanel`): depth and air gauges and an air tube that
   show its `Air` (the depth needle spins once the panel is cracked). Test: `--diver --damage`.
   Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
   wave). Test: `--diver` (also the pool's draws; shots need a window).

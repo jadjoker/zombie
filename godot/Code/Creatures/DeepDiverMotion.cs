@@ -116,7 +116,7 @@ public partial class DeepDiver
 		var lift = 0f;
 		for ( var s = 0; s < 2; s++ )
 		{
-			var rest = GlobalPosition + right * (s == 0 ? -HipX : HipX) + forward * moving * 1.4f;
+			var rest = GlobalPosition + right * (s == 0 ? -HipX : HipX) + forward * moving * (1.4f + 2.5f * Striding);
 			rest = rest with { Y = GroundAt( rest ) + FootY( s ) };
 			var other = 1 - s;
 			if ( (act == Act.Arrive && a < LandAt) || Airborne )
@@ -139,23 +139,29 @@ public partial class DeepDiver
 			if ( dead ) continue;
 			if ( stepT[s] < 1f )
 			{
-				stepT[s] = MathF.Min( 1f, stepT[s] + dt / 0.55f );
+				// Striding, the steps come quicker, longer and heavier.
+				stepT[s] = MathF.Min( 1f, stepT[s] + dt / MathX.Lerp( 0.55f, 0.3f, Striding ) );
 				var p = stepFrom[s].Lerp( stepTo[s], SmoothKit.Ease( stepT[s] ) );
-				foot[s] = p + Vector3.Up * MathF.Sin( stepT[s] * MathF.PI ) * 1.4f;
-				if ( stepT[s] >= 1f ) { Sfx.Play( "kraken_slam", foot[s], 0.35f, 1.6f ); SeaStir.SiltRing( foot[s] with { Y = foot[s].Y - AnkleY }, 0.5f ); }
+				foot[s] = p + Vector3.Up * MathF.Sin( stepT[s] * MathF.PI ) * (1.4f + 0.8f * Striding);
+				if ( stepT[s] >= 1f )
+				{
+					Sfx.Play( "kraken_slam", foot[s], 0.35f + 0.4f * Striding, 1.6f - 0.4f * Striding );
+					SeaStir.SiltRing( foot[s] with { Y = foot[s].Y - AnkleY }, 0.5f + 0.6f * Striding );
+					if ( Striding > 0.3f ) ShakeNear( foot[s], 0.15f * Striding, 35f );
+				}
 				continue;
 			}
-			if ( foot[s].DistanceTo( rest ) > stride * (0.5f + 0.5f * MathF.Abs( moving )) + 0.4f && stepT[other] >= 1f )
+			if ( foot[s].DistanceTo( rest ) > (stride + 2.6f * Striding) * (0.5f + 0.5f * MathF.Abs( moving )) + 0.4f && stepT[other] >= 1f )
 			{
 				stepT[s] = 0f;
 				stepFrom[s] = foot[s];
-				stepTo[s] = rest + (rest - foot[s]).Flat().SafeNormal() * 0.6f;
+				stepTo[s] = rest + (rest - foot[s]).Flat().SafeNormal() * (0.6f + 2.4f * Striding);
 				stepTo[s] = stepTo[s] with { Y = GroundAt( stepTo[s] ) + FootY( s ) };
 			}
 		}
 
 		// ---- What this move wants of the body ----
-		float leanTo = moving * 0.08f, hunchTo = 0f, twistTo = 0f, rollTo = 0f, crouchTo = 0f, sxTo = 0f, szTo = 0f, hpTo = 0f, hyTo = 0f;
+		float leanTo = moving * 0.08f + 0.2f * Striding, hunchTo = 0.12f * Striding, twistTo = 0f, rollTo = 0f, crouchTo = 0f, sxTo = 0f, szTo = 0f, hpTo = 0f, hyTo = 0f;
 		float armLTo = 0.15f, armRTo = 0.25f, outLTo = 0f, outRTo = 0f, tremble = 0f;
 		float ikLTo = 0f, ikRTo = 0f, poleTo = 0f, handRate = 8f, kneelTo = 0f, puffTo = 0f;
 		var fast = false;
@@ -562,6 +568,78 @@ public partial class DeepDiver
 					handGoal[0] = new Vector3( -2.4f, 2f, 6f );
 					handRate = 18f;
 					leanTo = 0.5f * (1f - r); crouchTo = 1.6f * (1f - r); hunchTo = 0.3f * (1f - r); szTo = 1f * (1f - r);
+				}
+				break;
+			}
+			case Act.Swipe:
+			{
+				fast = true;
+				// One arm hauled back and out to its side, then a flat backhand across the front, low.
+				var arm = SwipeArm;
+				var side = arm == 1 ? 1f : -1f;
+				var w = SwipeWindup;
+				var sw = SwipeSwing;
+				var end = w + sw + SwipeRecover;
+				if ( arm == 1 ) { ikRTo = a < end - 0.2f ? 1f : 0f; poleTo = ikRTo; } else ikLTo = a < end - 0.2f ? 1f : 0f;
+				Vector3 Mirror( Vector3 v ) => new( v.X * side, v.Y, v.Z );
+				if ( a < w )
+				{
+					var p = Ease( Seg( a, 0f, w ) );
+					handGoal[arm] = Mirror( new Vector3( 6.5f, 9.5f, -2.5f ) );
+					poleGoal = Mirror( new Vector3( 0.7f, -0.2f, -0.7f ) ).Normalized();
+					handRate = 12f;
+					twistTo = -0.55f * side * p; crouchTo = 0.8f * p; leanTo = 0.1f * p; szTo = -0.3f * p;
+				}
+				else if ( a < w + sw )
+				{
+					var e = Seg( a, w, w + sw );
+					var phi = MathX.Lerp( 1.5f, -1.4f, e * e * (3f - 2f * e) ) * side;
+					var dir = new Vector3( MathF.Sin( phi ), 0f, MathF.Cos( phi ) );
+					handGoal[arm] = dir * 6.5f + new Vector3( 0f, 8f, 0f );
+					poleGoal = (dir * 0.9f + Vector3.Down * 0.3f).Normalized();
+					handRate = 26f;
+					twistTo = MathX.Lerp( -0.55f, 0.6f, e ) * side; crouchTo = 1.1f; leanTo = 0.3f; szTo = 0.6f; hpTo = 0.2f;
+				}
+				else
+				{
+					var r = Ease( Seg( a, w + sw, end ) );
+					handGoal[arm] = Mirror( new Vector3( -2.5f, 8.5f, 4f ) ).Lerp( Mirror( new Vector3( 3f, 8f, 2f ) ), r );
+					poleGoal = new Vector3( 0f, -0.4f, 1f ).Normalized();
+					handRate = 6f;
+					twistTo = 0.6f * side * (1f - r); crouchTo = 1.1f * (1f - r); leanTo = 0.3f * (1f - r);
+				}
+				break;
+			}
+			case Act.Anchor:
+			{
+				fast = true;
+				// Wound back over its shoulder, hurled overarm, then hauled in hand over fist.
+				var h = FreeHand;
+				var side = h == 1 ? 1f : -1f;
+				if ( h == 1 ) ikRTo = 1f; else ikLTo = 1f;
+				var back = new Vector3( 3.2f * side, 15f, -3.4f );
+				var hurl = new Vector3( 1.6f * side, 12f, 6.5f );
+				var haul = new Vector3( 2.8f * side, 9f, 1f );
+				if ( a < AnchorWindup )
+				{
+					var p = Ease( Seg( a, 0f, AnchorWindup * 0.8f ) );
+					handGoal[h] = haul.Lerp( back, p );
+					handRate = 10f;
+					twistTo = -0.4f * side * p; leanTo = -0.12f * p; hpTo = -0.1f * p; crouchTo = 0.3f * p;
+				}
+				else if ( a < AnchorWindup + 0.3f )
+				{
+					handGoal[h] = hurl;
+					handRate = 28f;
+					twistTo = 0.4f * side; leanTo = 0.25f; szTo = 0.5f; hpTo = 0.2f;
+				}
+				else
+				{
+					// Hauling: the hand yanks back in beats.
+					var yank = 0.5f + 0.5f * MathF.Sin( a * 12f );
+					handGoal[h] = hurl.Lerp( haul, reelStart >= 0f ? 0.4f + 0.6f * yank : 0.2f );
+					handRate = 14f;
+					leanTo = -0.18f; crouchTo = 0.6f; twistTo = -0.2f * side * yank; tremble = reelStart >= 0f ? 0.02f : 0f;
 				}
 				break;
 			}

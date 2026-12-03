@@ -28,8 +28,10 @@ public partial class DeepDiver : Creature
 	public override string Voice => "hull_groan";
 	public override float VoicePitch => 0.7f;
 
-	public float WalkSpeed = 2.4f, EnragedSpeed = 3.2f;
-	public float KeepNear = 9f, KeepFar = 14f;
+	public float WalkSpeed = 3.4f, EnragedSpeed = 4.2f;
+	public float KeepNear = 6f, KeepFar = 10f;
+	/// <summary> Further off than this, it breaks into a fast stride after its target (playtest: you could just walk away). </summary>
+	public float ChaseAt = 18f, StrideSpeed = 8f;
 	// Boot Stomp.
 	public float StompLift = 1.1f, StompDamage = 40f, StompReach = 4.5f;
 	public int StompRings = 2;
@@ -42,7 +44,7 @@ public partial class DeepDiver : Creature
 	// Porthole Flash.
 	public float FlashCharge = 1.7f, FlashDamage = 22f, FlashCone = 45f, BlindTime = 2.4f;
 	// Hits.
-	public float HoseShare = 0.06f, StaggerTime = 3.2f;
+	public float HoseShare = 0.06f, StaggerTime = 2.4f;
 	public float EyeMultiplier = 2.2f, GlassMultiplier = 0.5f, HelmetMultiplier = 0.4f, BootMultiplier = 0.5f, GloveMultiplier = 0.6f, TankMultiplier = 1.25f;
 	public float EnrageAt = 0.5f;
 	// Arrival: unseen high above while a mark shows where it will land, then it drops fast and slams into the sand.
@@ -51,13 +53,13 @@ public partial class DeepDiver : Creature
 	public static int Landings;
 
 	public const int EyeIndex = 0, GlassIndex = 1, HelmetIndex = 2, HoseLIndex = 3, HoseRIndex = 4, TorsoIndex = 5, ArmIndex = 6, LegIndex = 7, BootIndex = 8, TankIndex = 9, JarIndex = 10;
-	public static readonly string[] Attacks = { "stomp", "net", "jar", "flash", "trawl", "short", "release", "leap", "grab", "barge", "pound" };
+	public static readonly string[] Attacks = { "stomp", "net", "jar", "flash", "trawl", "short", "release", "leap", "grab", "barge", "pound", "swipe", "anchor" };
 
 	/// <summary> Tests: it only attacks when told (Force), and what it has done. </summary>
 	public bool OnlyWhenTold;
 	public static int Stomps, StompHits, Sweeps, Scoops, Jars, Jarred, JarsBroken, Flashes, Blinded, HosesCut, Shattered, Enrages;
 
-	public enum Act { Arrive, Walk, Stomp, Net, Jar, Flash, Stagger, Dead, Break, Suffocate, Trawl, Short, Release, Leap, Grab, Barge, Pound }
+	public enum Act { Arrive, Walk, Stomp, Net, Jar, Flash, Stagger, Dead, Break, Suffocate, Trawl, Short, Release, Leap, Grab, Barge, Pound, Swipe, Anchor }
 	Act act = Act.Arrive;
 	TimeSince sinceAct;
 	public Act Doing => act;
@@ -112,6 +114,7 @@ public partial class DeepDiver : Creature
 		foreach ( var j in SpecimenJar.All.ToList() ) if ( j.Diver == this ) j.Smash( false );
 		if ( cue is not null && IsInstanceValid( cue ) ) cue.QueueFree();
 		if ( dropMark is not null && IsInstanceValid( dropMark ) ) dropMark.QueueFree();
+		HideAnchor();
 	}
 
 	float GroundAt( Vector3 p )
@@ -142,6 +145,7 @@ public partial class DeepDiver : Creature
 	{
 		if ( sinceGround > 0.2f && (act != Act.Arrive || (float)sinceAct > LandAt) ) { sinceGround = 0f; ground = GroundAt( GlobalPosition ); }
 		var prey = Target;
+		if ( act != Act.Walk ) Striding = MathF.Max( 0f, Striding - dt * 2f );
 		Mind( dt );
 		Geyser();
 		var a = (float)sinceAct;
@@ -176,14 +180,15 @@ public partial class DeepDiver : Creature
 				if ( a >= StompLift + 1.4f ) Done();
 				break;
 			case Act.Net:
-				if ( a < NetWindup ) Face( prey, dt, 1.5f );
+				if ( a < NetWindup ) { Face( prey, dt, 3f ); Close( prey, dt, 8f, 6f ); }
 				if ( a >= NetWindup && a < NetWindup + NetSwing ) Scoop();
 				if ( !struck && a >= NetWindup + NetSwing + 0.35f ) { struck = true; Slam(); }
 				if ( a >= NetWindup + NetSwing + 1.2f ) Done();
 				break;
 			case Act.Jar:
 				Face( prey, dt, 2f );
-				if ( a < JarAim && prey is not null ) aim = prey.RealPosition;
+				// Aimed where they are running to, not where they were (playtest: the jars never landed on anyone).
+				if ( a < JarAim && prey is not null ) aim = prey.RealPosition + prey.Controller.Velocity.Flat() * JarFlight * 0.85f;
 				var throws = Enraged ? 2 : 1;
 				if ( jarsThrown < throws && a >= JarAim + jarsThrown * 0.9f ) Throw();
 				if ( a >= JarAim + throws * 0.9f + 0.6f ) Done();
@@ -213,14 +218,27 @@ public partial class DeepDiver : Creature
 		if ( prey is null ) { moving = 0f; return; }
 		var to = (prey.WorldPosition - GlobalPosition).Flat();
 		var d = to.Length();
-		Face( prey, dt, 0.9f );
+		// Far off: it breaks into a fast stride (and slows out of it only once it is well in).
+		var goal = d > ChaseAt ? 1f : d < ChaseAt - 6f ? 0f : Striding;
+		var was = Striding;
+		Striding = MathX.Lerp( Striding, goal, 1f - MathF.Exp( -(goal > Striding ? 1.6f : 3f) * dt ) );
+		if ( was < 0.5f && Striding >= 0.5f && sinceStrideCall > 14f )
+		{
+			sinceStrideCall = 0f;
+			Say( "HE'S COMING FOR YOU" );
+			Sfx.Play( "hull_groan", ChestAt, 1.3f, 0.7f );
+		}
+		Face( prey, dt, MathX.Lerp( 1.2f, 2.4f, Striding ) );
 		var want = d > KeepFar ? 1f : d < KeepNear ? -0.5f : 0.15f;
-		moving = MathX.Lerp( moving, want, 1f - MathF.Exp( -2f * dt ) );
-		var speed = (Enraged ? EnragedSpeed : WalkSpeed) * pace * moving * Limp;
+		moving = MathX.Lerp( moving, want, 1f - MathF.Exp( -2.5f * dt ) );
+		var speed = MathX.Lerp( Enraged ? EnragedSpeed : WalkSpeed, StrideSpeed + 0.7f * (Phase - 1), Striding ) * pace * moving * Limp;
 		var next = Sculpt.InBounds( GlobalPosition + Forward * speed * dt );
 		GlobalPosition = next with { Y = MathX.Lerp( GlobalPosition.Y, GroundAt( next ), 1f - MathF.Exp( -8f * dt ) ) };
 	}
 	float moving;
+	/// <summary> 0 walking, 1 in its fast stride (the legs and lean follow it). </summary>
+	public float Striding { get; private set; }
+	TimeSince sinceStrideCall = 99f;
 
 	void Face( PlayerSurvivor prey, float dt, float rate )
 	{
@@ -232,7 +250,7 @@ public partial class DeepDiver : Creature
 	static Act ActOf( string attack ) => attack switch
 	{
 		"stomp" => Act.Stomp, "net" => Act.Net, "jar" => Act.Jar, "trawl" => Act.Trawl, "short" => Act.Short, "release" => Act.Release,
-		"leap" => Act.Leap, "grab" => Act.Grab, "barge" => Act.Barge, "pound" => Act.Pound, _ => Act.Flash,
+		"leap" => Act.Leap, "grab" => Act.Grab, "barge" => Act.Barge, "pound" => Act.Pound, "swipe" => Act.Swipe, "anchor" => Act.Anchor, _ => Act.Flash,
 	};
 
 	Act Begin( Act next )
@@ -257,7 +275,8 @@ public partial class DeepDiver : Creature
 	void Done()
 	{
 		if ( act == Act.Net ) ReleaseScooped();
-		if ( act == Act.Grab ) ReleaseGrab( false );
+		if ( act is Act.Grab or Act.Anchor ) ReleaseGrab( false );
+		HideAnchor();
 		var wasAttack = act is not (Act.Break or Act.Suffocate or Act.Stagger);
 		Begin( Act.Walk );
 		nextAttack = wasAttack ? Rest() : Rng.Float( 1.2f, 2f );
@@ -270,6 +289,8 @@ public partial class DeepDiver : Creature
 		if ( attack is "net" or "trawl" && !HasNet ) attack = "barge";
 		if ( attack is "jar" or "grab" && !HasJarHand ) attack = AnyArm ? "pound" : "stomp";
 		if ( attack == "stomp" && !CanStomp ) attack = AnyArm ? "pound" : "leap";
+		if ( attack == "anchor" && !AnyHand ) attack = "leap";
+		if ( attack == "swipe" && !AnyArm ) attack = CanStomp ? "stomp" : "leap";
 		ReleaseScooped();
 		ReleaseGrab( false );
 		if ( Nearest is { } who ) target = who;
@@ -574,6 +595,7 @@ public partial class DeepDiver : Creature
 		Say( "" );
 		ReleaseScooped();
 		ReleaseGrab( false );
+		HideAnchor();
 		if ( shortMesh is not null ) ShowShort( -1f, false );
 		foreach ( var j in SpecimenJar.All.ToList() ) if ( j.Diver == this ) j.Smash( false );
 		Sfx.Play( "hull_groan", GlobalPosition, 1.8f, 0.45f );

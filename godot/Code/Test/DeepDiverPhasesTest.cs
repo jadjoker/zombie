@@ -166,6 +166,37 @@ public partial class AutoTest
 		g.PressureOverride = 0.5f;
 		await Run( "pound" );
 		Check( DeepDiver.Pounds > 0, "no ground pound" );
+		await Run( "swipe" );
+		GD.Print( $"[autotest] diver phases: swipes {DeepDiver.Swipes}, hit {DeepDiver.SwipeHits}" );
+		Check( DeepDiver.SwipeHits > 0, "the swipe did not hit a player close in front (it should step in)" );
+
+		// The anchor: thrown at a player far off, reeled in, then a swipe.
+		stand( g.GlobalPosition + g.Forward * 30f, g.ChestAt );
+		await Wait( 0.3f );
+		var hooks = DeepDiver.AnchorHooks;
+		var swipes = DeepDiver.Swipes;
+		g.Force( "anchor" );
+		var reeled = 99f;
+		for ( var t = 0f; t < 6f && (g.Doing is DeepDiver.Act.Anchor or DeepDiver.Act.Swipe); t += 0.05f )
+		{
+			await Wait( 0.05f );
+			if ( g.Hooking ) reeled = MathF.Min( reeled, (player.GlobalPosition - g.GlobalPosition).Flat().Length() );
+			if ( shots is not null && g.Doing == DeepDiver.Act.Anchor && MathF.Abs( g.SinceAct - 1.1f ) < 0.03f ) await Shot( "ph_anchor" );
+		}
+		GD.Print( $"[autotest] diver phases: anchors {DeepDiver.Anchors}, closest {g.AnchorMissBy:0.0} m, last {g.LastPick}, anchor hooked {DeepDiver.AnchorHooks - hooks}, reeled to {reeled:0.0} m, swiped after {DeepDiver.Swipes - swipes}, held {player.Scripted}" );
+		Check( DeepDiver.AnchorHooks > hooks && reeled < 10f, "the anchor did not hook and reel in a player 30 m off" );
+		Check( DeepDiver.Swipes > swipes && !player.Scripted, "after the reel it did not swipe, or left the player held" );
+
+		// Walk away and it comes after you in a fast stride.
+		g.OnlyWhenTold = true;
+		stand( g.GlobalPosition - g.Forward * 45f, g.ChestAt );
+		await Wait( 0.5f );
+		var gap0 = (player.GlobalPosition - g.GlobalPosition).Flat().Length();
+		var topStride = 0f;
+		for ( var t = 0f; t < 3f; t += 0.1f ) { await Wait( 0.1f ); topStride = MathF.Max( topStride, g.Striding ); }
+		var gap1 = (player.GlobalPosition - g.GlobalPosition).Flat().Length();
+		GD.Print( $"[autotest] diver phases: chase closed {gap0 - gap1:0.0} m in 3 s, stride {topStride:0.00}" );
+		Check( topStride > 0.8f && gap0 - gap1 > 14f, "it did not stride after a player who walked off" );
 
 		// ---- Break into phase 3 ----
 		g.Health.OnDamage( new DamageInfo { Damage = g.Health.Current - max * 0.39f } );
@@ -232,6 +263,13 @@ public partial class AutoTest
 		g.BreakLimb( 1, 2 );
 		await Run( "stomp" );
 		GD.Print( $"[autotest] diver phases: right boot gone, stomped {DeepDiver.Stomps} (boot {g.LegGone( 1 )})" );
+
+		// Dead in phase 3, limbs gone and the pieces long settled (playtest: it shook on the sand and never burst).
+		g.BreakLimb( 0, 2 );
+		await Wait( 30f );   // (past the gib lifetime: the shin is gone)
+		g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } );
+		for ( var t = 0f; t < 9f && DeepDiver.All.Count > 0; t += 0.1f ) await Wait( 0.1f );
+		Check( DeepDiver.All.Count == 0, "dead in phase 3 with limbs gone, it never burst" );
 		Done();
 	}
 
@@ -252,13 +290,27 @@ public partial class AutoTest
 		var choiceFor = 0f;
 		Engine.TimeScale = speed;
 		const float Tick = 0.1f;
+		// Which attacks landed on the bot (each attack counted once, by its number).
+		var landed = new Dictionary<string, HashSet<int>>();
+		var farFor = 0f;
+		var spent = new Dictionary<DeepDiver.Act, float>();
+		survivor.Health.Damaged += hit =>
+		{
+			if ( !IsInstanceValid( g ) || g.IsDead ) return;
+			var move = g.LastPick ?? "?";
+			if ( !landed.TryGetValue( move, out var set ) ) landed[move] = set = new HashSet<int>();
+			set.Add( DeepDiver.Picks.Values.Sum() );
+		};
 		while ( IsInstanceValid( g ) && !g.IsDead && Clock.Now - start < 600 )
 		{
 			// The bot moves round it, now near, now far.
-			spin += Tick * 0.25f;
+			// Strafing round it at a running pace, as players do.
+			spin += Tick * 6f / radius;
 			if ( Rng.Float() < 0.01f ) radius = Rng.Float( 8f, 32f );
+			if ( radius > 22f ) farFor += Tick;
+			spent[g.Doing] = spent.GetValueOrDefault( g.Doing ) + Tick;
 			var home = g.GlobalPosition + new Vector3( MathF.Cos( spin ), 0f, MathF.Sin( spin ) ) * radius;
-			if ( !player.Scripted ) { player.GlobalPosition = Sculpt.InBounds( home ) with { Y = Sculpt.GroundAt( home ) + 0.1f }; player.Velocity = Vector3.Zero; }
+			if ( !player.Scripted ) { player.GlobalPosition = Sculpt.InBounds( home ) with { Y = Sculpt.GroundAt( home ) + 0.1f }; player.Velocity = new Vector3( -MathF.Sin( spin ), 0f, MathF.Cos( spin ) ) * 6f; }
 			else if ( Rng.Float() < 0.3f ) { Input.ActionPress( "jump" ); await Wait( 0.02f ); Input.ActionRelease( "jump" ); }
 			// It picks a spot as a decent player would, and keeps on it a while.
 			choiceFor -= Tick;
@@ -287,13 +339,20 @@ public partial class AutoTest
 		var picks = DeepDiver.Picks;
 		var count = picks.Values.Sum();
 		GD.Print( $"[autotest] diver fight: {total:0} s (phase 1 {p2:0}, phase 2 {p3 - p2:0}, phase 3 {total - p3:0}), dps {dps:0}, pressure at the end {g.Pressure:0.00}" );
-		GD.Print( $"[autotest] diver fight: moves {string.Join( ", ", picks.OrderByDescending( x => x.Value ).Select( x => $"{x.Key} {x.Value}" ) )}" );
+		GD.Print( $"[autotest] diver fight: moves {string.Join( ", ", picks.OrderByDescending( x => x.Value ).Select( x => $"{x.Key} {x.Value} (hit {(landed.TryGetValue( x.Key, out var l ) ? l.Count : 0)})" ) )}" );
+		var hits = landed.Values.Sum( x => x.Count );
+		GD.Print( $"[autotest] diver fight: {count} attacks, one every {total / MathF.Max( 1, count ):0.0} s, {hits} landed ({100f * hits / MathF.Max( 1, count ):0}%), bot far off for {farFor:0} s" );
+		GD.Print( $"[autotest] diver fight: time in {string.Join( ", ", spent.OrderByDescending( x => x.Value ).Select( x => $"{x.Key} {x.Value:0}" ) )}" );
 		GD.Print( $"[autotest] diver fight: suffocations {DeepDiver.Suffocations}, lines cut {DeepDiver.LinesCut}, guards {DeepDiver.Guards}, combos {DeepDiver.Combos}, geysers {DeepDiver.Geysers}, adds {DeepDiver.AddsSpawned}, grabs {DeepDiver.Grabbed}, limbs lost {DeepDiver.LimbsLost} (arms {g.ArmGone( 0 )}/{g.ArmGone( 1 )}, legs {g.LegGone( 0 )}/{g.LegGone( 1 )})" );
 		Check( g.IsDead || !IsInstanceValid( g ), "the simulated fight did not end in ten minutes" );
 		Check( total is > 150 and < 330, $"the fight took {total:0} s, not about three to four minutes" );
 		Check( p2 > 25 && p3 - p2 > 25 && total - p3 > 25, "a phase went by in under 25 s" );
 		Check( picks.Count >= 7, $"it only used {picks.Count} different moves" );
 		Check( count > 0 && picks.Values.Max() <= count * 0.35f, "one move made up over a third of its attacks" );
+		// Dead after a real fight, still being shot (playtest: it shook on the sand and never burst).
+		for ( var t = 0f; t < 9f && IsInstanceValid( g ) && DeepDiver.All.Count > 0; t += Tick ) { ShootDiver( g, DeepDiver.TorsoIndex, dps * Tick, survivor ); await Wait( Tick ); }
+		GD.Print( $"[autotest] diver fight: dead for {(IsInstanceValid( g ) ? g.DeadFor : -1f):0.0} s, left {DeepDiver.All.Count}" );
+		Check( DeepDiver.All.Count == 0, "after the fight it died but never burst" );
 		Done();
 	}
 }

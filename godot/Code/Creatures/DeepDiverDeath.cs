@@ -18,11 +18,23 @@ public partial class DeepDiver
 
 	bool Beat( float at ) => lastDead < at && DeadFor >= at;
 
-	/// <summary> Dead: the beats of its death, ending in the burst. </summary>
+	/// <summary> Dead: the beats of its death, ending in the burst. A beat that fails is skipped, never retried every frame
+	/// (playtest: a shin shot off and since cleaned up threw in the kneel beat, and it shook on the sand forever). </summary>
 	void Die( float dt )
 	{
 		if ( burst ) return;
 		var d = DeadFor;
+		try { DieBeats( d, dt ); }
+		catch ( Exception e ) { GD.PushError( $"Deep Diver death beat at {d:0.00} s: {e.Message}" ); }
+		lastDead = d;
+		if ( d < DeathBurst ) return;
+		burst = true;
+		try { Burst(); }
+		catch ( Exception e ) { GD.PushError( $"Deep Diver burst: {e.Message}" ); if ( IsInstanceValid( this ) ) QueueFree(); }
+	}
+
+	void DieBeats( float d, float dt )
+	{
 		var scene = GetTree().CurrentScene;
 		if ( Rng.Float() < 0.6f ) GpuFx.Bubble( PortholeAt + Rng.InSphere( 1f ), Rng.Float( 0.1f, 0.3f ), 0f, Rng.Float( 1f, 2f ) );
 		// Reeling, it staggers back a few steps.
@@ -42,7 +54,9 @@ public partial class DeepDiver
 			// The knees hit the sand.
 			for ( var s = 0; s < 2; s++ )
 			{
-				var knee = shins[s].GlobalPosition with { Y = ground };
+				var leg = legGone[s] == 2 ? thighs[s] : shins[s];
+				if ( leg is null || !IsInstanceValid( leg ) ) continue;
+				var knee = leg.GlobalPosition with { Y = ground };
 				SeaStir.Blast( knee, 1f );
 				SeaStir.SiltRing( knee, 1.6f );
 				for ( var i = 0; i < 8; i++ ) GpuFx.SandPuff( knee + Rng.InSphere( 1.2f ).Flat(), Rng.InSphere( 2f ) + Vector3.Up * 3f, new Color( 0.55f, 0.52f, 0.42f ), Rng.Float( 30f, 50f ), Rng.Float( 1.5f, 2.5f ) );
@@ -61,10 +75,6 @@ public partial class DeepDiver
 		if ( Beat( DeathSlump + 0.9f ) ) TankBlows();
 		if ( Beat( DeathSlump + 1.3f ) ) Crack( 5 );
 		if ( Beat( DeathBurst - 0.35f ) ) { Sfx.Play( "diver_hiss", PortholeAt, 1.6f, 1.4f ); Sfx.Play( "queen_charge", PortholeAt, 1f, 0.6f ); }
-		lastDead = d;
-		if ( d < DeathBurst ) return;
-		burst = true;
-		Burst();
 	}
 
 	static void ShakeNear( Vector3 at, float amount, float reach )

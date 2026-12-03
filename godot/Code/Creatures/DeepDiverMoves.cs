@@ -18,6 +18,7 @@ public partial class DeepDiver
 	// Trawl.
 	public float TrawlWindup = 1.1f, TrawlSwing = 1.7f, TrawlDamage = 28f, TrawlReach = 3f, TrawlHeight = 1.8f;
 	// Barge.
+	public float BargeTurn = 1.3f;
 	public float BargeWindup = 0.9f, BargeRun = 1.8f, BargeSpeed = 12f, BargeDamage = 34f, BargeReach = 4.5f;
 	// Short Circuit.
 	public float ShortPlunge = 0.6f, ShortWarn = 1.1f, ShortDamage = 30f, ShortWidth = 1.4f, ShortLength = 40f, ShortClear = 1.1f;
@@ -43,7 +44,8 @@ public partial class DeepDiver
 	/// <summary> The player in its hand, how many times they have mashed, the damage shot into the hand meanwhile. </summary>
 	PlayerSurvivor grabbed;
 	int grabMashes;
-	float grabHurt, grabbedAt = -1f;
+	float grabHurt, grabbedAt = -1f, nextSqueeze;
+	const float SqueezeEvery = 0.6f;
 	public PlayerSurvivor Grabbing => grabbed;
 	/// <summary> Tests: how far the hand was from the target when it closed. </summary>
 	public float GrabMissBy;
@@ -91,7 +93,7 @@ public partial class DeepDiver
 				}
 				break;
 			case Act.Trawl:
-				if ( a < TrawlWindup ) Face( prey, dt, 1.4f );
+				if ( a < TrawlWindup ) { Face( prey, dt, 2.6f ); Close( prey, dt, 10f, 4f ); }
 				TrawlBeats( a );
 				if ( a >= TrawlWindup + TrawlSwing + 0.9f ) Done();
 				break;
@@ -104,6 +106,13 @@ public partial class DeepDiver
 				}
 				else if ( a < BargeWindup + BargeRun )
 				{
+					// It steers after them as it runs, like a bull (playtest: a straight charge never hit anyone moving).
+					if ( prey is not null && hitOnce.Count == 0 )
+					{
+						var want = (prey.RealPosition + prey.Controller.Velocity.Flat() * 0.3f - GlobalPosition).Flat().SafeNormal();
+						var turn = MathX.Clamp( bargeDir.SignedAngleTo( want, Vector3.Up ), -BargeTurn * dt, BargeTurn * dt );
+						if ( want != Vector3.Zero && bargeDir.Dot( want ) > -0.2f ) bargeDir = bargeDir.Rotated( Vector3.Up, turn ).Normalized();
+					}
 					Face( bargeDir, 6f, dt );
 					var next = Sculpt.InBounds( GlobalPosition + bargeDir * BargeSpeed * Limp * dt );
 					GlobalPosition = next with { Y = MathX.Lerp( GlobalPosition.Y, GroundAt( next ), 1f - MathF.Exp( -10f * dt ) ) };
@@ -128,8 +137,14 @@ public partial class DeepDiver
 			case Act.Grab:
 				GrabThink( prey, dt, a );
 				break;
+			case Act.Swipe:
+				SwipeThink( prey, dt, a );
+				break;
+			case Act.Anchor:
+				AnchorThink( prey, dt, a );
+				break;
 			case Act.Pound:
-				if ( a < PoundHit - 0.3f ) Face( prey, dt, 1.6f );
+				if ( a < PoundHit - 0.3f ) { Face( prey, dt, 3f ); Close( prey, dt, 6.5f, 5f ); }
 				PoundBeats( a );
 				if ( a >= PoundHit + 1.2f ) Done();
 				break;
@@ -150,12 +165,16 @@ public partial class DeepDiver
 			case Act.Pound: PoundBeats( a ); break;
 			case Act.Leap: LeapBeats( a - hopStart ); break;
 			case Act.Grab: HoldGrabbed(); break;
+			case Act.Swipe: SwipeBeats( a ); break;
+			case Act.Anchor: AnchorBeats( a ); HoldGrabbed(); break;
 		}
 	}
 
 	void StartMore( Act next )
 	{
 		hitOnce.Clear();
+		HideAnchor();
+		reelStart = -1f;
 		roaredBreak = false;
 		shortFired = false;
 		if ( shortMesh is not null ) ShowShort( -1f, false );
@@ -182,12 +201,14 @@ public partial class DeepDiver
 			case Act.Release: Releases++; sinceRelease = 0f; Say( "HE'S LETTING HIS SPECIMENS OUT" ); break;
 			case Act.Leap:
 				Leaps++;
-				leapsLeft = legGone[0] == 2 || legGone[1] == 2 ? 1 : 1 + (Pressure > 0.35f ? 1 : 0) + (Pressure > 0.7f ? 1 : 0);
+				leapsLeft = Phase < 3 || legGone[0] == 2 || legGone[1] == 2 ? 1 : 1 + (Pressure > 0.35f ? 1 : 0) + (Pressure > 0.7f ? 1 : 0);
 				hopStart = 0f;
 				leapFrom = leapTo = GlobalPosition;
 				break;
 			case Act.Grab: Grabs++; grabbedAt = -1f; grabMashes = 0; grabHurt = 0f; Say( "HE WANTS A CLOSER LOOK" ); Sfx.Play( "octo_grab", HandAt( 0 ), 1f, 0.5f ); break;
 			case Act.Pound: Pounds++; Sfx.Play( "hull_groan", ChestAt, 1.2f, 1f ); break;
+			case Act.Swipe: Swipes++; break;
+			case Act.Anchor: Anchors++; AnchorMissBy = 99f; Say( "ANCHOR: GET OUT OF ITS PATH" ); Sfx.Play( "hull_groan", ChestAt, 1f, 0.9f ); break;
 		}
 	}
 
@@ -447,8 +468,11 @@ public partial class DeepDiver
 			Face( prey, dt, 3f );
 			if ( a < GrabReach )
 			{
-				var next = Sculpt.InBounds( GlobalPosition + Forward * 4f * Limp * dt );
-				GlobalPosition = next with { Y = GroundAt( next ) };
+				if ( prey is null || (prey.RealPosition - GlobalPosition).Flat().Length() > 6f )
+				{
+					var next = Sculpt.InBounds( GlobalPosition + Forward * 7f * Limp * dt );
+					GlobalPosition = next with { Y = GroundAt( next ) };
+				}
 				if ( prey is not null ) aim = prey.RealPosition;
 				return;
 			}
@@ -463,6 +487,7 @@ public partial class DeepDiver
 				{
 					grabbed = prey;
 					grabbedAt = a;
+					nextSqueeze = 0.5f;
 					Grabbed++;
 					c.Scripted = true;
 					c.Velocity = Vector3.Zero;
@@ -489,7 +514,14 @@ public partial class DeepDiver
 		if ( grabbed is null ) return;
 		var held = a - grabbedAt;
 		var c2 = grabbed.Controller;
-		grabbed.Health?.OnDamage( new DamageInfo { Damage = GrabDps * dt, Attacker = this, Position = c2.GlobalPosition + Vector3.Up, Origin = HandAt( 0 ) } );
+		// Squeezes in beats, not a sliver every frame (playtest: the hurt sound every frame was a horrible loud buzz).
+		if ( held >= nextSqueeze )
+		{
+			nextSqueeze = held + SqueezeEvery;
+			grabbed.Health?.OnDamage( new DamageInfo { Damage = GrabDps * SqueezeEvery, Attacker = this, Position = c2.GlobalPosition + Vector3.Up, Origin = HandAt( 0 ) } );
+			grabbed.Juice?.Shake( 0.35f );
+			Sfx.Play( "hull_groan", HandAt( 0 ), 0.6f, 1.6f );
+		}
 		if ( c2.In.JustPressed( "jump" ) ) { grabMashes++; Sfx.Play( "shield_block", c2.GlobalPosition, 0.5f, 0.9f + grabMashes * 0.04f ); }
 		if ( grabMashes >= GrabMashes ) { GrabEscapes++; Say( "BROKE FREE" ); ReleaseGrab( true ); return; }
 		if ( grabHurt >= health.MaxHealth * GrabFreeShare ) { GrabEscapes++; Say( "HE DROPPED THEM" ); ReleaseGrab( true ); Begin( Act.Stagger ); return; }
@@ -518,7 +550,7 @@ public partial class DeepDiver
 		if ( !IsInstanceValid( grabbed ) || grabbed.Controller is not { } c || !IsInstanceValid( c ) || !grabbed.IsAlive ) { ReleaseGrab( false ); return; }
 		if ( Puppet && grabbed != PlayerSurvivor.Local ) return;
 		c.Scripted = true;
-		c.GlobalPosition = HandAt( 0 ) + Vector3.Down * 1.6f + Forward * 0.6f;
+		c.GlobalPosition = act == Act.Anchor ? ReelSpot( (float)sinceAct ) : HandAt( 0 ) + Vector3.Down * 1.6f + Forward * 0.6f;
 		c.Velocity = Vector3.Zero;
 	}
 

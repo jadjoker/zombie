@@ -238,6 +238,11 @@ public partial class AutoTest
 		Check( gun.SwingStep == -1 && HookFx.Jabs == 1, "slow clicks went on into the jab" );
 		// Third person: the strike goes from the robot along the crosshair (it was traced from the camera, 6.5 m back,
 		// and fell short of the robot itself), and the cutlass is drawn out along the aim.
+		// A fresh crab at 2.4 m: the combo's hits can knock the old one back out of reach.
+		ClearCrabs();
+		dummy = Crab( spot + ahead * 2.4f, 3000f );
+		await Wait( 0.8f );
+		Stand();
 		player.ThirdPerson = true;
 		await Wait( 0.5f );
 		AimAt( dummy.GlobalPosition + Vector3.Up * 0.35f );

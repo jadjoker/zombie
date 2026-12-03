@@ -10,7 +10,7 @@ public static class KrakenFx
 	// ---- Octopus Gun: Swat (left click) ----
 	public const float SwatDamage = 40f, SwatReach = 4f, SwatArc = 70f, SwatCooldown = 0.66f, SwatWindUp = 0.12f, SwatStrike = 0.16f;
 	public const float SwatKnock = 8.5f, SwatLift = 3.2f, SpikeScale = 1.5f, SpikeSpeed = 15f, Flinch = 0.3f;
-	public const float HeavyArmPer = 0.12f, LongReachPer = 0.4f, LongReachArcPer = 8f;
+	public const float HeavyArmPer = 0.09f, LongReachPer = 0.4f, LongReachArcPer = 8f;
 	// Knocked or spiked mobs bowl over what they hit.
 	public const float BowlDamage = 25f, BowlRadius = 1.15f, BowlStun = 0.8f, BowlSelf = 0.4f, BowlingAlleyPer = 0.2f, BowlingKnockPer = 0.15f;
 	public const float Gravity = 10f, Drag = 0.3f, FlightMax = 4f, LandStun = 0.5f, SlamSpeed = 8f;
@@ -18,8 +18,8 @@ public static class KrakenFx
 	public const float EruptDamage = 45f, EruptRadius = 3f, EruptFuse = 0.4f, LaunchSpeed = 6f, StakeSpeed = 17f, StakeGravity = 9f, StakeRange = 30f;
 	public const int Stakes = 3;
 	public const float StakeReload = 1.8f, DeepRootsPer = 0.5f;
-	public const float AftershockDelay = 0.6f, AftershockShare = 0.3f, AftershockPer = 0.1f, AftershockHop = 3f;
-	public const float HeavyStakesPer = 0.1f;
+	public const float AftershockDelay = 0.6f, AftershockShare = 0.1f, AftershockPer = 0.1f, AftershockHop = 3f;
+	public const float HeavyStakesPer = 0.08f;
 	// ---- Squeezin' (Brawler capstone, user's ask: replaces Kraken's Wrath; nothing is squeezed before it): hold right
 	// click on a mob that can be thrown (the Whiplash's list) close by; whatever lives through it is flung out on letting go ----
 	public const float SqueezinFling = 7f, SqueezinLift = 4.5f;

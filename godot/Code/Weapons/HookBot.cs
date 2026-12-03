@@ -81,9 +81,9 @@ public partial class PlayerWeapon
 	/// What the damage upgrades multiply a skill effect by (zaps, jaws, shatters, turrets): half what they do for the
 	/// shot itself, so the big area effects don't wipe whole late waves once the gun is fully upgraded.
 	/// </summary>
-	public float UpgradeScale => 1f + 0.5f * DamagePerLevel * DamageLevel;
+	public float UpgradeScale => 1f + 0.5f * LevelBonus;
 	/// <summary> The shot's own upgrade multiplier. </summary>
-	public float ShotScale => 1f + DamagePerLevel * DamageLevel;
+	public float ShotScale => 1f + LevelBonus;
 	/// <summary> A blow from a reeled enemy (a slam, a bowl) at `speed` m/s: the harpoon's damage at ImpactRef, more with Heavy Hands. </summary>
 	public float ImpactDamage( float speed ) => CurrentDamage * MathX.Clamp( speed / HookFx.ImpactRef, 0f, HookFx.ImpactMax ) * (1f + HookFx.HeavyHandsPer * Skill( SkillId.HeavyHands ));
 

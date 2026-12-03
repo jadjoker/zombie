@@ -565,6 +565,7 @@ public partial class AutoTest
 			if ( e.Area >= 0 && SeaTerrain.Area != e.Area ) Check( !ok && viewer.TestMessage.Contains( "Abyss" ), $"{e.Name} should say it needs the Abyss" );
 			else Check( ok, $"the model viewer showed nothing for {e.Name}" );
 			if ( ok ) shown++;
+			if ( ok && e.Group is ModelCatalogue.Group.Enemy or ModelCatalogue.Group.Boss ) Check( DevFlags.FreezeEnemies, $"{e.Name} was not held still in the model viewer" );
 			if ( e.Moves.Length > 0 && ok && e.Group == ModelCatalogue.Group.Boss )
 			{
 				viewer.TestMove( e.Moves[0] );
@@ -573,6 +574,14 @@ public partial class AutoTest
 			await Shot( $"viewer_{e.Id}" );
 		}
 		GD.Print( $"[autotest] model viewer: {shown} of {ModelCatalogue.All.Length} models shown" );
+		{
+			// The free camera is the default and flies anywhere, through the sand too.
+			Check( !viewer.TestOrbit, "the model viewer did not start in the free camera" );
+			var from = viewer.TestCamera.Origin;
+			viewer.TestFly( Vector3.Down * 40f );
+			await Wait( 0.1f );
+			Check( player.Camera.GlobalPosition.Y < from.Y - 39f, "the free camera did not fly" );
+		}
 		viewer.Close();
 		await Wait( 0.4f );
 		Check( !ModelViewer.IsOpen, "the model viewer did not close" );

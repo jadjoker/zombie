@@ -841,8 +841,9 @@ line here with every change.
 - Sea floor props come from `Tools/blender/sea_props.py` and are placed by `godot/Code/Game/SeaDressing.cs`
   (fixed seed). Dock wood textures: `python Tools/blender/wood_textures.py`.
 - Model viewer (dev menu, Enemies, Model viewer; `Game/ModelViewer.cs`): every model in `Game/ModelCatalogue.cs` (each entry's
-  variants and moves, shared with `--modelboard`) on a clear lane of sand in the game's own light, an orbit camera (drag, wheel,
-  right drag to pan), its moves, Free/Hold still/Death, speeds, turntable. Waves stop, the robot can't be hurt, the ally spider is
+  variants and moves, shared with `--modelboard`) on a clear lane of sand in the game's own light, a free noclip fly camera by
+  default (user's ask: drag to look, WASD fly, Q/E or Ctrl/Space down/up, Shift fast, wheel speed; "Orbit" for the old drag/wheel/pan
+  camera), creatures held still on arrival (user's ask; a move frees them for its length), its moves, Free/Hold still/Death, speeds, turntable. Waves stop, the robot can't be hurt, the ally spider is
   sent away; Esc or Close puts it all back. The Abyss bosses only in the Abyss. Test: `--modelviewer` (shots need a window).
 - Model review board (art review artifact): `--modelboard` (needs a window, run with `--fixed-fps 30`) spawns every model on open sand
   and runs it through its moves; with `--glb` (`Test/ModelExport.cs`) each one is saved as a .glb with its motion baked into named

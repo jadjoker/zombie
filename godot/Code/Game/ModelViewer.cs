@@ -2,9 +2,10 @@ using Godot;
 
 /// <summary>
 /// The model viewer (dev menu, Enemies, Model viewer): every model in the game (ModelCatalogue) put on a clear lane
-/// of sand in front of the robot, in the game's own light and shaders, with an orbit camera (drag to turn, wheel to
-/// zoom, right or middle drag to pan) and a panel to pick the model, its variant and its moves. Waves stop and the
-/// robot can't be hurt while it is open; Esc or Close puts everything back.
+/// of sand in front of the robot, in the game's own light and shaders, and a panel to pick the model, its variant and its
+/// moves. The camera is a free noclip fly cam by default (user's ask: drag to look, WASD to fly, Q/E or Ctrl/Space down and
+/// up, Shift fast, wheel sets the speed), with the old orbit camera a button away; creatures start held still (user's ask),
+/// a move frees them for its length. Waves stop and the robot can't be hurt while it is open; Esc or Close puts everything back.
 /// </summary>
 public partial class ModelViewer : CanvasLayer
 {
@@ -29,6 +30,10 @@ public partial class ModelViewer : CanvasLayer
 
 	// The orbit camera.
 	float yaw = 0.6f, pitch = 0.25f, distance = 6f;
+	// The free camera (the default): where it is, where it looks, how fast it flies.
+	bool orbit, looking;
+	Vector3 flyAt;
+	float flyYaw, flyPitch, flySpeed = 8f;
 	Vector3 target, pan;
 	bool turntable, follow = true, dragging, panning, touched;
 	double reframeAt;
@@ -219,6 +224,8 @@ public partial class ModelViewer : CanvasLayer
 				owned = pick.Owned;
 				if ( subject is null ) message = "None of these in this area.";
 			}
+			// Held still to look at (user's ask); a move or Free lets it go.
+			if ( e.Group != ModelCatalogue.Group.Prop ) DevFlags.FreezeEnemies = true;
 		}
 		boundsAt = 0;
 		ResetCamera();
@@ -236,6 +243,9 @@ public partial class ModelViewer : CanvasLayer
 	public void TestMove( ModelCatalogue.Move m ) => RunMove( m );
 	public Node3D TestSubject => subject;
 	public string TestMessage => message;
+	public bool TestOrbit => orbit;
+	public Transform3D TestCamera => CameraTransform();
+	public void TestFly( Vector3 by ) { flyAt += by; touched = true; }
 
 	// ---- the camera ----
 
@@ -251,9 +261,20 @@ public partial class ModelViewer : CanvasLayer
 		var face = subject is not null && IsInstanceValid( subject ) ? -subject.GlobalBasis.Z : -stage.Ahead;
 		yaw = MathF.Atan2( face.X, face.Z ) + 0.7f;
 		pitch = 0.22f;
+		// The free camera starts where the orbit one would frame it.
+		var start = OrbitTransform();
+		var look = -start.Basis.Z;
+		flyAt = start.Origin;
+		flyYaw = MathF.Atan2( -look.X, -look.Z );
+		flyPitch = MathF.Asin( Math.Clamp( look.Y, -1f, 1f ) );
+		flySpeed = Math.Clamp( boundsRadius * 2f, 3f, 60f );
 	}
 
-	Transform3D CameraTransform()
+	Basis FlyBasis => new Basis( Vector3.Up, flyYaw ) * new Basis( Vector3.Right, flyPitch );
+
+	Transform3D CameraTransform() => orbit ? OrbitTransform() : new Transform3D( FlyBasis, flyAt );
+
+	Transform3D OrbitTransform()
 	{
 		var dir = new Vector3( MathF.Sin( yaw ) * MathF.Cos( pitch ), MathF.Sin( pitch ), MathF.Cos( yaw ) * MathF.Cos( pitch ) );
 		var at = target + pan;
@@ -265,7 +286,8 @@ public partial class ModelViewer : CanvasLayer
 	{
 		var dt = (float)(delta / MathF.Max( 0.0001f, (float)Engine.TimeScale ));   // real time: the camera ignores the speed setting
 		if ( !IsInstanceValid( player ) ) { Close(); return; }
-		if ( Input.MouseMode != Input.MouseModeEnum.Visible && !robotMove ) Input.MouseMode = Input.MouseModeEnum.Visible;
+		if ( Input.MouseMode != Input.MouseModeEnum.Visible && !robotMove && !looking ) Input.MouseMode = Input.MouseModeEnum.Visible;
+		if ( !orbit ) Fly( dt );
 		if ( turntable ) yaw += dt * 0.45f;
 		// Framed again 1.5 and 4 s in (some rise from the sand or come through a whirlpool), unless the camera was moved.
 		if ( reframeAt > 0 && Clock.Real > reframeAt )
@@ -278,17 +300,56 @@ public partial class ModelViewer : CanvasLayer
 			if ( Clock.Real - boundsAt > 0.2 ) { boundsAt = Clock.Real; boundsCentre = BoundsOf( subject ).Centre; }
 			target = target.Lerp( boundsCentre, 1f - MathF.Exp( -dt * 4f ) );
 		}
-		hint.Text = message != "" ? message : "Drag to turn · wheel to zoom · right drag to pan · Esc to close";
+		hint.Text = message != "" ? message : orbit ? "Drag to turn · wheel to zoom · right drag to pan · Esc to close"
+			: "Drag to look · WASD to fly · Q/E down, up · Shift fast · wheel sets speed · Esc to close";
+	}
+
+	/// <summary> The free camera: flies where it looks, straight through anything (noclip). </summary>
+	void Fly( float dt )
+	{
+		if ( robotMove ) return;
+		var move = Vector3.Zero;
+		if ( Input.IsPhysicalKeyPressed( Key.W ) ) move += Vector3.Forward;
+		if ( Input.IsPhysicalKeyPressed( Key.S ) ) move += Vector3.Back;
+		if ( Input.IsPhysicalKeyPressed( Key.A ) ) move += Vector3.Left;
+		if ( Input.IsPhysicalKeyPressed( Key.D ) ) move += Vector3.Right;
+		var up = 0f;
+		if ( Input.IsPhysicalKeyPressed( Key.E ) || Input.IsPhysicalKeyPressed( Key.Space ) ) up += 1f;
+		if ( Input.IsPhysicalKeyPressed( Key.Q ) || Input.IsPhysicalKeyPressed( Key.Ctrl ) ) up -= 1f;
+		if ( move == Vector3.Zero && up == 0f ) return;
+		var speed = flySpeed * (Input.IsPhysicalKeyPressed( Key.Shift ) ? 3.5f : 1f) * dt;
+		flyAt += (FlyBasis * move.SafeNormal() + Vector3.Up * up) * speed;
+		touched = true;
 	}
 
 	public override void _UnhandledInput( InputEvent e )
 	{
 		if ( e is InputEventMouseButton mb )
 		{
+			if ( !orbit )
+			{
+				// Free camera: any button held looks around (the mouse is hidden while it does).
+				if ( mb.ButtonIndex is MouseButton.Left or MouseButton.Right or MouseButton.Middle )
+				{
+					looking = mb.Pressed;
+					Input.MouseMode = looking ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+				}
+				else if ( mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp ) flySpeed = MathF.Min( 200f, flySpeed * 1.2f );
+				else if ( mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown ) flySpeed = MathF.Max( 0.5f, flySpeed / 1.2f );
+				GetViewport().SetInputAsHandled();
+				return;
+			}
 			if ( mb.ButtonIndex == MouseButton.Left ) dragging = mb.Pressed;
 			else if ( mb.ButtonIndex is MouseButton.Right or MouseButton.Middle ) panning = mb.Pressed;
 			else if ( mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp ) { distance = MathF.Max( 0.3f, distance * 0.9f ); touched = true; }
 			else if ( mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown ) { distance = MathF.Min( 400f, distance * 1.1f ); touched = true; }
+			GetViewport().SetInputAsHandled();
+		}
+		else if ( e is InputEventMouseMotion look && looking && !orbit )
+		{
+			touched = true;
+			flyYaw -= look.Relative.X * 0.004f;
+			flyPitch = Math.Clamp( flyPitch - look.Relative.Y * 0.004f, -1.55f, 1.55f );
 			GetViewport().SetInputAsHandled();
 		}
 		else if ( e is InputEventMouseMotion mm && (dragging || panning) )
@@ -301,7 +362,7 @@ public partial class ModelViewer : CanvasLayer
 			}
 			else
 			{
-				var cam = CameraTransform().Basis;
+				var cam = OrbitTransform().Basis;
 				pan += (-cam.X * mm.Relative.X + cam.Y * mm.Relative.Y) * distance * 0.0015f;
 				follow = false;
 				BuildDetail();
@@ -317,11 +378,16 @@ public partial class ModelViewer : CanvasLayer
 	async void RunMove( ModelCatalogue.Move move )
 	{
 		if ( subject is null || !IsInstanceValid( subject ) ) return;
+		var held = DevFlags.FreezeEnemies;
 		DevFlags.FreezeEnemies = false;
+		BuildDetail();
 		move.Go( subject, stage );
 		message = move.Label;
 		await ToSignal( GetTree().CreateTimer( move.Seconds, processAlways: true ), SceneTreeTimer.SignalName.Timeout );
-		if ( message == move.Label ) message = "";
+		if ( !IsInstanceValid( this ) || message != move.Label ) return;
+		message = "";
+		// Held still again once the move has played, if it was before.
+		if ( held && subject is Creature c && IsInstanceValid( c ) && !c.IsDead ) { DevFlags.FreezeEnemies = true; BuildDetail(); }
 	}
 
 	/// <summary> A robot's own buttons, pressed for it: the weapons only work with the mouse taken, so it is for the move. </summary>
@@ -523,8 +589,10 @@ public partial class ModelViewer : CanvasLayer
 				var speed = s;
 				flow.AddChild( DevMenu.Button( $"{s:0.##}x", MathF.Abs( (float)Engine.TimeScale - s ) < 0.01f, () => { Engine.TimeScale = speed; BuildDetail(); } ) );
 			}
-			flow.AddChild( DevMenu.Button( "Turntable", turntable, () => { turntable = !turntable; BuildDetail(); } ) );
-			flow.AddChild( DevMenu.Button( "Follow", follow, () => { follow = !follow; if ( follow ) pan = Vector3.Zero; BuildDetail(); } ) );
+			flow.AddChild( DevMenu.Button( "Free cam", !orbit, () => { orbit = false; turntable = false; ResetCamera(); BuildDetail(); } ) );
+			flow.AddChild( DevMenu.Button( "Orbit", orbit, () => { orbit = true; ResetCamera(); BuildDetail(); } ) );
+			flow.AddChild( DevMenu.Button( "Turntable", turntable, () => { turntable = !turntable; if ( turntable ) orbit = true; BuildDetail(); } ) );
+			flow.AddChild( DevMenu.Button( "Follow", follow, () => { follow = !follow; if ( follow ) { pan = Vector3.Zero; orbit = true; } BuildDetail(); } ) );
 			if ( entry.Robot is null )
 				flow.AddChild( DevMenu.Button( "Show the robot", showRobot, () => { showRobot = !showRobot; player.ThirdPerson = showRobot; BuildDetail(); } ) );
 			flow.AddChild( DevMenu.Button( "Reset camera", null, () => { ResetCamera(); follow = true; BuildDetail(); } ) );

@@ -20,7 +20,6 @@ public partial class GoreSystem : Node
 	static GoreSystem instance;
 	readonly List<Gib> gibs = new();
 	readonly Queue<Node3D> decals = new();
-	static Texture2D splatTexture;
 
 	/// <summary> The gore system for the running scene, made on first use. </summary>
 	public static GoreSystem Get( Node context = null )
@@ -39,8 +38,8 @@ public partial class GoreSystem : Node
 		// The goo decal textures, loaded now and each held by a hidden decal for the whole level: the first splat used
 		// to load them (and a texture no decal uses drops out of the renderer's decal atlas, which is rebuilt when it comes
 		// back), 45 ms in the middle of a fight.
-		foreach ( var (albedo, normal) in GooDecals )
-			AddChild( new Decal { Name = "Atlas Keeper", TextureAlbedo = albedo, TextureNormal = normal, Size = Vector3.One * 0.01f, Visible = false, CullMask = 0 } );
+		foreach ( var (albedo, normal, orm) in GooDecals )
+			AddChild( new Decal { Name = "Atlas Keeper", TextureAlbedo = albedo, TextureNormal = normal, TextureOrm = orm, Size = Vector3.One * 0.01f, Visible = false, CullMask = 0 } );
 	}
 
 	public override void _Process( double delta )
@@ -140,21 +139,20 @@ public partial class GoreSystem : Node
 
 	// ---- Goo ----
 
-	static (Texture2D Albedo, Texture2D Normal)[] gooDecals;
-	static (Texture2D Albedo, Texture2D Normal)[] GooDecals => gooDecals ??= Enumerable.Range( 0, 6 )
-		.Select( i => (GD.Load<Texture2D>( $"res://assets/textures/goo/goo_decal_{i}.png" ), GD.Load<Texture2D>( $"res://assets/textures/goo/goo_decal_{i}_n.png" )) )
-		.Where( t => t.Item1 is not null ).ToArray();
+	// Made in code to match the visor goo (WetGooDecal); the old Blender renders (goo_splats.py) are no longer used.
+	static (Texture2D Albedo, Texture2D Normal, Texture2D Orm)[] gooDecals;
+	static (Texture2D Albedo, Texture2D Normal, Texture2D Orm)[] GooDecals => gooDecals ??= WetGooDecal.Make();
 
 	public void GooSplat( Vector3 position, Vector3 normal, float scale, Color color )
 	{
-		// A puddle rendered in Blender (Tools/blender/goo_splats.py, build_decals), with its normal map for the
-		// wet bumps; falls back to the old code-made texture if the renders are missing.
+		// A wet, see-through puddle shaped like the visor goo (WetGooDecal), with its normal map for the bumps and a glossy ORM.
 		var variant = Rng.Int( 0, GooDecals.Length - 1 );
-		var size = scale * 24f * U.In * (GooDecals.Length > 0 ? 1.9f : 1f);
+		var size = scale * 24f * U.In * 1.9f;
 		var decal = new Decal
 		{
-			TextureAlbedo = GooDecals.Length > 0 ? GooDecals[variant].Albedo : (splatTexture ??= MakeSplatTexture()),
-			TextureNormal = GooDecals.Length > 0 ? GooDecals[variant].Normal : null,
+			TextureAlbedo = GooDecals[variant].Albedo,
+			TextureNormal = GooDecals[variant].Normal,
+			TextureOrm = GooDecals[variant].Orm,
 			Size = new Vector3( size, 10f * U.In, size ),
 			Modulate = color.Lerp( Colors.White, 0.25f ),
 			UpperFade = 0.3f,
@@ -223,26 +221,4 @@ public partial class GoreSystem : Node
 		return (tr.HitPosition, tr.Normal);
 	}
 
-	static Texture2D MakeSplatTexture()
-	{
-		// A ragged round splat: a soft disc with a few lobes, white so the decal's colour tints it.
-		const int size = 64;
-		var image = Image.CreateEmpty( size, size, false, Image.Format.Rgba8 );
-		var lobes = new List<(Vector2 C, float R)> { (new Vector2( 32, 32 ), 18f) };
-		var random = new Random( 7 );
-		for ( var i = 0; i < 7; i++ )
-		{
-			var a = i / 7f * MathF.Tau + (float)random.NextDouble();
-			var d = 12f + (float)random.NextDouble() * 10f;
-			lobes.Add( (new Vector2( 32 + MathF.Cos( a ) * d, 32 + MathF.Sin( a ) * d ), 4f + (float)random.NextDouble() * 6f) );
-		}
-		for ( var y = 0; y < size; y++ )
-			for ( var x = 0; x < size; x++ )
-			{
-				var a = 0f;
-				foreach ( var (c, r) in lobes ) a = MathF.Max( a, MathX.Clamp( (r - new Vector2( x, y ).DistanceTo( c )) / 2f, 0f, 1f ) );
-				image.SetPixel( x, y, new Color( 1, 1, 1, a * 0.95f ) );
-			}
-		return ImageTexture.CreateFromImage( image );
-	}
 }

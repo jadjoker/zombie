@@ -85,11 +85,11 @@ public partial class AutoTest
 		JunkCrab Crab( Vector3 at, float hp ) { var c = JunkCrab.Spawn( GetTree().CurrentScene, Nav.Closest( player, at ), hp ); crabs.Add( c ); return c; }
 		void ClearCrabs() { foreach ( var c in crabs ) if ( IsInstanceValid( c ) ) c.QueueFree(); crabs.Clear(); }
 
-		// ---- The 4 Barrel Harpoon: 4 in, 36 spare; a harpoon reels a light crab in, one out at a time ----
+		// ---- The 4 Barrel Harpoon: 4 in, 44 spare; a harpoon reels a light crab in, one out at a time ----
 		var gun = harpoon;
 		inventory.Select( gun, force: true );
 		await Wait( 0.5f );
-		Check( gun.MagazineSize == 4 && gun.Ammo == 4 && gun.Reserve == 36 && gun.DisplayName == "4 Barrel Harpoon", $"the {gun.DisplayName} holds {gun.Ammo}/{gun.Reserve} ({gun.MagazineSize} a load), not 4/36" );
+		Check( gun.MagazineSize == 4 && gun.Ammo == 4 && gun.Reserve == 44 && gun.DisplayName == "4 Barrel Harpoon", $"the {gun.DisplayName} holds {gun.Ammo}/{gun.Reserve} ({gun.MagazineSize} a load), not 4/44" );
 		player.GlobalPosition = spot + Vector3.Up * 0.1f;
 		await BotPortrait( "hookbot_portrait" );
 		Stand();

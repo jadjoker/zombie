@@ -301,19 +301,24 @@ void fragment()
 	readonly List<(MeshInstance3D Card, float Phase, Vector3 Base)> cards = new();
 	OmniLight3D light;
 	float size, flare;
+	bool quiet;
 	TimeSince sinceSmoke;
 	static ShaderMaterial flameMat;
 
-	public static DiverFlame On( Node3D parent, Vector3 local, float size )
+	/// <summary> Scales the whole flame (the Olympian Turtle's torch run, Greek fire dying down). </summary>
+	public float Boost = 1f;
+
+	/// <summary> A flame of <paramref name="count"/> cards. Quiet: no roar, smoke, embers or bubbles (a torch, Greek fire). </summary>
+	public static DiverFlame On( Node3D parent, Vector3 local, float size, int count = 5, bool quiet = false )
 	{
-		var f = new DiverFlame { Name = "Diver Flame", size = size };
+		var f = new DiverFlame { Name = "Diver Flame", size = size, quiet = quiet };
 		parent.AddChild( f );
 		f.Position = local;
 		flameMat ??= new ShaderMaterial { Shader = ShaderPrep.Shared( FlameCode ) };
 		// The local scale of the parent should not squash the flame: undo it.
 		var s = parent.GlobalBasis.Scale;
 		f.Scale = new Vector3( 1f / MathF.Max( 0.01f, s.X ), 1f / MathF.Max( 0.01f, s.Y ), 1f / MathF.Max( 0.01f, s.Z ) );
-		for ( var i = 0; i < 5; i++ )
+		for ( var i = 0; i < count; i++ )
 		{
 			var w = size * (i == 0 ? 1.4f : Rng.Float( 0.7f, 1.1f ));
 			var h = w * Rng.Float( 1.4f, 1.8f );
@@ -327,7 +332,7 @@ void fragment()
 		}
 		f.light = new OmniLight3D { LightColor = new Color( 1f, 0.55f, 0.2f ), LightEnergy = 0.5f * size, OmniRange = 2.6f * size, ShadowEnabled = false, Position = Vector3.Up * 0.8f * size };
 		f.AddChild( f.light );
-		Sfx.Play( "flambe", f.GlobalPosition, 0.9f, 0.8f );
+		if ( !quiet ) Sfx.Play( "flambe", f.GlobalPosition, 0.9f, 0.8f );
 		return f;
 	}
 
@@ -339,7 +344,7 @@ void fragment()
 		var dt = (float)delta;
 		var t = (float)Clock.Now;
 		flare = MathF.Max( 0f, flare - dt * 0.5f );
-		var big = 1f + flare * 0.7f;
+		var big = (1f + flare * 0.7f) * Boost;
 		foreach ( var (card, phase, at) in cards )
 		{
 			var breathe = 1f + 0.12f * MathF.Sin( t * 5.3f + phase ) + 0.08f * MathF.Sin( t * 11.7f + phase * 2f );
@@ -348,7 +353,7 @@ void fragment()
 			card.SetInstanceShaderParameter( "heat", 0.7f + 0.3f * MathF.Sin( t * 7f + phase ) + flare );
 		}
 		light.LightEnergy = (0.5f + 0.15f * MathF.Sin( t * 17f ) + 0.1f * MathF.Sin( t * 7.3f )) * size * big;
-		if ( sinceSmoke > 0.12f )
+		if ( !quiet && sinceSmoke > 0.12f )
 		{
 			sinceSmoke = 0f;
 			var top = GlobalPosition + Vector3.Up * size * 1.8f * big;

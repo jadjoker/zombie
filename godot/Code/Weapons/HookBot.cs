@@ -12,6 +12,8 @@ public static class HookFx
 	public const float ReelSpeed = 19.4f /* 20% faster again, playtest 12/1 */, ReelStop = 2.3f, ReelStun = 1.1f;
 	// A harpoon in a boss pulls you to it (user's ask), at BossPullSpeed (inches a second, 1.6x the grapple), stopping BossPullStop m short.
 	public const float BossPullSpeed = 1520f, BossPullStop = 3f;
+	/// <summary> Whiplash can throw it: anything but the bosses and the really big ones (user's ask 12/3: the angler and smaller go, not the Cave Warden or the Charioteer). </summary>
+	public static bool WhipThrowable( Creature c ) => !IsBoss( c ) && c is not (CaveWarden or Charioteer or OlympianTurtle or GardenEel) && !(c is MimicOctopus && !c.Pullable);
 	public static bool IsBoss( Creature c ) => c is MC61 or Kraken or LighthouseHermit or DeepDiver or KingRaymond or DaveyJones or LanternMother or Leviathan or MermaidQueen or Poseidon;
 	public const float Follow = 16f, CarryCap = 28f;          // how hard the reeled enemy chases the line's end (1/s), its top speed (m/s)
 	public const float ImpactSpeed = 6f, ImpactRef = 14f;     // m/s it was really moving: below this nothing is hurt; at ImpactRef a blow does the gun's damage
@@ -20,12 +22,16 @@ public static class HookFx
 	public const float BowlRadius = 1.1f, BowlShare = 0.6f, BowlSelf = 0.5f, LandStun = 0.6f;
 	// The cutlass in the left hand (left click): a swipe; keep clicking for swipe, swipe back, jab.
 	// User's asks: +10 damage and +0.3 m reach on every swing, and the swings 5% faster (`SwordSpeed` runs the swing clock).
-	public const float SwipeDamage = 65f, JabDamage = 120f;
+	public const float SwipeDamage = 67f, JabDamage = 122f;   // +2 base, user's ask 12/3
 	public const float SwipeReach = 150f * U.In + 0.3f, JabReach = 200f * U.In + 0.3f, SwipeRadius = 18f * U.In, JabRadius = 12f * U.In;
 	public const float SwipeArc = 50f, JabArc = 8f;
 	public const float SwipeTime = 0.34f, JabTime = 0.44f, SwipeHit = 0.13f, JabHit = 0.17f, ComboWindow = 0.5f, SwordSpeed = 1.05f;
 	// Catch of the Day.
-	public const float HeavyHandsPer = 0.12f, LongArmPer = 2f, StrongArmPer = 0.15f, CrusherPer = 6f, BowlingPer = 0.2f, QuickBreakPer = 0.1f;
+	// Heavy Hands 8/16/24/32/40%, Strong Arm 15/25/35/45/55% (user's ask 12/3).
+	public const float HeavyHandsPer = 0.08f, LongArmPer = 2f, CrusherPer = 6f, BowlingPer = 0.2f, QuickBreakPer = 0.1f;
+	public static float StrongArm( int n ) => n <= 0 ? 0f : 0.05f + 0.1f * n;
+	/// <summary> A harpoon in a boss pulls the player to it this much slower (user's ask 12/3: 30% slower). </summary>
+	public const float BossPullScale = 0.7f;
 	// Barbed Hooks also tenderises: a reeled enemy takes TenderPer a point more cutlass damage while on the line and TenderTime after (user's ask).
 	public const float TenderPer = 0.05f, TenderTime = 4f;
 	static readonly Dictionary<Creature, double> tender = new();
@@ -46,7 +52,7 @@ public static class HookFx
 	public const float WhipBowlPer = 0.1f;   // Bowling: each point flings the whipped ones 10% further back out
 	// The swing out (user's ask): before they whip in, each hooked one swings at another enemy within WhipSwingReach of it
 	// (or a little out from the middle if none) and swats it for WhipSwatDamage.
-	public const float WhipSwingTime = 0.3f, WhipSwingReach = 3f, WhipSwatDamage = 30f, WhipSwingOut = 1.5f;
+	public const float WhipSwingTime = 0.3f, WhipSwingReach = 4f, WhipSwatDamage = 30f, WhipSwingOut = 2.5f;   // +1 m out, user's ask 12/3
 	/// <summary> Why the last Whiplash passed over enemies (for tests). </summary>
 	public static string WhipSkipped = "";
 	public static float WhipDamage( int n ) => 90f + 55f * n;

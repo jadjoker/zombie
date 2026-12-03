@@ -90,8 +90,9 @@ public partial class Jetpack
 		rammed.Clear();
 		SurgeStrength = 0.8f;
 		surgeDirection = to / distance;
-		surgeSpeed = HookFx.BossPullSpeed;
-		surgeTotal = surgeLeft = MathX.Clamp( (distance - HookFx.BossPullStop) / (HookFx.BossPullSpeed * U.In), 0.06f, 1.2f );
+		// A boss reels you in 30% slower than a heavy mob (user's ask 12/3).
+		surgeSpeed = HookFx.BossPullSpeed * (HookFx.IsBoss( boss ) ? HookFx.BossPullScale : 1f);
+		surgeTotal = surgeLeft = MathX.Clamp( (distance - HookFx.BossPullStop) / (surgeSpeed * U.In), 0.06f, 1.2f / (HookFx.IsBoss( boss ) ? HookFx.BossPullScale : 1f) );
 		timeSinceThrust = 0f;
 		controller.PreventGrounding( 0.15f );
 		grappleLine ??= GunKit.Line( controller, grappleRope ??= new StandardMaterial3D { AlbedoColor = new Color( 0.86f, 0.74f, 0.5f ), Roughness = 0.8f }, 0.01f );

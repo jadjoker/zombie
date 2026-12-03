@@ -179,9 +179,13 @@ line here with every change.
   before too) were `hash21` running out of float precision far from the origin; it wraps the cell index (mod 289) first.
   Sky (user's ask): `Dock/NightSky.cs` swaps the level's murk-only sky for `night_sky.gdshader` (two star layers, a galaxy band
   with dust lanes, a teal aurora low on one side, a ringed gas giant at `planet_dir`, a moon at the level's light). Underwater it
-  draws the old murk gradient (same maths as the procedural sky); above the surface `FogSkyAffect` drops to `AirFog` 0.1 so the
-  haze stops painting over it. No TIME in it, so the reflection map only rebuilds on a change. Test: `--water` (checks the swell
-  stays under the deck and moves; `--shots` in a window films the dock at the level's light and at noon).
+  draws the level's murk gradient (same maths as the procedural sky) with what lies past the fog (`under()`, user's ask): the
+  surface overhead as a rippled Snell's window (about 49 degrees round straight up) with the moon in it and a bright rim, light
+  rays fanning down, a hazy far range and a darker near range of ridges and spires on the horizon, a dark deep with faint specks.
+  `FogSkyAffect` is `UnderFog` 0.55 underwater (was the level's 1, which hid the sky) and `AirFog` 0.1 above, so the haze stops
+  painting over it. No TIME in it, so the reflection map only rebuilds on a change. Test: `--water` (checks the swell
+  stays under the deck and moves; `--shots` in a window films the sky from the sea floor, then the dock at the level's light
+  and at noon).
   `SeaTerrain.Fit` removes the arena's invisible crate and barricade boxes (they were invisible walls). Converted props keep their s&box name in `Level.Kind(node)` (Godot renames duplicates).
 - The teleporter and the wreck site (issue #35): after wave 10 `Teleporter.cs` zaps in near the landing spot on clear
   ground (`FindSpot`), and wave 11 waits (`WaveDirector.TeleportAfterWave`, `WaitingForTeleport`) until the player uses

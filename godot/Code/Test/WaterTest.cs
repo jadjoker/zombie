@@ -1,7 +1,8 @@
 using Godot;
 
 /// <summary>
-/// --water (--shots in a window): the sea's surface from the dock, at the level's own light and at noon: out over the
+/// --water (--shots in a window): the sky from the sea floor (looking up, ahead, behind, aside), then the sea's surface
+/// from the dock, at the level's own light and at noon: out over the
 /// open water, down past the stilts (no outlines under the surface), and low over the swell. Also checks the CPU
 /// swell (<see cref="WaterWaves.Height"/>, what floaters ride) stays under the pier's deck and moves.
 /// </summary>
@@ -37,6 +38,15 @@ public partial class AutoTest
 			("stilts", deck + new Vector3( 6f, 1.6f, 8f ), deck + new Vector3( 0f, -1f, 0f )),
 			("low", deck + new Vector3( 14f, 0.7f, 14f ), deck + new Vector3( 40f, 0f, 22f )),
 		};
+		// Underwater: the sky from the sea floor (the surface window overhead, far ridges, the deep).
+		var floor = new Vector3( -6f, SeaTerrain.HeightAt( -6f, 10f ) + 2f, 10f );
+		foreach ( var (name, look) in new[] { ("up", new Vector3( 4f, 12f, 6f )), ("ahead", new Vector3( 30f, 2f, 4f )), ("behind", new Vector3( -30f, 3f, -20f )), ("side", new Vector3( 8f, 1f, 30f )) } )
+		{
+			cam.GlobalPosition = floor;
+			cam.LookAt( floor + look, Vector3.Up );
+			await Wait( 0.6f );
+			await Shot( $"water_under_{name}" );
+		}
 		for ( var pass = 0; pass < 2; pass++ )
 		{
 			if ( pass == 1 && sun is not null )

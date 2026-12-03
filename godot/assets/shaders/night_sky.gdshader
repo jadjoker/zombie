@@ -1,6 +1,7 @@
 // The sky over the dock (user's ask: a well made skybox): a deep night with two layers of stars, a galaxy band with
 // dark dust lanes, a faint aurora low on one side, a ringed gas giant and a moon where the level's light comes from.
-// Underwater (camera under surface_y) it is the level's old murk gradient, the same maths as Godot's procedural sky.
+// Underwater (camera under surface_y) it is the level's murk gradient (the same maths as Godot's procedural sky)
+// with the view up to the surface, rays and far ridges on it (under()).
 // No TIME, so the reflection map only rebuilds when a setting changes.
 shader_type sky;
 
@@ -57,6 +58,51 @@ vec3 murk(vec3 d) {
 	}
 	float c = (v - PI * 0.5) / (PI * 0.5);
 	return mix(murk_ground, murk_bottom, clamp(1.0 - pow(1.0 - c, 1.0 / 0.02), 0.0, 1.0));
+}
+
+// Underwater (user's ask: a skybox down here too): what lies past the fog. The surface overhead as a bright rippled
+// window (Snell's window, about 49 degrees round straight up) with the moon smeared in it and a bright rim, a dark
+// mirror outside it, light rays fanning down, two ranges of ridges and spires on the horizon, a dark deep with a few
+// glowing specks. All on top of the level's murk gradient, so the colours stay the level's own.
+vec3 under(vec3 d, vec3 light, bool lit) {
+	vec3 base = murk(d);
+	float up = d.y;
+	float az = atan(d.x, d.z);
+	vec3 col = base;
+	// Outside the window the surface is a mirror of the dark below.
+	col *= mix(1.0, 0.8, smoothstep(0.1, 0.6, up));
+	// Light rays fanning down from the surface, fading toward the horizon.
+	float rays = pow(noise3(vec3(az * 9.0, 0.0, 2.0)), 3.0) + 0.6 * pow(noise3(vec3(az * 23.0, 0.0, 5.0)), 3.0);
+	col += mix(murk_top, vec3(0.7, 0.95, 1.0), 0.3) * rays * smoothstep(0.02, 0.6, up) * 0.35;
+	// The window: the sky through rippling water, brightest in the middle, a bright rim where it bends hardest.
+	float win = smoothstep(0.63, 0.69, up);
+	vec2 q = d.xz / max(up, 0.3) * 2.5;
+	float rip = fbm(vec3(q, 0.5)) + fbm(vec3(q * 3.1, 2.0)) * 0.4;
+	vec3 surf = mix(murk_top * 1.1, vec3(0.6, 0.88, 1.0), 0.25) * (0.3 + rip * rip * 1.4) * (0.75 + up * 0.4);
+	if (lit) {
+		vec3 L = normalize(vec3(light.x * 0.7, max(light.y, 0.25) * 1.2, light.z * 0.7));
+		float s = max(dot(d, L), 0.0);
+		surf += vec3(1.0, 0.97, 0.9) * (pow(s, 90.0) * (1.2 + rip) + pow(s, 10.0) * 0.25);
+	}
+	col = mix(col, surf, win);
+	col += mix(murk_top, vec3(0.8, 1.0, 1.0), 0.4) * exp(-pow((up - 0.665) / 0.02, 2.0)) * 0.3;
+	// Ridges far off on the horizon: a hazy far range and a darker near one, spires and kelp spikes along them.
+	for (int k = 0; k < 2; k++) {
+		float fk = float(k);
+		float ridge = 0.02 + fbm(vec3(az * (1.4 + fk), fk * 7.0, 1.0)) * (0.16 + fk * 0.06);
+		ridge += pow(noise3(vec3(az * (11.0 + fk * 9.0), fk, 3.0)), 7.0) * (0.22 + fk * 0.1);
+		float hill = smoothstep(ridge + 0.006, ridge - 0.006, up) * step(-0.25, up);
+		vec3 shade = mix(base, murk_bottom, 0.35 + fk * 0.3);
+		col = mix(col, shade, hill * (0.55 + fk * 0.25));
+	}
+	// A purple-teal glow along the horizon, the alien water's own colours.
+	col += vec3(0.07, 0.02, 0.11) * exp(-abs(up) * 9.0);
+	// The deep below: darker, with a few faint glowing specks drifting in it.
+	if (up < 0.0) {
+		col = mix(col, murk_bottom * 0.45, smoothstep(0.0, 0.6, -up));
+		col += stars(d, 160.0, 0.04, 0.35, 2.0) * vec3(0.3, 0.8, 0.95) * smoothstep(0.08, 0.5, -up) * 0.45;
+	}
+	return col;
 }
 
 vec3 night(vec3 d, vec3 light, bool moon) {
@@ -151,6 +197,6 @@ vec3 night(vec3 d, vec3 light, bool moon) {
 
 void sky() {
 	vec3 d = normalize(EYEDIR);
-	if (!AT_CUBEMAP_PASS && POSITION.y < surface_y) COLOR = murk(d);
+	if (!AT_CUBEMAP_PASS && POSITION.y < surface_y) COLOR = under(d, LIGHT0_DIRECTION, LIGHT0_ENABLED);
 	else COLOR = night(d, LIGHT0_DIRECTION, LIGHT0_ENABLED);
 }

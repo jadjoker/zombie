@@ -10,6 +10,8 @@ public partial class NightSky : Node
 	static readonly Shader Code = GD.Load<Shader>( "res://assets/shaders/night_sky.gdshader" );
 	/// <summary> How much the haze still covers the sky from above the water (the level's fog paints it all, underwater). </summary>
 	const float AirFog = 0.1f;
+	/// <summary> And from underwater: enough fog that the far murk still swallows the sky, little enough that the surface window and the far ridges show. </summary>
+	const float UnderFog = 0.55f;
 	Godot.Environment env;
 	float surface, underwaterFog;
 
@@ -36,7 +38,7 @@ public partial class NightSky : Node
 		mat.SetShaderParameter( "surface_y", surface );
 		if ( env.FogEnabled ) mat.SetShaderParameter( "haze", env.FogLightColor );
 		env.Sky = new Sky { SkyMaterial = mat, RadianceSize = Sky.RadianceSizeEnum.Size128 };
-		underwaterFog = env.FogSkyAffect;
+		underwaterFog = MathF.Min( env.FogSkyAffect, UnderFog );
 	}
 
 	public override void _Process( double delta )

@@ -928,11 +928,8 @@ line here with every change.
   relaxes wide and flat on an underdamped spring (the jelly wobble), and the tentacles trail and sway slowly instead of
   whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, portraits from the front, side and
   below, then a side-on frame every 0.1 s).
-- The Squilien's simple look (user's ask 12/3: simpler; `Squilien.BuildBell`, `BuildTentacle`): a smooth jelly dome
-  (`Dome`, `DomeBase`, `DomeTall` in the bell's unit sphere) on a darker underside, a soft rim in the tentacle colour with
-  six small lights between the tentacles, the two big alien eyes (they follow the dome's surface as it squeezes,
-  `DomeAcross`), and smooth capsule tentacles (`TentacleRadius` 2.9). Gone: the lumpy bell and tentacle models, the
-  random glow spots, the frill of spines and the glowing crown.
+- The Squilien's frill of spines round the bottom of the bell is gone (user's ask 12/3; a simpler smooth-dome remake
+  was tried and turned down: keep the bell, spots, eyes, crown and tentacles as they are).
 - Sounds (`Tools/godot/make_sounds.py`, `godot/assets/sounds/README.md`): needs numpy only. Each recipe's randomness is seeded from its
   name (`Sounds`), so editing one leaves the others alone and a full run matches the files; the real recordings (`RECORDED`) are
   skipped unless named; `finish` eases the ends on a cosine (straight cuts clicked). The sound review (user's ask) dropped the dead

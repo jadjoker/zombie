@@ -17,7 +17,7 @@ public partial class Squilien : Creature
 	public int Tentacles = 6;
 	public int TentacleSegments = 4;
 	public float SegmentLength = 10f;
-	public float TentacleRadius = 2.9f;
+	public float TentacleRadius = 3.4f;
 	public float PreferredDistance = 420f;
 	public float HoverHeight = 150f;
 	public float PulseInterval = 1.1f;
@@ -58,7 +58,6 @@ public partial class Squilien : Creature
 		public float Health;
 		public float Hurt;
 		public bool Gone;
-		public float Shown = -1f;   // the tentacle capsule's drawn radius (inches)
 		public Vector3 Position;   // metres
 		public Vector3 Velocity;   // s&box units/s
 		public TimeSince Flash = 99f;
@@ -74,7 +73,7 @@ public partial class Squilien : Creature
 	sealed class Eye
 	{
 		public Node3D Go, Glint;
-		public Vector3 Scale, GlintScale, Dir;
+		public Vector3 Scale, GlintScale;
 		public float Closed;
 		public float Start = -1f;
 		public float Length = 0.16f;
@@ -161,6 +160,16 @@ public partial class Squilien : Creature
 		all.Add( bell );
 		var bellGo = bell.Go;
 
+		var spots = random.Next( 5, 8 );
+		for ( var s = 0; s < spots; s++ )
+		{
+			var yaw = Range( 0f, 360f );
+			var up = Range( 0.25f, 0.9f );
+			var dirS = new Vector3( MathF.Cos( MathX.Rad( yaw ) ) * MathF.Sqrt( 1f - up * up ), MathF.Sin( MathX.Rad( yaw ) ) * MathF.Sqrt( 1f - up * up ), up ).Normalized();
+			if ( dirS.X > 0.55f && dirS.Z < 0.5f ) continue;
+			AddDot( bellGo, dirS, BellRadius, BellRadius * Range( 0.1f, 0.18f ), SpotColor );
+		}
+
 		foreach ( var side in new[] { -1f, 1f } )
 		{
 			var dirS = new Vector3( 0.82f, side * 0.52f, 0.14f ).Normalized();
@@ -176,9 +185,12 @@ public partial class Squilien : Creature
 					mesh.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color( 0.02f, 0.015f, 0.03f ), Roughness = 0.1f, Metallic = 0.3f };
 			}
 			var glint = AddDot( bellGo, (dirS + new Vector3( 0.02f, -side * 0.08f, 0.14f )).Normalized(), BellRadius * 1.04f, BellRadius * 0.05f, Shapes.Glow( Hue + 0.5f, 3f ), glow: true );
-			eyes.Add( new Eye { Go = eye, Glint = glint, Scale = eye.Scale, GlintScale = glint.Scale, Dir = dirS } );
+			eyes.Add( new Eye { Go = eye, Glint = glint, Scale = eye.Scale, GlintScale = glint.Scale } );
 			nextBlink = (float)Clock.Now + Range( 1.5f, 4f );
 		}
+
+		// (No frill of spines round the bottom of the bell any more: user's ask 12/3.)
+		Shapes.Part( bellGo, "Crown", new Vector3( -BellRadius * 0.15f, 0, BellRadius * 0.62f ), Shapes.Ellipsoid( 0.45f * BellRadius, 0.45f * BellRadius, 0.18f * BellRadius ), GooColor.Lerp( Colors.White, 0.35f ), glow: true );
 
 		var count = Math.Clamp( Tentacles, 1, 7 );
 		var segments = Math.Clamp( TentacleSegments, 1, 4 );
@@ -208,44 +220,17 @@ public partial class Squilien : Creature
 		go.GlobalPosition = GlobalPosition;
 		var skin = new Node3D { Name = "Skin" };
 		go.AddChild( skin );
-		var renderer = index == 0 ? BuildBell( skin ) : BuildTentacle( skin, radius );
-		return new Piece { Index = index, Go = go, Skin = skin, Renderer = renderer, Radius = radius };
-	}
-
-	// The simple look (user's ask 12/3: simpler): a smooth jelly dome with a soft rim, six small lights round the rim and
-	// smooth tapering tentacles (it was a lumpy bell with random glow spots, a frill of spines and a glowing crown).
-	static readonly SphereMesh Dome = new() { Radius = 0.5f, Height = 0.5f, IsHemisphere = true, RadialSegments = 32, Rings = 12 };
-	static readonly CylinderMesh Underside = new() { TopRadius = 0.49f, BottomRadius = 0.36f, Height = 0.08f, RadialSegments = 32, Rings = 1 };
-	static readonly TorusMesh Rim = new() { InnerRadius = 0.45f, OuterRadius = 0.53f, Rings = 40, RingSegments = 10 };
-	/// <summary> The dome in the bell's unit sphere (its Skin is scaled to the bell's radii): its base this far down, this tall. </summary>
-	const float DomeBase = -0.17f, DomeTall = 0.62f;
-
-	/// <summary> The dome's radius (unit sphere) at this height (unit sphere). </summary>
-	static float DomeAcross( float y ) { var k = Math.Clamp( (y - DomeBase) / DomeTall, 0f, 1f ); return 0.5f * MathF.Sqrt( 1f - k * k ); }
-
-	MeshInstance3D BuildBell( Node3D skin )
-	{
-		var jelly = Shapes.Sheen( Shapes.Material( BodyColor, "jelly" ), 0.6f, 0.4f );
-		var dome = new MeshInstance3D { Name = "Dome", Mesh = Dome, MaterialOverride = jelly, Position = new Vector3( 0f, DomeBase, 0f ), Scale = new Vector3( 1f, DomeTall / 0.5f, 1f ) };
-		skin.AddChild( dome );
-		skin.AddChild( new MeshInstance3D { Name = "Underside", Mesh = Underside, MaterialOverride = Shapes.Material( BodyColor.Darkened( 0.45f ), "jelly" ), Position = new Vector3( 0f, DomeBase - 0.03f, 0f ) } );
-		skin.AddChild( new MeshInstance3D { Name = "Rim", Mesh = Rim, MaterialOverride = Shapes.Sheen( Shapes.Material( TentacleColor, "jelly" ), 0.6f, 0.6f ), Position = new Vector3( 0f, DomeBase, 0f ), Scale = new Vector3( 1f, 0.7f, 1f ) } );
-		// Six little lights round the rim, between the tentacles.
-		var light = new StandardMaterial3D { AlbedoColor = SpotColor, EmissionEnabled = true, Emission = SpotColor, EmissionEnergyMultiplier = 2.5f };
-		for ( var k = 0; k < 6; k++ )
+		var model = Model( index == 0 ? "bell" : "tentacle" );
+		MeshInstance3D renderer;
+		if ( model is not null )
 		{
-			var a = (k + 0.5f) * MathF.Tau / 6f;
-			skin.AddChild( new MeshInstance3D { Name = "Rim Light", Mesh = Shapes.Sphere, MaterialOverride = light, Position = new Vector3( MathF.Cos( a ) * 0.5f, DomeBase + 0.045f, MathF.Sin( a ) * 0.5f ), Scale = Vector3.One * 0.075f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+			model.Scale = Vector3.One / 0.64f;
+			skin.AddChild( model );
+			renderer = model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().First();
+			renderer.MaterialOverride = Shapes.Sheen( Shapes.Material( index == 0 ? BodyColor : TentacleColor, "jelly" ), 0.6f, index == 0 ? 0.4f : 0.6f );
 		}
-		return dome;
-	}
-
-	MeshInstance3D BuildTentacle( Node3D skin, float radius )
-	{
-		// A capsule along the segment, long enough to overlap the next: one smooth tube down the tentacle.
-		var tube = new MeshInstance3D { Name = "Tube", Mesh = new CapsuleMesh { Radius = radius * U.In, Height = (SegmentLength + radius * 2.2f) * U.In, RadialSegments = 12, Rings = 2 }, MaterialOverride = Shapes.Sheen( Shapes.Material( TentacleColor, "jelly" ), 0.6f, 0.6f ), Rotation = new Vector3( MathF.PI / 2f, 0f, 0f ) };
-		skin.AddChild( tube );
-		return tube;
+		else renderer = Shapes.Part( skin, "Sphere", Vector3.Zero, Vector3.One, BodyColor, skin: "jelly" );
+		return new Piece { Index = index, Go = go, Skin = skin, Renderer = renderer, Radius = radius };
 	}
 
 	MeshInstance3D AddDot( Node3D parent, Vector3 dirS, float distance, float size, Color color, bool glow = true )
@@ -336,17 +321,6 @@ public partial class Squilien : Creature
 		NarrowestBell = MathF.Min( NarrowestBell, wide );
 		bell.Skin.Scale = Shapes.Ellipsoid( wide * r, wide * r, tall * r );
 		Tint( bell );
-		// The eyes sit on the dome as it squeezes and relaxes (on the bell, not its scaled skin, so they keep their shape).
-		foreach ( var e in eyes )
-		{
-			if ( !IsInstanceValid( e.Go ) ) continue;
-			var flat = new Vector2( e.Dir.X, e.Dir.Y ).Normalized();
-			var height = 0.12f * r * tall / 0.68f;
-			var across = DomeAcross( height / (2f * tall * r) ) * 2f * wide * r * 0.93f;
-			var at = new Vector3( flat.X * across, flat.Y * across, height );
-			e.Go.Position = U.Sbox( at );
-			if ( IsInstanceValid( e.Glint ) ) e.Glint.Position = U.Sbox( at + new Vector3( flat.X, flat.Y, 0.6f ).Normalized() * r * 0.16f );
-		}
 
 		var time = (float)Clock.Now;
 		var frameDt = MathF.Min( dt, 1f / 20f );
@@ -396,12 +370,7 @@ public partial class Squilien : Creature
 				var position = piece.Position;
 				piece.Go.GlobalTransform = new Transform3D( Shapes.LookAt( position - previous ), (previous + position) * 0.5f );
 				var pr = piece.Radius * (1f - 0.25f * piece.Hurt);
-				if ( MathF.Abs( pr - piece.Shown ) > 0.05f && piece.Renderer.Mesh is CapsuleMesh tube )
-				{
-					piece.Shown = pr;
-					tube.Radius = pr * U.In;
-					tube.Height = (SegmentLength + pr * 2.2f) * U.In;
-				}
+				piece.Skin.Scale = Shapes.Ellipsoid( SegmentLength * 0.62f, pr, pr );
 				Tint( piece );
 				previous = position;
 			}

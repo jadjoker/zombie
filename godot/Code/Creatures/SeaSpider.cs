@@ -28,8 +28,9 @@ public partial class SeaSpider : PartCreature
 	/// <summary> The ally reaches no higher than this over its feet with the harpoon (metres, user's pick;
 	/// playtest 11/12: it hit swimmers far above it). Its stab reaches <see cref="ReachHeight"/>. </summary>
 	public float HarpoonRise = 4f;
-	public float HarpoonCooldown = 1.4f;
-	public float HarpoonDamage = 0.85f;
+	/// <summary> The harpoon is now a charged lure laser (<see cref="SpiderLaser"/>, user's ask): slower, harder shots, same damage over time. </summary>
+	public float HarpoonCooldown = 2.2f;
+	public float HarpoonDamage = 1.36f;
 
 	public float Hue = -1f;
 	public float Size = 1f;
@@ -276,14 +277,17 @@ public partial class SeaSpider : PartCreature
 		lureP[0] = lureRest[0];
 		lureOld[0] = lureRest[0];
 		var now = (float)Clock.Now;
+		// Aiming the laser: the lure pulls straight, up off the back and pointing at the target.
+		var aimWeight = LaserAimWeight();
+		var aimDir = ((laserAim - lureRest[0]).SafeNormal() + SurfUp * 0.8f).SafeNormal();
 		for ( var i = 1; i < LureNodes; i++ )
 		{
 			var along = i / (float)(LureNodes - 1);
 			var velocity = (lureP[i] - lureOld[i]) * 0.94f - anchorMove * (0.16f * along);
 			lureOld[i] = lureP[i];
-			var wobble = basis * U.Sbox( 0f, MathF.Sin( now * 2.3f + i * 0.7f ), MathF.Sin( now * 1.7f + i * 1.1f ) * 0.6f ) * (0.9f * i * Size);
-			var target = lureRest[i] + wobble;
-			var stiffness = 4.2f * (1f - 0.5f * along);
+			var wobble = basis * U.Sbox( 0f, MathF.Sin( now * 2.3f + i * 0.7f ), MathF.Sin( now * 1.7f + i * 1.1f ) * 0.6f ) * (0.9f * i * Size * (1f - aimWeight));
+			var target = (lureRest[i] + wobble).Lerp( lureRest[0] + aimDir * segment * i, aimWeight );
+			var stiffness = 4.2f * (1f - 0.5f * along) * (1f + 5f * aimWeight);
 			var pull = (target - lureP[i]) * (1f - MathF.Exp( -stiffness * dt ));
 			lureP[i] += velocity + pull + Vector3.Down * 50f * U.In * dt * dt + lureKick * dt * along;
 		}
@@ -314,6 +318,7 @@ public partial class SeaSpider : PartCreature
 		var glow = 1f + 0.22f * MathF.Sin( now * 2.6f ) + 0.08f * MathF.Sin( now * 9.1f );
 		if ( Stabbing || timeSinceStab < 0.5f ) glow *= 1.7f;
 		if ( IsAlly && timeSinceCharging < 0.3f ) glow *= 2f;
+		if ( aimWeight > 0f ) glow *= 1f + 2.5f * aimWeight;
 		lureBulb.GlobalTransform = new Transform3D( Basis.FromScale( Vector3.One * 4.4f * 2f * S ), tip );
 		lureBulbMaterial.EmissionEnergyMultiplier = 1.7f * glow * 1.6f;
 		// The ally's lure is a soft companion glow: at full strength it flooded small rooms (the dock hut) green.
@@ -496,6 +501,7 @@ public partial class SeaSpider : PartCreature
 		Beacon();
 		UpdateEye( dt );
 		UpdateLure( dt );
+		AnimateLaser( dt );
 	}
 
 	TimeSince timeSinceBeacon;
@@ -556,16 +562,35 @@ public partial class SeaSpider : PartCreature
 
 		var player = PlayerSurvivor.FindNearestAlive( GlobalPosition );
 		var yawTarget = 0f;
-		if ( player is not null && !Blind )
+		var lasering = timeSinceLaser < SpiderLaser.Total;
+		if ( (player is not null || lasering) && !Blind )
 		{
-			var lt = rot.Inverse() * (player.WorldPosition - rig.GlobalPosition);
+			var lt = rot.Inverse() * ((lasering ? laserAim : player.WorldPosition) - rig.GlobalPosition);
 			yawTarget = MathX.Clamp( MathF.Atan2( -lt.X, -lt.Z ) * 57.3f, -32f, 32f ) * (1f - moving * 0.7f);
 		}
 		lookYaw = MathX.Lerp( lookYaw, yawTarget, MathX.Clamp( dt * 5f, 0f, 1f ) );
 
 		var now = (float)Clock.Now;
-		float rear = 0f, lungeTarget = 0f;
-		if ( stab )
+		float rear = 0f, lungeTarget = 0f, brace = 0f;
+		var laserT = (float)timeSinceLaser;
+		if ( laserT < SpiderLaser.Charge )
+		{
+			// Charging: rears up and sinks back on its hind legs, trembling harder as the shot builds.
+			var k = laserT / SpiderLaser.Charge;
+			rear = -16f * MathX.Clamp( k * 2.5f, 0f, 1f ) + MathF.Sin( now * 64f ) * 1.6f * k;
+			lungeTarget = -3f * k;
+			brace = 6f * k;
+		}
+		else if ( laserT < SpiderLaser.Charge + SpiderLaser.Fire + SpiderLaser.Recover )
+		{
+			// Firing: thrown up and back by the shot, then settling.
+			var f = laserT - SpiderLaser.Charge;
+			var kick = MathF.Exp( -f * 9f );
+			rear = -10f - 10f * kick + MathF.Sin( now * 80f ) * 0.8f * (f < SpiderLaser.Fire ? 1f : 0f);
+			lungeTarget = -2f - 5f * kick;
+			brace = 6f * (f < SpiderLaser.Fire ? 1f : 1f - (f - SpiderLaser.Fire) / SpiderLaser.Recover);
+		}
+		else if ( stab )
 		{
 			var down = MathF.Sin( now * 18f ) > 0f;
 			rear = down ? 4f : -10f;
@@ -574,7 +599,7 @@ public partial class SeaSpider : PartCreature
 		pitchLean = MathX.Lerp( pitchLean, pitchTarget + rear, MathX.Clamp( dt * 12f, 0f, 1f ) );
 		lungeAmount = MathX.Lerp( lungeAmount, lungeTarget, MathX.Clamp( dt * 14f, 0f, 1f ) );
 		var breathe = MathF.Sin( now * 1.6f ) * 0.9f * (1f - moving);
-		var crouch = moving * 4f + (stab ? -4f : 0f);
+		var crouch = moving * 4f + (stab ? -4f : 0f) + brace;
 		var wantedBodyZ = targetZ + (BodyHeight - sink - crouch) * Size + MathF.Sin( gait * 2f ) * 1.2f * moving + breathe - hitFlinch * 4f * Size;
 		bodyZ = float.IsNaN( bodyZ ) ? wantedBodyZ : MathX.Lerp( bodyZ, wantedBodyZ, MathX.Clamp( dt * 9f, 0f, 1f ) );
 		var span = MathF.Max( 1, grounded / 3 );
@@ -796,17 +821,99 @@ public partial class SeaSpider : PartCreature
 
 	void Harpoon( Node3D enemy, PlayerSurvivor owner )
 	{
-		if ( timeSinceHarpoon < HarpoonCooldown || enemy is null ) return;
+		if ( timeSinceHarpoon < HarpoonCooldown || enemy is null || Lasering ) return;
 		if ( IsAlly && LowestRise( enemy ) > HarpoonRise ) return;
 		var from = LureTip;
 		var to = enemy.GlobalPosition + Vector3.Up * 6f * U.In;   // low: close to the floor (playtest 11/11)
 		if ( (to - from).Length() > HarpoonRange * U.In ) return;
 		var tr = Trace.Ray( this, from, to, Layers.World );
 		if ( tr.Hit && tr.Distance < (to - from).Length() - 40f * U.In ) return;
-		Sfx.Play( Sfx.Pick( "stab_squish" ), enemy.GlobalPosition + Vector3.Up * 0.3f, 0.9f, Rng.Float( 0.92f, 1.08f ) );
 		timeSinceHarpoon = 0f;
-		SpiderStrand.Create( from, to, glowColor );
-		Strike( enemy, owner, HarpoonDamage );
+		timeSinceLaser = 0f;
+		laserTarget = enemy;
+		laserOwner = owner;
+		laserAim = to;
+		laserFired = false;
+	}
+
+	// ---- The lure laser: charge, fire, recover (the effect is SpiderLaser, posed in Animate on host and puppets) ----
+
+	TimeSince timeSinceLaser = 999f;
+	Node3D laserTarget;
+	PlayerSurvivor laserOwner;
+	Vector3 laserAim;
+	bool laserFired, laserKicked;
+	SpiderLaser laserFx;
+	bool Lasering => timeSinceLaser < SpiderLaser.Charge + SpiderLaser.Fire;
+	public bool LaserBusy => Lasering;
+	public float LaserTime => (float)timeSinceLaser;
+	public bool LaserFxAlive => laserFx is not null && IsInstanceValid( laserFx );
+
+	/// <summary> Test hook: shoot at this enemy now. </summary>
+	public void TestLaser( Node3D enemy )
+	{
+		timeSinceHarpoon = 999f;
+		Harpoon( enemy, PlayerSurvivor.FindNearestAlive( GlobalPosition ) );
+	}
+
+	/// <summary> Host: tracks the target while charging, fires once. True while the shot holds the spider still. </summary>
+	bool UpdateLaser( float dt, bool steer )
+	{
+		if ( !Lasering ) { laserTarget = null; return false; }
+		var charging = timeSinceLaser < SpiderLaser.Charge;
+		if ( charging && !EnemyDead( laserTarget ) )
+			laserAim = laserAim.Lerp( laserTarget.GlobalPosition + Vector3.Up * 6f * U.In, MathX.Clamp( dt * 10f, 0f, 1f ) );
+		if ( !charging && !laserFired )
+		{
+			laserFired = true;
+			var from = LureTip;
+			var tr = Trace.Ray( this, from, laserAim, Layers.World );
+			var blocked = tr.Hit && tr.Distance < (laserAim - from).Length() - 40f * U.In;
+			if ( tr.Hit ) laserAim = tr.HitPosition;
+			if ( !blocked && !EnemyDead( laserTarget ) ) Strike( laserTarget, laserOwner, HarpoonDamage );
+		}
+		if ( steer )
+		{
+			agent.Stop();
+			Face( (laserAim - GlobalPosition).Flat(), 10f, dt );
+		}
+		return true;
+	}
+
+	/// <summary> How far the lure is pulled straight toward the shot (0 resting, 1 aimed). </summary>
+	float LaserAimWeight()
+	{
+		var t = (float)timeSinceLaser;
+		if ( t >= SpiderLaser.Total ) return 0f;
+		if ( t < SpiderLaser.Charge ) return MathX.Clamp( t / 0.2f, 0f, 1f );
+		var after = t - SpiderLaser.Charge - SpiderLaser.Fire;
+		return after <= 0f ? 1f : 1f - MathX.Clamp( after / SpiderLaser.Recover, 0f, 1f );
+	}
+
+	void AnimateLaser( float dt )
+	{
+		var t = (float)timeSinceLaser;
+		if ( t >= SpiderLaser.Total || IsDead || diedLocally )
+		{
+			if ( LaserFxAlive ) laserFx.QueueFree();
+			laserFx = null;
+			return;
+		}
+		if ( !LaserFxAlive )
+		{
+			if ( t > SpiderLaser.Charge ) return;   // joined mid-shot: skip this one
+			laserFx = SpiderLaser.Create( this, glowColor );
+			laserKicked = false;
+		}
+		if ( t >= SpiderLaser.Charge && !laserKicked )
+		{
+			// Recoil: the body is shoved back and the lure whips.
+			laserKicked = true;
+			var back = -(laserAim - GlobalPosition).Flat().SafeNormal();
+			hitKick += back * 6f * U.In * Size;
+			lureKick += (back + Vector3.Up * 0.5f) * 1400f * U.In;
+		}
+		laserFx.Pose( LureTip, laserAim, t, dt );
 	}
 
 	enum ClimbPhase { None, Approach, Scale, Perch, Descend }
@@ -960,7 +1067,9 @@ public partial class SeaSpider : PartCreature
 		var ownerPos = owner?.WorldPosition ?? GlobalPosition;
 		var velocity = agent.Velocity.Flat();
 
+		var shooting = UpdateLaser( dt, steer: climbPhase == ClimbPhase.None );
 		if ( ClimbThink( owner, ownerPos, dt ) ) { NetVelocity = climbVelocity; return; }
+		if ( shooting ) { NetVelocity = Vector3.Zero; return; }
 
 		if ( AllyMode == ModeAttack )
 		{
@@ -1078,12 +1187,20 @@ public partial class SeaSpider : PartCreature
 	protected override void PuppetMoved( Vector3 velocity ) => agent?.SetPuppetVelocity( velocity );
 
 	// Online: a joiner's copy stabs when the host's does.
-	public override void NetWrite( List<float> s ) { s.Add( Stabbing ? 1f : 0f ); s.Add( (float)timeSinceStab ); }
+	// The laser rides along: its timer (a reset starts the shot on the joiner) and where it aims.
+	public override void NetWrite( List<float> s )
+	{
+		s.Add( Stabbing ? 1f : 0f ); s.Add( (float)timeSinceStab );
+		s.Add( MathF.Min( (float)timeSinceLaser, 99f ) ); s.Add( laserAim.X ); s.Add( laserAim.Y ); s.Add( laserAim.Z );
+	}
 	public override void NetRead( ReadOnlySpan<float> s )
 	{
 		if ( s.Length < 2 ) return;
 		Stabbing = s[0] > 0.5f;
 		NetTimer( ref timeSinceStab, s[1], s[1] < (float)timeSinceStab - 0.05f );
+		if ( s.Length < 6 ) return;
+		NetTimer( ref timeSinceLaser, s[2], s[2] < (float)timeSinceLaser - 0.05f );
+		laserAim = new Vector3( s[3], s[4], s[5] );
 	}
 
 	public override void Pull( Vector3 delta )

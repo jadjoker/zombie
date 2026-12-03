@@ -81,7 +81,18 @@ public partial class AutoTest
 				if ( IsInstanceValid( node ) ) node.QueueFree();
 				await Wait( 0.3f );
 			}
-		if ( record ) { ShaderPrep.RecordFrom( GetTree().Root ); ShaderPrep.SaveRecord(); }
+		if ( record )
+		{
+			// One-off effects nothing above spawns: the ally spider's laser and its impact.
+			var eye = player.Camera.GlobalTransform;
+			var from = eye.Origin - eye.Basis.Z * 3f;
+			var laser = SpiderLaser.Create( player, new Color( 0.3f, 1f, 0.9f ) );
+			laser.Pose( from, from + eye.Basis.X * 3f, SpiderLaser.Charge * 0.5f, 0.016f );
+			laser.Pose( from, from + eye.Basis.X * 3f, SpiderLaser.Charge + 0.05f, 0.016f );
+			await Wait( 0.1f );
+			ShaderPrep.RecordFrom( GetTree().Root );
+			ShaderPrep.SaveRecord();
+		}
 		Finish();
 	}
 }

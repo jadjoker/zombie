@@ -831,6 +831,16 @@ line here with every change.
   music (`Radio.WatchDeath`); it comes back with the next run or a respawn. MC-51 has 20% more health each visit on top
   of the flat `BossHealthPerVisit` (`WaveDirector.BossHealthAt`, `BossHealthGrowth`). The ally spider only stabs an
   enemy whose lowest part is within `ReachHeight` over its feet and harpoons no higher than `HarpoonRise` (4 m, user's pick).
+  Its harpoon is now a lure laser (12/3, user's ask: better animation, more impact; `Creatures/SpiderLaser.cs`):
+  `SpiderLaser.Charge` 0.55 s (it stops, rears up on its hind legs trembling, the lure pulls straight at the target, an orb
+  swells on the bulb, a ring spins in, motes stream in, a faint aim line), `Fire` 0.32 s (a thick beam with a white core and
+  running energy, muzzle flash, light, recoil kick on body and lure, `ray_zap`/`eel_discharge`, a small shake near the hit),
+  `Recover` 0.3 s; `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
+  (`UpdateLaser`, traced: a wall stops the beam and the damage); `HarpoonCooldown` 2.2 s, `HarpoonDamage` 1.36 (same damage
+  over time as the old strand). Joiners get `timeSinceLaser` and the aim in the snapshot and play the same effect. The
+  glow shader is `SpiderLaser.GlowShader`; `--spawnlag --record` spawns one so it's in the warmup. Test `--spiderlaser`
+  (slow motion shots with `--shots`, needs a window). You can no longer bounce off the ally by dropping onto it (user's
+  ask; `Jetpack.UpdateDock` still docks and refills power).
 - The mimic octopus (`Creatures/MimicOctopus.cs`, `MimicLook.cs`, user's pick): scenery like the garden eels (never in the
   round). Each sea mine (`SeaMine.PlaceRandom`, respawns too) and glow bulb (`AlienFloaters.AddBulb`) laid is a mimic
   `MimicOctopus.Chance` (0.2%) of the time, host and offline only, disguised with the mine's own ball and chain

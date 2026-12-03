@@ -622,6 +622,12 @@ line here with every change.
   GameHud, WeaponHud and HudOverlays rebuild their labels on it, PauseMenu restyles. Sizes in HUD code are Arcade
   Dive's, wrapped in `UiStyle.S()` so each theme scales them. `Game/VisorOverlay.cs` draws the scanline, rim and hit
   glitch only for themes that set them (`Glitch`, `Jitter` shift the HUD sideways on hits of 12+).
+- Visor goo (user's ask 12/3: the flat tinted splat stickers looked childish): `Game/LensGoo.cs`, one full-screen shader
+  under the HUD draws every `PlayerAfflictions.Splattered` drip (24 at most) as a wet see-through layer: a ragged splat
+  with a thick heart and specks, two drips that run down the lens to a fat bead, the world bent and blurred through it
+  (screen texture), tinted by thickness, a dark meniscus edge and a glossy highlight. It thins as it dries over
+  `DripLife` (2.6 s) and lags behind turning and moving, then sticks. Test: `--autotest` (default) shots `screen_goo*`.
+  The old Blender splat PNGs (`assets/textures/goo/goo_splat_*`) are no longer drawn.
   Fonts in `assets/fonts` (SIL OFL, licences beside them): Lilita One (`UiStyle.Display`), Chakra Petch
   (`Label`/`LabelBold`/`Caption`; the project default via `gui/theme/custom_font`), Share Tech Mono (`Mono`);
   `UiStyle.Number` is the theme's number font. Use `UiStyle.Big`/`Tag`/`Text`/`Sub` for labels,

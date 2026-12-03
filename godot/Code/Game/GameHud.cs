@@ -3,26 +3,11 @@ using Godot;
 /// <summary>
 /// The survival parts of the s&box ZombieHud: wave number and status, danger bar (open world), wave banners
 /// (start / cleared / anchor snapped / boss), kill counter with a pop, points with the gain popup and denied flash,
-/// health bar with the pale lag bar and venom/burn/slow states, camera goo drips, venom tint and the game over screen.
+/// health bar with the pale lag bar and venom/burn/slow states, venom tint and the game over screen. Goo on the lens is LensGoo.
 /// Pixel sizes are the s&box ones at 1080p. (The scope and weapon parts are in WeaponHud.)
 /// </summary>
 public partial class GameHud : Control
 {
-	// A soft round blob (solid to 48% of the radius, gone by 64%) and a streak fading in toward the bottom.
-	static readonly Texture2D Blob = new GradientTexture2D
-	{
-		Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2( 0.5f, 0.5f ), FillTo = new Vector2( 0.5f, 0f ),
-		Gradient = new Gradient { Offsets = new[] { 0f, 0.679f, 0.905f, 1f }, Colors = new[] { Colors.White, Colors.White, new Color( 1, 1, 1, 0 ), new Color( 1, 1, 1, 0 ) } },   // CSS 48% / 64% of the corner distance
-	};
-	static Texture2D[] splats;
-	static Texture2D[] Splats => splats ??= Enumerable.Range( 0, 8 ).Select( i => GD.Load<Texture2D>( $"res://assets/textures/goo/goo_splat_{i}.png" ) ).Where( t => t is not null ).DefaultIfEmpty( Blob ).ToArray();
-
-	static readonly Texture2D Streak = new GradientTexture2D
-	{
-		Width = 8, Height = 64, FillFrom = new Vector2( 0.5f, 0f ), FillTo = new Vector2( 0.5f, 1f ),
-		Gradient = new Gradient { Offsets = new[] { 0f, 1f }, Colors = new[] { new Color( 1, 1, 1, 0 ), Colors.White } },
-	};
-
 	PlayerSurvivor player;
 	WaveDirector Director => WaveDirector.Current;
 
@@ -73,7 +58,6 @@ public partial class GameHud : Control
 
 	public override void _Ready()
 	{
-		_ = Splats;   // the visor goo textures: loading them on the first close kill cost 35 ms mid-fight
 		AmmoPickup.Preload();
 		Build();
 		UiStyle.Changed += Rebuild;
@@ -222,62 +206,10 @@ public partial class GameHud : Control
 			foreach ( var child in GetChildren().OfType<CanvasItem>() ) if ( child != gameOver ) child.Modulate = gone;
 		}
 		if ( d is not null ) gameOverDetail.Show( $"{(d.OpenWorld ? "Reached danger" : "Survived to wave")} {d.Wave} with {d.Kills} kills\nPress {Controls.Label( "jump" ).ToUpperInvariant()} to try again" );
-		UpdateGooPhysics( (float)delta );
 		QueueRedraw();
 	}
 
-	// ---- Goo on the lens: it lags behind how you move and look, then sticks ----
-
-	readonly Dictionary<float, (Vector2 Offset, Vector2 Velocity)> gooMotion = new();
-	readonly HashSet<float> gooAlive = new();
-	readonly List<float> gooGone = new();
 	Color lastGone = new( -1, -1, -1, -1 );
-	Angles lastEye;
-	bool hasLastEye;
-
-	static float Key( PlayerAfflictions.ScreenDrip d ) => d.Born * 1000f + d.X;
-
-	void UpdateGooPhysics( float dt )
-	{
-		var controller = player?.Controller;
-		var afflictions = player?.Afflictions;
-		if ( controller is null || afflictions is null || dt <= 0f ) return;
-		var eye = controller.EyeAngles;
-		var yawRate = hasLastEye ? Mathf.Wrap( eye.Yaw - lastEye.Yaw, -180f, 180f ) / dt : 0f;      // + turning left
-		var pitchRate = hasLastEye ? (eye.Pitch - lastEye.Pitch) / dt : 0f;                           // + looking down
-		lastEye = eye; hasLastEye = true;
-		// How we move, in the camera's frame (m/s): the dive moves us by script, not by velocity.
-		var velocity = DockHouse.Diving ? DockHouse.DiveVelocity * U.In : controller.Velocity;
-		var basis = controller.Camera.GlobalBasis;
-		var right = velocity.Dot( basis.X );
-		var up = velocity.Dot( basis.Y );
-		var forward = velocity.Dot( -basis.Z );
-		var scale = Size.Y / 1080f;
-		var center = Size * 0.5f;
-
-		var alive = gooAlive;
-		alive.Clear();
-		foreach ( var drip in afflictions.Drips )
-		{
-			var key = Key( drip );
-			alive.Add( key );
-			var (offset, vel) = gooMotion.TryGetValue( key, out var m ) ? m : (Vector2.Zero, Vector2.Zero);
-			var at = new Vector2( drip.X / 100f * Size.X, drip.Y / 100f * Size.Y ) + offset;
-			// Turning drags it the other way, moving sideways or up pushes it opposite, rushing forward spreads it out.
-			var accel = new Vector2( yawRate * 2.2f, -pitchRate * 2.2f ) * scale
-				+ new Vector2( -right, up ) * 26f * scale
-				+ (at - center).Normalized() * MathF.Max( 0f, forward ) * 9f * scale;
-			vel += accel * dt;
-			vel *= MathF.Exp( -5f * dt );   // thick: it creeps, then sticks
-			offset += vel * dt;
-			offset = offset.LimitLength( 220f * scale );
-			gooMotion[key] = (offset, vel);
-		}
-		gooGone.Clear();
-		foreach ( var key in gooMotion.Keys ) if ( !alive.Contains( key ) ) gooGone.Add( key );
-		foreach ( var key in gooGone ) gooMotion.Remove( key );
-	}
-
 
 	string StatusText
 	{
@@ -398,41 +330,6 @@ public partial class GameHud : Control
 			var bar = new Vector2( Size.X - 60 - 60, Size.Y * 0.5f - 60 );
 			DrawRect( new Rect2( bar, new Vector2( 10, 240 ) ), new Color( "d6fff7" ) with { A = 0.15f } );
 			DrawRect( new Rect2( bar, new Vector2( 10, 240 * DockHouse.DiveProgress ) ), new Color( "5fe3ff" ) );
-		}
-
-		// Goo splatted on the camera by close kills (port of the s&box HUD): soft blobs that pop in, leave a streak
-		// running down the lens, throw a few flecks, and fade after a moment. (They were hard flat circles.)
-		var afflictions = player?.Afflictions;
-		if ( afflictions is not null && afflictions.Drips.Count > 0 )
-		{
-			var now = (float)Clock.Now;
-			var scale = Size.Y / 1080f;   // s&box UI px are 1080p px
-			foreach ( var drip in afflictions.Drips )
-			{
-				var age = now - drip.Born;
-				var fade = MathX.Clamp( 1f - (age - 0.6f) / (PlayerAfflictions.DripLife - 0.6f), 0f, 1f );
-				var pop = MathX.Clamp( age / 0.06f, 0.3f, 1f );
-				var size = drip.Size * pop * scale;
-				var slide = MathF.Max( 0f, age - 0.25f ) * drip.Slide;   // % of the screen height
-				var c = drip.Color;
-				var moved = gooMotion.TryGetValue( Key( drip ), out var motion ) ? motion.Offset : Vector2.Zero;
-				var x = drip.X / 100f * Size.X + moved.X;
-				var y = drip.Y / 100f * Size.Y + moved.Y;
-				if ( slide > 0.3f )
-				{
-					var w = size * 0.28f;
-					DrawTextureRect( Streak, new Rect2( x - w * 0.5f, y, w, slide / 100f * Size.Y ), false, c with { A = fade * 0.55f * 0.8f } );
-				}
-				// The splat itself: one of the Blender renders (Tools/blender/goo_splats.py), tinted to the goo,
-				// tilted a little, sliding down the lens. The renders carry their own specks and drips.
-				var r = new Random( (int)(drip.Born * 1000f) ^ (int)(drip.X * 37f) );
-				var tex = Splats[r.Next( Splats.Length )];
-				var big = size * 2.4f;
-				var tilt = (float)(r.NextDouble() - 0.5) * 0.5f;
-				DrawSetTransform( new Vector2( x, y + slide / 100f * Size.Y ), tilt, Vector2.One );
-				DrawTextureRect( tex, new Rect2( -big * 0.5f, -big * 0.42f, big, big ), false, c with { A = fade * 0.95f } );
-				DrawSetTransform( Vector2.Zero, 0f, Vector2.One );
-			}
 		}
 	}
 

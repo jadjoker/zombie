@@ -213,7 +213,7 @@ public partial class PlayerAfflictions : Node
 
 	public readonly record struct Blot( float X, float Y, float Size, int Seed );
 	public readonly record struct ScreenDrip( float X, float Y, float Size, Color Color, float Born, float Slide );
-	public const float DripLife = 1.8f;
+	public const float DripLife = 2.6f;
 
 	public float InkLeft { get; private set; }
 	public float BurnLeft { get; private set; }

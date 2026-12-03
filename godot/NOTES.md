@@ -926,7 +926,13 @@ line here with every change.
 - The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; in the Abyss the route map first, `Squilien.Route`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).
 - The Squilien swims like a jellyfish (user's reference video): each stroke the bell squeezes narrow and tall, then
   relaxes wide and flat on an underdamped spring (the jelly wobble), and the tentacles trail and sway slowly instead of
-  whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, a side-on frame every 0.1 s).
+  whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, portraits from the front, side and
+  below, then a side-on frame every 0.1 s).
+- The Squilien's simple look (user's ask 12/3: simpler; `Squilien.BuildBell`, `BuildTentacle`): a smooth jelly dome
+  (`Dome`, `DomeBase`, `DomeTall` in the bell's unit sphere) on a darker underside, a soft rim in the tentacle colour with
+  six small lights between the tentacles, the two big alien eyes (they follow the dome's surface as it squeezes,
+  `DomeAcross`), and smooth capsule tentacles (`TentacleRadius` 2.9). Gone: the lumpy bell and tentacle models, the
+  random glow spots, the frill of spines and the glowing crown.
 - Sounds (`Tools/godot/make_sounds.py`, `godot/assets/sounds/README.md`): needs numpy only. Each recipe's randomness is seeded from its
   name (`Sounds`), so editing one leaves the others alone and a full run matches the files; the real recordings (`RECORDED`) are
   skipped unless named; `finish` eases the ends on a cosine (straight cuts clicked). The sound review (user's ask) dropped the dead

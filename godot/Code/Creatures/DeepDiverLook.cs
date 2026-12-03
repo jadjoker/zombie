@@ -52,7 +52,7 @@ public partial class DeepDiver
 	public Vector3 HandAt( int side ) => hands[side] is { } h && IsInstanceValid( h ) ? h.GlobalPosition : GlobalPosition + Vector3.Up * 8f;
 	public Vector3 FootAt( int side ) => feetSet ? foot[side] : GlobalPosition + GlobalBasis.X * (side == 0 ? -HipX : HipX);
 	/// <summary> The boot it stomps with: the right one. </summary>
-	int StompFoot => 1;
+	int StompFoot => legGone[1] == 0 ? 1 : 0;
 
 	// ---- Paint: brass that tarnishes green in its creases and low down, and weathered canvas, grimier toward the boots ----
 
@@ -270,9 +270,9 @@ void fragment()
 	{
 		if ( airFill is null || !IsInstanceValid( airFill ) ) return;
 		var t = (float)Clock.Now;
-		var air = health?.Fraction ?? 1f;
+		var air = Air;
 		airShown = MathX.Lerp( airShown, air, 1f - MathF.Exp( -dt * 3f ) );
-		if ( needles[0] is { } depth && IsInstanceValid( depth ) ) depth.Rotation = new Vector3( 0f, 0f, -0.6f + 0.06f * MathF.Sin( t * 0.7f ) + 0.02f * MathF.Sin( t * 5.3f ) );
+		if ( needles[0] is { } depth && IsInstanceValid( depth ) ) depth.Rotation = new Vector3( 0f, 0f, PanelCracked ? 1.5f * MathF.Sin( t * 3.1f ) + 0.4f * MathF.Sin( t * 17f ) : -0.6f + 0.06f * MathF.Sin( t * 0.7f ) + 0.02f * MathF.Sin( t * 5.3f ) );
 		if ( needles[1] is { } gauge && IsInstanceValid( gauge ) ) gauge.Rotation = new Vector3( 0f, 0f, MathX.Lerp( 2.2f, -2.2f, airShown ) + (air < 0.25f ? 0.08f * MathF.Sin( t * 23f ) : 0f) );
 		airFill.Scale = new Vector3( MathF.Max( 0.02f, airShown ), 1f, 1f );
 	}

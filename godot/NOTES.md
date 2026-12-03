@@ -73,7 +73,27 @@ line here with every change.
   caught is held in a jar until they mash jump `JarMashes`, a teammate shoots it open (`JarIndex`, `JarHealth`) or `JarTime` runs out; the
   air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; the HUD
   says LOOK AWAY!). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
-  (part 0) takes `EyeMultiplier` (3x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 15000 on wave 15.
+  (part 0) takes `EyeMultiplier` (2.2x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 32000 on wave 15
+  (raised for the phased fight: the `--diver --fight` bot, a rifle at 55%, takes about 3.7 min, phases about 82/54/86 s).
+  Phased fight (`DeepDiverBrain.cs`, user's ask 12/3: the best boss so far, intelligent, interactive, adaptive to lost limbs, never on
+  rails): phase 1 The Collector to `Phase2At` 70%; a break (`Act.Break`, `BreakTime`, hits x`BreakMultiplier`): the tank splits, bubble
+  geysers (`DiverGeyser`, every `GeyserEvery` near a player, they launch you 20 m up) and an air line from a buoy plugs into a green
+  coupling on its back (`DeepDiverAirLine.cs`, part 11 `CouplingIndex`); phase 2 Leaking to `Phase3At` 40%: shoot the coupling
+  (`CouplingShare`) and the line whips away, the suit vents (`Frantic`: shorter rests) and it suffocates (`Act.Suffocate`,
+  x`SuffocateMultiplier`), then the line comes back; a second break tears off the lead weights and the line, shatters the glass; phase 3
+  Drowning Man: it chokes every ~30 s, leaps, grabs; `LastBreathAt` 10% one last grab. `Air` (0 to 1, shown on the chest panel) leaks from
+  cut hoses, the cracked panel (part 12 `PanelIndex`, `PanelShare`), the split tank. New moves (`DeepDiverMoves.cs`): Trawl (net dragged
+  through the sand, the whole pole is a wall: jump), Short Circuit (lines on the sand, then arcs: jump), Specimen Release (crab adds,
+  `AddCap`, only when players do well), Leap (marked, chained 1 to 3 by pressure, shorter on hurt legs), Grab (lifted to its eye; mash
+  `GrabMashes` or teammates shoot the hand `GrabFreeShare`; HUD MASH / SHOOT HIS HAND), Ground Pound (fists, rings), Barge (no net arm).
+  The brain: no fixed order; each move is scored (`Want`: range to its target, phase, limbs, what players do, recency) and drawn by
+  weight; targets by threat (who hurts it lately), distance, isolation, mercy on the nearly dead; `Pressure` (damage rate against
+  `TargetFight` 200 s, downs, players' health) sets rests, combos, adds, windows and geysers; it covers a weak spot shot hard while it
+  rests (`GuardIndex`, x`GuardBlock`). Limbs: no net arm, no net/trawl (barge); no left hand, no jars/grabs (pound); right boot gone, it
+  stomps with the left (`StompFoot`). Online: phase, air, line, guard, hop, grab victim and geysers ride the snapshot (`WriteMore`).
+  Dev menu: to phase 2/3, cut the air line, crack the panel; the model viewer has both breaks. Tests: `--diver --phases` (every piece
+  above, shots need a window), `--diver --fight` (`--speed`, `--dps`; checks length, each phase over 25 s, at least 7 moves, none over a
+  third); `--diver --moves --only break2,trawl,short,release,pound,choke,break3,leap,grab,barge` films them.
   Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
   slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
   films each move from the side (`--only stomp,net,...`, shots need a window).
@@ -91,7 +111,7 @@ line here with every change.
   beats `DeathRear`..`DeathBurst` 5.4 s): rears, clutches, staggers back, drops to its knees, swells as seams split and spurt, the tank
   blows (`DiverAirBurst`), then bursts: flash, air bursts, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
   pieces, `BossBurst.Explode`, slag and a silt column left. Chest panel (`BuildPanel`): depth and air gauges and an air tube that
-  drains with its health. Test: `--diver --damage`.
+  show its `Air` (the depth needle spins once the panel is cracked). Test: `--diver --damage`.
   Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
   wave). Test: `--diver` (also the pool's draws; shots need a window).
 - Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by

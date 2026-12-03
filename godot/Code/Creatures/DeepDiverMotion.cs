@@ -119,7 +119,7 @@ public partial class DeepDiver
 			var rest = GlobalPosition + right * (s == 0 ? -HipX : HipX) + forward * moving * 1.4f;
 			rest = rest with { Y = GroundAt( rest ) + FootY( s ) };
 			var other = 1 - s;
-			if ( act == Act.Arrive && a < LandAt )
+			if ( (act == Act.Arrive && a < LandAt) || Airborne )
 			{
 				// Dropping: the boots hang under it.
 				foot[s] = GlobalPosition + right * (s == 0 ? -HipX : HipX) + Vector3.Up * AnkleY;
@@ -172,7 +172,7 @@ public partial class DeepDiver
 				fast = true;
 				var l = StompLift;
 				var weight = Ease( Seg( a, 0f, 0.25f * l ) ) * (1f - Ease( Seg( a, l + 0.6f, l + 1.3f ) ));
-				sxTo = -1f * weight;   // over the left boot
+				sxTo = (StompFoot == 1 ? -1f : 1f) * weight;   // over the other boot
 				if ( a < l )
 				{
 					var falling = a > 0.8f * l;
@@ -362,6 +362,240 @@ public partial class DeepDiver
 				crouchTo = 0.4f;
 				break;
 			}
+			case Act.Break:
+			{
+				fast = true;
+				// Down hard on a knee, a hand on the sand, the other clutching its chest; the hit jolts it; it rises and roars.
+				var down = Ease( Seg( a, 0f, 0.6f ) ) * (1f - Ease( Seg( a, BreakTime - 1.3f, BreakTime - 0.4f ) ));
+				crouchTo = 2.6f * down; leanTo = 0.45f * down; hunchTo = 0.35f * down; hpTo = 0.35f * down; rollTo = 0.1f * down;
+				handRate = 10f;
+				if ( Phase == 3 && a > 0.3f && a < BreakHit + 0.5f )
+				{
+					// Both hands down at the boots, tearing the weights off.
+					ikLTo = ikRTo = 1f;
+					handGoal[0] = new Vector3( -2.2f, 1.6f, 1.6f );
+					handGoal[1] = new Vector3( 2.2f, 1.6f, 1.6f );
+					hunchTo = 0.6f * down;
+					tremble = a > BreakHit - 0.4f ? 0.05f : 0.02f;
+				}
+				else if ( down > 0.2f )
+				{
+					ikLTo = ikRTo = 1f;
+					handGoal[0] = new Vector3( -3.2f, 2.2f, 4.2f );
+					handGoal[1] = new Vector3( 1.2f, 12.8f, 2.6f );
+					tremble = 0.02f + (a > BreakHit && a < BreakHit + 0.6f ? 0.06f : 0f);
+				}
+				var roar = Seg( a, BreakTime - 1.1f, BreakTime - 0.8f ) * (1f - Seg( a, BreakTime - 0.3f, BreakTime ));
+				if ( roar > 0f ) { hpTo = -0.5f * roar; armLTo = 0.6f * roar; outLTo = 1.3f * roar; armRTo = 0.6f * roar; outRTo = 1.3f * roar; leanTo = -0.15f * roar; tremble = 0.03f * roar; }
+				break;
+			}
+			case Act.Suffocate:
+			{
+				// Choking: clawing at its helmet, sinking lower, head jerking.
+				var sink = Ease( Seg( a, 0f, 2.5f ) );
+				ikLTo = ikRTo = 1f;
+				var claw = MathF.Sin( a * 9f );
+				handGoal[0] = new Vector3( -2.1f + 0.3f * claw, 15.2f - 0.4f * sink, 0.8f );
+				handGoal[1] = new Vector3( 2.1f - 0.3f * claw, 15.2f - 0.4f * sink, 0.8f + 0.3f * claw );
+				handRate = 12f;
+				hyTo = 0.35f * MathF.Sin( a * 11f );
+				hpTo = -0.3f + 0.15f * MathF.Sin( a * 5f );
+				leanTo = -0.1f + 0.3f * sink;
+				rollTo = 0.15f * MathF.Sin( a * 2.7f );
+				crouchTo = 0.5f + 1.2f * sink;
+				tremble = 0.03f;
+				break;
+			}
+			case Act.Trawl:
+			{
+				fast = true;
+				var w = TrawlWindup;
+				var sw = TrawlSwing;
+				var end = w + sw + 0.9f;
+				ikRTo = a < end - 0.3f ? 1f : 0f;
+				poleTo = ikRTo;
+				if ( a < w )
+				{
+					// The net back and low behind its right side, crouching into it.
+					var p = Ease( Seg( a, 0f, w * 0.85f ) );
+					handGoal[1] = new Vector3( 4.2f, 9f, -2.5f );
+					poleGoal = new Vector3( 0.6f, -0.45f, -0.7f ).Normalized();
+					handRate = 6f;
+					twistTo = -0.6f * p; leanTo = 0.15f * p; crouchTo = 1.2f * p; szTo = -0.3f * p; armLTo = 0.6f * p; outLTo = 0.6f * p;
+				}
+				else if ( a < w + sw )
+				{
+					// Dragged round through the sand, right to left, the hoop flat on the floor.
+					var e = Seg( a, w, w + sw );
+					e = e * e * (3f - 2f * e);
+					var phi = MathX.Lerp( 1.5f, -1.5f, e );
+					var dir = new Vector3( MathF.Sin( phi ), 0f, MathF.Cos( phi ) );
+					handGoal[1] = dir * 5f + new Vector3( 1f, 6.5f, 0.4f );
+					poleGoal = (dir * 0.85f + Vector3.Down * 0.5f).Normalized();
+					handRate = 14f;
+					twistTo = MathX.Lerp( -0.6f, 0.7f, e ); leanTo = 0.45f; hunchTo = 0.3f; crouchTo = 1.7f; szTo = 0.8f;
+					armLTo = -0.3f; outLTo = 1f; hpTo = 0.3f;
+					tremble = 0.015f;
+				}
+				else
+				{
+					var r = Ease( Seg( a, w + sw, end ) );
+					handGoal[1] = new Vector3( 2f, 8f, 3f );
+					poleGoal = new Vector3( 0f, -0.4f, 1f ).Normalized();
+					handRate = 5f;
+					leanTo = 0.45f * (1f - r); crouchTo = 1.7f * (1f - r); twistTo = 0.7f * (1f - r); szTo = 0.8f * (1f - r);
+				}
+				break;
+			}
+			case Act.Barge:
+			{
+				fast = true;
+				if ( a < BargeWindup )
+				{
+					var p = Ease( Seg( a, 0f, BargeWindup ) );
+					crouchTo = 1.3f * p; leanTo = 0.25f * p; hunchTo = 0.3f * p; hpTo = 0.3f * p; szTo = -0.6f * p;
+					armLTo = -0.6f * p; armRTo = -0.6f * p; outLTo = 0.3f; outRTo = 0.3f;
+					tremble = 0.02f * p;
+				}
+				else if ( a < BargeWindup + BargeRun )
+				{
+					// Head down, shoulder first.
+					var run = a - BargeWindup;
+					leanTo = 0.55f; hunchTo = 0.45f; hpTo = 0.45f; crouchTo = 0.7f + 0.2f * MathF.Sin( run * 14f ); szTo = 0.9f;
+					armLTo = 0.6f + 0.4f * MathF.Sin( run * 7f ); armRTo = 0.6f - 0.4f * MathF.Sin( run * 7f ); outLTo = 0.5f; outRTo = 0.5f;
+					twistTo = 0.15f * MathF.Sin( run * 7f );
+				}
+				else
+				{
+					// Pulling up, stumbling.
+					var r = Seg( a, BargeWindup + BargeRun, BargeWindup + BargeRun + 0.9f );
+					leanTo = -0.2f * (1f - r); crouchTo = 0.5f * (1f - r); rollTo = 0.15f * MathF.Sin( r * 9f ) * (1f - r); armLTo = 1f * (1f - r); outLTo = 1f * (1f - r); armRTo = 0.8f * (1f - r); outRTo = 1f * (1f - r);
+				}
+				break;
+			}
+			case Act.Short:
+			{
+				fast = true;
+				var s = FreeHand;
+				var x = s == 0 ? -1f : 1f;
+				var fire = ShortPlunge + ShortWarn;
+				var down = Ease( Seg( a, 0f, ShortPlunge ) ) * (1f - Ease( Seg( a, fire + 0.4f, fire + ShortClear ) ));
+				if ( s == 0 ) ikLTo = down > 0.05f ? 1f : 0f; else ikRTo = down > 0.05f ? 1f : 0f;
+				handGoal[s] = new Vector3( x * 2.4f, MathX.Lerp( 9f, 1f, Ease( Seg( a, 0f, ShortPlunge ) ) ), 5.5f );
+				handRate = 14f;
+				crouchTo = 2.3f * down; leanTo = 0.5f * down; hunchTo = 0.3f * down; twistTo = -0.2f * x * down;
+				outLTo = s == 0 ? 0f : 1f * down; outRTo = s == 1 ? 0f : 1f * down;
+				tremble = a < ShortPlunge ? 0f : a < fire ? 0.01f + 0.04f * Seg( a, ShortPlunge, fire ) : 0.08f * MathF.Exp( -(a - fire) * 3f );
+				if ( a >= fire ) hpTo = -0.4f * MathF.Exp( -(a - fire) * 2f ); else hpTo = 0.3f * down;
+				break;
+			}
+			case Act.Release:
+			{
+				fast = true;
+				var s = FreeHand;
+				var x = s == 0 ? -1f : 1f;
+				if ( s == 0 ) ikLTo = a < ReleaseSmash + 0.5f ? 1f : 0f; else ikRTo = a < ReleaseSmash + 0.5f ? 1f : 0f;
+				var belt = new Vector3( x * 2.6f, HipY + 0.8f, 1.2f );
+				var high = new Vector3( x * 2f, 17.5f, 2.5f );
+				var floor = new Vector3( x * 1.6f, 2.4f, 6f );
+				if ( a < 0.35f ) { handGoal[s] = belt; handRate = 10f; hunchTo = 0.25f; crouchTo = 0.3f; hpTo = 0.35f; }
+				else if ( a < ReleaseSmash - 0.25f ) { var e = Ease( Seg( a, 0.35f, ReleaseSmash - 0.25f ) ); handGoal[s] = belt.Lerp( high, e ); handRate = 10f; leanTo = -0.2f * e; hpTo = -0.25f * e; }
+				else if ( a < ReleaseSmash ) { var e = In( Seg( a, ReleaseSmash - 0.25f, ReleaseSmash ) ); handGoal[s] = high.Lerp( floor, e ); handRate = 30f; leanTo = 0.5f * e; crouchTo = 1.5f * e; hunchTo = 0.3f * e; }
+				else { var r = Ease( Seg( a, ReleaseSmash + 0.3f, ReleaseSmash + 0.9f ) ); handGoal[s] = floor; handRate = 6f; leanTo = 0.5f * (1f - r); crouchTo = 1.5f * (1f - r); hunchTo = 0.3f * (1f - r); }
+				break;
+			}
+			case Act.Leap:
+			{
+				fast = true;
+				var h = a - hopStart;
+				if ( h < LeapCrouch )
+				{
+					var p = Ease( Seg( h, 0f, LeapCrouch ) );
+					crouchTo = 2.4f * p; leanTo = 0.35f * p; hunchTo = 0.2f * p; hpTo = -0.2f * p;
+					armLTo = -0.9f * p; armRTo = -0.9f * p; outLTo = 0.4f; outRTo = 0.4f;
+					tremble = 0.02f * p;
+				}
+				else if ( h < LeapCrouch + LeapAir )
+				{
+					// Up and over: arms high, then reaching down for the landing.
+					var u = Seg( h, LeapCrouch, LeapCrouch + LeapAir );
+					armLTo = MathX.Lerp( 2.6f, 1.2f, u ); armRTo = MathX.Lerp( 2.4f, 1.2f, u ); outLTo = 0.6f; outRTo = 0.6f;
+					hpTo = MathX.Lerp( -0.35f, 0.3f, u ); leanTo = MathX.Lerp( -0.1f, 0.3f, u );
+				}
+				else
+				{
+					var since = h - LeapCrouch - LeapAir;
+					var hold = 1f - Ease( Seg( since, 0.25f, LeapRecover ) );
+					crouchTo = 2.5f * hold; leanTo = 0.45f * hold; hunchTo = 0.3f * hold; hpTo = 0.35f * hold;
+					if ( HasJarHand ) { ikLTo = since < 0.6f ? 1f : 0f; handGoal[0] = new Vector3( -3.2f, 2.2f, 4.2f ); handRate = 14f; }
+					armRTo = -0.3f * hold; outRTo = 0.9f * hold;
+					tremble = 0.05f * MathF.Exp( -since * 5f );
+				}
+				break;
+			}
+			case Act.Grab:
+			{
+				fast = true;
+				ikLTo = a < GrabReach + 1.1f || grabbed is not null ? 1f : 0f;
+				if ( grabbed is not null )
+				{
+					// Up in front of its porthole, squeezing, peering at them.
+					var since = a - MathF.Max( grabbedAt, GrabReach );
+					var raise = Ease( Seg( since, 0f, 0.8f ) );
+					handGoal[0] = new Vector3( -1.4f, 9f, 6f ).Lerp( new Vector3( -0.6f, 14.6f, 5.2f ), raise ) + new Vector3( 0.08f * MathF.Sin( a * 31f ), 0.08f * MathF.Sin( a * 27f ), 0f );
+					handRate = 8f;
+					leanTo = 0.05f; hpTo = 0.2f; hyTo = -0.12f; twistTo = 0.1f; armRTo = 0.4f; outRTo = 0.3f;
+					tremble = 0.01f;
+				}
+				else if ( a < GrabReach )
+				{
+					// The lunge.
+					var e = Ease( Seg( a, 0f, GrabReach ) );
+					handGoal[0] = ToDiver( aim + Vector3.Up * 1f );
+					handRate = 6f + 8f * e;
+					leanTo = 0.6f * e; hunchTo = 0.4f * e; crouchTo = 2.6f * e; szTo = 1.3f * e; twistTo = -0.3f * e; hpTo = 0.35f * e; armRTo = -0.4f * e; outRTo = 0.6f * e;
+				}
+				else
+				{
+					// Missed (or thrown): the hand down on the sand, then up.
+					var r = Ease( Seg( a, GrabReach + 0.4f, GrabReach + 1.1f ) );
+					handGoal[0] = new Vector3( -2.4f, 2f, 6f );
+					handRate = 18f;
+					leanTo = 0.5f * (1f - r); crouchTo = 1.6f * (1f - r); hunchTo = 0.3f * (1f - r); szTo = 1f * (1f - r);
+				}
+				break;
+			}
+			case Act.Pound:
+			{
+				fast = true;
+				ikLTo = ikRTo = a < PoundHit + 0.6f ? 1f : 0f;
+				var up = new Vector3( 1.4f, 19.5f, 1.2f );
+				var down = new Vector3( 1.9f, 1.6f, 5.5f );
+				if ( a < PoundHit - 0.25f )
+				{
+					var e = Ease( Seg( a, 0f, PoundHit - 0.35f ) );
+					handGoal[0] = new Vector3( -up.X, up.Y, up.Z ); handGoal[1] = up;
+					handRate = 5f + 4f * e;
+					leanTo = -0.18f * e; crouchTo = 0.3f * e; hpTo = -0.3f * e; szTo = -0.4f * e;
+					tremble = 0.02f * e;
+				}
+				else if ( a < PoundHit )
+				{
+					var e = In( Seg( a, PoundHit - 0.25f, PoundHit ) );
+					handGoal[0] = new Vector3( -up.X, up.Y, up.Z ).Lerp( new Vector3( -down.X, down.Y, down.Z ), e ); handGoal[1] = up.Lerp( down, e );
+					handRate = 30f;
+					leanTo = 0.55f * e; crouchTo = 2.2f * e; hunchTo = 0.45f * e; hpTo = 0.35f * e; szTo = 0.5f * e;
+				}
+				else
+				{
+					var r = Ease( Seg( a, PoundHit + 0.4f, PoundHit + 1.2f ) );
+					handGoal[0] = new Vector3( -down.X, down.Y, down.Z ); handGoal[1] = down;
+					handRate = 6f;
+					leanTo = 0.55f * (1f - r); crouchTo = 2.2f * (1f - r); hunchTo = 0.45f * (1f - r); hpTo = 0.35f * (1f - r);
+					tremble = 0.05f * MathF.Exp( -(a - PoundHit) * 4f );
+				}
+				break;
+			}
 			case Act.Dead:
 			{
 				fast = true;
@@ -398,6 +632,15 @@ public partial class DeepDiver
 				}
 				break;
 			}
+		}
+
+		// Covering a weak spot with a hand while it rests.
+		if ( act == Act.Walk && GuardIndex >= 0 && armGone[guardArm] == 0 )
+		{
+			if ( guardArm == 0 ) ikLTo = 1f; else ikRTo = 1f;
+			handGoal[guardArm] = GuardGoal( GuardIndex, guardArm );
+			handRate = 12f;
+			hunchTo += 0.15f;
 		}
 
 		// ---- Springs ----
@@ -500,7 +743,7 @@ public partial class DeepDiver
 		// ---- The eye: it looks for the nearest player; it glows hot charging the flash, and swelling ----
 		var charge = FlashCharging ? MathX.Clamp( a / FlashCharge, 0f, 1f ) : 0f;
 		var flare = act == Act.Flash && a >= FlashCharge ? MathF.Max( 0f, 1f - (a - FlashCharge) * 2.5f ) : 0f;
-		eyeGlow.EmissionEnergyMultiplier = 1.4f + charge * 8f + flare * 30f + puff * 6f;
+		eyeGlow.EmissionEnergyMultiplier = (1.4f + charge * 8f + flare * 30f + puff * 6f) * (act == Act.Suffocate ? 0.25f + 0.2f * MathF.Sin( t * 13f ) : 1f);
 		if ( glassPaint is not null ) glassPaint.EmissionEnergyMultiplier = 0.15f + charge * 3f + flare * 12f + (Enraged ? 0.2f + 0.15f * MathF.Sin( t * 3f ) : 0f) + puff * (2f + 1.5f * MathF.Sin( t * 18f ));
 		if ( portLight is not null ) { portLight.LightEnergy = 2f + charge * 10f + flare * 40f + puff * 8f; portLight.OmniRange = 9f + flare * 30f; }
 		if ( Nearest is { } prey && eyeBall is not null && !dead )
@@ -517,6 +760,9 @@ public partial class DeepDiver
 
 	static float Ease( float x ) => SmoothKit.Ease( x );
 
+	/// <summary> In the air mid-leap (the boots hang). </summary>
+	bool Airborne => act == Act.Leap && (float)sinceAct - hopStart >= LeapCrouch && (float)sinceAct - hopStart < LeapCrouch + LeapAir;
+
 	/// <summary> How high the end of a leg rests above the sand: the boot's ankle, an ankle stump, or a knee stump. </summary>
 	float FootY( int s ) => legGone[s] switch { 0 => AnkleY, 1 => 0.3f, _ => 0.6f };
 
@@ -524,7 +770,8 @@ public partial class DeepDiver
 	static void Blend( Node3D joint, Basis goal, float weight )
 	{
 		var now = joint.GlobalBasis;
-		var scale = now.Scale;
+		// Kept uniform: a sheared parent would otherwise let the scale drift a little every frame (and Jolt refuses it).
+		var scale = Vector3.One * ((now.Scale.X + now.Scale.Y + now.Scale.Z) / 3f);
 		var from = now.Orthonormalized().GetRotationQuaternion();
 		var to = goal.Orthonormalized().GetRotationQuaternion();
 		joint.GlobalBasis = new Basis( from.Slerp( to, MathX.Clamp( weight, 0f, 1f ) ) ) * Basis.FromScale( scale );

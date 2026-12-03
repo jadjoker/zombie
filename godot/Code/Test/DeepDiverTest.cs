@@ -83,6 +83,8 @@ public partial class AutoTest
 		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
 		if ( OS.GetCmdlineUserArgs().Contains( "--damage" ) ) { await DiverDamage( g, survivor ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--moves" ) ) { await DiverMoves( g, ahead ); return; }
+		if ( OS.GetCmdlineUserArgs().Contains( "--phases" ) ) { await DiverPhases( g, survivor, ahead, open, Stand ); return; }
+		if ( OS.GetCmdlineUserArgs().Contains( "--fight" ) ) { await DiverFight( g, survivor ); return; }
 		if ( shots is not null && OS.GetCmdlineUserArgs().Contains( "--portrait" ) )
 		{
 			// Clean pictures: no HUD, no gun, the boss in its own light, from round about and close up.
@@ -270,6 +272,17 @@ public partial class AutoTest
 		await Film( "flash", 2.7f, () => g.Force( "flash" ) );
 		await Film( "stagger", 2.4f, () => g.CutHose( 0 ) );
 		await Film( "walk", 2.4f, () => { g.OnlyWhenTold = true; } );
+		g.PressureOverride = 0f;
+		await Film( "break2", 4.8f, () => g.SkipToPhase( 2 ) );
+		await Film( "trawl", 3.8f, () => g.Force( "trawl" ) );
+		await Film( "short", 3f, () => g.Force( "short" ) );
+		await Film( "release", 2.2f, () => g.Force( "release" ) );
+		await Film( "pound", 2.4f, () => g.Force( "pound" ) );
+		await Film( "choke", 3f, () => g.Choke() );
+		await Film( "break3", 4.8f, () => g.SkipToPhase( 3 ) );
+		await Film( "leap", 3.2f, () => g.Force( "leap" ) );
+		await Film( "grab", 4f, () => g.Force( "grab" ) );
+		await Film( "barge", 3.6f, () => { g.BreakLimb( 1, 0 ); g.Force( "barge" ); } );
 		await Film( "death", 7f, () => g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } ) );
 		Done();
 	}

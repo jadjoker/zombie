@@ -130,7 +130,9 @@ public static class ModelCatalogue
 					.Append( M<LighthouseHermit>( "tower", "Tower blown", h => h.BreakTower(), 4f ) ).ToArray() ),
 			Boss( "diver", "The Deep Diver", "Boss pool: shore and wreck site", "Giant brass diving suit, one porthole, a specimen net and jars.", WaveDirector.EnemyKind.Diver, 30f, 0f, 9f,
 				DeepDiver.Attacks.Select( a => M<DeepDiver>( a, Title( a ), g => g.Force( a ), 5f ) )
-					.Append( M<DeepDiver>( "hoses", "Hoses cut", g => g.CutBoth(), 4f ) ).ToArray() ),
+					.Append( M<DeepDiver>( "hoses", "Hoses cut", g => g.CutBoth(), 4f ) )
+					.Append( M<DeepDiver>( "phase2", "Break: tank splits", g => g.SkipToPhase( 2 ), 7f ) )
+					.Append( M<DeepDiver>( "phase3", "Break: weights off", g => g.SkipToPhase( 3 ), 7f ) ).ToArray() ),
 			Boss( "kingray", "King Raymond IV", "Wave 15, wreck site", "Sting ray at three times size with a jewelled crown.", WaveDirector.EnemyKind.KingRaymond, 18f, 2f, 1.1f,
 				Stingray.KingAttacks.Select( a => M<KingRaymond>( Slug( a ), a, k => k.ForceAttack( a ), 5f ) ).ToArray() ),
 			Boss( "davey", "Davey", "Wave 20, wreck site", "Alien ghost pirate with a bicorne, cutlass and hook.", WaveDirector.EnemyKind.Davey, 12f, 2f, 1.1f,

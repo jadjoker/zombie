@@ -118,6 +118,7 @@ public partial class DeepDiver : Creature
 	{
 		if ( health is null || body is null ) return;
 		var dt = MathF.Min( (float)delta, 0.1f );
+		UpdateGore( dt );
 		if ( act == Act.Dead ) { Animate( dt ); Die( dt ); return; }
 		if ( Puppet ) PuppetActs();
 		else if ( !Frozen || act == Act.Arrive ) Think( dt );
@@ -479,6 +480,8 @@ public partial class DeepDiver : Creature
 		}
 		if ( index is GlassIndex or EyeIndex && !GlassGone ) Sfx.Play( "shield_block", position, 0.4f, Rng.Float( 0.8f, 1f ) );
 		else if ( gibs++ % 3 == 0 ) GibKit.Chips( Gibs, position, -direction, direction, 0.1f, 1, 0.6f );
+		Wound( index, position, direction );
+		if ( !IsDead ) ComeApart( position, direction );
 		var killed = wasAlive && IsDead;
 		if ( wasAlive && shooter is not null ) shooter.RewardHit( killed, WeakSpot( index ), scoreHit );
 	}
@@ -531,6 +534,7 @@ public partial class DeepDiver : Creature
 		if ( Rng.Float() < 0.6f ) GpuFx.Bubble( PortholeAt + Rng.InSphere( 1f ), Rng.Float( 0.1f, 0.3f ), 0f, Rng.Float( 1f, 2f ) );
 		if ( t < 1f ) return;
 		burst = true;
+		BlowHelmet();
 		var look = new BossBurst.Look { Goo = Goo, Flesh = new[] { Canvas, Brass, new Color( 0.5f, 0.3f, 0.25f ) }, Gibs = Gibs, Size = 2.4f };
 		BossBurst.Swell( this, body, () => ChestAt, look, () =>
 		{

@@ -72,6 +72,11 @@ itch.io. The s&box project (`Code/`, `Assets/`, the editor rules below) is the o
   air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; the HUD
   says LOOK AWAY!). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
   (part 0) takes `EyeMultiplier` (3x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 15000 on wave 15.
+  Damage (`DeepDiverGore.cs`, user's ask): each canvas hit leaves a hole that spurts goo in beats and bubbles air, brass hits spark;
+  at `Stages` (80/60/40/20% health) it comes apart: bolts pop off and a gash tears open on its chest (flaps peeled back over flesh); the
+  helmet lamp shorts and burns (`DiverFlame`) and a shoulder tears; a side port bursts and the tank ruptures and burns, dropping burning oil
+  (`GreekFire`, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Dead, the helmet is blown off
+  (a gib) with a goo jet from the neck. Test: `--diver --damage` (shots need a window).
   Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
   wave). Test: `--diver` (also the pool's draws; shots need a window).
 - Boss health online (user's ask): `WaveDirector.Spawn` multiplies every boss (`IsBossKind`, the Kraken's dome too) by

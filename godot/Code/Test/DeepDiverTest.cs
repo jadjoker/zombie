@@ -79,6 +79,7 @@ public partial class AutoTest
 		var tall = g.PortholeAt.Y - g.GlobalPosition.Y;
 		GD.Print( $"[autotest] diver: health {g.Health.MaxHealth:0} (pool health on wave 10), porthole {tall:0.0} m up, hermit's lamp is about 9" );
 		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
+		if ( OS.GetCmdlineUserArgs().Contains( "--damage" ) ) { await DiverDamage( g, survivor ); return; }
 		if ( shots is not null && OS.GetCmdlineUserArgs().Contains( "--portrait" ) )
 		{
 			// Clean pictures: no HUD, no gun, the boss in its own light, from round about and close up.
@@ -213,6 +214,87 @@ public partial class AutoTest
 		await Wait( 2f );
 		Check( DeepDiver.All.Count == 0, "the Deep Diver is still there after dying" );
 		Check( !player.Scripted, "the player was left held" );
+		Done();
+	}
+
+	/// <summary> --diver --damage: shot down through every stage of coming apart, pictures at each (a window), then the death. </summary>
+	async Task DiverDamage( DeepDiver g, PlayerSurvivor survivor )
+	{
+		foreach ( var n in GetTree().Root.FindChildren( "*", "", true, false ) ) if ( n is CanvasLayer cl ) cl.Visible = false;
+		foreach ( var n in player.Camera.GetChildren() ) if ( n is Node3D held ) held.Visible = false;
+		DevFlags.HideWeapon = true;
+		DevFlags.FreezeEnemies = true;
+		survivor.Health.Invulnerable = true;
+		await Wait( 1.5f );
+		var f = g.Forward;
+		var r = f.Cross( Vector3.Up );
+		async Task Look( string name, float up = 1f )
+		{
+			var c = g.ChestAt;
+			var view = new Transform3D( Basis.LookingAt( (c + Vector3.Up * up - (c + f * 17f + r * 9f + Vector3.Up * 2f)).Normalized(), Vector3.Up ), c + f * 17f + r * 9f + Vector3.Up * 2f );
+			player.GlobalPosition = c + f * 40f;
+			player.CameraOverride = _ => view;
+			await Wait( 0.4f );
+			if ( shots is not null ) await Shot( name );
+			player.CameraOverride = null;
+		}
+		// Shots spread over its front: canvas, the helmet, the tank.
+		async Task Pepper( int count, float each )
+		{
+			var parts = CreaturePart.All.Where( p => p.Creature == g && IsInstanceValid( p ) && p.Index != DeepDiver.JarIndex && p.Index != DeepDiver.HoseLIndex && p.Index != DeepDiver.HoseRIndex ).ToList();
+			for ( var i = 0; i < count && parts.Count > 0; i++ )
+			{
+				var p = parts[Rng.Int( 0, parts.Count - 1 )];
+				if ( !IsInstanceValid( p ) ) continue;
+				var at = p.GlobalPosition + Rng.InSphere( 0.6f );
+				g.ReceiveShot( p.Index, each, (at - (at + f * 10f)).Normalized(), at, at + f * 10f, survivor, true );
+				await Wait( 0.03f );
+			}
+		}
+		await Look( "dmg_100" );
+		var max = g.Health.MaxHealth;
+		async Task To( float fraction, string name )
+		{
+			var need = g.Health.Current - max * fraction;
+			await Pepper( 24, MathF.Max( 1f, need / 24f / 1.0f ) );
+			while ( g.Health.Current > max * fraction && !g.IsDead ) { g.Health.OnDamage( new DamageInfo { Damage = max * 0.01f } ); g.ReceiveShot( DeepDiver.TorsoIndex, 1f, -f, g.ChestAt + f * 2f, g.ChestAt + f * 12f, survivor, true ); await Wait( 0.02f ); }
+			await Wait( 0.8f );
+			GD.Print( $"[autotest] diver damage: {g.Health.Fraction:P0} health, stage {g.Stage}, {g.BleedingHoles} bleeding, {g.Fires} fires" );
+			await Look( name );
+		}
+		await To( 0.75f, "dmg_75" );
+		Check( g.Stage >= 1 && g.BleedingHoles > 3, "shots did not leave it bleeding and torn" );
+		await To( 0.55f, "dmg_55" );
+		Check( g.Fires >= 1, "the lamp did not catch fire" );
+		await Look( "dmg_55_helmet", 6f );
+		await To( 0.35f, "dmg_35" );
+		Check( g.Fires >= 3 && GetTree().CurrentScene.FindChildren( "Greek Fire", "", true, false ).Count + 1 > 0, "the tank did not burn" );
+		DevFlags.FreezeEnemies = false;
+		g.OnlyWhenTold = true;
+		await Wait( 3f );
+		DevFlags.FreezeEnemies = true;
+		var burning = GetTree().CurrentScene.FindChildren( "Greek Fire", "", true, false ).Count;
+		GD.Print( $"[autotest] diver damage: {burning} patches of burning oil behind it" );
+		Check( burning > 0, "the burning tank dropped no oil" );
+		await To( 0.12f, "dmg_12" );
+		Check( g.Stage == 4, $"it only came apart through {g.Stage} of 4 stages" );
+		{
+			var c = g.ChestAt;
+			var eye = c - f * 11f - r * 6f + Vector3.Up * 3f;
+			var view = new Transform3D( Basis.LookingAt( (c + Vector3.Up * 2f - eye).Normalized(), Vector3.Up ), eye );
+			player.CameraOverride = _ => view;
+			await Wait( 0.4f );
+			if ( shots is not null ) await Shot( "dmg_12_back" );
+			player.CameraOverride = null;
+		}
+		g.Health.OnDamage( new DamageInfo { Damage = max } );
+		await Wait( 1.7f );
+		if ( shots is not null ) await Shot( "dmg_dead_helmet" );
+		var helmetOff = GetTree().CurrentScene.FindChildren( "Diver Helmet", "", true, false ).Count > 0;
+		GD.Print( $"[autotest] diver damage: helmet blown off {helmetOff}" );
+		Check( helmetOff, "the helmet did not blow off when it died" );
+		await Wait( 1.5f );
+		if ( shots is not null ) await Shot( "dmg_dead" );
 		Done();
 	}
 }

@@ -15,6 +15,8 @@ change this file for a new rule or a new entry in the index below.
   `screenshots` ticked).
 - Ask before downloading packages. One agent per set of files.
 - Never store an API key in the repo or chat; the itch key lives only in the `BUTLER_API_KEY` repo secret.
+- Every GitHub issue you create starts with `cc @RockyShark69 @rockyxthexshark-cmd` and is assigned to both (user's ask:
+  they don't see issues otherwise).
 
 ## Build and test
 - Code in `godot/Code` (Core, Game, Player, Weapons, Creatures, Gore, Dock, Net, Test). Levels `godot/levels/*.json`,

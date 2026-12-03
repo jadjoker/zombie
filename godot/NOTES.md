@@ -583,7 +583,7 @@ line here with every change.
   everything that waits for the picker waits for it. The picker's Back and the pause menu's Main menu return to it. Test: `--mainmenu`.
   The look (user's ask 12/3, the game to be called NO DUMPING; lore: aliens dumped radioactive garbage in our water, the robots clean
   it up): a close-up NO DUMPING sign (`Game/NoDumpingSign.cs`, built in code: glowing cream enamel, red border and header, "violators
-  will be cleaned up", rusty bolts, alien goo dripping over the top, a pier post) held left of the camera with a slow sway, the view
+  will be liquidated", rusty bolts, alien goo dripping over the top, a pier post) held left of the camera with a slow sway, the view
   turned `ViewTurn` so the dock sits on the right. The menu is painted on its face: `MainMenu.OnSign` scales and turns a `FaceSize` box
   over the face's corners each frame; buttons are dark stencil text with a red painted bar on focus, the typing boxes pale panels.
 - Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the main menu's Multiplayer page, or

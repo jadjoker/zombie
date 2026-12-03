@@ -58,7 +58,7 @@ public partial class NoDumpingSign : Node3D
 		var top = Height * 0.5f - b;
 		Box( board, new Vector3( Width - b * 2f, Header, 0.045f ), new Vector3( 0f, top - Header * 0.5f, 0.004f ), red );
 		Words( "NO DUMPING", new Vector3( 0f, top - Header * 0.42f, 0.03f ), 0.0034f, Enamel, UiStyle.Display, 48 );
-		Words( "VIOLATORS WILL BE CLEANED UP", new Vector3( 0f, top - Header * 0.83f, 0.03f ), 0.0011f, Enamel, UiStyle.LabelBold, 48 );
+		Words( "VIOLATORS WILL BE LIQUIDATED", new Vector3( 0f, top - Header * 0.83f, 0.03f ), 0.0011f, Enamel, UiStyle.LabelBold, 48 );
 		// Bolts, each bleeding a rust streak down the enamel.
 		foreach ( var (x, y) in new[] { (-1f, 1f), (1f, 1f), (-1f, -1f), (1f, -1f) } )
 		{

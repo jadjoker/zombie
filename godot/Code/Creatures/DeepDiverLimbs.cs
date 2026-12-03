@@ -127,22 +127,21 @@ public partial class DeepDiver
 		var g = Detach( piece, fling, radius * 1.2f, arm ? 40f : 60f, seg == SegBoot ? GibKind.Armour : GibKind.Shell );
 		if ( g is not null )
 		{
-			var jet = new GooJet { Color = Goo, Lifetime = 3f, Strength = 1.2f };
+			var jet = new GooJet { Size = 0.4f, Color = BloodRed, Lifetime = 3f, Strength = 1.2f };
 			piece.AddChild( jet );
 			jet.GlobalTransform = new Transform3D( Basis.LookingAt( -outward, MathF.Abs( outward.Y ) > 0.95f ? Forward : Vector3.Up ), joint );
 		}
 		if ( extra is not null && IsInstanceValid( extra ) ) Detach( extra, fling * 0.8f + Rng.InSphere( 2f ), 1.2f, 120f, GibKind.Armour );
 		// The stump: a torn end that jets hard, then keeps spurting in beats (a gash that never stops).
 		var stump = GibKit.Stump( Gibs, stumpOn, joint, outward, radius, 12f );
-		var surge = new GooJet { Color = Goo, Lifetime = 6f, Strength = 2.4f };
+		var surge = new GooJet { Size = 0.4f, Color = BloodRed, Lifetime = 6f, Strength = 2.4f };
 		stumpOn.AddChild( surge );
 		surge.GlobalTransform = new Transform3D( Basis.LookingAt( outward, MathF.Abs( outward.Y ) > 0.95f ? Forward : Vector3.Up ), joint );
 		var pin = Pin( stumpOn, joint, outward, "Stump Bleed" );
 		holes.Add( new Hole { At = pin, Age = 0f, Life = 999f, Gash = true } );
 		// The tear itself.
-		gore?.GooBurst( joint, outward, Goo, 50, 650f, 3.5f );
-		gore?.GooBurst( joint, -outward, Goo, 20, 400f, 3f );
-		GibKit.Chips( Gibs, joint, outward, -outward, 0.3f, 4, 1.6f );
+		gore?.GooBurst( joint, outward, BloodRed, 50, 650f, 0.79f );
+		gore?.GooBurst( joint, -outward, BloodRed, 20, 400f, 0.68f );
 		for ( var i = 0; i < 14; i++ ) GpuFx.Bubble( joint + Rng.InSphere( 0.8f ), Rng.Float( 0.1f, 0.3f ), 0f, Rng.Float( 1f, 2f ) );
 		Sfx.Play( "gib", joint, 1.3f, 0.6f );
 		Sfx.Play( "trident_flesh", joint, 1.2f, 0.5f );

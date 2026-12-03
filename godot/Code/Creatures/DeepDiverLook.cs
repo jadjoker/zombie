@@ -16,6 +16,8 @@ public partial class DeepDiver
 	static readonly Color Patina = new( 0.32f, 0.6f, 0.5f );
 	static readonly Color Lead = new( 0.24f, 0.25f, 0.28f );
 	static readonly Color Goo = new( 0.45f, 1f, 0.5f );
+	/// <summary> Its blood: red (user's ask, it is a man in there, technically). </summary>
+	static readonly Color BloodRed = new( 0.72f, 0.04f, 0.05f );
 	static readonly Color Rubber = new( 0.12f, 0.11f, 0.1f );
 
 	const float HipY = 9.4f, Thigh = 4.4f, Shin = 4.2f, AnkleY = 0.85f, HipX = 1.6f;
@@ -43,6 +45,8 @@ public partial class DeepDiver
 
 
 	public Vector3 PortholeAt => helmet is not null && IsInstanceValid( helmet ) ? helmet.ToGlobal( new Vector3( 0f, 0.1f, -3f ) ) : GlobalPosition + Vector3.Up * 15f;
+	/// <summary> Which way the chest faces (where the first chunk comes off). </summary>
+	public Vector3 ChestFront => chest is not null && IsInstanceValid( chest ) ? (chest.GlobalBasis * Vector3.Forward).Flat().SafeNormal() : Forward;
 	public Vector3 ChestAt => chest is not null && IsInstanceValid( chest ) ? chest.GlobalPosition : GlobalPosition + Vector3.Up * 10f;
 	public Vector3 HoopAt => hoop is not null && IsInstanceValid( hoop ) ? hoop.GlobalPosition : GlobalPosition + Forward * 10f;
 	public Vector3 HandAt( int side ) => hands[side] is { } h && IsInstanceValid( h ) ? h.GlobalPosition : GlobalPosition + Vector3.Up * 8f;
@@ -96,7 +100,7 @@ uniform vec3 grime : source_color = vec3(0.27, 0.23, 0.18);
 uniform vec3 stain : source_color = vec3(0.35, 0.42, 0.3);
 uniform float ground_y = 0.0;
 uniform float wear = 0.0;
-uniform vec3 goo : source_color = vec3(0.45, 1.0, 0.5);
+uniform vec3 goo : source_color = vec3(0.6, 0.04, 0.04);
 varying vec3 wp;
 float h3( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
 float vnoise( vec3 p )
@@ -121,11 +125,11 @@ void fragment()
 	float at = 0.8 - wear * 0.3;
 	float wet = smoothstep( at, at + 0.03, soak ) * min( 1.0, wear * 4.0 );
 	float edge = wet * (1.0 - smoothstep( at + 0.01, at + 0.025, soak ));
-	c = mix( c, vec3( 0.1, 0.12, 0.07 ), wet * 0.75 );
+	c = mix( c, vec3( 0.13, 0.04, 0.03 ), wet * 0.7 );
 	float burn = smoothstep( 0.8 - wear * 0.25, 0.84 - wear * 0.25, vnoise( wp * 1.3 + 31.0 ) ) * step( 0.3, wear );
 	c = mix( c, vec3( 0.05, 0.04, 0.03 ), burn * 0.85 );
 	ALBEDO = c;
-	EMISSION = goo * edge * 0.35;
+	EMISSION = goo * edge * 0.08;
 	ROUGHNESS = mix( 0.95, 0.6, wet );
 }";
 
@@ -518,7 +522,7 @@ void fragment()
 		if ( glassMesh is not null && IsInstanceValid( glassMesh ) ) glassMesh.Visible = false;
 		foreach ( var c in glass.GetChildren().OfType<MeshInstance3D>() ) c.Visible = false;
 		if ( face is not null && IsInstanceValid( face ) ) face.Visible = true;   // the eye at last
-		gore?.GooBurst( at, Forward, new Color( 0.7f, 0.95f, 0.9f ), 16, 300f, 1f );
+		gore?.GooBurst( at, Forward, new Color( 0.7f, 0.95f, 0.9f ), 16, 300f, 0.5f );
 		for ( var i = 0; i < 20; i++ ) GpuFx.Bubble( at + Rng.InSphere( 1.2f ), Rng.Float( 0.1f, 0.3f ), Rng.Float( 0f, 0.4f ), Rng.Float( 1f, 2f ) );
 	}
 }

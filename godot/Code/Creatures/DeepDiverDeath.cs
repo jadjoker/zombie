@@ -34,7 +34,7 @@ public partial class DeepDiver
 		if ( Beat( 0.01f ) )
 		{
 			foreach ( var f in fires ) if ( IsInstanceValid( f ) ) f.Flare();
-			foreach ( var h in holes ) if ( IsInstanceValid( h.At ) ) gore?.GooBurst( h.At.GlobalPosition, h.At.GlobalBasis.Y, Goo, 6, 500f, 3f );
+			foreach ( var h in holes ) if ( IsInstanceValid( h.At ) ) gore?.GooBurst( h.At.GlobalPosition, h.At.GlobalBasis.Y, BloodRed, 6, 500f, 0.68f );
 		}
 		if ( Beat( DeathRear ) ) { Sfx.Play( "stomach_gurgle", PortholeAt, 1.6f, 0.55f ); Sfx.Play( "diver_hiss", PortholeAt, 1.2f, 0.7f ); }
 		if ( Beat( DeathKneel ) )
@@ -95,7 +95,7 @@ public partial class DeepDiver
 		var at = on.ToGlobal( local );
 		var outward = (on.GlobalBasis.Orthonormalized() * dir).Normalized();
 		Jet( on, at, outward, 3.5f, 2.6f );
-		gore?.GooBurst( at, outward, Goo, 26, 560f, 3f );
+		gore?.GooBurst( at, outward, BloodRed, 26, 560f, 0.68f );
 		GibKit.Chips( Gibs, at, outward, -outward, 0.25f, 2, 1.4f );
 		if ( i % 2 == 0 ) PopBolts( 3 );
 		Sfx.Play( "hull_groan", at, 0.9f, 1.2f + 0.08f * i );
@@ -106,7 +106,7 @@ public partial class DeepDiver
 	/// <summary> A spurting jet of goo pinned on a piece, pointing out of it. </summary>
 	void Jet( Node3D on, Vector3 at, Vector3 outward, float life, float strength )
 	{
-		var jet = new GooJet { Color = Goo, Lifetime = life, Strength = strength };
+		var jet = new GooJet { Size = 0.4f, Color = BloodRed, Lifetime = life, Strength = strength };
 		on.AddChild( jet );
 		var up = MathF.Abs( outward.Y ) > 0.95f ? Forward : Vector3.Up;
 		jet.GlobalTransform = new Transform3D( Basis.LookingAt( outward, up ), at );
@@ -138,7 +138,7 @@ public partial class DeepDiver
 		GetTree().CurrentScene.AddChild( holder );
 		holder.GlobalPosition = at.Origin;
 		piece.Reparent( holder, true );
-		var g = Gib.Attach( holder, gore, radius / U.In, 600f, mass, velocity, Goo );
+		var g = Gib.Attach( holder, gore, radius / U.In, 600f, mass, velocity, BloodRed );
 		g.Stuff = stuff;
 		g.AngularVelocity = Rng.InSphere( 2.5f );
 		return g;
@@ -218,7 +218,7 @@ public partial class DeepDiver
 		}
 
 		// The alien inside, as gore, and the goo everywhere.
-		var look = new BossBurst.Look { Goo = Goo, Flesh = new[] { new Color( 0.66f, 0.2f, 0.36f ), new Color( 0.5f, 0.3f, 0.25f ), Canvas }, Gibs = Gibs, Size = 2.6f, Guts = 7 };
+		var look = new BossBurst.Look { Goo = BloodRed, Flesh = new[] { new Color( 0.66f, 0.2f, 0.36f ), new Color( 0.5f, 0.3f, 0.25f ), Canvas }, Gibs = Gibs, Size = 2.6f, Guts = 7 };
 		BossBurst.Explode( this, centre, floor, lastShotDirection, look, "Deep Diver" );
 
 		// Left burning on the sand under smoke and bubbles.
@@ -243,10 +243,10 @@ public partial class DeepDiver
 		helmet.GetParent<Node3D>().Name = "Diver Helmet";
 		g.AngularVelocity = Rng.InSphere( 4f );
 		DiverFlame.On( helmet, new Vector3( 0f, 1.5f, 1.2f ), 2.4f ).Flare();
-		var jet = new GooJet { Color = Goo, Lifetime = 3.5f, Strength = 2.2f };
+		var jet = new GooJet { Size = 0.4f, Color = BloodRed, Lifetime = 3.5f, Strength = 2.2f };
 		helmet.AddChild( jet );
 		jet.GlobalTransform = new Transform3D( Basis.LookingAt( Vector3.Down, Forward ), helmet.ToGlobal( new Vector3( 0f, -2.4f, 0f ) ) );
-		gore?.GooBurst( neck, Vector3.Up, Goo, 40, 620f, 3f );
+		gore?.GooBurst( neck, Vector3.Up, BloodRed, 40, 620f, 0.68f );
 		for ( var i = 0; i < 40; i++ ) GpuFx.Bubble( neck + Rng.InSphere( 1.5f ), Rng.Float( 0.15f, 0.4f ), Rng.Float( 0f, 0.5f ), Rng.Float( 1.2f, 2.6f ) );
 		Sfx.Play( "shield_break", neck, 1.4f, 0.5f );
 		foreach ( var f in fires ) if ( IsInstanceValid( f ) ) f.Flare();

@@ -21,8 +21,8 @@ public partial class DeepDiver : Creature
 	public static readonly List<DeepDiver> All = new();
 	public override bool CanScare => false;
 	public override float AreaDamageScale => 0.6f;
-	public override Color Blood => Goo;
-	public override GibRecipe Gibs => GibRecipes.Crab( Canvas, Brass, Goo );
+	public override Color Blood => BloodRed;
+	public override GibRecipe Gibs => GibRecipes.Crab( Canvas, Brass, BloodRed );
 	public override bool WeakSpot( int index ) => index is HoseLIndex or HoseRIndex || (index == EyeIndex && GlassGone);
 	public override string Voice => "hull_groan";
 	public override float VoicePitch => 0.7f;
@@ -97,6 +97,7 @@ public partial class DeepDiver : Creature
 		ground = GroundAt( GlobalPosition );
 		GlobalPosition = GlobalPosition with { Y = ground + DropHeight };
 		Build();
+		BuildPrecut();
 		Begin( Act.Arrive );
 		if ( Nearest is { } first ) { var to = (first.RealPosition - GlobalPosition).Flat(); if ( to.LengthSquared() > 1f ) LookAt( GlobalPosition + to, Vector3.Up ); }
 		Sfx.Play2D( "boss_spawn", 0.9f, 0.85f );
@@ -500,7 +501,6 @@ public partial class DeepDiver : Creature
 			}
 		}
 		if ( index is GlassIndex or EyeIndex && !GlassGone ) Sfx.Play( "shield_block", position, 0.4f, Rng.Float( 0.8f, 1f ) );
-		else if ( gibs++ % 3 == 0 ) GibKit.Chips( Gibs, position, -direction, direction, 0.1f, 1, 0.6f );
 		Wound( index, position, direction );
 		if ( !IsDead ) ComeApart( position, direction );
 		var killed = wasAlive && IsDead;

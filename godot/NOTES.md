@@ -75,9 +75,14 @@ line here with every change.
   Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
   slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
   films each move from the side (`--only stomp,net,...`, shots need a window).
-  Damage (`DeepDiverGore.cs`, user's ask): the suit wears as it is hurt (`wear` uniform: soot on brass, goo soaking the canvas); each
-  canvas hit leaves a hole that spurts goo in beats and streaks down, brass hits spark and dent, the glass cracks;
-  at `Stages` (80/60/40/20% health) it comes apart: bolts pop off and a gash tears open on its chest (flaps peeled back over flesh); the
+  Arrival (`DeepDiverArrive.cs`): a ring and growing shadow mark the spot, it drops from `DropHeight` and slams down (shake, sand
+  `ShockRing`, `LandDamage` within `LandReach`), rises and roars. Limbs (`DeepDiverLimbs.cs`): shares of its health into a forearm,
+  upper arm, boot or shin tear that piece off (`ForearmShare` etc.); it loses the net or the jar hand, limps or kneels; stumps keep spurting.
+  Blood is red (`BloodRed`, it is a man inside): finer drops (`GooJet.Size` 0.4, bursts halved), no shell chips.
+  Damage (`DeepDiverGore.cs`, user's ask): the suit wears as it is hurt (`wear` uniform: soot on brass, blood soaking the canvas); each
+  canvas hit leaves a small crater hole (only where the shot meets the suit, `SurfaceHit`) that spurts in beats and streaks down, brass hits
+  spark and dent, the glass cracks; at `Stages` (80/60/40/20% health) a pre-cut canvas plate (`BuildPrecut`, seam drawn on) falls off
+  and leaves a simple dented hole that bleeds (chest, shoulder, thigh, elbow); bolts pop off; the
   helmet lamp shorts and burns (`DiverFlame`) and a shoulder tears; a side port bursts and the tank ruptures and burns, dropping burning oil
   (`GreekFire`, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
   beats `DeathRear`..`DeathBurst` 5.4 s): rears, clutches, staggers back, drops to its knees, swells as seams split and spurt, the tank
@@ -870,7 +875,7 @@ line here with every change.
   faster (`AtlantisHeart.BeatRate`).
 - Performance (`--perf`, a window: frame times idle, in a gore-heavy fight, with the Gore Vac sucking and in a
   shot barrage, plus per-label code times from `Core/Perf.cs`; `--perfsplit` shows what each big subtree and the
-  per-frame nodes cost). Patterns kept on purpose: goo drops are one `GooDroplet` system drawn as a MultiMesh (no node
+  per-frame nodes cost). Patterns kept on purpose: goo drops are one `GooDroplet` system drawn as a MultiMesh, each drop stretched along its own flight (no node
   per drop); `AlienBlast` shards and smoke are MultiMesh batches with shared per-colour materials; `GoreBall` reads
   enemy part positions once per frame (`EnemyParts`); gibs set gravity/drag only on change and use continuous
   collision only while fast; all `Sway` plants are moved by one driver; `UiStyle.DrawFrame` and the HUD widgets reuse

@@ -340,6 +340,17 @@ public partial class AutoTest
 		}
 		await To( 0.75f, "dmg_75" );
 		Check( g.Stage >= 1 && g.BleedingHoles > 3, "shots did not leave it bleeding and torn" );
+		{
+			// Close on the chest, where the first chunk came off.
+			var c = g.ChestAt;
+			var gf = g.ChestFront;
+			var eye = c + gf * 9f - gf.Cross( Vector3.Up ) * 3f + Vector3.Up * 1f;
+			var view = new Transform3D( Basis.LookingAt( (c - Vector3.Up * 1.5f - eye).Normalized(), Vector3.Up ), eye );
+			player.CameraOverride = _ => view;
+			await Wait( 0.4f );
+			if ( shots is not null ) await Shot( "dmg_gash" );
+			player.CameraOverride = null;
+		}
 		await To( 0.55f, "dmg_55" );
 		Check( g.Fires >= 1, "the lamp did not catch fire" );
 		await Look( "dmg_55_helmet", 6f );

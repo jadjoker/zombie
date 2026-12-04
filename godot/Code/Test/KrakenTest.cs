@@ -4,7 +4,7 @@ using Godot;
 /// --krakenbot (issue #52): the swat knocks a crab flying and spikes one in the air; an eruption launches a crab and only
 /// staggers a heavy one (the shared boss stagger refuses a second inside its gap); a right click tap fires a stake and a
 /// hold squeezes (a crush kill pops and splashes the crab beside it, an airborne crab can't be squeezed); the anchor's
-/// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep lands.
+/// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; nothing is squeezed before Squeezin', and a squeezed mob that lives is flung out.
 /// What flies is the Whiplash's list (`HookFx.WhipThrowable`), whatever its health: a Cave Warden only staggers.
 /// </summary>
 public partial class AutoTest
@@ -102,8 +102,21 @@ public partial class AutoTest
 		await Wait( 1f );
 		Clear( a );
 
-		// ---- Right click: a tap fires a stake, a hold squeezes (Squeeze unlocked) ----
-		skills.Set( SkillId.Squeeze, 1 );
+		// ---- Before Squeezin' nothing is squeezed: holding right click on a crab only fires a stake ----
+		var notYet = Crab( a, a.Spot + a.Ahead * 2.6f, 800f );
+		await Wait( 0.8f );
+		await Face( a, CrabBody( notYet ) );
+		var squeezesBefore = KrakenFx.Squeezes;
+		gun.TestRight = true;
+		for ( var t = 0f; t < 0.8f; t += 0.05f ) { AimAt( CrabBody( notYet ) ); await Wait( 0.05f ); }
+		gun.TestRight = false;
+		await Wait( 0.1f );
+		Check( KrakenFx.Squeezes == squeezesBefore && gun.Squeezing == 0, "a mob was squeezed before Squeezin' was bought" );
+		await Wait( 1.5f );
+		Clear( a );
+
+		// ---- Right click: a tap fires a stake, a hold squeezes (Squeezin' unlocked) ----
+		skills.Set( SkillId.Squeezin, 1 );
 		var held = Crab( a, a.Spot + a.Ahead * 2.6f, 800f );
 		await Wait( 0.8f );
 		await Face( a, CrabBody( held ) );
@@ -133,7 +146,10 @@ public partial class AutoTest
 		Check( gun.Squeezing == 0, "the squeeze held on after right click was let go" );
 		Check( scale > 1.1f, "the squeezed crab did not bulge" );
 		Check( IsInstanceValid( held ) && KrakenSqueeze.Of( held ) is null, "the crab stayed squeezed after letting go" );
+		Check( KrakenFlight.Airborne( held ), "the squeezed crab was not flung out when let go" );
+		await Wait( 1.5f );
 		Clear( a );
+
 
 		// ---- A crush kill pops and splashes the crab beside (rule 7: only once) ----
 		await Wait( KrakenFx.SqueezeCooldown );
@@ -155,7 +171,7 @@ public partial class AutoTest
 		// ---- The anchor: a swing hits, a cast goes out and comes back, Sunken Ship lands ----
 		inventory.Select( anchor, force: true );
 		await Wait( 0.5f );
-		var batted = Crab( a, a.Spot + a.Ahead * 2.4f, 800f );
+		var batted = Crab( a, a.Spot + a.Ahead * 3.2f, 800f );   // under the anchor head, not the robot's nose (#54)
 		await Wait( 0.8f );
 		await Face( a, CrabBody( batted ) );
 		hp = Hp( batted );
@@ -182,13 +198,16 @@ public partial class AutoTest
 		await Wait( 0.8f );
 		await Face( a, sunk.GlobalPosition );
 		hp = Hp( sunk );
-		anchor.SinkShip();
+		anchor.TestRight = true;   // right click fires Sunken Ship when it's ready (#54), not the cast
+		await Wait( 0.06f );
+		anchor.TestRight = false;
 		for ( var t = 0f; t < 2f && KrakenFx.Sinks == 0; t += 0.05f ) await Wait( 0.05f );
 		await Wait( 0.1f );
 		GD.Print( $"[autotest] krakenbot: sinks {KrakenFx.Sinks}, cooldown {anchor.SinkCooldownLeft:0.0} s; the crab lost {hp - Hp( sunk ):0}" );
-		Check( KrakenFx.Sinks == 1 && hp - Hp( sunk ) >= KrakenFx.SinkDamage( 1 ) * 0.9f, "Sunken Ship did not land on the crab" );
+		Check( KrakenFx.Sinks == 1 && KrakenFx.Casts == 1 && hp - Hp( sunk ) >= KrakenFx.SinkDamage( 1 ) * 0.9f, "Sunken Ship did not land on the crab" );
 		Check( anchor.SinkCooldownLeft > KrakenFx.SinkCooldown - 3f, "Sunken Ship has no cooldown" );
 		for ( var t = 0f; t < 3f && anchor.CastLeg != 0; t += 0.05f ) await Wait( 0.05f );
+		Check( anchor.CastLeg == 0, "the anchor was not hauled back after Sunken Ship" );
 		Clear( a );
 
 		// ---- Tentacle Vault: forward and up, then down ----
@@ -205,18 +224,21 @@ public partial class AutoTest
 		Check( jet.Vaults == vaults + 1 && went > 2f && peak > 0.5f, "the tentacle vault did not fling the robot forward and up" );
 		Check( !jet.Vaulting, "the tentacle vault never landed" );
 
-		// ---- Call of the Deep: a giant tentacle crashes down where you aim ----
+		// ---- Call of the Deep (#54): rises with the vault and crashes down where it lands ----
 		skills.Set( SkillId.CallOfTheDeep, 1 );
 		Stand( a );
-		var called = Crab( a, a.Spot + a.Ahead * 8f, 800f );
+		var called = Crab( a, a.Spot + a.Ahead * MathF.Max( went, 2f ), 800f );
 		await Wait( 0.8f );
-		await Face( a, called.GlobalPosition );
+		await Face( a, a.Spot + a.Ahead * 10f + Vector3.Up * 1.5f );
 		hp = Hp( called );
-		jet.TestCall();
-		for ( var t = 0f; t < 2.5f && KrakenFx.Calls > 0 && hp - Hp( called ) < 1f; t += 0.05f ) await Wait( 0.05f );
+		var calls = KrakenFx.Calls;
+		jet.TestVault();
+		for ( var t = 0f; t < 3f && (jet.Vaulting || t < 0.3f); t += 0.05f ) await Wait( 0.05f );
+		var landed = player.GlobalPosition;
+		for ( var t = 0f; t < 1.5f && hp - Hp( called ) < 1f; t += 0.05f ) await Wait( 0.05f );
 		if ( shots is not null ) await Shot( "kraken_call" );
-		GD.Print( $"[autotest] krakenbot: calls {KrakenFx.Calls}, cooldown {jet.CallCooldownLeft:0} s; the crab lost {hp - Hp( called ):0}" );
-		Check( KrakenFx.Calls == 1 && hp - Hp( called ) >= KrakenFx.CallDamage( 1 ) * 0.9f, "Call of the Deep did not land on the crab" );
+		GD.Print( $"[autotest] krakenbot: calls {KrakenFx.Calls - calls}, cooldown {jet.CallCooldownLeft:0} s, landed {(landed - called.GlobalPosition).Flat().Length():0.0} m from the crab; it lost {hp - Hp( called ):0}" );
+		Check( KrakenFx.Calls == calls + 1 && hp - Hp( called ) >= KrakenFx.CallDamage( 1 ) * 0.9f, "Call of the Deep did not come with the vault and crash down where it landed" );
 		Clear( a );
 		skills.Set( SkillId.ThickHide, 2 );
 		await Wait( 0.1f );

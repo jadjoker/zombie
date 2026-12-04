@@ -142,7 +142,7 @@ line here with every change.
   in tests). Used by MC-51, King Raymond, Davey, the Lantern Mother and the Leviathan (its head bursts, the carcass stays);
   the Kraken, Lighthouse Hermit, Mermaid Queen and Poseidon have their own bursts.
 - Playtest 11/11 (issue #41): the suit malfunction round (`WaveDirector.SuitMalfunctionEvery`, every 4 rounds, you
-  float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 20 (playtest 11/30: weapons +20% a level, so level 20 is the old level 16 at +25%; health +20 a purchase, `HealthPerPurchase`, and keeps healing past it; the skill trees' health skills +25 a point, `SkillFx.PlatingPer`),
+  float), the Kraken scales 1.5x per visit (health and dome; the dome starts at 1950, 1.3x the old 1500, user's ask), upgrades cap at 25 (user's ask 12/3: weapons reach the old +400% cap over 25 buys, each worth a little less, +24% down to +8%, `PlayerWeapon.LevelBonusAt`; prices climb 500 a buy for damage, 300 for health; health +15 a purchase, `HealthPerPurchase`, and keeps healing past it; the skill trees' health skills +25 a point, `SkillFx.PlatingPer`),
   slide is a comic head-first dive (lean, fall, bounce, propellers after the landing; `PlayerRig`, `FoldedSlide` is the old pose) with the gun held on the real aim, dock waves and gulls (`DockHouse.DockAmbience`),
   the gun's own bus (`Sfx.GunBus`) filtered underwater. Test: `--round11` (needs a window).
 - Controller support (issue #33): `Core/Controls.cs` adds a pad binding to every action at start, tracks the device last
@@ -618,19 +618,29 @@ line here with every change.
   mobs over 1000 health) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
   bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
-  Squeeze (Brawler row 3): tap still fires a stake, hold 0.2 s on a mob within 5 m coils it (`KrakenSqueeze`: five coils,
+  Squeezin' (Brawler capstone, replaced Kraken's Wrath; nothing is squeezed before it; row 3 is Heavy Stakes, +8%
+  eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3): tap still fires a stake, hold 0.2 s on a mob the Whiplash can
+  throw within 5 m coils it, and one that lives is flung out on letting go (`Fling`) (`KrakenSqueeze`: five coils,
   its meshes swell and squash like a watermelon in rubber bands, since a mob's rig copies only its rotation), crush
   10 to 40 a second; a crush kill pops (`Pop`, 40 splash in 3 m). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
   left click a slow swing (70, 100 degrees, 1.1 s) with the anchor drawn in the world where the sweep is; right click
-  tap Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in); hold 0.35 s Sunken Ship
+  Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in), or Sunken Ship when ready
   (capstone: arcs onto the aimed spot, 150+ in 4 m, 15 s). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
-  capstone) on the blast key (`KrakenCall`, 25 s; Biden Blast keeps the key when ready). The 7 clash rules from the issue:
+  capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
   tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
-  Swat is meant; Wrath's aftershock is normal size; one boss stagger cooldown shared by every move
+  Swat is meant; one boss stagger cooldown shared by every move
   (`KrakenFx.Stagger`, 6 s); stacked bonuses capped at 2.5x (`Bonus`); pops splash only. Hit stop
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
   Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
+  Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
+  (`IdleArm`, first and third person). The squeeze wraps the waist with a strap over the back; meshes squash toward the
+  wrap from head and toe and bulge out beside it (`Deform`, after the mob poses); a pop knocks the rest out of the
+  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the outer half of
+  the chain, both grown by Long Chain), not in front of the robot. Right click fires Sunken Ship whenever it's ready,
+  else casts. Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
+  (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
+  (`PoseidonVortex`), not a Kraken move.
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
   the burrow lies face down in the sand digging, the eruption spins out with the arms up, the grapple reaches along
   the line, the Eel-Bot's ride and the splat jump fly superman (the splat lands in a
@@ -723,7 +733,7 @@ line here with every change.
 - Robot oil and dismemberment (`Player/RobotOil.cs`, `RobotRagdoll.BreakApart`): hits spray black oil and sparks, hard
   hits splatter oil on the visor, a badly hurt robot leaks oil and sparks; on death the ragdoll loses 2 to 4 limbs (the
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.
-- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo, then the 0.5% pirate chest, 4000
+- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo, then the 0.5% pirate chest, 2500
   points; `PlayerPerks.Drops`). The other old pickups are skills now (above), at per-point numbers in `PlayerPerks`:
   rifle reload -10% and fire rate +8% a point, explosive round `ThrownClip` (heat seeking; blast `ClipRadius` 7.5 m, +1.5 m a point after the first), electric bullets
   `LightningArc` (25%, +5% a point), the shield through `Health.Absorb` (25, +10), movement +0.3 m/s and +10% stamina,

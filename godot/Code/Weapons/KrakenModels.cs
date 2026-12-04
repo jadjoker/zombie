@@ -2,7 +2,7 @@ using Godot;
 
 /// <summary>
 /// The Kraken-Bot's models (issue #52), built in code in gun space (inches, +X along the barrel, +Z up): the Octopus Gun
-/// (a drum body with six mechanical tentacles curled under the muzzle and a loaded spiked stake) and the Anchor Flail (a
+/// (a drum body and a loaded spiked stake; its one tentacle is drawn in the world out of the muzzle, `KrakenTentacle`) and the Anchor Flail (a
 /// brass winch grip with a barnacled ship's anchor on a chain). The world tentacle (`KrakenTentacle`) and the flail
 /// anchor in the water (`KrakenFlail`) are drawn here too. `Pose` moves both the first person model and the one in the
 /// robot's hands in third person, so the two views match.
@@ -10,7 +10,6 @@ using Godot;
 public static class KrakenModels
 {
 	public static readonly Vector3 GunMuzzle = new( 17f, 0f, 2.2f ), AnchorMuzzle = new( 8f, 0f, 2.4f );
-	const int Arms = 6;
 
 	public static StandardMaterial3D Hide => GunKit.Paint( KrakenFx.Maroon, 0.55f );
 	public static StandardMaterial3D Pale => GunKit.Paint( KrakenFx.Sucker, 0.5f );
@@ -41,26 +40,6 @@ public static class KrakenModels
 		var stake = new Node3D { Name = "Stake", Position = new Vector3( 12f, 0f, 2.4f ) };
 		gun.AddChild( stake );
 		BuildStake( stake, 1f );
-		// Six tentacles curled under and round the muzzle, like a squid's mouth: each a chain of joints it can curl.
-		var arms = new Node3D { Name = "Tentacles", Position = new Vector3( 11.5f, 0f, 2.4f ) };
-		gun.AddChild( arms );
-		for ( var i = 0; i < Arms; i++ )
-		{
-			var a = MathF.PI * 0.5f + (i - (Arms - 1) * 0.5f) / Arms * MathF.PI * 1.5f;   // round the bottom and sides
-			var root = new Node3D { Name = $"Arm {i}", Position = new Vector3( 0f, MathF.Cos( a ) * 2f, -MathF.Sin( a ) * 2f ), Rotation = new Vector3( a - MathF.PI * 0.5f, 0f, 0f ) };
-			arms.AddChild( root );
-			var parent = root;
-			for ( var j = 0; j < 4; j++ )
-			{
-				var r = 0.75f * (1f - j * 0.2f);
-				var joint = new Node3D { Name = $"Joint {j}", Position = j == 0 ? Vector3.Zero : new Vector3( 1.8f, 0f, 0f ) };
-				parent.AddChild( joint );
-				GunKit.AlongX( joint, new Vector3( 0.9f, 0f, 0f ), r, 1.8f, Hide, r * 0.85f, 10 );
-				GunKit.Ball( joint, new Vector3( 0.9f, 0f, -r * 0.8f ), r * 0.4f, Pale );
-				GunKit.Ball( joint, Vector3.Zero, r * 1.05f, Brass );
-				parent = joint;
-			}
-		}
 	}
 
 	/// <summary> The spiked stake Eruption fires: a brass-banded spike with a glowing tip (gun inches, scaled by `s`). </summary>
@@ -120,8 +99,7 @@ public static class KrakenModels
 	}
 
 	/// <summary>
-	/// Poses a Kraken-Bot model (the first person one or the one in the robot's hands): the tentacles curl and lash with
-	/// the swat, the drum turns a notch with each stake, the stake shows when one is loaded, the anchor leaves the grip
+	/// Poses a Kraken-Bot model (the first person one or the one in the robot's hands): the drum turns a notch with each stake, the stake shows when one is loaded, the anchor leaves the grip
 	/// while it is out on its chain and the winch spins as the chain pays out.
 	/// </summary>
 	public static void Pose( PlayerWeapon weapon, Node3D root )
@@ -130,20 +108,6 @@ public static class KrakenModels
 		var now = (float)Clock.Now;
 		if ( weapon.OctoGun )
 		{
-			if ( root.FindChild( "Tentacles", true, false ) is Node3D arms )
-			{
-				var lash = weapon.SwatLash;   // -1 to 1 across the swing, 0 at rest
-				var wind = weapon.SwatWind;   // 0 to 1, coiled back
-				for ( var i = 0; i < Arms; i++ )
-				{
-					if ( arms.GetNodeOrNull<Node3D>( $"Arm {i}" ) is not { } arm ) continue;
-					var curl = 0.35f + 0.12f * MathF.Sin( now * 2.2f + i * 1.3f ) - 0.3f * MathF.Abs( lash ) + 0.45f * wind;
-					var sway = 0.1f * MathF.Sin( now * 1.7f + i ) + lash * 0.5f;
-					for ( var j = 0; j < 4; j++ )
-						if ( arm.FindChild( $"Joint {j}", true, false ) is Node3D joint )
-							joint.Rotation = new Vector3( 0f, -curl * (0.5f + 0.25f * j), sway * (j == 0 ? 1f : 0.4f) );
-				}
-			}
 			if ( root.FindChild( "Drum", true, false ) is Node3D drum ) drum.Rotation = new Vector3( weapon.DrumTurn, 0f, 0f );
 			if ( root.FindChild( "Stake", true, false ) is Node3D stake ) stake.Visible = weapon.Ammo > 0 && weapon.TimeSinceShot > 0.3f && !weapon.IsReloading;
 		}

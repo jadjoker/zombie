@@ -13,7 +13,7 @@ public partial class BuyStation : Node
 	public int Cost = 250;
 	public int CostIncrease;
 	public int MaxPurchases;
-	public float HealthPerPurchase = 20f;
+	public float HealthPerPurchase = 15f;
 
 	public int Purchases { get; private set; }
 	/// <summary> Health upgrades past the limit stop adding to your maximum (and keep the last price): it just heals. </summary>

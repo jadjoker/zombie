@@ -167,7 +167,7 @@ public static class ModelCatalogue
 			new Entry( "chest", "Treasure chest", Group.Prop, "Abyss tunnels", "Walk up and it opens: points and ammo.",
 				new[] { new Variant( "chest", "Chest", s => TreasureChest.Place( s.Level, s.Floor( 4f ), MathX.Deg( MathF.Atan2( s.Ahead.X, s.Ahead.Z ) ) ) ) },
 				new[] { new Move( "open", "Open", ( n, s ) => (n as TreasureChest)?.Open( s.Player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ) ), 3f ) } ),
-			new Entry( "pirate_chest", "Pirate chest pickup", Group.Prop, "Rare drop (0.5%) from any kill", "Worth 4000 points.",
+			new Entry( "pirate_chest", "Pirate chest pickup", Group.Prop, "Rare drop (0.5%) from any kill", "Worth 2500 points.",
 				new[] { new Variant( "pickup", "Pickup", s => PerkPickup.DropAt( s.Level, s.Player, s.Floor( 4f ) + Vector3.Up * 0.6f, PerkKind.Chest ) ) }, Array.Empty<Move>() ),
 			new Entry( "teleporter", "Teleporter", Group.Prop, "After waves 10, 20 and 30", "Zaps in and takes you to the next area.",
 				new[] { new Variant( "pad", "Pad (keep off it)", s => Teleporter.Spawn( s.Level, s.Floor( 10f, 5f ), exact: true ) ) }, Array.Empty<Move>() ),

@@ -94,8 +94,20 @@ public partial class PlayerWeapon : Node
 	public float ScopeFovScale = 0.3f;
 
 	public int DamageLevel;
-	public float DamagePerLevel = 0.2f; // 20 upgrades reach what 16 at 0.25 did (playtest 11/30)
-	public float CurrentDamage => Damage * (1f + DamagePerLevel * DamageLevel);
+	/// <summary>
+	/// Damage upgrades (user's ask): 25 buys that reach the old cap (+400%, 20 at +20%), each worth a little less than the
+	/// one before: the first +24%, the 25th +8%.
+	/// </summary>
+	public const int MaxDamageLevel = 25;
+	public const float FirstLevelStep = 0.24f, LastLevelStep = 0.08f;
+	public static float LevelBonusAt( int level )
+	{
+		var n = Math.Clamp( level, 0, MaxDamageLevel );
+		var drop = (FirstLevelStep - LastLevelStep) / (MaxDamageLevel - 1);
+		return FirstLevelStep * n - drop * n * (n - 1) * 0.5f;
+	}
+	public float LevelBonus => LevelBonusAt( DamageLevel );
+	public float CurrentDamage => Damage * (1f + LevelBonus);
 	/// <summary>
 	/// A charge weapon's damage with no charge (0: the charge doesn't change damage). The shot does this let go at once,
 	/// rising evenly to <see cref="Damage"/> at a full charge; damage upgrades scale both.
@@ -105,7 +117,7 @@ public partial class PlayerWeapon : Node
 	float shotCharge = 1f;
 	/// <summary> This shot's damage, after the charge and the upgrades. </summary>
 	public float ShotDamage => ChargeMinDamage > 0f
-		? MathX.Lerp( ChargeMinDamage, Damage, MathX.Clamp( shotCharge, 0f, 1f ) ) * (1f + DamagePerLevel * DamageLevel)
+		? MathX.Lerp( ChargeMinDamage, Damage, MathX.Clamp( shotCharge, 0f, 1f ) ) * (1f + LevelBonus)
 		: CurrentDamage;
 
 	public int Ammo { get; private set; }

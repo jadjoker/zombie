@@ -10,7 +10,7 @@ public enum PerkKind { Reload, FireRate, Explosive, Electric, Chest, Shield, Mov
 /// - Explosive Round: an emptied rifle magazine is thrown, seeks an enemy and explodes (100, +50 a point; none to players).
 /// - Electric Bullets: a rifle hit has a 25% chance (+5% a point after the first) to shock for 20 (+10), jumping on to
 ///   the next creature near by (70% a jump, up to 8).
-/// - Pirate Chest: 4000 points, there and then. The one that still drops (0.5%), with ammo.
+/// - Pirate Chest: 2500 points, there and then. The one that still drops (0.5%), with ammo.
 /// - Shield: 25 shield (+10 a point), taking hits before health; back in half health's wait (twice it once emptied).
 /// - Movement Buff / Light Frame: +0.3 m/s and +10% stamina. (Sea Legs and Slipstream add speed of their own.)
 /// - Biden Blast: one a wave a point (up to three), G (RB on a pad): 500 to every creature within 8 m.
@@ -49,7 +49,7 @@ public partial class PlayerPerks : Node
 	public float CurrentShockChance => Count( PerkKind.Electric ) == 0 ? 0f : MathF.Min( 1f, ShockChance + ShockChancePerStack * (Count( PerkKind.Electric ) - 1) );
 	/// <summary> Blasts a wave: one per Biden Blast picked up, up to this many. </summary>
 	public const int MaxBlastsPerWave = 3;
-	public const int ChestPoints = 4000;
+	public const int ChestPoints = 2500;
 	public const float ShieldFirst = 25f, ShieldPerStack = 10f;
 	/// <summary> Movement Buff and Light Frame, per point: metres per second and stamina. Sea Legs adds speed only; Slipstream for a moment after a blink. </summary>
 	public const float MoveSpeedPerStack = 0.3f, StaminaPerStack = 0.1f, SlipSpeedPer = 0.5f;

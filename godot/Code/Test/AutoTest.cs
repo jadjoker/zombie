@@ -2976,7 +2976,7 @@ public partial class AutoTest : Node
 		var held = string.Join( ", ", PlayerPerks.Table.Select( e => $"{e.Name} {perks.Count( e.Kind )}" ) );
 		GD.Print( $"[autotest] pickups: took {PlayerPerks.Taken}; {held}; points {pointsBefore} to {survivor.Points}" );
 		Check( PlayerPerks.Table.All( e => e.Kind == PerkKind.Chest ? perks.Count( e.Kind ) == 0 : perks.Count( e.Kind ) == 1 ), "walking over the pickups did not give one of each" );
-		Check( survivor.Points == pointsBefore + PlayerPerks.ChestPoints, "the pirate chest did not give 4000 points" );
+		Check( survivor.Points == pointsBefore + PlayerPerks.ChestPoints, $"the pirate chest did not give {PlayerPerks.ChestPoints} points" );
 
 		// Stacks: reload and fire rate.
 		var rifle = player.GetChildren().OfType<PlayerWeapon>().First( w => w.ModelName == "rifle" );

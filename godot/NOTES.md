@@ -907,6 +907,22 @@ line here with every change.
   (follow walk/run, idle, a pack of crabs, a lone crab at 10 m; `--maze` adds a walk through the Abyss; `--shots` films).
   Before/after: 5.3 to 3.5 m behind at a walk, 2 s to 0 s standing still while left behind, 13 to 0 target flips, 123 to
   303 damage on the crab pack in 12 s; in the Abyss 5.8 m behind on average (16.7 m at worst round corners).
+  The spider is earned (12/4, user's ask: find a hidden egg, watch it hatch; `Game/SpiderEgg.cs`, `Creatures/SeaSpiderHatch.cs`):
+  a robot starts without one (`AllyCommander.Unlocked`; `StartWithAlly` keeps the old start under `--autotest` unless
+  `--egg`; the dev menu's spawn unlocks it). `SpiderEgg.Tick` (host) hides an egg 4 s into each area while any robot has no
+  spider: `FindSpot` tries 160 navmesh spots past `MinFromMiddle` 30 m, joined to the area's middle, off keys, chests and
+  the teleporter, and keeps the most shut in (`Hidden`: 16 short rays out and one up hitting rock, plants or wreckage).
+  `EggNest`: a pale speckled egg (glowing teal speckles) in a ring of pebbles held by silk; a heartbeat (`egg_heartbeat`,
+  heard within `HeartbeatRange` 22 m) swells its glow, and a bubble rises now and then. A robot without a spider within
+  `Reach` 1.7 m wakes it: it rocks harder and harder, cracks three times (`egg_crack`, glowing seams, chips), and at
+  `BurstAt` 2.4 s the top bursts (`egg_hatch`, shards, flash, bubbles, sand); the bottom stays as a cup. The spider comes
+  out at `HatchStartSize` 0.3, curled up, unfolds and stands, chirps (`spider_chirp`), shakes, and grows to full size over
+  `HatchTime` 4.2 s (`SeaSpider.StartHatch`; `Size` drives the rig). From then on that robot keeps its spider. In co-op each
+  robot finds its own egg (a new one is hidden after a hatch while anyone has none). Online: the host places and hatches;
+  `SpiderEgg.Pack` rides the wave state from index 12, joiners build it and ask with `Net.RequestEgg`; the spider's
+  snapshot carries its hatch age (puppets grow too) and its owner's peer id in two halves (it was one float). Test `--egg`
+  (no spider at start, egg reachable and hidden, hatch, grows, follows, comes back, no second egg, new eggs in the
+  wreck site and the Abyss; `--quick` stops after the shore, `--shots` pictures the hatch, needs a window).
 - The mimic octopus (`Creatures/MimicOctopus.cs`, `MimicLook.cs`, user's pick): scenery like the garden eels (never in the
   round). Each sea mine (`SeaMine.PlaceRandom`, respawns too) and glow bulb (`AlienFloaters.AddBulb`) laid is a mimic
   `MimicOctopus.Chance` (0.2%) of the time, host and offline only, disguised with the mine's own ball and chain

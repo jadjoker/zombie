@@ -432,6 +432,7 @@ public partial class SeaSpider : PartCreature
 			if ( timeSinceDeath > 1f ) QueueFree();
 			return;
 		}
+		HatchStep( dt );
 		if ( !Frozen ) { using var perfThink = Perf.Time( "SeaSpider think" ); Think( dt ); }
 		if ( diedLocally || !IsInstanceValid( rig ) ) return;
 		rig.GlobalTransform = new Transform3D( GlobalBasis.Orthonormalized().Scaled( Vector3.One * Size ), GlobalPosition );
@@ -599,7 +600,7 @@ public partial class SeaSpider : PartCreature
 		pitchLean = MathX.Lerp( pitchLean, pitchTarget + rear, MathX.Clamp( dt * 12f, 0f, 1f ) );
 		lungeAmount = MathX.Lerp( lungeAmount, lungeTarget, MathX.Clamp( dt * 14f, 0f, 1f ) );
 		var breathe = MathF.Sin( now * 1.6f ) * 0.9f * (1f - moving);
-		var crouch = moving * 4f + (stab ? -4f : 0f) + brace;
+		var crouch = moving * 4f + (stab ? -4f : 0f) + brace + hatchCrouch * 26f;
 		var wantedBodyZ = targetZ + (BodyHeight - sink - crouch) * Size + MathF.Sin( gait * 2f ) * 1.2f * moving + breathe - hitFlinch * 4f * Size;
 		bodyZ = float.IsNaN( bodyZ ) ? wantedBodyZ : MathX.Lerp( bodyZ, wantedBodyZ, MathX.Clamp( dt * 9f, 0f, 1f ) );
 		var span = MathF.Max( 1, grounded / 3 );
@@ -1301,11 +1302,19 @@ public partial class SpiderStrand : MeshInstance3D
 
 /// <summary>
 /// Port of s&box AllyCommander: keeps an ally spider at your side, and Z commands it: an enemy under the crosshair to
-/// attack it, the spider itself to call it back, the ground to go there and guard it.
+/// attack it, the spider itself to call it back, the ground to go there and guard it. The spider is earned (user's ask
+/// 12/4): a robot has none until it finds the hidden egg (<see cref="SpiderEgg"/>) and it hatches; from then on it is
+/// kept (a lost one comes back). <see cref="StartWithAlly"/> skips the egg (tests that want the spider from the start).
 /// </summary>
 public partial class AllyCommander : Node
 {
 	public static bool KeepAlly = true;
+	/// <summary> Every robot has its spider from the start (old behaviour, for tests): on under `--autotest` unless `--egg`. </summary>
+	public static bool StartWithAlly = AutoTest.Requested && !OS.GetCmdlineUserArgs().Contains( "--egg" );
+	/// <summary> This robot hatched its spider (see <see cref="SpiderEgg"/>). </summary>
+	public bool Unlocked;
+	public static AllyCommander Of( PlayerController c ) => c?.GetNodeOrNull<AllyCommander>( "AllyCommander" );
+	public static bool HasAlly( PlayerController c ) => StartWithAlly || Of( c ) is { Unlocked: true };
 	SeaSpider ally;
 	TimeUntil nextCheck;
 	PlayerController controller;
@@ -1318,6 +1327,7 @@ public partial class AllyCommander : Node
 
 	public override void _Process( double delta )
 	{
+		SpiderEgg.Tick( controller );
 		var survivor = controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" );
 		if ( survivor is null || !survivor.IsAlive ) return;
 		// Online the host keeps every player's ally (allies are creatures, and creatures are the host's).
@@ -1325,7 +1335,7 @@ public partial class AllyCommander : Node
 		{
 			nextCheck = 2f;
 			ally = SeaSpider.All.FirstOrDefault( s => s.IsAlly && s.OwnerPlayer == controller && !s.IsDead );
-			if ( ally is null ) ally = SeaSpider.SpawnAlly( controller );
+			if ( ally is null && HasAlly( controller ) ) ally = SeaSpider.SpawnAlly( controller );
 		}
 		if ( ally is not null && IsInstanceValid( ally ) && controller.In.JustPressed( "command" ) ) Issue();
 	}

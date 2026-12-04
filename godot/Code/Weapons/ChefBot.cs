@@ -451,16 +451,36 @@ public static class ChefModels
 		var wood = GunKit.Paint( ChefFx.Wood, 0.7f );
 		var oil = GunKit.Paint( ChefFx.Oil, 0.2f, 0f, 2f );
 		var red = GunKit.Paint( ChefFx.Check, 0.5f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), wood, 18f );
+		GunKit.Grip( gun, wood );
 		// A steel deep-fat tank with a glass window of hot oil, a gas knob, and a short wide nozzle.
-		GunKit.Box( gun, new Vector3( 5f, 0f, 3.2f ), new Vector3( 10f, 4.2f, 4.6f ), steel );
-		GunKit.Box( gun, new Vector3( 5f, 2.15f, 3.2f ), new Vector3( 6f, 0.2f, 2.4f ), oil );
-		GunKit.Box( gun, new Vector3( 5f, -2.15f, 3.2f ), new Vector3( 6f, 0.2f, 2.4f ), oil );
-		GunKit.AlongX( gun, new Vector3( 1f, 0f, 6f ), 0.8f, 0.8f, red, -1f, 12 );
-		GunKit.AlongX( gun, new Vector3( 14f, 0f, 3.6f ), 1.1f, 8f, steel, 1.1f, 14 );
-		GunKit.AlongX( gun, new Vector3( 19.5f, 0f, 3.6f ), 1.2f, 3f, steel, 2.1f, 16 );
+		GunKit.Block( gun, new Vector3( 5f, 0f, 3.2f ), new Vector3( 10f, 4.2f, 4.6f ), steel );
+		GunKit.Block( gun, new Vector3( 5f, 2.15f, 3.2f ), new Vector3( 6f, 0.2f, 2.4f ), oil );
+		GunKit.Block( gun, new Vector3( 5f, -2.15f, 3.2f ), new Vector3( 6f, 0.2f, 2.4f ), oil );
+		GunKit.Barrel( gun, new Vector3( 1f, 0f, 6f ), 0.8f, 0.8f, red, -1f, 12 );
+		GunKit.Barrel( gun, new Vector3( 14f, 0f, 3.6f ), 1.1f, 8f, steel, 1.1f, 14 );
+		GunKit.Barrel( gun, new Vector3( 19.5f, 0f, 3.6f ), 1.2f, 3f, steel, 2.1f, 16 );
 		GunKit.Ball( gun, new Vector3( 21f, 0f, 3.6f ), 1f, oil );
-		GunKit.AlongX( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, wood, 1.3f, 12 );
+		GunKit.Barrel( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, wood, 1.3f, 12 );
+		// Detail: a rolled lip round the tank's top, dark frames and bars over the oil windows, bolts at the corners, a
+		// carry handle, a red pointer on the gas knob, a temperature dial facing the player, clamp bands down the nozzle
+		// and a blue pilot flame under its mouth.
+		var dark = GunKit.Paint( new Color( 0.1f, 0.1f, 0.11f ), 0.55f );
+		GunKit.Block( gun, new Vector3( 5f, 0f, 5.55f ), new Vector3( 10.4f, 4.5f, 0.45f ), steel );
+		GunKit.Block( gun, new Vector3( 5f, 0f, 1.0f ), new Vector3( 10.2f, 4.4f, 0.4f ), dark );
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Block( gun, new Vector3( 5f, y * 2.1f, 3.2f ), new Vector3( 6.7f, 0.2f, 3.0f ), dark );
+			for ( var i = 0; i < 3; i++ ) GunKit.Block( gun, new Vector3( 3.5f + i * 1.5f, y * 2.27f, 3.2f ), new Vector3( 0.18f, 0.1f, 2.4f ), dark );
+			GunKit.Bolts( gun, new Vector3( 0.6f, y * 2.11f, 4.9f ), new Vector3( 9.4f, y * 2.11f, 4.9f ), 2, 0.22f, new Vector3( 0f, y, 0f ), dark );
+			GunKit.Bolts( gun, new Vector3( 0.6f, y * 2.11f, 1.5f ), new Vector3( 9.4f, y * 2.11f, 1.5f ), 2, 0.22f, new Vector3( 0f, y, 0f ), dark );
+		}
+		GunKit.Pipe( gun, new[] { new Vector3( 3f, 0f, 5.7f ), new Vector3( 3.6f, 0f, 7.2f ), new Vector3( 7.4f, 0f, 7.2f ), new Vector3( 8f, 0f, 5.7f ) }, 0.32f, dark );
+		GunKit.Block( gun, new Vector3( 1f, 0f, 6.55f ), new Vector3( 0.3f, 0.25f, 0.9f ), dark );
+		GunKit.Dial( gun, new Vector3( -0.05f, 0f, 4.1f ), new Vector3( -1f, 0f, 0f ), 1.0f, steel, 50f );
+		foreach ( var x in new[] { 10.6f, 17.4f } ) GunKit.Band( gun, new Vector3( x, 0f, 3.6f ), 1.25f, 0.5f, dark );
+		GunKit.Band( gun, new Vector3( 20.9f, 0f, 3.6f ), 2.15f, 0.4f, dark );
+		GunKit.Strut( gun, new Vector3( 19f, 0f, 2.3f ), new Vector3( 20.6f, 0f, 1.5f ), 0.22f, dark, 10 );
+		GunKit.Ball( gun, new Vector3( 20.8f, 0f, 1.6f ), 0.3f, GunKit.Paint( new Color( 0.35f, 0.6f, 1f ), 0.3f, 0f, 3f ) );
 	}
 
 	public static void MalletHead( Node3D gun )
@@ -468,13 +488,23 @@ public static class ChefModels
 		var steel = GunKit.Paint( ChefFx.Steel, 0.3f, 0.85f );
 		var wood = GunKit.Paint( ChefFx.Wood, 0.7f );
 		// A long wooden handle and a heavy steel head with a waffled face; a spatula blade off the back.
-		GunKit.AlongX( gun, new Vector3( 6f, 0f, 0f ), 0.8f, 16f, wood, 0.9f, 12 );
-		GunKit.Box( gun, new Vector3( 15f, 0f, 0f ), new Vector3( 4f, 4.2f, 6.4f ), steel );
+		GunKit.Barrel( gun, new Vector3( 6f, 0f, 0f ), 0.8f, 16f, wood, 0.9f, 12 );
+		GunKit.Block( gun, new Vector3( 15f, 0f, 0f ), new Vector3( 4f, 4.2f, 6.4f ), steel );
 		for ( var y = -1; y <= 1; y++ )
 			for ( var z = -2; z <= 2; z++ )
 				GunKit.Spike( gun, new Vector3( 15f + z * 0.7f, y * 1.2f, 3.2f ), new Vector3( 15f + z * 0.7f, y * 1.2f, 4.2f ), 0.35f, steel, 4 );
-		GunKit.Box( gun, new Vector3( 15f, 0f, -4.6f ), new Vector3( 3.6f, 3.6f, 2.8f ), steel );
-		GunKit.Box( gun, new Vector3( 15f, 0f, -6.6f ), new Vector3( 5.4f, 4.6f, 0.3f ), steel );
+		GunKit.Block( gun, new Vector3( 15f, 0f, -4.6f ), new Vector3( 3.6f, 3.6f, 2.8f ), steel );
+		GunKit.Block( gun, new Vector3( 15f, 0f, -6.6f ), new Vector3( 5.4f, 4.6f, 0.3f ), steel );
+		// Detail: a steel collar and wedge where the handle meets the head, red-checked grip wraps, a pommel, chamfered
+		// bands round the head and a rivet each side.
+		var dark = GunKit.Paint( new Color( 0.1f, 0.1f, 0.11f ), 0.55f );
+		var red = GunKit.Paint( ChefFx.Check, 0.5f );
+		GunKit.Barrel( gun, new Vector3( 12.2f, 0f, 0f ), 1.15f, 1.6f, steel, 1.35f, 18 );
+		for ( var i = 0; i < 4; i++ ) GunKit.Band( gun, new Vector3( 0.5f + i * 1.3f, 0f, 0f ), 0.92f, 0.55f, i % 2 == 0 ? red : dark );
+		GunKit.Ball( gun, new Vector3( -2.2f, 0f, 0f ), 1.15f, steel );
+		GunKit.Band( gun, new Vector3( -1.3f, 0f, 0f ), 1.0f, 0.4f, dark );
+		foreach ( var z in new[] { -2.4f, 2.4f } ) GunKit.Block( gun, new Vector3( 15f, 0f, z ), new Vector3( 4.3f, 4.5f, 0.45f ), dark );
+		foreach ( var y in new[] { -1f, 1f } ) GunKit.Bolts( gun, new Vector3( 15f, y * 2.1f, 0.9f ), new Vector3( 15f, y * 2.1f, -0.9f ), 2, 0.32f, new Vector3( 0f, y, 0f ), dark );
 	}
 
 	/// <summary> A white plate with a golden fried fish on it, steam over it. </summary>

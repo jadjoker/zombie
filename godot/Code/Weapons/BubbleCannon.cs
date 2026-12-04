@@ -607,10 +607,10 @@ public static partial class BubbleCannonModel
 	}
 
 	static MeshInstance3D Box( Node3D parent, Vector3 centre, Vector3 size, Material material, float tipDegrees = 0f ) =>
-		Part( parent, new BoxMesh { Size = size }, material, centre, tipDegrees == 0f ? null : new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( tipDegrees ) ) );
+		Part( parent, GunKit.RoundBox( size, MathF.Min( MathF.Min( size.X, size.Y ), size.Z ) * 0.17f ), material, centre, tipDegrees == 0f ? null : new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( tipDegrees ) ) );
 
 	static MeshInstance3D AlongX( Node3D parent, Vector3 centre, float radius, float length, Material material, float frontRadius = -1f, int sides = 20 ) =>
-		Part( parent, new CylinderMesh { BottomRadius = radius, TopRadius = frontRadius < 0f ? radius : frontRadius, Height = length, RadialSegments = sides, Rings = 1 }, material, centre, new Basis( Vector3.Back, -MathF.PI * 0.5f ) );
+		Part( parent, GunKit.Rimmed( radius, frontRadius < 0f ? radius : frontRadius, length, Math.Max( sides, 20 ) ), material, centre, new Basis( Vector3.Back, -MathF.PI * 0.5f ) );
 
 	static MeshInstance3D Ball( Node3D parent, Vector3 centre, float radius, Material material ) =>
 		Part( parent, new SphereMesh { Radius = radius, Height = radius * 2f, RadialSegments = 24, Rings = 12 }, material, centre );
@@ -618,9 +618,7 @@ public static partial class BubbleCannonModel
 	static void BuildGun( Node3D gun )
 	{
 		// Grip, trigger and guard where the Blaster's were.
-		Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), BlackPaint, 18f );
-		Box( gun, new Vector3( 1.6f, 0f, -1.1f ), new Vector3( 0.5f, 0.5f, 1.6f ), YellowPaint );
-		Box( gun, new Vector3( 2.4f, 0f, -2.1f ), new Vector3( 4.2f, 0.6f, 0.5f ), BlackPaint );
+		GunKit.Grip( gun, BlackPaint );
 
 		// A rounded teal body with coral bands.
 		AlongX( gun, new Vector3( 6f, 0f, 3.2f ), 2.9f, 14f, TealPaint, 2.6f, 24 );
@@ -630,7 +628,13 @@ public static partial class BubbleCannonModel
 
 		// The glass globe on top with the next bubble wobbling inside, on a metal collar.
 		var globeAt = new Vector3( 5.5f, 0f, 8.6f );
-		Part( gun, new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.9f, Height = 1.4f, RadialSegments = 20 }, Metal, globeAt + new Vector3( 0f, 0f, -2.8f ), new Basis( Vector3.Right, MathF.PI * 0.5f ) );
+		Part( gun, GunKit.Rimmed( 1.9f, 1.6f, 1.4f, 24 ), Metal, globeAt + new Vector3( 0f, 0f, -2.8f ), new Basis( Vector3.Right, MathF.PI * 0.5f ) );
+		// Four little clamps hold the globe to its collar.
+		for ( var k = 0; k < 4; k++ )
+		{
+			var a = k * MathF.PI * 0.5f + MathF.PI * 0.25f;
+			Box( gun, globeAt + new Vector3( MathF.Cos( a ) * 1.85f, MathF.Sin( a ) * 1.85f, -2.2f ), new Vector3( 0.5f, 0.5f, 1.2f ), Metal );
+		}
 		Ball( gun, globeAt, 3.1f, Glass );
 		var loaded = new Node3D { Name = "Loaded", Position = globeAt };
 		gun.AddChild( loaded );
@@ -648,6 +652,19 @@ public static partial class BubbleCannonModel
 		Box( gun, new Vector3( -6.5f, 0f, 2.9f ), new Vector3( 7f, 2.6f, 4.0f ), BlackPaint );
 		Box( gun, new Vector3( -10.2f, 0f, 2.8f ), new Vector3( 0.6f, 2.7f, 4.4f ), BlackPaint );
 		Box( gun, new Vector3( -8.6f, 0f, 2.9f ), new Vector3( 0.4f, 2.65f, 4.05f ), CoralPaint );
+		// Detail: rivets on the coral bands, a pressure dial on the body's back for the player, a soap line from the globe
+		// down to the barrel, a clamp where the barrel meets the bell and a lamp each side.
+		foreach ( var x in new[] { 2.5f, 9.5f } )
+			for ( var k = 0; k < 6; k++ )
+			{
+				var a = k * MathF.Tau / 6f;
+				var n = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) );
+				GunKit.Bolts( gun, new Vector3( x, 0f, 3.2f ) + n * 3.02f, Vector3.Zero, 1, 0.22f, n, Metal );
+			}
+		GunKit.Dial( gun, new Vector3( -2.2f, 0f, 5.8f ), new Vector3( -0.45f, 0f, 0.9f ), 0.9f, Metal, -30f );
+		GunKit.Pipe( gun, new[] { globeAt + new Vector3( 1.7f, -0.9f, -2.6f ), globeAt + new Vector3( 4.6f, -1.6f, -3.4f ), new Vector3( 13.6f, -1.6f, 4.6f ) }, 0.3f, Metal );
+		AlongX( gun, new Vector3( 22.2f, 0f, 3.2f ), 2.35f, 0.8f, Metal, -1f, 24 );
+		foreach ( var side in new[] { -1f, 1f } ) GunKit.Lamp( gun, new Vector3( 6f, side * 2.83f, 4.4f ), new Vector3( 0f, side, 0.35f ), 0.32f, new Color( 0.5f, 0.95f, 1f ) );
 	}
 
 	/// <summary> A little Bubble Cannon (metres, muzzle toward -Z). </summary>

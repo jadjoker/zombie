@@ -39,6 +39,18 @@ line here with every change.
   (`SHOTGUN_OUT`) and `fps_axe.py` (`AXE_OUT`) into `godot/assets/models/weapons/<name>`; delete the .vmdl files
   they also write. Test: `--robotshots` (a window: the robot from four sides in four paints, close-ups, two
   emote poses, and each gun of Ram-Bot and Hook-Bot in first person).
+- The weapon pass (#27, user's ask: every weapon to the robot pass's level). Blender guns (`fps_rifle.py`,
+  `fps_shotgun.py`, `fps_axe.py`): `bevel_box` uses four segment bevels with hardened normals (flat faces shade flat,
+  edges catch the light) and `tube`/`x_cyl` are lofted turned parts with rounded rims (no smooth shading across hard
+  ends); each design got panel detail (rail teeth, pins, selector, gas block, mag ribs on the carbine; bolt shroud,
+  barrel band, brake on the marksman; seams, bolts, status light, vents, glowing coils on the blaster; rivets,
+  swivels, grip panels on the shotgun; cheek panels, pick collar, grip ridges on the axe). Code-built guns
+  (`GunKit.cs`): `Block` (rounded box), `Barrel`/`Strut` (rimmed cylinders, cached meshes), `Band`, `Bolts`,
+  `Vents`, `Cap`, `Dial` (gauge), `Lamp` (status light), `Pipe`, and the shared `Grip` (raked grip with finger
+  ridges, flared base, trigger and guard, where the rig's right hand closes). Raw Box/Cylinder meshes are gone from
+  the gun models; each gun got its own detail (clamp bands, bolts, a gauge or lamp facing the player, vents,
+  conduits). The old `Box`/`AlongX`/`Rod` stay for `PickerStage` and the player rigs. Test: `--robotshots --allguns`
+  (a window: every robot's guns in first person, at rest and a closer look).
 - The rifle has four designs (Blaster, the default; Carbine; Marksman; Classic): `RIFLE_VARIANT=<name>
   RIFLE_OUT=godot/assets/models/weapons/rifle_<name>` with `fps_rifle.py`, listed in
   `godot/Code/Weapons/RifleModels.cs`, picked in the dev menu (Player, Appearance, Rifle) and saved with the
@@ -581,7 +593,7 @@ line here with every change.
   where it landed and pressed onto the part's skin (`Surface`, inside the hit shape, which is drawn bigger than the body) and flattened along it; the
   heart is never bigger than its part (`heartCap`). `--gooall` sprays every enemy kind and reports where the goo sat. The splat jump's third person pose:
   a cannonball tuck going up that tips into a forward flip (`Jetpack.RiseFraction`), a head-first dive with both fists out coming down (`Slamming`),
-  eased between (`splatRot`); `--moveposes` checks no frame turns the body over 25 degrees. The slam's catch is swept along the path it came that frame.
+  eased between (`splatRot`); `--moveposes` checks no frame turns the body over 25 degrees (scaled to a 60 fps frame, so a slow CI frame is not a snap). The slam's catch is swept along the path it came that frame.
   Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (they stir the sea).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).

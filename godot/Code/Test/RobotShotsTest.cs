@@ -2,8 +2,9 @@ using Godot;
 
 /// <summary>
 /// --robotshots --shots dir (a window): the player robot on open sand from the front, three-quarter, side and back in a
-/// few robots' paint, close-ups of the shoulder, hip and knee, an emote, and the first person arms with a few guns.
-/// Made for before and after pictures of the robot model.
+/// few robots' paint, close-ups of the shoulder, hip and back, two emote poses, and the first person arms with a few
+/// guns. Made for before and after pictures of the robot model. With --allguns: only first person, every gun of every
+/// robot, each at rest and from a closer look (pictures for the weapon pass).
 /// </summary>
 public partial class AutoTest
 {
@@ -21,10 +22,10 @@ public partial class AutoTest
 		if ( WaveDirector.Current is { } waves ) waves.SpawningPaused = true;
 		foreach ( var c in Creature.Everyone.ToList() ) c.QueueFree();
 		var huds = GetTree().Root.FindChildren( "*", "CanvasLayer", true, false ).OfType<CanvasLayer>().Where( c => c.Visible ).ToList();
-		foreach ( var h in huds ) h.Visible = false;
+		var allGuns = OS.GetCmdlineUserArgs().Contains( "--allguns" );
 		// A soft key light by the camera, so the model reads under the murky water.
 		var key = new OmniLight3D { Name = "Shot Key", LightEnergy = 1.6f, OmniRange = 9f, ShadowEnabled = false };
-		player.GetTree().CurrentScene.AddChild( key );
+		GetTree().CurrentScene.AddChild( key );
 		var was = GameSettings.RobotClass;
 		var yaw = player.EyeAngles.Yaw;
 		var ahead = new Angles( 0f, yaw, 0f ).Forward;
@@ -44,50 +45,53 @@ public partial class AutoTest
 			await Shot( name );
 		}
 
-		player.ThirdPerson = true;
-		foreach ( var robot in new[] { RobotClass.RamBot, RobotClass.VacBot, RobotClass.HookBot, RobotClass.PinballBot } )
+		if ( !allGuns )
 		{
-			RobotClass.Pick( robot, player );
-			await Wait( 0.8f );
-			foreach ( var (view, degrees) in new[] { ("front", 0f), ("threequarter", 35f), ("side", 90f), ("back", 180f) } )
+			foreach ( var h in huds ) h.Visible = false;
+			player.ThirdPerson = true;
+			foreach ( var robot in new[] { RobotClass.RamBot, RobotClass.VacBot, RobotClass.HookBot, RobotClass.PinballBot } )
 			{
-				if ( robot != RobotClass.RamBot && view is "side" or "back" ) continue;
-				var at = Orbit( degrees, 3.4f, 1.15f, 0.95f );
-				player.CameraOverride = _ => at;
-				key.GlobalPosition = at.Origin + Vector3.Up * 1.2f;
-				await Frame( $"robot_{robot.Id}_{view}" );
+				RobotClass.Pick( robot, player );
+				await Wait( 0.8f );
+				foreach ( var (view, degrees) in new[] { ("front", 0f), ("threequarter", 35f), ("side", 90f), ("back", 180f) } )
+				{
+					if ( robot != RobotClass.RamBot && view is "side" or "back" ) continue;
+					var at = Orbit( degrees, 3.4f, 1.15f, 0.95f );
+					player.CameraOverride = _ => at;
+					key.GlobalPosition = at.Origin + Vector3.Up * 1.2f;
+					await Frame( $"robot_{robot.Id}_{view}" );
+				}
 			}
+			RobotClass.Pick( RobotClass.RamBot, player );
+			await Wait( 0.5f );
+			foreach ( var (name, degrees, height, look) in new[] { ("close_shoulder", 40f, 1.55f, 1.4f), ("close_hip", 30f, 0.95f, 0.85f), ("close_back", 150f, 1.5f, 1.35f) } )
+			{
+				var at = Orbit( degrees, 1.5f, height, look );
+				player.CameraOverride = _ => at;
+				key.GlobalPosition = at.Origin + Vector3.Up * 0.8f;
+				await Frame( $"robot_{name}" );
+			}
+			// Joints bent: an emote seen from the three-quarter view.
+			var pose = Orbit( 30f, 3.4f, 1.15f, 0.95f );
+			player.CameraOverride = _ => pose;
+			key.GlobalPosition = pose.Origin + Vector3.Up * 1.2f;
+			player.PlayEmote( Emote.Wave );
+			await Wait( 0.9f );
+			await Frame( "robot_pose_wave" );
+			await Wait( 2f );
+			player.PlayEmote( Emote.Griddy );
+			await Wait( 1.9f );
+			await Frame( "robot_pose_griddy" );
+			await Wait( 3.5f );
+			player.CameraOverride = null;
+			player.ThirdPerson = false;
+			foreach ( var h in huds ) h.Visible = true;
+			await Wait( 0.5f );
 		}
-		RobotClass.Pick( RobotClass.RamBot, player );
-		await Wait( 0.5f );
-		foreach ( var (name, degrees, height, look) in new[] { ("close_shoulder", 40f, 1.55f, 1.4f), ("close_hip", 30f, 0.95f, 0.85f), ("close_back", 150f, 1.5f, 1.35f) } )
-		{
-			var at = Orbit( degrees, 1.5f, height, look );
-			player.CameraOverride = _ => at;
-			key.GlobalPosition = at.Origin + Vector3.Up * 0.8f;
-			await Frame( $"robot_{name}" );
-		}
-		// Joints bent: an emote seen from the three-quarter view.
-		var pose = Orbit( 30f, 3.4f, 1.15f, 0.95f );
-		player.CameraOverride = _ => pose;
-		key.GlobalPosition = pose.Origin + Vector3.Up * 1.2f;
-		player.PlayEmote( Emote.Wave );
-		await Wait( 0.9f );
-		await Frame( "robot_pose_wave" );
-		await Wait( 2f );
-		player.PlayEmote( Emote.Griddy );
-		await Wait( 1.9f );
-		await Frame( "robot_pose_griddy" );
-		await Wait( 3.5f );
-		player.CameraOverride = null;
-		player.ThirdPerson = false;
-		key.QueueFree();
-		foreach ( var h in huds ) h.Visible = true;
-		await Wait( 0.5f );
 
-		// First person: each gun of a few robots, at rest after the draw.
+		// First person: each gun, at rest after the draw.
 		player.EyeAngles = new Angles( 4f, yaw, 0f );
-		foreach ( var robot in new[] { RobotClass.RamBot, RobotClass.HookBot } )
+		foreach ( var robot in allGuns ? RobotClass.All : new[] { RobotClass.RamBot, RobotClass.HookBot } )
 		{
 			RobotClass.Pick( robot, player );
 			await Wait( 0.5f );
@@ -96,9 +100,21 @@ public partial class AutoTest
 			{
 				inventory.Select( weapon, true );
 				await Wait( 1.4f );
-				await Frame( $"pov_{robot.Id}_{weapon.Name.ToString().ToLowerInvariant().Replace( ' ', '_' )}" );
+				key.GlobalPosition = player.Camera.GlobalPosition + Vector3.Up * 0.6f;
+				var id = weapon.Name.ToString().ToLowerInvariant().Replace( ' ', '_' );
+				await Frame( $"pov_{robot.Id}_{id}" );
+				if ( !allGuns ) continue;
+				// A closer look: the camera leans in from the side over the gun.
+				foreach ( var h in huds ) h.Visible = false;
+				var cam = player.Camera.GlobalTransform;
+				var close = new Transform3D( cam.Basis, cam * new Vector3( -0.12f, 0.06f, -0.05f ) ).LookingAt( cam * new Vector3( 0.18f, -0.2f, -0.5f ), Vector3.Up );
+				player.CameraOverride = _ => close;
+				await Frame( $"gun_{robot.Id}_{id}" );
+				player.CameraOverride = null;
+				foreach ( var h in huds ) h.Visible = true;
 			}
 		}
+		key.QueueFree();
 		RobotClass.Pick( RobotClass.Find( was ), player );
 		GD.Print( "[autotest] robot shots done" );
 		Finish();

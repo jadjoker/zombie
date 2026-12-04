@@ -2947,6 +2947,27 @@ public partial class AutoTest : Node
 		GD.Print( $"[autotest] pickups: chances add to {total * 100f:0.00}% (ammo {AmmoPickup.DropChance * 100f:0}%)" );
 		Check( MathF.Abs( total - 0.305f ) < 0.0005f && AmmoPickup.DropChance == 0.3f, "the drop chances are not ammo 30% plus the 0.5% chest" );
 
+		// Ammo boxes fill no gun past what it starts the run with (user's ask: some robots carried more than they started with).
+		var gun = player.GetNode<WeaponInventory>( "WeaponInventory" ).Weapons.FirstOrDefault( w => w.StartingReserve > 0 );
+		if ( gun is not null )
+		{
+			gun.AddAmmo( gun.MaxReserve - 1 - gun.Reserve );
+			var chance = AmmoPickup.DropChance;
+			AmmoPickup.DropChance = 1f;
+			for ( var i = 0; i < 2; i++ )
+			{
+				var spot = new Node3D();
+				scene.AddChild( spot );
+				spot.GlobalPosition = player.GlobalPosition + Vector3.Up * 0.3f;
+				AmmoPickup.MaybeDrop( spot );
+				spot.QueueFree();
+				await Wait( 0.5f );
+			}
+			AmmoPickup.DropChance = chance;
+			GD.Print( $"[autotest] pickups: {gun.DisplayName} spare ammo {gun.Reserve} of {gun.MaxReserve} after two ammo boxes" );
+			Check( gun.Reserve == gun.MaxReserve && gun.MaxReserve == gun.StartingReserve, $"ammo boxes took the {gun.DisplayName} to {gun.Reserve}, past its starting {gun.StartingReserve}" );
+		}
+
 		// One of each on the floor in front of the player, for a picture, then walked over.
 		DevFlags.FreezeEnemies = true;
 		var drops = new List<PerkPickup>();

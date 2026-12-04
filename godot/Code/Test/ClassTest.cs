@@ -36,7 +36,7 @@ public partial class AutoTest
 
 		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
 		string Kit() => string.Join( ",", inventory.Weapons.Select( w => w.Name.ToString() ) );
-		Check( Kit() == "Rifle,Shotgun", $"Ram-Bot holds {Kit()}, not the rifle and shotgun" );
+		Check( Kit() == "Rifle,Shotgun,RocketLauncher", $"Ram-Bot holds {Kit()}, not the rifle, shotgun and Rocket Launcher" );
 		var weaponStations = GetTree().GetNodesInGroup( "buy_station" ).OfType<Node3D>()
 			.Where( b => b.GetNodeOrNull<BuyStation>( "BuyStation" )?.Kind is BuyStationKind.GoreVac or BuyStationKind.Trident ).ToList();
 		Check( weaponStations.Count == 0, $"{weaponStations.Count} weapon stations in the level (weapons come with the robot)" );
@@ -227,7 +227,7 @@ public partial class AutoTest
 		// ---- Back to Ram-Bot ----
 		RobotClass.Pick( RobotClass.RamBot, player );
 		await Wait( 0.5f );
-		Check( Kit() == "Rifle,Shotgun", $"Ram-Bot again holds {Kit()}" );
+		Check( Kit() == "Rifle,Shotgun,RocketLauncher", $"Ram-Bot again holds {Kit()}" );
 		Check( BubbleTrap.Live.Count == 0, "a bubble outlived the Bubble Cannon" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();

@@ -42,9 +42,10 @@ public sealed class RobotClass
 	public static readonly RobotClass RamBot = new()
 	{
 		Id = "rambot", Name = "Ram-Bot", Tagline = "Guns up, head down.",
-		Weapons = "Rifle, Shotgun", Movement = "Charged surge: hold mouse 4, let go to ram through enemies",
+		Weapons = "Rifle, Shotgun, Rocket Launcher", Movement = "Charged surge: hold mouse 4, let go to ram through enemies. Rocket jump: a rocket at your feet throws you",
 		Tint = new Color( 0.3f, 0.85f, 1f ), BaseHealth = 175f /* user's ask */,
-		Kit = () => new[] { PlayerWeapon.Rifle(), PlayerWeapon.Shotgun() },
+		// The rocket jump robot (user's ask 12/4): the rifle and shotgun stay, the Rocket Launcher is slot 3 (RocketBot.cs).
+		Kit = () => new[] { PlayerWeapon.Rifle(), PlayerWeapon.Shotgun(), PlayerWeapon.RocketLauncher( 3 ) },
 	};
 
 	public static readonly RobotClass VacBot = new()

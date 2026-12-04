@@ -502,7 +502,7 @@ public partial class PlayerWeapon : Node
 	void ShowLoaded()
 	{
 		if ( Bubbles && ViewModel is not null ) { ShowBubbleLoaded(); return; }
-		if ( !(Projectile || Lure || CapMine || Golems || Pinball) || ViewModel is null ) return;
+		if ( !(Projectile || Lure || CapMine || Golems || Pinball || Rocket) || ViewModel is null ) return;
 		if ( loaded is null || !IsInstanceValid( loaded ) ) loaded = ViewModel.FindChild( "Loaded", true, false ) as Node3D;
 		if ( loaded is not null ) loaded.Visible = Ammo > 0 && TimeSinceShot > 0.35f;
 	}
@@ -544,8 +544,8 @@ public partial class PlayerWeapon : Node
 		var interval = 1f / CurrentFireRate;
 		var over = TimeSinceShot - interval;
 		TimeSinceShot = over > 0f && over < frameStep && over < interval ? over : 0f;
-		Sfx.Play2D( ShootSound ?? $"{ModelName}_shoot", 1.1f, bus: Sfx.GunBus );   // 10% louder (playtest 11/12)
-		Controls.Rumble( ModelName == "shotgun" ? 0.55f : 0.22f );
+		Sfx.Play2D( ShootSound ?? $"{ModelName}_shoot", 1.1f, ModelName == "rifle" ? RifleFeel.Pitch() : 1f, bus: Sfx.GunBus );   // 10% louder (playtest 11/12); the rifle's varies a touch (RifleFeel)
+		Controls.Rumble( ModelName is "shotgun" or "rocket" ? 0.55f : 0.22f );
 		Ammo--;
 		var camera = controller.Camera;
 		var basis = camera.GlobalBasis;
@@ -561,6 +561,7 @@ public partial class PlayerWeapon : Node
 			var barrel = ViewModel.Muzzle();
 			trailStart = barrel.Origin;
 			if ( MuzzleFlashScale > 0f ) Fx.MuzzleFlash( barrel.Origin, barrel.Basis.Y, MuzzleFlashScale, ViewModel, FlashTint );
+			if ( ModelName == "rifle" ) RifleFeel.Casing( GetTree().CurrentScene, barrel.Origin - forward * 0.32f + basis.X * 0.03f + basis.Y * 0.02f, basis );
 		}
 		else if ( controller.SeenFromOutside && controller.GetNodeOrNull<PlayerRig>( "PlayerRig" )?.WorldMuzzle() is { } held )
 		{
@@ -579,6 +580,7 @@ public partial class PlayerWeapon : Node
 		if ( Bubbles ) BlowBubble( controller.SeenFromOutside ? controller.EyeTransform.Origin + forward * 0.6f : trailStart, start, forward, spread, chargedShot );
 		else if ( Lure ) ThrowLure( start, forward );
 		else if ( Seeds ) PlantSeed( start, forward, false );
+		else if ( Rocket ) FireRocket( start, forward, trailStart, exclude );
 		else if ( Projectile )
 		{
 			// The trident flies from the muzzle to whatever is under the crosshair (or as far as it reaches).
@@ -600,10 +602,11 @@ public partial class PlayerWeapon : Node
 			// World and creatures in one ray: creature parts are areas/bodies on their own layer.
 			var tr = Trace.Ray( controller, start, start + direction * Range, Layers.World | Layers.Creature | Layers.Gib, exclude );
 			if ( tr.Hit ) HandleHit( tr, start, direction );
+			if ( ModelName == "rifle" ) RifleFeel.Tracer( GetTree().CurrentScene, trailStart, tr.Hit ? tr.HitPosition : start + direction * MathF.Min( Range, 120f ) );
 			if ( WaterFeel.IsOn() ) WaterBubble.Trail( trailStart, tr.Hit ? tr.HitPosition : start + direction * MathF.Min( Range, 900f * U.In ) );
 		}
 
-		if ( !Bubbles && !Projectile && !Lure && !Seeds ) EndShotSkills( start, forward, trailStart );
+		if ( !Bubbles && !Projectile && !Lure && !Seeds && !Rocket ) EndShotSkills( start, forward, trailStart );
 		juice?.Shake( ShakePerShot );
 		juice?.KickFov( FovKickPerShot );
 

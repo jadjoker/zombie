@@ -10,7 +10,7 @@ using Godot;
 /// </summary>
 public static class BossShove
 {
-	public const float CloseRange = 4.5f, CloseFor = 3f, WindUp = 0.6f, BlastRadius = 7f, Damage = 20f, Throw = 14f, Lift = 5f, Cooldown = 7f, CheckEvery = 0.1f;
+	public const float CloseRange = 4.5f, CloseFor = 3f, WindUp = 0.6f, BlastRadius = 7f, Damage = 20f, Throw = 14f, Lift = 5f, Cooldown = 5.4f, CheckEvery = 0.1f;
 
 	sealed class State
 	{

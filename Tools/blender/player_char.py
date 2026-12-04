@@ -1,13 +1,16 @@
-# Builds the third-person survivor: a cartoon character, one rigid piece per bone, exported as a skinned bind-pose model.
-# Animation is done in game by posing the bones from code (see Code/PlayerRig.cs).
+# Builds the third-person player robot (models/characters/survivor), exported as a skinned bind-pose FBX.
+# Animation is done in game by posing the bones from code (godot/Code/Player/PlayerRig.cs). Keep the bone names,
+# joint positions and material slots (frame, body, accent, metal, glow): rigs, ragdoll, picker dances and skins rely on them.
 #   blender -b --factory-startup --python player_char.py
 import bpy, math, os, sys
 from mathutils import Vector, Matrix
 
-HELPERS = open(r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py", encoding="utf-8").read().split("# ---------------------------------------------------------------- rig layout")[0]
+HERE = os.path.dirname(os.path.abspath(globals().get("__file__") or r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/player_char.py"))
+HELPERS = open(os.path.join(HERE, "fps_rifle.py"), encoding="utf-8").read().split("# ---------------------------------------------------------------- rig layout")[0]
 exec(HELPERS)
 
-OUT = r"C:/Users/smitt/Documents/zombie_survival/Assets/models/characters/survivor"
+# The Godot game's copy (the s&box one in Assets/ is left alone).
+OUT = os.environ.get("CHAR_OUT", os.path.join(HERE, "..", "..", "godot", "assets", "models", "characters", "survivor"))
 NAME = "survivor"
 MATSET = "materials/characters/survivor"
 
@@ -34,56 +37,142 @@ def cyl_y(center, r, length, bone, material, verts=20):
     c = Vector(center)
     return tube(c - Vector((0, length / 2, 0)), c + Vector((0, length / 2, 0)), r, r, bone, material, verts)
 
+X, Z = Vector((1, 0, 0)), Vector((0, 0, 1))
+
+def head_top(x):
+    """Height of the helmet's crown at x (on the centre line)."""
+    u = min(abs((x - 0.3) / 6.5), 1.0)
+    return 65.4 + 6.1 * (1 - u ** 2.6) ** (1 / 2.6)
+
 def build_meshes():
-    # pelvis and waist
-    bevel_box((0, 0, 36.5), (9.0, 13.0, 7.0), 1.6, "pelvis", "frame")
-    tube((0, 0, 39.5), (0, 0, 43.5), 4.4, 4.0, "pelvis", "frame", 16)                     # waist column
-    bevel_box((1.2, 0, 36.2), (8.0, 11.5, 4.6), 1.2, "pelvis", "body")                    # hip plate
-    # chest, power pack
-    bevel_box((0, 0, 49.0), (10.8, 16.0, 14.0), 2.8, "spine", "body")                     # chest armour
-    bevel_box((5.4, 0, 49.6), (1.2, 12.5, 3.2), 0.5, "spine", "accent")                   # chest stripe
-    bevel_box((5.9, 0, 52.6), (0.9, 5.0, 2.2), 0.4, "spine", "glow")                      # chest light
-    bevel_box((5.2, 0, 45.2), (1.0, 11.0, 4.0), 0.5, "spine", "frame")                    # grille
-    bevel_box((-7.2, 0, 49.5), (4.6, 11.5, 12.0), 1.4, "spine", "frame")                  # power pack
+    """Smooth hard-surface robot. Every armour shell is rigid on its bone; every joint is a ball centred on the
+    pivot that the shells either side dome round, so bends never open a gap; the waist and neck are ribbed
+    bellows that blend between their bones."""
+    # ---- pelvis, belt, waist
+    blob((0.3, 0, 36.2), (4.9, 6.7, 3.5), "pelvis", "body", p=3.0, pz=2.6, segs=32, rings=16)
+    blob((0.3, 0, 38.7), (5.15, 7.0, 1.05), "pelvis", "frame", p=3.2, pz=5.0, segs=32, rings=10)        # belt
+    blob((5.35, 0, 38.5), (0.6, 1.9, 1.25), "pelvis", "accent", p=4, pz=4, segs=20, rings=10)           # buckle
+    blob((4.15, 0, 34.6), (1.15, 3.1, 2.3), "pelvis", "body", p=3.6, pz=3.0, segs=24, rings=12)        # front plate
+    bellows = []
+    for i in range(8):
+        z = 38.4 + i * 0.85
+        k = 0.0 if i % 2 == 0 else -0.55
+        bellows.append(((0.3, 0, z), 4.4 + k, 5.0 + k, 2.6))
+    loft(bellows, "pelvis", "frame", up=X, segs=32, blend=("pelvis", "spine", 0.25, 0.8), name="waist")
+    # ---- chest
+    chest = [((0.2, 0, 43.4), 4.1, 5.2, 3.0), ((0.3, 0, 44.6), 4.6, 6.0, 3.0), ((0.5, 0, 47.0), 5.2, 6.9, 3.2),
+             ((0.7, 0, 50.0), 5.7, 7.8, 3.4), ((0.6, 0, 53.0), 5.75, 8.4, 3.5), ((0.4, 0, 55.4), 5.3, 8.3, 3.4),
+             ((0.3, 0, 56.8), 4.4, 7.2, 3.0), ((0.2, 0, 57.7), 3.1, 5.3, 2.8), ((0.2, 0, 58.0), 1.6, 2.8, 2.6)]
+    loft(chest, "spine", "body", up=X, segs=36, name="chest")
+    blob((3.55, 0, 51.6), (2.55, 6.6, 4.3), "spine", "body", p=3.6, pz=3.0, segs=32, rings=14)          # chest plate
+    loft([((0.5, -6.55, 47.2), 0.16, 0.14, 2), ((5.2, -5.1, 47.55), 0.16, 0.14, 2), ((5.9, 0, 47.4), 0.16, 0.14, 2),
+          ((5.2, 5.1, 47.55), 0.16, 0.14, 2), ((0.5, 6.55, 47.2), 0.16, 0.14, 2)], "spine", "frame", up=Z, segs=8, name="seam")
+    blob((5.85, 0, 49.6), (0.75, 6.0, 1.45), "spine", "accent", p=4.5, pz=4, segs=28, rings=10)        # chest stripe
+    blob((6.15, 0, 52.7), (0.6, 2.4, 0.95), "spine", "glow", p=4.5, pz=4, segs=24, rings=10)           # chest light
+    for z, w in ((45.2, 3.2), (46.3, 3.7)):
+        blob((5.05, 0, z), (0.55, w, 0.32), "spine", "frame", p=4, pz=3, segs=20, rings=8)            # grille slats
+    for y in (-1, 1):                                                                                     # side panel lines
+        loft([((0.6, y * 7.95, 46.6), 0.18, 0.12, 2), ((0.7, y * 8.45, 50.0), 0.18, 0.12, 2), ((0.6, y * 8.4, 53.6), 0.18, 0.12, 2)],
+             "spine", "frame", up=Vector((0, y, 0)), segs=8, name="seam")
+    loft([((0.2, 0, 57.4), 3.9, 5.6, 2.8), ((0.2, 0, 57.9), 4.1, 5.8, 2.8), ((0.2, 0, 58.4), 3.6, 5.2, 2.8)],
+         "spine", "frame", up=X, segs=32, name="collar")
+    # power pack and exhausts
+    blob((-7.3, 0, 50.0), (2.7, 5.6, 5.8), "spine", "frame", p=3.6, pz=3.6, segs=32, rings=16)
+    blob((-9.7, 0, 50.0), (0.5, 3.6, 3.8), "spine", "accent", p=4, pz=4, segs=24, rings=10)            # pack lid
     for y in (-3.2, 3.2):
-        tube((-8.6, y, 55.0), (-8.6, y, 61.0), 1.3, 1.3, "spine", "metal", 14)           # exhausts
-        ball((-8.6, y, 61.2), (1.4, 1.4, 0.6), "spine", "glow", 12)
-    # head
-    tube((0, 0, 55.5), (0, 0, 59.5), 2.4, 2.4, "head", "frame", 14)                       # neck
-    bevel_box((0.4, 0, 65.6), (12.6, 13.6, 11.6), 3.6, "head", "body")                    # head shell
-    bevel_box((6.0, 0, 65.8), (3.0, 11.0, 5.0), 1.3, "head", "frame")                     # visor
-    bevel_box((7.3, 0, 65.8), (0.9, 9.0, 2.6), 0.4, "head", "glow")                       # eye strip
-    bevel_box((0.4, 0, 71.8), (8.0, 8.0, 1.6), 0.6, "head", "accent")                     # crest
-    for s_ in (-1, 1):
-        cyl_y((0.2, s_ * 7.2, 65.4), 2.6, 1.8, "head", "metal", 20)                       # ear discs
-    tube((-1.0, 3.6, 72.0), (-1.0, 3.6, 77.5), 0.55, 0.55, "head", "metal", 10)           # antenna
-    ball((-1.0, 3.6, 78.0), (1.3, 1.3, 1.3), "head", "glow", 14)
-    # arms
+        shell((-8.6, y, 54.6), (-8.6, y, 60.4), [(0, 1.35, 1.35), (1, 1.2, 1.2)], "spine", "metal", up=X, segs=20, steps=4, dome=(0.0, 0.25))
+        blob((-8.6, y, 60.6), (1.05, 1.05, 0.55), "spine", "glow", segs=16, rings=8)
+    # ---- neck and head
+    neck = []
+    for i in range(7):
+        z = 56.6 + i * 0.6
+        r = 2.55 if i % 2 == 0 else 2.15
+        neck.append(((0.1, 0, z), r, r, 2.0))
+    loft(neck, "spine", "frame", up=X, segs=24, blend=("spine", "head", 0.2, 0.75), name="neck")
+    blob((0.3, 0, 65.4), (6.5, 6.75, 6.1), "head", "body", p=2.9, pz=2.6, segs=36, rings=18)           # helmet
+    blob((3.75, 0, 65.6), (3.3, 5.9, 2.95), "head", "frame", p=3.6, pz=3.4, segs=32, rings=14)        # visor housing
+    blob((6.75, 0, 65.75), (0.5, 4.5, 1.2), "head", "glow", p=4.5, pz=4.5, segs=28, rings=10)          # eye strip
+    blob((4.0, 0, 61.0), (1.9, 3.0, 0.9), "head", "frame", p=3.2, pz=2.6, segs=24, rings=10)           # chin vent
+    for y in (-1, 1):
+        puck((0.2, y * 6.55, 65.2), (0, 1, 0), 2.6, 1.7, "head", "metal", up=X, segs=28, edge=0.45)     # ear pods
+        puck((0.2, y * 7.45, 65.2), (0, 1, 0), 1.2, 0.5, "head", "accent", up=X, segs=20, edge=0.2)
+    crest = [((x, 0, head_top(x) + 0.2), 0.9 if abs(x - 0.2) < 3.0 else 0.6, 2.4 - abs(x - 0.2) * 0.25, 3.5)
+             for x in (-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6)]
+    loft(crest, "head", "accent", up=Z, segs=20, name="crest")
+    shell((-1.0, 3.6, 71.0), (-1.0, 3.6, 77.4), [(0, 0.55, 0.55), (1, 0.42, 0.42)], "head", "metal", up=X, segs=12, steps=3, dome=(0.0, 0.5))
+    puck((-1.0, 3.6, 70.6), (0, 0, 1), 1.1, 1.0, "head", "frame", up=X, segs=16)
+    joint_ball((-1.0, 3.6, 78.0), 1.3, "head", "glow", segs=16)
+    # ---- arms
     for s in SIDE:
+        y = SIDE[s]
         sh, el, wr = SHOULDER[s], ELBOW[s], WRIST[s]
-        ball(sh, (4.6, 4.8, 4.4), f"upper_{s}", "accent", 24)                              # pauldron
-        tube(sh, el, 2.3, 2.1, f"upper_{s}", "frame", 14)                                  # piston
-        tube(sh + (el - sh) * 0.08, sh + (el - sh) * 0.62, 3.3, 3.0, f"upper_{s}", "body", 18)   # sleeve armour
-        ball(el, (3.2, 3.2, 3.2), f"lower_{s}", "metal", 20)                               # elbow joint
-        tube(el, wr - Vector((0, 0, 1.0)), 2.4, 2.0, f"lower_{s}", "frame", 14)            # forearm core
-        tube(el + (wr - el) * 0.18, el + (wr - el) * 0.78, 3.0, 2.7, f"lower_{s}", "body", 18)   # bracer
-        tube(el + (wr - el) * 0.74, el + (wr - el) * 0.82, 3.1, 3.1, f"lower_{s}", "glow", 18)   # wrist light
-        bevel_box(wr + Vector((0.5, 0, -2.4)), (4.2, 4.6, 5.0), 1.1, f"hand_{s}", "metal")       # palm
-        bevel_box(wr + Vector((2.7, 0, -4.4)), (2.6, 3.4, 3.2), 0.8, f"hand_{s}", "frame")      # fingers
-    # legs
+        d1, d2 = (el - sh).normalized(), (wr - el).normalized()
+        out = Vector((0, y, 0))
+        joint_ball(sh, 3.35, f"upper_{s}", "frame")
+        blob(sh + Vector((0, y * 0.9, 1.3)), (4.4, 4.0, 3.5), f"upper_{s}", "accent", p=2.5, pz=2.2, cut=-0.4, segs=32, rings=16)   # pauldron
+        band(sh + Vector((0, y * 0.9, 1.3)) - Z * 1.1, sh + Vector((0, y * 0.9, 1.3)) - Z * 1.6, 0.5, 0.55, (4.25, 3.85), f"upper_{s}", "frame", up=X, p=2.5, segs=32)
+        shell(sh + d1 * 2.4, el - d1 * 1.3, [(0, 2.9, 2.9), (0.35, 3.15, 3.05), (1, 2.6, 2.55)], f"upper_{s}", "body", up=X, p=2.4, segs=28, dome=(0.5, 0.75))
+        band(sh + d1 * 2.4, el - d1 * 1.3, 0.7, 0.45, (2.95, 2.85), f"upper_{s}", "frame", up=X, p=2.4, segs=28)
+        joint_ball(el, 2.45, f"lower_{s}", "frame")
+        hinge = d2.cross(X).normalized()
+        for k in (-1, 1):
+            puck(el + hinge * k * 2.25, hinge, 1.45, 0.7, f"lower_{s}", "metal", up=X, segs=20, edge=0.25)
+        a, b = el + d2 * 1.4, wr - d2 * 1.2
+        shell(a, b, [(0, 2.55, 2.5), (0.4, 3.0, 2.9), (0.85, 2.95, 2.85), (1, 2.7, 2.65)], f"lower_{s}", "body", up=X, p=2.5, segs=28, dome=(0.7, 0.5))
+        shell(a.lerp(b, 0.2) - out * 2.4, a.lerp(b, 0.7) - out * 2.55, [(0, 0.5, 1.3), (1, 0.5, 1.5)], f"lower_{s}", "frame", up=-out, p=3.2, segs=16, dome=(0.6, 0.6))   # forearm strut
+        band(a, b, 0.88, 0.75, (3.1, 3.0), f"lower_{s}", "glow", up=X, p=2.5, segs=28)                # wrist light
+        joint_ball(wr, 1.85, f"hand_{s}", "frame")
+        build_hand(s, wr)
+    # ---- legs
     for s in SIDE:
         y = SIDE[s]
         hp, kn, an = HIP[s], KNEE[s], ANKLE[s]
-        ball(hp, (4.4, 4.4, 4.4), f"thigh_{s}", "metal", 22)                               # hip joint
-        tube(hp, kn, 2.8, 2.5, f"thigh_{s}", "frame", 14)                                  # piston
-        tube(hp + (kn - hp) * 0.06, hp + (kn - hp) * 0.72, 4.1, 3.5, f"thigh_{s}", "body", 20)   # thigh armour
-        ball(kn, (3.6, 3.6, 3.6), f"shin_{s}", "metal", 22)                                # knee joint
-        bevel_box(kn + Vector((2.6, 0, 0.3)), (2.6, 5.4, 5.0), 1.0, f"shin_{s}", "accent")      # knee cap
-        tube(kn, an + Vector((0, 0, 2.0)), 2.6, 2.2, f"shin_{s}", "frame", 14)             # shin core
-        tube(kn + (an - kn) * 0.18, kn + (an - kn) * 0.82, 3.5, 3.0, f"shin_{s}", "body", 20)    # shin armour
-        bevel_box((2.4, y * 4.8, 3.4), (12.6, 6.8, 6.4), 1.8, f"foot_{s}", "body")          # foot
-        bevel_box((6.6, y * 4.8, 3.0), (4.4, 6.9, 3.6), 1.0, f"foot_{s}", "frame")          # toe
-        bevel_box((2.6, y * 4.8, 0.7), (13.0, 7.1, 1.5), 0.6, f"foot_{s}", "frame")         # sole
+        d1, d2 = (kn - hp).normalized(), (an - kn).normalized()
+        joint_ball(hp, 3.5, f"thigh_{s}", "frame")
+        puck(hp + Vector((0, y * 3.5, 0)), (0, 1, 0), 2.4, 1.0, f"thigh_{s}", "metal", up=X, segs=24, edge=0.3)   # hip cap
+        shell(hp + d1 * 2.0, kn - d1 * 1.4, [(0, 3.75, 3.6), (0.3, 3.95, 3.75), (0.75, 3.35, 3.2), (1, 2.85, 2.8)], f"thigh_{s}", "body", up=X, p=2.5, segs=32, dome=(0.6, 0.7))
+        band(hp + d1 * 2.0, kn - d1 * 1.4, 0.55, 0.45, (3.82, 3.67), f"thigh_{s}", "frame", up=X, p=2.5, segs=32)
+        joint_ball(kn, 2.85, f"shin_{s}", "frame")
+        hinge = Vector((0, 1, 0))
+        for k in (-1, 1):
+            puck(kn + hinge * k * 2.6, hinge, 1.55, 0.7, f"shin_{s}", "metal", up=X, segs=20, edge=0.25)
+        blob(kn + Vector((2.35, 0, 0.2)), (1.35, 2.7, 2.9), f"shin_{s}", "accent", p=2.8, pz=2.6, segs=24, rings=12)   # knee cap
+        a, b = kn + d2 * 1.6, an + Vector((0, 0, 1.4))
+        shell(a, b, [(0, 2.85, 2.8), (0.3, 3.35, 3.15), (0.75, 2.9, 2.75), (1, 2.5, 2.45)], f"shin_{s}", "body", up=X, p=2.5, segs=32, dome=(0.6, 0.6))
+        shell(a.lerp(b, 0.12) - X * 2.6, a.lerp(b, 0.72) - X * 2.3, [(0, 0.8, 1.3), (1, 0.6, 1.0)], f"shin_{s}", "frame", up=-X, p=3, segs=16, dome=(0.6, 0.6))   # calf piston
+        band(a, b, 0.86, 0.5, (2.75, 2.62), f"shin_{s}", "frame", up=X, p=2.5, segs=28)
+        joint_ball(an + Vector((0, 0, 0.6)), 2.2, f"foot_{s}", "frame")
+        foot = [((-3.7, y * 4.8, 3.1), 2.3, 2.6, 2.8), ((-3.2, y * 4.8, 3.3), 2.9, 3.0, 2.8), ((-1.0, y * 4.8, 3.6), 3.3, 3.35, 2.9),
+                ((2.4, y * 4.8, 3.0), 2.8, 3.45, 3.0), ((5.8, y * 4.8, 2.3), 2.1, 3.35, 3.0), ((7.9, y * 4.8, 1.95), 1.65, 3.05, 2.8),
+                ((8.7, y * 4.8, 1.9), 1.1, 2.4, 2.6), ((9.0, y * 4.8, 1.9), 0.4, 1.0, 2.4)]
+        loft(foot, f"foot_{s}", "body", up=Z, segs=32, floor=1.25, name="foot")
+        blob((2.5, y * 4.8, 0.75), (6.75, 3.65, 0.8), f"foot_{s}", "frame", p=4.5, pz=3.5, segs=32, rings=10)   # sole
+        blob((7.3, y * 4.8, 2.05), (1.7, 3.25, 1.45), f"foot_{s}", "frame", p=3.2, pz=2.8, segs=24, rings=12, cut=-0.5)   # toe cap
+        blob((-3.3, y * 4.8, 2.6), (1.0, 2.9, 1.5), f"foot_{s}", "accent", p=3.2, pz=3, segs=20, rings=10)     # heel
+
+
+def build_hand(s, wr):
+    """A loose robot fist: rounded palm, an armoured back, a dark knuckle bar, four two-link fingers curled forward
+    and down (where the old mitten's finger block was) and a thumb on the inside."""
+    y = SIDE[s]
+    bone = f"hand_{s}"
+    W = lambda x, yy, z: wr + Vector((x, yy, z))
+    blob(W(0.55, 0, -2.9), (1.85, 2.35, 2.35), bone, "metal", p=2.8, pz=2.6, segs=24, rings=12)          # palm
+    blob(W(-0.55, 0, -2.9), (1.0, 2.2, 2.0), bone, "body", p=3.2, pz=3, segs=24, rings=12)               # back plate
+    capsule(W(1.55, -1.75, -3.6), W(1.55, 1.75, -3.6), 0.75, bone, "frame", segs=14)                     # knuckle bar
+    for i, yo in enumerate((-1.35, -0.45, 0.45, 1.35)):
+        dx = 0.25 if abs(yo) < 1 else 0.0
+        pts = [W(1.55, yo, -3.6), W(3.2 + dx, yo, -4.0), W(3.55 + dx, yo, -5.5), W(2.55 + dx, yo, -6.15)]
+        for j, (p0, p1) in enumerate(zip(pts, pts[1:])):
+            r = 0.6 - 0.05 * j
+            capsule(p0, p1, r, bone, "metal", r_end=r * 0.95, segs=12)
+        for q in pts[1:-1]:
+            joint_ball(q, 0.64, bone, "frame", segs=14)
+    tpts = [W(0.9, -y * 2.15, -2.3), W(2.3, -y * 2.25, -3.35), W(3.35, -y * 1.55, -4.0)]
+    joint_ball(tpts[0], 0.95, bone, "frame", segs=14)
+    for p0, p1 in zip(tpts, tpts[1:]):
+        capsule(p0, p1, 0.68, bone, "metal", r_end=0.62, segs=12)
+    joint_ball(tpts[1], 0.74, bone, "frame", segs=14)
 
 BONES = ["root", "pelvis", "spine", "head",
          "upper_L", "lower_L", "hand_L", "upper_R", "lower_R", "hand_R",
@@ -123,9 +212,7 @@ def build_armature():
     return arm
 
 def join_and_skin(arm):
-    for o, bone, _ in PARTS:
-        vg = o.vertex_groups.new(name=bone)
-        vg.add([v.index for v in o.data.vertices], 1.0, 'REPLACE')
+    skin_parts()
     bpy.ops.object.select_all(action='DESELECT')
     for o, _, _ in PARTS:
         o.select_set(True)
@@ -257,8 +344,7 @@ def main():
     mesh = join_and_skin(arm)
     rotate_rig(arm, mesh)
     export_fbx(f"{OUT}/{NAME}.fbx", [arm, mesh])
-    write_vmdl(f"{OUT}/{NAME}.vmdl")
-    bpy.ops.wm.save_as_mainfile(filepath=r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/player_char.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "player_char.blend"))
     print("built", len(mesh.data.polygons), "polys")
 
 if __name__ == "__main__":

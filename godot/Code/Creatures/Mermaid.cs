@@ -116,7 +116,6 @@ void fragment() {
 
 	Node3D body, chest, head, armR, foreR, handR, armL, foreL, handL, weapon;
 	readonly List<Node3D> tail = new();
-	public Node3D TailTip => tail.Count > 0 ? tail[^1] : null;   // for the shake check in --mermaids
 	readonly List<Node3D> hair = new();
 	ShaderMaterial skin, handSkin, tailMaterial;
 	Mode mode = Mode.Swim;

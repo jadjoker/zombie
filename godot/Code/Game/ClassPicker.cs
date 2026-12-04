@@ -2,24 +2,29 @@ using Godot;
 
 /// <summary>
 /// "Pick your robot": shown on the dock when a run starts (never under autotest), and from the pause menu while still
-/// on the dock. One card per RobotClass with its weapons, mouse 4 move and melee; click a card's button, press 1 or 2,
-/// or pick with the pad. The game waits behind it. The pick is saved and the player's weapons swapped (RobotClass.Pick).
+/// on the dock. A turntable of charging tanks (PickerStage), one robot in each; the one in front wakes up and dances
+/// (user's ask 12/3). Few words: its name, tagline and three chips (its weapons and move), arrows, a dot per robot and
+/// Play. Left and right (arrows, keys, stick, wheel) turn the table; 1 to 9 and 0 turn to a robot, the same key again
+/// picks it. The game waits behind it. The pick is saved and the player's weapons swapped (RobotClass.Pick).
 /// </summary>
 public partial class ClassPicker : CanvasLayer
 {
 	static bool open;
 	/// <summary> The picker is up, or the main menu before it. </summary>
 	public static bool IsOpen => open || MainMenu.IsOpen;
-	/// <summary> Cards narrow down to fit the row on screen. </summary>
-	static int CardWidth => RobotClass.All.Length > 8 ? 250 : RobotClass.All.Length > 5 ? 300 : RobotClass.All.Length > 3 ? 286 : 380;
-	/// <summary> More than five robots: two rows of cards, with smaller text. </summary>
-	static bool Grid => RobotClass.All.Length > 5;
-	static float TextScale => Grid ? 0.7f : RobotClass.All.Length > 3 ? 0.82f : 1f;
 
-	Control window;
-	readonly List<Button> buttons = new();
+	Control window, info;
+	PickerStage stage;
+	Label nameLabel, tagline;
+	HBoxContainer chips;
+	Button play;
+	readonly List<Button> dots = new();
+	readonly List<(StyleBoxFlat Off, StyleBoxFlat On)> dotLooks = new();
 
 	public static ClassPicker Find( SceneTree tree ) => tree.Root.FindChild( "ClassPicker", true, false ) as ClassPicker;
+
+	/// <summary> The robot in front. </summary>
+	public RobotClass Showing => RobotClass.All[stage?.Selected ?? 0];
 
 	public override void _Ready()
 	{
@@ -29,33 +34,83 @@ public partial class ClassPicker : CanvasLayer
 		window = new Control { Visible = false, Theme = UiStyle.Menu };
 		window.SetAnchorsPreset( Control.LayoutPreset.FullRect );
 		AddChild( window );
-		var backdrop = new ColorRect { Color = new Color( 0f, 0.02f, 0.05f, 0.72f ) };
-		backdrop.SetAnchorsPreset( Control.LayoutPreset.FullRect );
-		window.AddChild( backdrop );
+		stage = new PickerStage();
+		window.AddChild( stage );
+		stage.SetAnchorsAndOffsetsPreset( Control.LayoutPreset.FullRect );
+		stage.SetLive( false );
+		// A dark fade up from the bottom, under the words.
+		var fade = new TextureRect
+		{
+			Texture = new GradientTexture2D { Gradient = new Gradient { Colors = new[] { new Color( 0f, 0.01f, 0.03f, 0f ), new Color( 0f, 0.01f, 0.03f, 0.85f ) } }, FillFrom = new Vector2( 0f, 0f ), FillTo = new Vector2( 0f, 1f ), Width = 4, Height = 64 },
+			StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore,
+		};
+		fade.SetAnchorsPreset( Control.LayoutPreset.BottomWide );
+		fade.OffsetTop = -380;
+		window.AddChild( fade );
 
-		var center = new CenterContainer();
-		center.SetAnchorsPreset( Control.LayoutPreset.FullRect );
-		window.AddChild( center );
-		var column = new VBoxContainer();
-		column.AddThemeConstantOverride( "separation", RobotClass.All.Length > 5 ? 12 : 22 );
-		center.AddChild( column );
-		var title = UiStyle.Big( column, Grid ? 44 : 56, UiStyle.Gold );
-		title.Text = "PICK YOUR ROBOT";
-		title.HorizontalAlignment = HorizontalAlignment.Center;
+		// Arrows either side of the front tank.
+		foreach ( var (text, step, preset) in new[] { ("<", -1, Control.LayoutPreset.CenterLeft), (">", 1, Control.LayoutPreset.CenterRight) } )
+		{
+			var arrow = new Button { Text = text, Name = step < 0 ? "Previous" : "Next", CustomMinimumSize = new Vector2( 78, 110 ), FocusMode = Control.FocusModeEnum.None };
+			arrow.AddThemeFontOverride( "font", UiStyle.Display );
+			arrow.AddThemeFontSizeOverride( "font_size", 64 );
+			window.AddChild( arrow );
+			arrow.SetAnchorsAndOffsetsPreset( preset, Control.LayoutPresetMode.KeepSize, 60 );
+			arrow.Position += new Vector2( 0f, -70f );
+			arrow.Pressed += () => Turn( step );
+		}
 
-		Container row = Grid ? new GridContainer { Columns = (RobotClass.All.Length + 1) / 2 } : new HBoxContainer();
-		row.AddThemeConstantOverride( "separation", RobotClass.All.Length > 3 ? 14 : 28 );
-		row.AddThemeConstantOverride( "h_separation", 12 );
-		row.AddThemeConstantOverride( "v_separation", 12 );
-		column.AddChild( row );
-		for ( var i = 0; i < RobotClass.All.Length; i++ ) row.AddChild( Card( RobotClass.All[i], i + 1 ) );
+		// The words, the dots and Play along the bottom.
+		info = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+		info.AddThemeConstantOverride( "separation", 8 );
+		info.SetAnchorsPreset( Control.LayoutPreset.BottomWide );
+		info.OffsetTop = -330;
+		info.OffsetBottom = -86;
+		window.AddChild( info );
+		nameLabel = UiStyle.Big( info, 72, Colors.White );
+		tagline = UiStyle.Text( info, 26, UiStyle.Readout );
+		chips = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		chips.AddThemeConstantOverride( "separation", 12 );
+		info.AddChild( chips );
+		info.AddChild( new Control { CustomMinimumSize = new Vector2( 0, 6 ) } );
+		var dotRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		dotRow.AddThemeConstantOverride( "separation", 12 );
+		info.AddChild( dotRow );
+		for ( var i = 0; i < RobotClass.All.Length; i++ )
+		{
+			var index = i;
+			var robot = RobotClass.All[i];
+			var dot = new Button { Name = $"Pick{i + 1}", CustomMinimumSize = new Vector2( 22, 22 ), FocusMode = Control.FocusModeEnum.None, TooltipText = $"{(i + 1) % 10}  {robot.Name}" };
+			StyleBoxFlat Look( bool on )
+			{
+				var box = new StyleBoxFlat { BgColor = on ? robot.Tint : robot.Tint with { A = 0.25f }, BorderColor = on ? Colors.White : robot.Tint with { A = 0.7f }, AntiAliasing = true };
+				box.SetCornerRadiusAll( 11 );
+				box.SetBorderWidthAll( 2 );
+				return box;
+			}
+			var looks = (Look( false ), Look( true ));
+			dotLooks.Add( looks );
+			foreach ( var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" } ) dot.AddThemeStyleboxOverride( state, looks.Item1 );
+			dot.Pressed += () => { if ( stage.Selected == index ) Choose( robot ); else Show( index ); };
+			dotRow.AddChild( dot );
+			dots.Add( dot );
+		}
+		var playRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		info.AddChild( playRow );
+		play = new Button { Text = "Play", Name = "Play", CustomMinimumSize = new Vector2( 280, 60 ) };
+		play.AddThemeFontSizeOverride( "font_size", 30 );
+		play.Pressed += () => Choose( Showing );
+		playRow.AddChild( play );
 
-		var hint = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-		Live( hint, () => Controls.IsController ? $"Move to a robot and press {(Controls.IsPlayStation ? "Cross" : "A")} to pick it" : (RobotClass.All.Length >= 10 ? "Press 1 to 9 or 0, or click a robot" : $"Press 1 to {RobotClass.All.Length}, or click a robot") );
-		hint.AddThemeColorOverride( "font_color", UiStyle.Readout with { A = 0.7f } );
-		hint.AddThemeFontOverride( "font", UiStyle.MonoWide );
-		column.AddChild( hint );
-		column.AddChild( BottomRow() );
+		var bottom = BottomRow();
+		bottom.SetAnchorsPreset( Control.LayoutPreset.BottomLeft );
+		bottom.OffsetLeft = 28;
+		bottom.OffsetTop = -68;
+		bottom.OffsetBottom = -24;
+		window.AddChild( bottom );
+		play.FocusNeighborLeft = play.FocusNeighborRight = play.GetPath();
+		play.FocusNeighborBottom = bottom.GetNode<Button>( "Back" ).GetPath();
+		bottom.GetNode<Button>( "Back" ).FocusNeighborTop = play.GetPath();
 
 		// A fresh run on the dock asks first (tests pick with --class instead).
 		if ( !AutoTest.Requested ) CallDeferred( MethodName.OpenOnDock );
@@ -98,88 +153,53 @@ public partial class ClassPicker : CanvasLayer
 		if ( DockHouse.Current is not null && DockHouse.WeaponsHeld && !MainMenu.IsOpen ) SetOpen( true );
 	}
 
-	Control Card( RobotClass robot, int number )
-	{
-		var panel = new PanelContainer { CustomMinimumSize = new Vector2( CardWidth, 0 ), Name = robot.Name };
-		var frame = UiStyle.Frame( 1.4f, UiStyle.PanelDeep, 20 );
-		frame.BorderColor = robot.Tint;
-		frame.SetBorderWidthAll( 3 );
-		panel.AddThemeStyleboxOverride( "panel", frame );
-		var column = new VBoxContainer();
-		column.AddThemeConstantOverride( "separation", Grid ? 3 : 10 );
-		panel.AddChild( column );
+	/// <summary> Tests: turn to this robot. </summary>
+	public void TurnTo( int index ) => Show( index );
 
-		rowAt = 0;
-		var name = UiStyle.Big( column, Grid ? 26 : RobotClass.All.Length > 3 ? 32 : 44, robot.Tint );
-		name.Text = $"{number % 10}  {robot.Name.ToUpperInvariant()}";
-		Row( name );
-		Line( column, robot.Tagline, 20, UiStyle.Readout );
-		column.AddChild( new HSeparator() );
-		Line( column, "WEAPONS", 16, UiStyle.Gold );
-		Line( column, robot.Weapons, 20, Colors.White );
-		Live( Line( column, "", 16, UiStyle.Gold ), () => Controls.Prompts( "MOUSE 4" ) );
-		Live( Line( column, "", 18, Colors.White ), () => Controls.Prompts( robot.Movement ) );
-		Live( Line( column, "", 16, UiStyle.Gold ), () => $"MELEE ({Controls.Label( "melee" ).ToUpperInvariant()})" );
-		Live( Line( column, "", 20, Colors.White ), () => Controls.Prompts( robot.Melee ) );
-		if ( Grid ) Line( column, $"HEALTH  {robot.BaseHealth:0}", 16, UiStyle.Gold );
-		else
+	/// <summary> One tank round (+1 the next to the right). </summary>
+	void Turn( int step ) => Show( stage.Selected + step );
+
+	/// <summary> Turns this robot's tank to the front and says who it is. </summary>
+	void Show( int index, bool snap = false )
+	{
+		var n = RobotClass.All.Length;
+		index = ((index % n) + n) % n;
+		if ( !snap && index != stage.Selected ) Sfx.Play2D( "ui_click", 0.5f, 0.9f + 0.03f * index );
+		stage.Select( index, snap );
+		var robot = RobotClass.All[index];
+		nameLabel.Text = robot.Name.ToUpperInvariant();
+		nameLabel.AddThemeColorOverride( "font_color", robot.Tint );
+		tagline.Text = robot.Tagline;
+		foreach ( var c in chips.GetChildren() ) c.QueueFree();
+		foreach ( var weapon in robot.Weapons.Split( ',' ) ) Chip( weapon.Trim(), robot.Tint );
+		Chip( robot.Movement.Split( ':' )[0].Trim(), UiStyle.Gold );
+		for ( var i = 0; i < dots.Count; i++ )
 		{
-			Line( column, "HEALTH", 16, UiStyle.Gold );
-			Line( column, $"{robot.BaseHealth:0}", 20, Colors.White );
+			var look = i == index ? dotLooks[i].On : dotLooks[i].Off;
+			foreach ( var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" } ) dots[i].AddThemeStyleboxOverride( state, look );
+			dots[i].Scale = Vector2.One;
 		}
-
-		// Whatever height is left goes above the button, so every card's button sits on the same line at the bottom.
-		column.AddChild( new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill } );
-		var pick = new Button { Text = $"Play as {robot.Name}", CustomMinimumSize = new Vector2( 0, Grid ? 38 : 50 ), Name = "Pick" };
-		pick.AddThemeFontSizeOverride( "font_size", Grid ? 18 : 22 );
-		pick.Pressed += () => Choose( robot );
-		column.AddChild( pick );
-		buttons.Add( pick );
-		return panel;
-	}
-
-	/// <summary> Each card's labels in order; the Nth of every card is one row, made as tall as its tallest (AlignRows). </summary>
-	readonly List<List<Label>> rows = new();
-	int rowAt;
-
-	void Row( Label label )
-	{
-		if ( rows.Count <= rowAt ) rows.Add( new List<Label>() );
-		rows[rowAt++].Add( label );
-	}
-
-	/// <summary>
-	/// Lines the cards up: every row (tagline, weapons, mouse 4, ...) takes the height of its tallest card, so each
-	/// heading starts at the same height on every card. Wrapped labels only know their height once laid out, so it
-	/// measures a frame after the window shows.
-	/// </summary>
-	async void AlignRows()
-	{
-		foreach ( var row in rows ) foreach ( var label in row ) label.CustomMinimumSize = label.CustomMinimumSize with { Y = 0 };
-		await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame );
-		if ( !IsInstanceValid( this ) ) return;
-		foreach ( var row in rows )
+		if ( !snap )
 		{
-			var tallest = 0f;
-			foreach ( var label in row ) tallest = MathF.Max( tallest, label.GetMinimumSize().Y );
-			foreach ( var label in row ) label.CustomMinimumSize = label.CustomMinimumSize with { Y = tallest };
+			info.Modulate = new Color( 1f, 1f, 1f, 0.2f );
+			CreateTween().TweenProperty( info, "modulate:a", 1f, 0.25f );
 		}
 	}
 
-	/// <summary> Labels whose words name buttons: set now and again whenever the device changes (keys, or a pad). </summary>
-	readonly List<(Label Label, Func<string> Text)> live = new();
-	void Live( Label label, Func<string> text ) { live.Add( (label, text) ); label.Text = text(); }
-	void ButtonsChanged( Scheme scheme ) { if ( open ) Input.MouseMode = Controls.MenuMouse; foreach ( var (label, text) in live ) if ( IsInstanceValid( label ) ) label.Text = text(); }
-
-	Label Line( Control parent, string text, int size, Color colour )
+	/// <summary> A small rounded tag with one of the robot's things on it. </summary>
+	void Chip( string text, Color colour )
 	{
-		var label = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2( CardWidth - 20, 0 ) };
-		label.AddThemeFontSizeOverride( "font_size", (int)(size * TextScale) );
-		label.AddThemeColorOverride( "font_color", colour );
-		parent.AddChild( label );
-		Row( label );
-		return label;
+		var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		var box = new StyleBoxFlat { BgColor = new Color( 0.02f, 0.05f, 0.09f, 0.8f ), BorderColor = colour, ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 6, ContentMarginBottom = 6, AntiAliasing = true };
+		box.SetCornerRadiusAll( 16 );
+		box.SetBorderWidthAll( 2 );
+		panel.AddThemeStyleboxOverride( "panel", box );
+		var label = UiStyle.Tag( panel, 18, Colors.White );
+		label.Text = text;
+		chips.AddChild( panel );
 	}
+
+	void ButtonsChanged( Scheme scheme ) { if ( open ) Input.MouseMode = Controls.MenuMouse; }
 
 	public void Choose( RobotClass robot )
 	{
@@ -194,17 +214,20 @@ public partial class ClassPicker : CanvasLayer
 		if ( Controls.IsMirror( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a doubled pad (Steam Deck)
 		if ( !open ) return;
 		if ( Controls.PadMouse( e ) ) { GetViewport().SetInputAsHandled(); return; }   // a pad's menu ignores the trackpad mouse
-		// 1 to 9 pick the first nine, 0 the tenth.
+		// 1 to 9 turn to the first nine, 0 the tenth; the same key again picks it.
 		if ( e is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode >= Key.Key0 && key.PhysicalKeycode <= Key.Key9 )
 		{
 			var index = key.PhysicalKeycode == Key.Key0 ? 9 : (int)(key.PhysicalKeycode - Key.Key1);
 			if ( index < RobotClass.All.Length )
 			{
 				GetViewport().SetInputAsHandled();
-				Choose( RobotClass.All[index] );
+				if ( index == stage.Selected ) Choose( RobotClass.All[index] ); else Show( index );
 				return;
 			}
 		}
+		// Left and right (keys, d-pad, stick) and the wheel turn the table.
+		if ( e.IsActionPressed( "ui_left", true ) || e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } ) { GetViewport().SetInputAsHandled(); Turn( -1 ); return; }
+		if ( e.IsActionPressed( "ui_right", true ) || e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } ) { GetViewport().SetInputAsHandled(); Turn( 1 ); return; }
 		// Esc does nothing here: a robot has to be picked (the pause menu waits).
 		if ( e.IsActionPressed( "pause" ) ) GetViewport().SetInputAsHandled();
 	}
@@ -214,16 +237,20 @@ public partial class ClassPicker : CanvasLayer
 		if ( open == show ) return;
 		open = show;
 		window.Visible = open;
-		if ( open ) AlignRows();
+		stage.SetLive( open );
+		// The level isn't drawn behind the tanks (they cover the screen).
+		GetTree().Root.Disable3D = open;
 		GetTree().Paused = open && !Net.Online;   // online the game runs on behind it
 		Input.MouseMode = open ? Controls.MenuMouse : Input.MouseModeEnum.Captured;
-		if ( open ) buttons[Math.Max( 0, Array.IndexOf( RobotClass.All, RobotClass.Current ) )].GrabFocus();
+		if ( !open ) return;
+		Show( Math.Max( 0, Array.IndexOf( RobotClass.All, RobotClass.Current ) ), snap: true );
+		play.GrabFocus();
 	}
 
 	public override void _ExitTree()
 	{
 		Net.StatusChanged -= ShowNetStatus;
 		Controls.Changed -= ButtonsChanged;
-		if ( open ) { open = false; GetTree().Paused = false; }
+		if ( open ) { open = false; GetTree().Paused = false; GetTree().Root.Disable3D = false; }
 	}
 }

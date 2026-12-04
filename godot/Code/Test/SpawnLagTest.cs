@@ -91,6 +91,14 @@ public partial class AutoTest
 			laser.Pose( from, from + eye.Basis.X * 3f, SpiderLaser.Charge + 0.05f, 0.016f );
 			await Wait( 0.1f );
 			ShaderPrep.RecordFrom( GetTree().Root );
+			// The robot picker's tanks and painted robots.
+			if ( ClassPicker.Find( GetTree() ) is { } picker )
+			{
+				picker.SetOpen( true );
+				await Wait( 0.5f );
+				ShaderPrep.RecordFrom( picker );
+				picker.SetOpen( false );
+			}
 			ShaderPrep.SaveRecord();
 		}
 		Finish();

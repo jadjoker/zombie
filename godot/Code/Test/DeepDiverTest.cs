@@ -81,10 +81,20 @@ public partial class AutoTest
 		var tall = g.PortholeAt.Y - g.GlobalPosition.Y;
 		GD.Print( $"[autotest] diver: health {g.Health.MaxHealth:0} (pool health on wave 10), porthole {tall:0.0} m up, hermit's lamp is about 9" );
 		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
+		if ( OS.GetCmdlineUserArgs().Contains( "--wounds" ) )
+		{
+			await DiverWounds( g, survivor, true );
+			g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } );
+			await Wait( 8f );
+			Check( DeepDiver.All.Count == 0, "the wounded Deep Diver is still there after dying" );
+			Done();
+			return;
+		}
 		if ( OS.GetCmdlineUserArgs().Contains( "--damage" ) ) { await DiverDamage( g, survivor ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--moves" ) ) { await DiverMoves( g, ahead ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--phases" ) ) { await DiverPhases( g, survivor, ahead, open, Stand ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--fight" ) ) { await DiverFight( g, survivor ); return; }
+		if ( !OS.GetCmdlineUserArgs().Contains( "--portrait" ) ) await DiverWounds( g, survivor, false );
 		if ( shots is not null && OS.GetCmdlineUserArgs().Contains( "--portrait" ) )
 		{
 			// Clean pictures: no HUD, no gun, the boss in its own light, from round about and close up.

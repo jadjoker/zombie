@@ -56,7 +56,7 @@ line here with every change.
   flared mouths. Spine Gun: urchin cannon (spike crown, coral antler sight, bone drum). Reef Seeds: giant clam with a
   trumpet mouth. Goo Gun: pump sprayer with a tall glass tank. Golem Launcher: fanged monster mouth with eyes on
   stalks. Arc Lance: eel body, dorsal fin, tesla coils, forked tip. Capacitor Mine: battery with +/- terminals. Fish
-  Fryer: vat with a fish basket and a flame nozzle. Meat Tenderiser: spiked mallet head with a cleaver blade. Lantern
+  Fryer: vat with a fish basket and a flame nozzle. The Meat Tenderiser keeps the giant one-handed mallet (#55). Lantern
   Lure: anglerfish with googly eyes on top. Harpoon: shark-fin sight, lashings, brass porthole on its back. Octopus
   Gun: a kraken cannon (user's ask: no octopus face), iron ship's cannon with a cascabel knob, a glass jar with a
   glowing tentacle tip, a glowing drum, two tentacles spiralling round it. Anchor Flail: chain winch with a ship's
@@ -193,7 +193,7 @@ line here with every change.
   `PlayerController._Process`. Aim assist is `Player/AimAssist.cs` (pad only: slows the stick near an enemy and pulls toward it; pause menu slider). Reworked: whole enemies with bubbles sized to them, a sticky target, tracking while you or it move, a pull, a snap onto the sights; the stick has a round dead zone and a turn boost. Gyro aiming (`Controls.GyroRate`: Godot's joypad motion sensors, drift learned while the pad is still; pause menu: Gyro aiming Off/On/While aiming, Gyro sensitivity, Calibrate gyro). A Steam Controller's trackpad and gyro arrive as mouse moves and clicks: with a pad plugged in those don't switch the game to keys and mouse (it was showing "E" and turning aim assist off), and mouse-style look gets the assist too. The dev menu works by pad (focus outline, bumpers change tab, right stick scrolls, B closes, right trigger places an enemy). Tests: `--pad` and `--padmenus` (inject pad events; headless works). Steam Deck pass: a doubled pad (Steam's virtual pad plus the real one, so every press came twice: Start opened and shut the pause menu) is filtered by `Controls.IsMirror`, called first in every `_Input`/`_UnhandledInput` and fed every event through `Root.WindowInput`; the pause toggle is also debounced 200 ms. Pads and the display are logged (`[controls]`, `[display]`). Aim assist toned down (setting key `aim_assist_v2`, default 0.5, no pull from only walking) and guns that steer their shots (`PlayerWeapon.SteersShots`: pinball, Gore Vac, bubbles) get `HomingWeaponShare` 0.35 of it. Under gamescope or on a small screen the game is fullscreen (`GameSettings.Gamescope`/`Handheld`); a window bigger than the screen is shrunk (`FitWindow`); losing focus offline opens the pause menu, regaining it recaptures the mouse. The pause settings list scrolls (`MenuScroll`, `FitMenu` on resize). Test `--resize` (windowed) checks the HUD and menu at five window sizes. Second Deck pass: the stick is not bound to `ui_*` (Godot moved the focus on every stick event, so one push skipped several buttons); `Controls.StickMenus` steps the focus once a push, repeating while held (`TestStick` for tests). Pad menus capture the mouse (`Controls.MenuMouse`) and ignore mouse events (`PadMouse`), so the Deck trackpad can't flash the cursor; device switching runs in `Controls.Observe` off `Root.WindowInput` and logs each switch with its cause. Grounding fix: the ground move adds a tick of gravity, as the floor was missed every other physics tick (half the ticks ran air rules, so stopping and speeding up only worked half the time). On a pad, ground walking (no `GroundOverride`) moves the velocity straight toward the stick's at `PadAcceleration` 55 and brakes at `PadBrake` 36 (stops in about 0.22 s, 0.6 m); the move stick has a 0.12 dead zone and is full at 0.88 (`PadStick`). `--pad` checks start, stop, half tilt and no air ticks on flat ground. Graphics: `GameSettings.FullGraphics` (pause menu; Light is the Handheld default) drops SSAO and SSIL, coarser volumetric fog, smaller shadow atlases, 3D at 80% with FSR (`ApplyGraphics`, also run when a level adds its environment). `Clock.WatchHitches` logs frames over 70 ms as `[hitch]` (GC, shaders built, enemies) to godot.log; GC latency mode is SustainedLowLatency.
 - The dock radio (issue #42): `Core/Radio.cs` (autoloaded through `Clock`) shuffles the songs in `godot/assets/music`
   (drop more .mp3 or .ogg files in and they join; playtest 12/3: the three old songs are gone, the user's own
-  `dock_song.mp3` is the only one and repeats when it ends), on its own `Music` bus with the pause menu's Music volume slider; the
+  `dock_song.mp3` is the only one and repeats when it ends), on its own `Music` bus with the pause menu's Music volume slider (0 to 50%, `GameSettings.MusicMax`; 12/4, the old 100% was too loud, so the old 50% is now the top; default 35%); the
   dock builds the radio model (`Tools/blender/dock_props.py`, `DOCK_ONLY=radio`) on the hut table and starts it. Test: `--radio`.
 - A dead player has no gun, HUD or input: `PlayerSurvivor.LocalDead` gates them, and `PlayerRig.DeathCamera` (through
   `PlayerController.CameraOverride`) watches the ragdoll. Test for board items #31 to #40: `--board1` (needs a window).
@@ -642,17 +642,23 @@ line here with every change.
   is Ride the Current (`Player/JetpackDash.cs`): a bolt along the aim (bent onto an enemy just beside it) through enemies,
   untouchable, 45 and 25 charge each. Capstones: Shock and Awe (a full enemy overloads), Thunderhead (bolts on a mine
   blast), Storm Trail (`HazardTrail`). Chef-Bot (225 health, `Paint` "Chef": chef's whites with red gingham,
-  `GinghamTexture`; `Weapons/ChefBot.cs`, `ChefFx`): the Fish Fryer (hold: a 7 m, 22 degree cone of hot oil, 7 a tick to
+  `GinghamTexture`; `Weapons/ChefBot.cs`, `ChefFx`): the Fish Fryer (hold: a 7.2 m, 12 degree cone of hot oil (12/4, was 7 m and 22), 7 a tick to
   every enemy in it; the cone is drawn, `ChefSpray`'s faint additive shimmer sized to the reach and angle) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
   from the chef's own blows (`ChefCook.Scale`); the Meat Tenderiser (slot 2; `PlayerMelee.StrikeWith`, `MalletHit`): left
-  click smashes (100, stuns), right click flips them up (45). Mouse 4 is the Food Truck: a charge along the ground on a
+  click smashes (100, stuns), right click flips them up (45). The mallet is 6x longer (12/4: head 90 in out, `MalletHeadAt`,
+  `ChefModels.MalletHead` with a spiked steel head), swung one-handed (`OneHandGrip` shrinks the left arm): `MalletAngle`
+  (rest raised over the shoulder, wound back, slammed onto the crosshair, held, lifted) poses first person (`PoseMallet`
+  turns the whole holder, arm and all) and third person (`PlayerRig` turns the gun about the chest). The hitbox follows
+  the head: 3.2 m reach, 0.5 m radius, a 16 degree yaw fan and a pitch fan (`StrikeWith` pitchUp 36, pitchDown 10); one
+  hit per mob per blow, the crosshair trace tried first (`FanYaw`, `FanPitch`) so it lands where aimed, not on a leg. `--chefbot` checks a crab 3 m out is hit. Ranks (12/4): Heavy Mallet +10% (to +50%), Quick Hands -5% (to -25%), Pancake +0.1 s, Wide Swing +4% reach (to +20%); Quick Cook +10% (to +50%). Mouse 4 is the Food Truck: a charge along the ground on a
   serving cart (`ChefModels.Cart`), 70 to each enemy it bowls aside. Capstones: Flambé (turning Well Done bursts into
   flame), Chef's Kiss (a Well Done kill by the local chef drops a `ChefMeal`, sent to every machine by `Net.SendMeal`;
   each robot eats its own by walking over it; `Creature.AnyKilled`), Grease Trail. Online: each machine runs its own
   charge and cook, damage goes through `SkillFx.HitPart` like the other robots. Guns built with `GunKit` (`EelModels`,
   `ChefModels`); icons `overload`, `thunderhead`, `stormtrail`, `flambe`, `chefskiss`, `greasetrail`
   (`make_skill_icons.py`). Sounds of their own (user's ask): `eel_*` and the chef's `fry_*`, `cook_ding` (throttled, pitch
-  per stage), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
+  per stage; never under the fryer, 12/4: only the mallet's Tenderise rings it, `Heat( ding: false )`;
+  `fry_sizzle`/`fry_start` remade as water thrown into hot oil, `spatter`, played quieter), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
   `--eelbot`, `--chefbot` (each prints its damage a second on paper); `--netrobots` runs the beam, ride, fryer and mallet
   from the joiner.
 - Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,
@@ -670,7 +676,9 @@ line here with every change.
   `KrakenSqueeze.Grab`), hold it still (pinned where it was grabbed, `pin`, and dazed) and crush it 10 to 40 a second
   (ramping over the hold) for `SqueezeHold` 1.5 s (+0.5 s a rank; 12/4, was 3 s), then the arm lets go and erupts
   straight up like an eruption tentacle, throwing what lives up and a little out (`Erupt`, `Erupting`, `SqueezeOut`);
-  an aftershock leaves wrapped mobs wrapped; a crush kill pops (`Pop`, 40 splash in 3 m).
+  an aftershock leaves wrapped mobs wrapped; a crush kill pops (`Pop`, 40 splash in 3 m). The squeeze stretches the
+  mob's meshes each frame; a part the mob turns itself is taken back without the stretch (`Reposed`; 12/4, it used to
+  build up frame on frame and a pop threw gore 50 times the size), and a dying mob is unsqueezed before its gore.
   The wrap (`KrakenSqueeze.Measure`/`Coil`): one eruption-style tentacle (`KrakenTentacle`, now with any number of
   pieces) rises out of the sand on the circle's side and coils round the middle of the body turn against turn (the
   coils overlap, no gaps), suckers against the body. Each mob is measured from its mesh bounds in its own frame: a
@@ -695,8 +703,9 @@ line here with every change.
   are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
   person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
   middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
-  the hand, `SwingChainRadius` 0.6 m, both reaching `SwingBelow` 1.6 m down for mobs on the floor under a level swing,
-  12/4: it was hard to land in first person; grown by Long Chain), not in front of the robot. The Octopus Gun's mouth
+  the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
+  12/4: it was hard to land in first person, then grown again to match the swing; grown 6% a rank by Long Chain (12/4, was 12%); it keeps hitting
+  through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth
   (`KrakenModels.GunMuzzle`) is the brass ring's middle so the tentacle grows out of the gun; the loaded stake model is
   hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool

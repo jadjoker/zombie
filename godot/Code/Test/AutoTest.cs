@@ -2802,12 +2802,10 @@ public partial class AutoTest : Node
 		GameSettings.MusicVolume = 0f;
 		GameSettings.Apply();
 		var muted = AudioServer.IsBusMute( bus );
-		GameSettings.MusicVolume = 1f;
-		GameSettings.Apply();
-		var full = AudioServer.GetBusVolumeDb( bus );
-		GD.Print( $"[autotest] radio: music bus {half:0.0} dB at 50%, muted at 0% {muted}, {full:0.0} dB at 100%" );
-		Check( half < -5f && half > -7f && muted && MathF.Abs( full ) < 0.1f, "the music volume does not drive the music bus" );
-		GameSettings.MusicVolume = 0.6f;
+		GD.Print( $"[autotest] radio: music bus {half:0.0} dB at the top of the slider (50%), muted at 0% {muted}" );
+		Check( half < -5f && half > -7f && muted, "the music volume does not drive the music bus" );
+		Check( GameSettings.MusicMax <= 0.5f, "the music slider goes past 50%" );
+		GameSettings.MusicVolume = 0.35f;
 		GameSettings.Apply();
 
 		// On the dock it is quieter far from the radio; after the dive it is steady.

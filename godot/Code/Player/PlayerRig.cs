@@ -813,6 +813,19 @@ public partial class PlayerRig : Node
 			if ( weapon.SurgePose != 0f ) gun.Root.GlobalPosition += controller.EyeAngles.Forward * weapon.SurgePose * 0.35f;
 			// The spear's own thrust (left click): cocked back, then stabbed out ahead along the aim, the arm going with it.
 			else if ( weapon.Spear && weapon.SpearThrust != 0f ) gun.Root.GlobalPosition += controller.EyeAngles.Forward * weapon.SpearThrust * 0.24f;   // no further than the arms reach, so the fists stay on the shaft
+			// Chef-Bot's mallet: one-handed, the whole gun (and so the right fist) turned about the chest by the swing,
+			// raised over the shoulder at rest, brought down along the aim onto the crosshair on the blow.
+			if ( weapon.Mallet )
+			{
+				var at = rigRoot.GlobalTransform * U.Sbox( pivot );
+				var aimW = controller.EyeAngles.Forward;
+				var axis = aimW.Cross( Vector3.Up );
+				if ( axis.LengthSquared() > 1e-4f )
+				{
+					var turn = new Basis( axis.Normalized(), weapon.MalletAngle );
+					gun.Root.GlobalTransform = new Transform3D( turn * gun.Root.GlobalBasis, at + turn * (gun.Root.GlobalPosition - at) );
+				}
+			}
 			if ( spearBody is not null )
 			{
 				// Both fists round the shaft: the right on the grip, the left a hand's width ahead. The wrist sits a
@@ -826,7 +839,7 @@ public partial class PlayerRig : Node
 			else
 			{
 				gripR = Char( BoneWorld( gun.Skeleton, "hand_R" ) );
-				gripL = Char( BoneWorld( gun.Skeleton, "hand_L" ) );
+				gripL = weapon.Mallet ? null : Char( BoneWorld( gun.Skeleton, "hand_L" ) );
 			}
 			if ( weapon.Flippers || weapon.Pinball ) PinballParts( weapon, gun.Root );
 			if ( weapon.OctoGun || weapon.Anchor ) KrakenModels.Pose( weapon, gun.Root );

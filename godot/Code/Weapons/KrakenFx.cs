@@ -28,7 +28,7 @@ public static class KrakenFx
 	public const float CrushMin = 10f, CrushMax = 40f, CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
-	public const float SwingHeadLong = 0.7f, SwingHeadWide = 0.8f, SwingHeadTall = 0.9f, SwingBelow = 1.6f, SwingChainRadius = 0.6f, LongChainSwingPer = 0.12f, LongChainReachPer = 0.2f;
+	public const float SwingHeadLong = 1.05f, SwingHeadWide = 1.15f, SwingHeadTall = 1.2f, SwingBelow = 1.8f, SwingChainRadius = 0.9f, SwingFollow = 0.2f, LongChainSwingPer = 0.06f, LongChainReachPer = 0.2f;
 	public const float SwingDamage = 70f, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
 	public const float CastDamage = 50f, CastBackDamage = 30f, CastRange = 12f, CastOut = 30f, CastBack = 22f, CastThud = 0.15f, CastCooldown = 1.6f, CastRadius = 1f;
 	public const float IronWeightPer = 0.1f, LongChainPer = 2f, BroadsidePer = 10f, BroadsideKnockPer = 0.05f, QuickHaulPer = 0.05f;   // 12/4: smaller ranks
@@ -475,7 +475,7 @@ public partial class KrakenSqueeze : Node3D
 			var (m, rest, wrote, meshMid) = skins[i];
 			if ( !GodotObject.IsInstanceValid( m ) ) continue;
 			var now = m.Transform;
-			var pose = now.IsEqualApprox( wrote ) ? rest : now;   // the mob reposed it this frame, or it kept ours
+			var pose = now.IsEqualApprox( wrote ) ? rest : Reposed( now, wrote, rest );   // the mob reposed it this frame, or it kept ours
 			var parent = m.GetParentNode3D()?.GlobalTransform ?? Transform3D.Identity;
 			var g = parent * pose;
 			var mid = g * meshMid;
@@ -560,11 +560,23 @@ public partial class KrakenSqueeze : Node3D
 		QueueFree();
 	}
 
+	/// <summary>
+	/// The mob moved a squeezed part itself (setting only its rotation or position keeps our stretch in the rest): take
+	/// what it set, but never our stretch. Taking it as it was grew the part again every frame, and a pop then threw
+	/// gore 50 times the size (12/4).
+	/// </summary>
+	static Transform3D Reposed( Transform3D now, Transform3D wrote, Transform3D rest )
+	{
+		var origin = now.Origin.IsEqualApprox( wrote.Origin ) ? rest.Origin : now.Origin;
+		var basis = now.Basis.IsEqualApprox( wrote.Basis ) ? rest.Basis : now.Basis.Orthonormalized() * Basis.FromScale( rest.Basis.Scale );
+		return new Transform3D( basis, origin );
+	}
+
 	void Restore()
 	{
 		if ( Victim is not null && held.TryGetValue( Victim, out var s ) && s == this ) held.Remove( Victim );
 		foreach ( var (m, rest, wrote, _) in skins )
-			if ( GodotObject.IsInstanceValid( m ) && m.Transform.IsEqualApprox( wrote ) ) m.Transform = rest;
+			if ( GodotObject.IsInstanceValid( m ) ) m.Transform = m.Transform.IsEqualApprox( wrote ) ? rest : Reposed( m.Transform, wrote, rest );
 		skins.Clear();
 		Swell = 1f;
 		press = 0f;
@@ -577,6 +589,7 @@ public partial class KrakenSqueeze : Node3D
 	{
 		if ( !held.TryGetValue( c, out var s ) || !GodotObject.IsInstanceValid( s ) ) return;
 		held.Remove( c );
+		s.Restore();   // its own death gore is cut from its parts as they are now: unsqueezed
 		var crushKill = Clock.Now - s.LastCrush < 0.6 && !popping;
 		if ( crushKill ) Pop( s, c );
 		s.QueueFree();

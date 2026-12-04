@@ -15,8 +15,9 @@ public static class GameSettings
 	public static float Sensitivity = 1f;
 	/// <summary> Master volume, 0 to 1. </summary>
 	public static float Volume = 1f;
-	/// <summary> The radio's music, 0 to 1, on top of the master volume. </summary>
-	public static float MusicVolume = 0.6f;
+	/// <summary> The radio's music, 0 to `MusicMax` (the slider's 50%; 100% was too loud, user's ask 12/4), on top of the master volume. </summary>
+	public static float MusicVolume = 0.35f;
+	public const float MusicMax = 0.5f;
 	/// <summary> Horizontal field of view in degrees. </summary>
 	public static float Fov = 90f;
 	public static bool Fullscreen;
@@ -75,7 +76,7 @@ public static class GameSettings
 		if ( file.Load( Path ) != Error.Ok ) return;
 		Sensitivity = MathX.Clamp( (float)file.GetValue( "controls", "sensitivity", 1f ), MinSensitivity, MaxSensitivity );
 		Volume = MathX.Clamp( (float)file.GetValue( "audio", "volume", 1f ), 0f, 1f );
-		MusicVolume = MathX.Clamp( (float)file.GetValue( "audio", "music", 0.6f ), 0f, 1f );
+		MusicVolume = MathX.Clamp( (float)file.GetValue( "audio", "music", 0.35f ), 0f, MusicMax );
 		Fov = MathX.Clamp( (float)file.GetValue( "video", "fov", 90f ), MinFov, MaxFov );
 		Fullscreen = (bool)file.GetValue( "video", "fullscreen", Handheld );
 		FullGraphics = (bool)file.GetValue( "video", "full_graphics", !Handheld );

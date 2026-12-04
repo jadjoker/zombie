@@ -66,17 +66,22 @@ public partial class PlayerMelee : Node
 	}
 
 	/// <summary> A strike from another weapon (the Trident-Bot's spear, the Hook-Bot's cutlass): its own reach, width, damage and fan, hits marked on it. </summary>
-	public void StrikeWith( float reach, float radius, float damage, PlayerWeapon weapon, float arcDegrees = -1f )
+	public void StrikeWith( float reach, float radius, float damage, PlayerWeapon weapon, float arcDegrees = -1f, float pitchUp = 0f, float pitchDown = 0f )
 	{
 		var (oldReach, oldRadius, oldDamage, oldArc) = (Reach, Radius, Damage, ArcDegrees);
 		(Reach, Radius, Damage) = (reach, radius, damage);
 		if ( arcDegrees >= 0f ) ArcDegrees = arcDegrees;
+		(this.pitchUp, this.pitchDown) = (pitchUp, pitchDown);
 		hitThisSwing.Clear();
 		strikeWeapon = weapon;
 		Strike();
 		strikeWeapon = null;
+		(this.pitchUp, this.pitchDown) = (0f, 0f);
 		(Reach, Radius, Damage, ArcDegrees) = (oldReach, oldRadius, oldDamage, oldArc);
 	}
+
+	/// <summary> A strike that also fans up and down (the Chef-Bot's mallet comes down from above through the crosshair). </summary>
+	float pitchUp, pitchDown;
 
 	PlayerWeapon strikeWeapon;
 
@@ -85,6 +90,9 @@ public partial class PlayerMelee : Node
 	/// strikes through here): the mimic octopus's grabbed player cuts the tentacle holding them with it.
 	/// </summary>
 	public static event Action<PlayerController> Swung;
+
+	static readonly int[] FanYaw = { 0, -1, 1, -2, 2 };
+	static readonly float[] FanPitch = { 0f, -1f, 1f / 3f, 2f / 3f, 1f };
 
 	void Strike()
 	{
@@ -97,11 +105,19 @@ public partial class PlayerMelee : Node
 		var basis = camera.GlobalBasis;
 		var anyHit = false;
 		var exclude = new Godot.Collections.Array<Rid> { controller.GetRid() };
-		for ( var i = -2; i <= 2; i++ )
+		// The crosshair's own trace first, then outwards: a mob hit by several traces takes its one blow (the mallet's)
+		// where it was aimed at, not on whichever leg the edge of the fan found first.
+		var rows = pitchUp > 0f || pitchDown > 0f ? 5 : 1;
+		for ( var j = 0; j < rows; j++ )
 		{
-			var direction = -(basis * Basis.FromEuler( new Vector3( 0f, MathX.Rad( i * ArcDegrees * 0.5f ), 0f ) )).Z;
-			var tr = Trace.Sphere( controller, Radius, start, start + direction * Reach, Layers.World | Layers.Creature | Layers.Gib, exclude );
-			if ( tr.Hit && Hit( tr, start, direction ) ) anyHit = true;
+			var pitch = rows == 1 ? 0f : FanPitch[j] < 0f ? FanPitch[j] * pitchDown : FanPitch[j] * pitchUp;
+			for ( var n = 0; n < 5; n++ )
+			{
+				var i = FanYaw[n];
+				var direction = -(basis * Basis.FromEuler( new Vector3( MathX.Rad( pitch ), MathX.Rad( i * ArcDegrees * 0.5f ), 0f ) )).Z;
+				var tr = Trace.Sphere( controller, Radius, start, start + direction * Reach, Layers.World | Layers.Creature | Layers.Gib, exclude );
+				if ( tr.Hit && Hit( tr, start, direction ) ) anyHit = true;
+			}
 		}
 		var juice = controller.GetNodeOrNull<CameraJuice>( "CameraJuice" );
 		juice?.Shake( anyHit ? 0.45f : 0.12f );
@@ -123,6 +139,7 @@ public partial class PlayerMelee : Node
 			var axe = strikeWeapon is null;
 			var victim = SkillFx.EnemyOf( tr.Node );
 			var firstOnIt = hitThisSwing.Add( shootable.ShotOwner );
+			if ( !firstOnIt && strikeWeapon is { Mallet: true } ) return true;   // its fan of traces can find several parts of one mob: one blow each
 			var tender = strikeWeapon is { HarpoonGun: true } ? HookFx.SwordScale( controller, victim ) : strikeWeapon is { Mallet: true } ? ChefCook.Scale( controller, victim ) : 1f;   // Barbed Hooks: reeled enemies; cooked ones take more from the mallet
 			shootable.ReceiveShot( Damage * tender * (axe ? 1f + SkillFx.AxePer * Skills.Rank( controller, SkillId.Lumberjack ) : 1f), tr.Node, direction, tr.HitPosition, start, controller, firstOnIt );
 			if ( firstOnIt && axe && Skills.Rank( controller, SkillId.Lumberjack ) is var lumber && lumber > 0 )

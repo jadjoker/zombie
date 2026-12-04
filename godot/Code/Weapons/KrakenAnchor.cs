@@ -83,7 +83,7 @@ public partial class PlayerWeapon
 		var hand = KMuzzle();
 		var side = Vector3.Up.Cross( aim ).SafeNormal();   // to the left
 		if ( side == Vector3.Zero ) side = Vector3.Left;
-		float AngleAt( float time ) => time < end ? anchorSide * half * (1f - 2f * MathX.Clamp( (time - wind) / strike, 0f, 1f )) : -anchorSide * half * (1f + 0.25f * MathX.Clamp( (time - end) / 0.2f, 0f, 1f ));
+		float AngleAt( float time ) => time < end ? anchorSide * half * (1f - 2f * MathX.Clamp( (time - wind) / strike, 0f, 1f )) : -anchorSide * half * (1f + 0.25f * MathX.Clamp( (time - end) / KrakenFx.SwingFollow, 0f, 1f ));
 		var reach = SwingReachNow;
 		Vector3 at, heading;
 		if ( t < wind )
@@ -108,10 +108,14 @@ public partial class PlayerWeapon
 		flail.Place( hand, at, heading );
 		if ( anchorHitting && t >= wind )
 		{
+			// Through the strike and the follow-through after it: everywhere the anchor is seen to go (12/4: hits stopped
+			// at the end of the strike while it was still swinging on past).
+			var stop = end + KrakenFx.SwingFollow;
 			var before = AngleAt( MathF.Max( wind, t - dt ) );
-			var now = AngleAt( MathF.Min( t, end ) );
-			AnchorSweep( eye, aim, hand, reach, before, now );
-			if ( t >= end ) anchorHitting = false;
+			var now = AngleAt( MathF.Min( t, stop ) );
+			var pullNow = t < end ? 1f : MathX.Clamp( 1f - (MathF.Min( t, stop ) - end) / (cool - end), 0.15f, 1f );
+			AnchorSweep( eye, aim, hand, reach * pullNow, before, now );
+			if ( t >= stop ) anchorHitting = false;
 		}
 	}
 

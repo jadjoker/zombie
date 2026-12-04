@@ -521,15 +521,30 @@ public static class EelModels
 		var belly = GunKit.Paint( EelFx.Belly, 0.5f );
 		var copper = GunKit.Paint( EelFx.Copper, 0.3f, 0.8f );
 		var glow = GunKit.Paint( EelFx.Arc, 0.2f, 0f, 3f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), hide, 18f );
-		GunKit.Box( gun, new Vector3( 4f, 0f, 2.6f ), new Vector3( 10f, 3.2f, 3.4f ), hide );
-		GunKit.Box( gun, new Vector3( 4f, 0f, 0.8f ), new Vector3( 9f, 2.6f, 0.6f ), belly );
+		GunKit.Grip( gun, hide );
+		GunKit.Block( gun, new Vector3( 4f, 0f, 2.6f ), new Vector3( 10f, 3.2f, 3.4f ), hide );
+		GunKit.Block( gun, new Vector3( 4f, 0f, 0.8f ), new Vector3( 9f, 2.6f, 0.6f ), belly );
 		// Copper coils down a glass rod to a forked tip, the rod glowing.
-		GunKit.AlongX( gun, new Vector3( 15f, 0f, 3.4f ), 0.7f, 14f, glow, 0.7f, 12 );
-		for ( var i = 0; i < 5; i++ ) GunKit.AlongX( gun, new Vector3( 10f + i * 2.6f, 0f, 3.4f ), 1.5f, 0.8f, copper, -1f, 16 );
+		GunKit.Barrel( gun, new Vector3( 15f, 0f, 3.4f ), 0.7f, 14f, glow, 0.7f, 12 );
+		for ( var i = 0; i < 5; i++ ) GunKit.Barrel( gun, new Vector3( 10f + i * 2.6f, 0f, 3.4f ), 1.5f, 0.8f, copper, -1f, 16 );
 		GunKit.Spike( gun, new Vector3( 22f, 0.6f, 3.4f ), new Vector3( 27f, 1.4f, 3.4f ), 0.5f, copper );
 		GunKit.Spike( gun, new Vector3( 22f, -0.6f, 3.4f ), new Vector3( 27f, -1.4f, 3.4f ), 0.5f, copper );
-		GunKit.AlongX( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, hide, 1.3f, 12 );
+		GunKit.Barrel( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, hide, 1.3f, 12 );
+		// Detail: cooling slots on top, a glowing charge strip and bolts down each side, a copper socket where the rod
+		// leaves the body, white insulator rings between the coils, a copper collar and a crackling bead between the
+		// forks, and a charge lamp facing the player.
+		var dark = GunKit.Paint( new Color( 0.07f, 0.08f, 0.1f ), 0.55f );
+		GunKit.Vents( gun, new Vector3( 4f, 0f, 4.32f ), 5, 1.4f, new Vector3( 0.55f, 2.2f, 0.12f ), dark );
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Block( gun, new Vector3( 4f, y * 1.6f, 3.1f ), new Vector3( 7f, 0.12f, 0.4f ), glow );
+			GunKit.Bolts( gun, new Vector3( 0.2f, y * 1.6f, 1.6f ), new Vector3( 7.8f, y * 1.6f, 1.6f ), 4, 0.2f, new Vector3( 0f, y, 0f ), copper );
+		}
+		GunKit.Barrel( gun, new Vector3( 9.4f, 0f, 3.4f ), 1.15f, 1.0f, copper, 0.95f, 18 );
+		for ( var i = 0; i < 4; i++ ) GunKit.Band( gun, new Vector3( 11.3f + i * 2.6f, 0f, 3.4f ), 1.05f, 0.35f, belly );
+		GunKit.Barrel( gun, new Vector3( 21.8f, 0f, 3.4f ), 1.1f, 0.9f, copper, 0.9f, 16 );
+		GunKit.Ball( gun, new Vector3( 24.2f, 0f, 3.4f ), 0.55f, glow );
+		GunKit.Lamp( gun, new Vector3( 0.1f, 0f, 4.25f ), new Vector3( -0.6f, 0f, 1f ), 0.4f, EelFx.Arc );
 	}
 
 	public static void MineLauncher( Node3D gun )
@@ -537,13 +552,37 @@ public static class EelModels
 		var hide = GunKit.Paint( EelFx.Hide, 0.4f, 0.3f );
 		var copper = GunKit.Paint( EelFx.Copper, 0.3f, 0.8f );
 		var glow = GunKit.Paint( EelFx.Arc, 0.2f, 0f, 3f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), hide, 18f );
-		GunKit.Box( gun, new Vector3( 6f, 0f, 3f ), new Vector3( 12f, 4.6f, 4f ), hide );
-		GunKit.AlongX( gun, new Vector3( 13f, 0f, 3.4f ), 2.2f, 4f, copper, 2.4f, 18 );
+		GunKit.Grip( gun, hide );
+		GunKit.Block( gun, new Vector3( 6f, 0f, 3f ), new Vector3( 12f, 4.6f, 4f ), hide );
+		GunKit.Barrel( gun, new Vector3( 13f, 0f, 3.4f ), 2.2f, 4f, copper, 2.4f, 18 );
 		var loaded = new Node3D { Name = "Loaded" };
 		gun.AddChild( loaded );
-		GunKit.AlongX( loaded, new Vector3( 16f, 0f, 3.4f ), 1.9f, 1.6f, hide, -1f, 18 );
+		GunKit.Barrel( loaded, new Vector3( 16f, 0f, 3.4f ), 1.9f, 1.6f, hide, -1f, 18 );
 		GunKit.Ball( loaded, new Vector3( 17.2f, 0f, 3.4f ), 0.9f, glow );
-		GunKit.AlongX( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, hide, 1.3f, 12 );
+		GunKit.Barrel( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, hide, 1.3f, 12 );
+		// Detail: a capacitor bank on top (three copper cans with glowing caps), copper conduits down each side, a
+		// window onto the charge, a dark clamp and four contact prongs at the mouth, and a charge dial for the player.
+		var dark = GunKit.Paint( new Color( 0.07f, 0.08f, 0.1f ), 0.55f );
+		GunKit.Block( gun, new Vector3( 6f, 0f, 5.15f ), new Vector3( 9f, 3.4f, 0.4f ), dark );
+		for ( var i = 0; i < 3; i++ )
+		{
+			var at = new Vector3( 3.4f + i * 2.6f, 0f, 5.3f );
+			GunKit.Strut( gun, at, at + new Vector3( 0f, 0f, 1.6f ), 0.95f, copper, 18 );
+			GunKit.Cap( gun, at + new Vector3( 0f, 0f, 1.6f ), Vector3.Back, 0.6f, 0.25f, glow, 14 );
+		}
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Pipe( gun, new[] { new Vector3( 0.8f, y * 2.45f, 4.2f ), new Vector3( 1.6f, y * 2.45f, 2.0f ), new Vector3( 10.5f, y * 2.45f, 2.0f ), new Vector3( 11.6f, y * 2.2f, 2.6f ) }, 0.3f, copper );
+			GunKit.Block( gun, new Vector3( 6.5f, y * 2.32f, 3.6f ), new Vector3( 4.4f, 0.1f, 1.2f ), dark );
+			GunKit.Block( gun, new Vector3( 6.5f, y * 2.35f, 3.6f ), new Vector3( 3.6f, 0.1f, 0.6f ), glow );
+		}
+		GunKit.Band( gun, new Vector3( 14.6f, 0f, 3.4f ), 2.5f, 0.5f, dark );
+		for ( var k = 0; k < 4; k++ )
+		{
+			var a = k * MathF.Tau / 4f + MathF.PI / 4f;
+			var at = new Vector3( 15f, MathF.Cos( a ) * 2.2f, 3.4f + MathF.Sin( a ) * 2.2f );
+			GunKit.Spike( gun, at, at + new Vector3( 1.6f, MathF.Cos( a ) * 0.2f, MathF.Sin( a ) * 0.2f ), 0.28f, copper, 6 );
+		}
+		GunKit.Dial( gun, new Vector3( -0.05f, 0f, 4.0f ), new Vector3( -1f, 0f, 0f ), 0.9f, copper, 20f );
 	}
 }

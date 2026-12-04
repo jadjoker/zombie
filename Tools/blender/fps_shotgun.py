@@ -67,6 +67,16 @@ def build_meshes():
     # The loose shell (sits in the left hand; hidden unless it is being loaded).
     x_cyl((15.0, 0, -6.4), 1.0, 3.8, "mag", "axered", 16)
     x_cyl((17.1, 0, -6.4), 1.05, 0.7, "mag", "metal2", 16)
+    # Weapon pass detail: rivets on the shell holder, a sling swivel on the tube cap and on the stock, a band where the
+    # barrel leaves the receiver, a red stripe on the recoil pad and a chequered panel each side of the grip.
+    for x in (1.0, 9.0):
+        for z in (2.0, 4.0):
+            y_cyl((x, 2.22, z), 0.22, 0.12, "gun", "metal2", 10)
+    x_cyl((11.6, 0, 5.0), 1.3, 0.6, "gun", "metal2", 20)
+    y_cyl((35.0, 0, 1.0), 0.32, 1.2, "gun", "metal2", 10)
+    y_cyl((-8.6, 0, -0.2), 0.32, 1.4, "gun", "metal2", 10)
+    for sy in (-1, 1):
+        bevel_box((-0.9, sy * 1.47, -3.4), (1.9, 0.12, 4.2), 0.05, "gun", "dark", rot=(0, -18, 0))
 
     for obj, _, _ in PARTS:
         obj.matrix_world = G_REST @ obj.matrix_world

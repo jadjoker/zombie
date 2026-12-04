@@ -619,10 +619,10 @@ public static class CoralModels
 		var bone = GunKit.Paint( CoralFx.Bone, 0.7f );
 		var teal = GunKit.Paint( CoralFx.Teal, 0.4f, 0.4f );
 		var dark = GunKit.Paint( new Color( 0.1f, 0.1f, 0.12f ), 0.6f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), dark, 18f );
-		GunKit.Box( gun, new Vector3( 2.4f, 0f, -2.1f ), new Vector3( 4.2f, 0.6f, 0.5f ), dark );
+		GunKit.Grip( gun, dark );
+		GunKit.Block( gun, new Vector3( 2.4f, 0f, -2.1f ), new Vector3( 4.2f, 0.6f, 0.5f ), dark );
 		// A teal body grown over with coral, a drum of spines underneath, and a barrel ringed with bone spikes.
-		GunKit.AlongX( gun, new Vector3( 7f, 0f, 3.3f ), 1.9f, 16f, teal, 1.6f, 20 );
+		GunKit.Barrel( gun, new Vector3( 7f, 0f, 3.3f ), 1.9f, 16f, teal, 1.6f, 20 );
 		GunKit.Ball( gun, new Vector3( -1f, 0f, 3.3f ), 1.9f, teal );
 		var rng = new Random( 7 );
 		for ( var i = 0; i < 9; i++ )
@@ -633,15 +633,40 @@ public static class CoralModels
 			GunKit.Ball( gun, at, 0.55f + (float)rng.NextDouble() * 0.35f, i % 3 == 0 ? orange : pink );
 			GunKit.Spike( gun, at, at + new Vector3( 0.4f, MathF.Cos( a ) * 0.8f, 1.1f ), 0.25f, bone, 6 );
 		}
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 1.7f, BottomRadius = 1.7f, Height = 2.4f, RadialSegments = 16 }, bone, new Vector3( 9f, 0f, 0.4f ), new Basis( Vector3.Right, MathF.PI * 0.5f ), "Drum" );
-		GunKit.AlongX( gun, new Vector3( 20.5f, 0f, 3.4f ), 1.3f, 12f, bone, 1.1f );
+		// The spine drum under the body on a dark hanger: a rounded bone drum, a teal hub on each face, spine tips in a
+		// ring of dark chambers.
+		GunKit.Block( gun, new Vector3( 9f, 0f, 1.8f ), new Vector3( 2.6f, 1.3f, 1.4f ), dark );
+		GunKit.Part( gun, GunKit.Rimmed( 1.7f, 1.7f, 2.4f, 24 ), bone, new Vector3( 9f, 0f, 0.4f ), new Basis( Vector3.Right, MathF.PI * 0.5f ), "Drum" );
+		foreach ( var s in new[] { -1f, 1f } )
+		{
+			GunKit.Cap( gun, new Vector3( 9f, s * 1.2f, 0.4f ), new Vector3( 0f, s, 0f ), 0.55f, 0.3f, teal, 16 );
+			for ( var k = 0; k < 6; k++ )
+			{
+				var a = k * MathF.Tau / 6f;
+				var at = new Vector3( 9f + MathF.Cos( a ) * 1.1f, s * 1.18f, 0.4f + MathF.Sin( a ) * 1.1f );
+				GunKit.Cap( gun, at, new Vector3( 0f, s, 0f ), 0.26f, 0.06f, dark, 10 );
+				GunKit.Spike( gun, at, at + new Vector3( 0f, s * 0.45f, 0f ), 0.16f, orange, 5 );
+			}
+		}
+		GunKit.Barrel( gun, new Vector3( 20.5f, 0f, 3.4f ), 1.3f, 12f, bone, 1.1f );
 		for ( var i = 0; i < 6; i++ )
 		{
 			var a = i * MathF.Tau / 6f;
 			var at = new Vector3( 27.5f, MathF.Cos( a ) * 1.4f, 3.4f + MathF.Sin( a ) * 1.4f );
 			GunKit.Spike( gun, at, at + new Vector3( 2.2f, MathF.Cos( a ) * 0.7f, MathF.Sin( a ) * 0.7f ), 0.3f, orange, 6 );
 		}
-		GunKit.AlongX( gun, new Vector3( -3.5f, 0f, 2.8f ), 1.1f, 4f, dark, 1.4f, 12 );
+		GunKit.Barrel( gun, new Vector3( -3.5f, 0f, 2.8f ), 1.1f, 4f, dark, 1.4f, 12 );
+		// Detail: dark clamp bands on the body, a coupling where the bone barrel leaves it, bolts down each side, a bone
+		// sight rail on top and a pink polyp lamp facing the player.
+		GunKit.Band( gun, new Vector3( 0.6f, 0f, 3.3f ), 2.0f, 0.7f, dark );
+		GunKit.Band( gun, new Vector3( 13.4f, 0f, 3.3f ), 1.78f, 0.7f, dark );
+		GunKit.Barrel( gun, new Vector3( 15f, 0f, 3.4f ), 1.6f, 1.2f, dark, 1.5f, 20 );
+		GunKit.Band( gun, new Vector3( 21f, 0f, 3.4f ), 1.38f, 0.45f, dark );
+		foreach ( var y in new[] { -1f, 1f } ) GunKit.Bolts( gun, new Vector3( 2.5f, y * 1.88f, 3.3f ), new Vector3( 11.5f, y * 1.72f, 3.3f ), 4, 0.24f, new Vector3( 0f, y, 0f ), dark );
+		GunKit.Block( gun, new Vector3( 5.5f, 0f, 5.2f ), new Vector3( 9f, 0.8f, 0.45f ), bone );
+		GunKit.Block( gun, new Vector3( 1.6f, 0f, 5.7f ), new Vector3( 1.0f, 1.4f, 0.8f ), dark );
+		GunKit.Block( gun, new Vector3( 26f, 0f, 4.95f ), new Vector3( 0.8f, 0.35f, 1.0f ), dark );
+		GunKit.Lamp( gun, new Vector3( -1.9f, 0f, 4.6f ), new Vector3( -1f, 0f, 0.35f ), 0.38f, CoralFx.Pink );
 	}
 
 	public static void SeedPod( Node3D gun )
@@ -651,7 +676,7 @@ public static class CoralModels
 		var bone = GunKit.Paint( CoralFx.Bone, 0.7f );
 		var polyp = GunKit.Paint( CoralFx.Polyp, 0.35f, 0f, 2.2f );
 		var dark = GunKit.Paint( new Color( 0.1f, 0.1f, 0.12f ), 0.6f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), dark, 18f );
+		GunKit.Grip( gun, dark );
 		// A bulb-shaped brain coral launcher with three seed pods in a rack on top and a flared mouth.
 		var body = GunKit.Ball( gun, new Vector3( 6f, 0f, 3.6f ), 3f, pink );
 		body.Scale = new Vector3( 2f, 0.85f, 0.85f );
@@ -660,7 +685,7 @@ public static class CoralModels
 			var ring = GunKit.Part( gun, new TorusMesh { InnerRadius = 2.2f, OuterRadius = 2.55f, Rings = 20, RingSegments = 6 }, bone, new Vector3( 2.2f + i * 2.5f, 0f, 3.6f ), new Basis( Vector3.Back, -MathF.PI * 0.5f ), "Brain Ridge" );
 			ring.Scale = Vector3.One * (1f - MathF.Abs( i - 1.5f ) * 0.15f);
 		}
-		GunKit.AlongX( gun, new Vector3( 14.5f, 0f, 3.6f ), 1.4f, 6f, orange, 2.3f, 20 );
+		GunKit.Barrel( gun, new Vector3( 14.5f, 0f, 3.6f ), 1.4f, 6f, orange, 2.3f, 20 );
 		GunKit.Part( gun, new TorusMesh { InnerRadius = 1.9f, OuterRadius = 2.5f, Rings = 20, RingSegments = 8 }, pink, new Vector3( 17.6f, 0f, 3.6f ), new Basis( Vector3.Back, -MathF.PI * 0.5f ), "Mouth" );
 		var rack = new Node3D { Name = "Loaded", Position = new Vector3( 5f, 0f, 6.6f ), Scale = Vector3.One * 0.7f };
 		gun.AddChild( rack );
@@ -669,6 +694,18 @@ public static class CoralModels
 			GunKit.Ball( rack, new Vector3( -3f + i * 3f, 0f, 0f ), 1.3f, polyp );
 			GunKit.Spike( rack, new Vector3( -3f + i * 3f, 0f, 0.8f ), new Vector3( -3f + i * 3f, 0f, 2.6f ), 0.4f, bone, 6 );
 		}
-		GunKit.AlongX( gun, new Vector3( -3.2f, 0f, 3f ), 1f, 3.5f, dark, 1.3f, 12 );
+		GunKit.Barrel( gun, new Vector3( -3.2f, 0f, 3f ), 1f, 3.5f, dark, 1.3f, 12 );
+		// Detail: a dark collar where the barrel leaves the bulb, orange studs round the mouth, a cradle under the seed
+		// rack on two bone posts, and a pair of glowing polyp lamps on the back.
+		GunKit.Barrel( gun, new Vector3( 11.6f, 0f, 3.6f ), 1.75f, 1.2f, dark, 1.55f, 20 );
+		GunKit.Band( gun, new Vector3( 15.5f, 0f, 3.6f ), 1.95f, 0.45f, dark );
+		for ( var k = 0; k < 8; k++ )
+		{
+			var a = k * MathF.Tau / 8f;
+			GunKit.Ball( gun, new Vector3( 18.1f, MathF.Cos( a ) * 2.2f, 3.6f + MathF.Sin( a ) * 2.2f ), 0.28f, orange );
+		}
+		GunKit.Block( gun, new Vector3( 5f, 0f, 5.85f ), new Vector3( 6.6f, 1.3f, 0.45f ), dark );
+		foreach ( var x in new[] { 1.4f, 8.6f } ) GunKit.Strut( gun, new Vector3( x, 0f, 5.2f ), new Vector3( x, 0f, 7.2f ), 0.3f, bone, 12 );
+		foreach ( var y in new[] { -0.9f, 0.9f } ) GunKit.Lamp( gun, new Vector3( 0.3f, y, 4.9f ), new Vector3( -1f, 0f, 0.5f ), 0.3f, CoralFx.Polyp );
 	}
 }

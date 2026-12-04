@@ -22,13 +22,17 @@ public static class KrakenModels
 	public static void OctopusGun( Node3D gun )
 	{
 		// The grip and a brass trigger guard, a maroon drum body with teal glow rings and a glass window.
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -3.8f ), new Vector3( 2.8f, 2.4f, 7.4f ), Purple, 16f );
-		GunKit.Box( gun, new Vector3( 1.6f, 0f, -1.6f ), new Vector3( 3.2f, 0.5f, 0.4f ), Brass );
-		GunKit.AlongX( gun, new Vector3( -3.2f, 0f, 2.4f ), 1.2f, 4f, Purple, 1.5f, 14 );
+		GunKit.Grip( gun, Purple, Brass );
+		GunKit.Barrel( gun, new Vector3( -3.2f, 0f, 2.4f ), 1.2f, 4f, Purple, 1.5f, 14 );
+		// A frame from the grip to the drum's axle, a brass hub on its back and a teal lamp for the player.
+		GunKit.Block( gun, new Vector3( 0.6f, 0f, 1.0f ), new Vector3( 4f, 2.4f, 2.4f ), Iron );
+		GunKit.Cap( gun, new Vector3( 1.9f, 0f, 2.4f ), new Vector3( -1f, 0f, 0f ), 1.3f, 0.5f, Brass );
+		GunKit.Bolts( gun, new Vector3( 1.4f, 0f, 2.4f ), new Vector3( 1.4f, 0f, 2.4f ), 1, 0.35f, new Vector3( -1f, 0f, 0f ), Iron );
+		GunKit.Lamp( gun, new Vector3( -0.6f, 0f, 2.2f ), new Vector3( -0.5f, 0f, 1f ), 0.36f, KrakenFx.Teal );
 		var drum = new Node3D { Name = "Drum", Position = new Vector3( 6f, 0f, 2.4f ) };
 		gun.AddChild( drum );
-		GunKit.AlongX( drum, Vector3.Zero, 3f, 8f, Hide, 3f, 22 );
-		for ( var i = -1; i <= 1; i++ ) GunKit.AlongX( drum, new Vector3( i * 2.6f, 0f, 0f ), 3.15f, 0.5f, i == 0 ? Glow : Brass, 3.15f, 22 );
+		GunKit.Barrel( drum, Vector3.Zero, 3f, 8f, Hide, 3f, 22 );
+		for ( var i = -1; i <= 1; i++ ) GunKit.Barrel( drum, new Vector3( i * 2.6f, 0f, 0f ), 3.15f, 0.5f, i == 0 ? Glow : Brass, 3.15f, 22 );
 		for ( var k = 0; k < 6; k++ )
 		{
 			// Sucker rings painted round the drum.
@@ -36,7 +40,13 @@ public static class KrakenModels
 			GunKit.Ball( drum, new Vector3( -1.3f + (k % 2) * 2.6f, MathF.Cos( a ) * 2.95f, MathF.Sin( a ) * 2.95f ), 0.55f, Pale );
 		}
 		// The muzzle: a brass mouth ring with the stake in it.
-		GunKit.AlongX( gun, new Vector3( 11f, 0f, 2.4f ), 2.2f, 2f, Brass, 1.8f, 18 );
+		GunKit.Barrel( gun, new Vector3( 11f, 0f, 2.4f ), 2.2f, 2f, Brass, 1.8f, 18 );
+		GunKit.Band( gun, new Vector3( 10.2f, 0f, 2.4f ), 2.3f, 0.35f, Iron );
+		for ( var k = 0; k < 6; k++ )
+		{
+			var a = k / 6f * MathF.Tau;
+			GunKit.Bolts( gun, new Vector3( 12.02f, MathF.Cos( a ) * 1.45f, 2.4f + MathF.Sin( a ) * 1.45f ), Vector3.Zero, 1, 0.2f, Vector3.Right, Iron );
+		}
 		var stake = new Node3D { Name = "Stake", Position = new Vector3( 12f, 0f, 2.4f ) };
 		gun.AddChild( stake );
 		BuildStake( stake, 1f );
@@ -45,8 +55,8 @@ public static class KrakenModels
 	/// <summary> The spiked stake Eruption fires: a brass-banded spike with a glowing tip (gun inches, scaled by `s`). </summary>
 	public static void BuildStake( Node3D at, float s )
 	{
-		GunKit.AlongX( at, new Vector3( 1.5f * s, 0f, 0f ), 0.6f * s, 3f * s, Iron, 0.6f * s, 10 );
-		GunKit.AlongX( at, new Vector3( 0.6f * s, 0f, 0f ), 0.75f * s, 0.4f * s, Brass, 0.75f * s, 10 );
+		GunKit.Barrel( at, new Vector3( 1.5f * s, 0f, 0f ), 0.6f * s, 3f * s, Iron, 0.6f * s, 10 );
+		GunKit.Barrel( at, new Vector3( 0.6f * s, 0f, 0f ), 0.75f * s, 0.4f * s, Brass, 0.75f * s, 10 );
 		GunKit.Spike( at, new Vector3( 3f * s, 0f, 0f ), new Vector3( 5.2f * s, 0f, 0f ), 0.7f * s, Glow );
 		for ( var k = 0; k < 3; k++ )
 		{
@@ -58,16 +68,24 @@ public static class KrakenModels
 	public static void AnchorFlail( Node3D gun )
 	{
 		// A brass winch grip with a coil of chain, and the anchor hanging forward off its ring.
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -3.8f ), new Vector3( 2.8f, 2.4f, 7.4f ), Purple, 16f );
+		GunKit.Grip( gun, Purple, Brass );
+		GunKit.Block( gun, new Vector3( 1.2f, 0f, 0.8f ), new Vector3( 3.4f, 2.0f, 1.8f ), Iron );
+		foreach ( var y in new[] { -2.35f, 2.35f } ) GunKit.Block( gun, new Vector3( 2.5f, y, 1.2f ), new Vector3( 2.2f, 0.3f, 3.0f ), Iron );
 		var winch = new Node3D { Name = "Winch", Position = new Vector3( 2.5f, 0f, 2.4f ) };
 		gun.AddChild( winch );
-		GunKit.Part( winch, new CylinderMesh { TopRadius = 2.6f, BottomRadius = 2.6f, Height = 3.2f, RadialSegments = 18, Rings = 1 }, Brass, Vector3.Zero );
+		GunKit.Part( winch, GunKit.Rimmed( 2.6f, 2.6f, 3.2f, 24 ), Brass, Vector3.Zero, null, "Drum" );
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Cap( winch, new Vector3( 0f, y * 1.6f, 0f ), new Vector3( 0f, y, 0f ), 2.9f, 0.25f, Iron );
+			GunKit.Cap( winch, new Vector3( 0f, y * 1.85f, 0f ), new Vector3( 0f, y, 0f ), 0.7f, 0.35f, Brass, 14 );
+		}
 		for ( var k = 0; k < 8; k++ )
 		{
 			var a = k / 8f * MathF.Tau;
-			GunKit.Box( winch, new Vector3( MathF.Cos( a ) * 2.7f, 0f, MathF.Sin( a ) * 2.7f ), new Vector3( 0.6f, 3.4f, 0.4f ), Iron );
+			GunKit.Block( winch, new Vector3( MathF.Cos( a ) * 2.7f, 0f, MathF.Sin( a ) * 2.7f ), new Vector3( 0.6f, 3.4f, 0.4f ), Iron );
 		}
-		GunKit.Box( gun, new Vector3( 5.5f, 0f, 2.4f ), new Vector3( 4f, 1f, 1f ), Iron );
+		GunKit.Block( gun, new Vector3( 5.5f, 0f, 2.4f ), new Vector3( 4f, 1f, 1f ), Iron );
+		GunKit.Barrel( gun, new Vector3( 7.4f, 0f, 2.4f ), 0.9f, 0.8f, Brass, 0.7f, 16 );
 		var head = new Node3D { Name = "Anchor Head", Position = new Vector3( 8f, 0f, 2.4f ) };
 		gun.AddChild( head );
 		BuildAnchor( head, 1f );
@@ -79,9 +97,9 @@ public static class KrakenModels
 	/// </summary>
 	public static void BuildAnchor( Node3D at, float s )
 	{
-		GunKit.Part( at, new TorusMesh { InnerRadius = 0.6f * s, OuterRadius = 1.2f * s, Rings = 12, RingSegments = 6 }, Iron, Vector3.Zero, new Basis( Vector3.Right, MathF.PI * 0.5f ) );
-		GunKit.AlongX( at, new Vector3( 6f * s, 0f, 0f ), 0.7f * s, 10f * s, Iron, 0.85f * s, 10 );
-		GunKit.Box( at, new Vector3( 2.2f * s, 0f, 0f ), new Vector3( 0.8f * s, 7f * s, 0.8f * s ), Iron );
+		GunKit.Part( at, new TorusMesh { InnerRadius = 0.6f * s, OuterRadius = 1.2f * s, Rings = 20, RingSegments = 10 }, Iron, Vector3.Zero, new Basis( Vector3.Right, MathF.PI * 0.5f ) );
+		GunKit.Barrel( at, new Vector3( 6f * s, 0f, 0f ), 0.7f * s, 10f * s, Iron, 0.85f * s, 10 );
+		GunKit.Block( at, new Vector3( 2.2f * s, 0f, 0f ), new Vector3( 0.8f * s, 7f * s, 0.8f * s ), Iron );
 		GunKit.Ball( at, new Vector3( 11.2f * s, 0f, 0f ), 1.2f * s, Iron );
 		foreach ( var side in new[] { 1f, -1f } )
 		{
@@ -90,7 +108,7 @@ public static class KrakenModels
 			{
 				var a = k / 4f * MathF.PI * 0.55f;
 				var p = new Vector3( 11.2f * s - MathF.Sin( a ) * 3.2f * s, 0f, side * (1f - MathF.Cos( a )) * 4.6f * s + side * 0.4f * s );
-				GunKit.Rod( at, prev, p, 0.55f * s, Iron, 8 );
+				GunKit.Strut( at, prev, p, 0.55f * s, Iron, 8 );
 				prev = p;
 			}
 			GunKit.Spike( at, prev + new Vector3( 1.2f * s, 0f, side * 0.6f * s ), prev + new Vector3( -2.2f * s, 0f, side * 0.4f * s ), 1.1f * s, Iron, 4 );

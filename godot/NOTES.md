@@ -39,6 +39,18 @@ line here with every change.
   (`SHOTGUN_OUT`) and `fps_axe.py` (`AXE_OUT`) into `godot/assets/models/weapons/<name>`; delete the .vmdl files
   they also write. Test: `--robotshots` (a window: the robot from four sides in four paints, close-ups, two
   emote poses, and each gun of Ram-Bot and Hook-Bot in first person).
+- The weapon pass (#27, user's ask: every weapon to the robot pass's level). Blender guns (`fps_rifle.py`,
+  `fps_shotgun.py`, `fps_axe.py`): `bevel_box` uses four segment bevels with hardened normals (flat faces shade flat,
+  edges catch the light) and `tube`/`x_cyl` are lofted turned parts with rounded rims (no smooth shading across hard
+  ends); each design got panel detail (rail teeth, pins, selector, gas block, mag ribs on the carbine; bolt shroud,
+  barrel band, brake on the marksman; seams, bolts, status light, vents, glowing coils on the blaster; rivets,
+  swivels, grip panels on the shotgun; cheek panels, pick collar, grip ridges on the axe). Code-built guns
+  (`GunKit.cs`): `Block` (rounded box), `Barrel`/`Strut` (rimmed cylinders, cached meshes), `Band`, `Bolts`,
+  `Vents`, `Cap`, `Dial` (gauge), `Lamp` (status light), `Pipe`, and the shared `Grip` (raked grip with finger
+  ridges, flared base, trigger and guard, where the rig's right hand closes). Raw Box/Cylinder meshes are gone from
+  the gun models; each gun got its own detail (clamp bands, bolts, a gauge or lamp facing the player, vents,
+  conduits). The old `Box`/`AlongX`/`Rod` stay for `PickerStage` and the player rigs. Test: `--robotshots --allguns`
+  (a window: every robot's guns in first person, at rest and a closer look).
 - The rifle has four designs (Blaster, the default; Carbine; Marksman; Classic): `RIFLE_VARIANT=<name>
   RIFLE_OUT=godot/assets/models/weapons/rifle_<name>` with `fps_rifle.py`, listed in
   `godot/Code/Weapons/RifleModels.cs`, picked in the dev menu (Player, Appearance, Rifle) and saved with the

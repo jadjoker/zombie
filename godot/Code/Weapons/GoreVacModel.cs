@@ -64,18 +64,16 @@ public static class GoreVacModel
 	}
 
 	static MeshInstance3D Box( Node3D parent, Vector3 centre, Vector3 size, Material material, float tipDegrees = 0f ) =>
-		Part( parent, new BoxMesh { Size = size }, material, centre, tipDegrees == 0f ? null : new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( tipDegrees ) ) );
+		Part( parent, GunKit.RoundBox( size, MathF.Min( MathF.Min( size.X, size.Y ), size.Z ) * 0.17f ), material, centre, tipDegrees == 0f ? null : new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( tipDegrees ) ) );
 
 	/// <summary> A cylinder along X (the barrel); `frontRadius` is the radius at +X. </summary>
 	static MeshInstance3D AlongX( Node3D parent, Vector3 centre, float radius, float length, Material material, float frontRadius = -1f, int sides = 20 ) =>
-		Part( parent, new CylinderMesh { BottomRadius = radius, TopRadius = frontRadius < 0f ? radius : frontRadius, Height = length, RadialSegments = sides, Rings = 1 }, material, centre, new Basis( Vector3.Back, -MathF.PI * 0.5f ) );
+		Part( parent, GunKit.Rimmed( radius, frontRadius < 0f ? radius : frontRadius, length, Math.Max( sides, 20 ) ), material, centre, new Basis( Vector3.Back, -MathF.PI * 0.5f ) );
 
 	static void BuildGun( Node3D gun )
 	{
 		// Grip, trigger and guard where the Blaster's were, so the right hand closes round them.
-		Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), BlackPaint, 18f );
-		Box( gun, new Vector3( 1.6f, 0f, -1.1f ), new Vector3( 0.5f, 0.5f, 1.6f ), YellowPaint );
-		Box( gun, new Vector3( 2.4f, 0f, -2.1f ), new Vector3( 4.2f, 0.6f, 0.5f ), BlackPaint );
+		GunKit.Grip( gun, BlackPaint );
 
 		// The motor housing: chunky hazard orange over a black frame, with black stripes down the sides and vents.
 		Box( gun, new Vector3( 5.5f, 0f, 3.6f ), new Vector3( 16f, 4.6f, 5.2f ), OrangePaint );
@@ -83,7 +81,7 @@ public static class GoreVacModel
 		foreach ( var side in new[] { -1f, 1f } )
 		{
 			for ( var i = 0; i < 4; i++ )
-				Part( gun, new BoxMesh { Size = new Vector3( 0.9f, 0.14f, 5.4f ) }, BlackPaint, new Vector3( -0.5f + i * 2.4f, side * 2.33f, 3.6f ), new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( 35f ) ) );
+				Part( gun, GunKit.RoundBox( new Vector3( 0.9f, 0.14f, 5.4f ), 0.06f ), BlackPaint, new Vector3( -0.5f + i * 2.4f, side * 2.33f, 3.6f ), new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( 35f ) ) );
 			for ( var i = 0; i < 3; i++ ) Box( gun, new Vector3( 9.5f + i * 1.2f, side * 2.34f, 3.4f ), new Vector3( 0.4f, 0.14f, 2.6f ), BlackPaint );
 			Box( gun, new Vector3( 12.4f, side * 2.35f, 4.9f ), new Vector3( 1.6f, 0.14f, 0.7f ), Glow );   // a status light
 		}
@@ -119,13 +117,23 @@ public static class GoreVacModel
 		{
 			var a = i * MathF.PI * 0.5f;
 			var radial = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) );
-			Part( fan, new BoxMesh { Size = new Vector3( 0.25f, 0.9f, 2.2f ) }, Metal, radial * 1.3f, new Basis( Vector3.Right, a - MathF.PI * 0.5f ) * new Basis( Vector3.Up, 0.5f ) );
+			Part( fan, GunKit.RoundBox( new Vector3( 0.25f, 0.9f, 2.2f ), 0.1f ), Metal, radial * 1.3f, new Basis( Vector3.Right, a - MathF.PI * 0.5f ) * new Basis( Vector3.Up, 0.5f ) );
 		}
 
 		// Stock: black with an orange band and a yellow butt plate.
 		Box( gun, new Vector3( -7.0f, 0f, 2.9f ), new Vector3( 8f, 3.0f, 4.6f ), BlackPaint );
 		Box( gun, new Vector3( -4.0f, 0f, 2.9f ), new Vector3( 0.7f, 3.15f, 4.75f ), OrangePaint );
 		Box( gun, new Vector3( -11.2f, 0f, 2.7f ), new Vector3( 0.9f, 3.1f, 5.4f ), YellowPaint );
+		// Detail: bolts along the housing's frame, a suction gauge on its back for the player, clamp bands with bolts on
+		// the tank, a ribbed cable from the housing up to the tank's cap, and hazard stripes on the nozzle.
+		foreach ( var side in new[] { -1f, 1f } )
+		{
+			GunKit.Bolts( gun, new Vector3( -1.6f, side * 2.32f, 1.6f ), new Vector3( 12.6f, side * 2.32f, 1.6f ), 6, 0.2f, new Vector3( 0f, side, 0f ), BlackPaint );
+			GunKit.Bolts( gun, new Vector3( -1.6f, side * 2.32f, 5.7f ), new Vector3( 7.4f, side * 2.32f, 5.7f ), 4, 0.2f, new Vector3( 0f, side, 0f ), BlackPaint );
+		}
+		GunKit.Dial( gun, new Vector3( -1.9f, 0f, 5.6f ), new Vector3( -1f, 0f, 1f ), 0.9f, Metal, 70f );
+		GunKit.Pipe( gun, new[] { new Vector3( 12.8f, -1.2f, 6.1f ), new Vector3( 13.6f, -1.6f, 7.0f ), TankAt + new Vector3( TankLength * 0.5f + 0.3f, -1.6f, 0f ) }, 0.32f, BlackPaint );
+		for ( var i = 0; i < 3; i++ ) AlongX( gun, new Vector3( 27.8f + i * 1.3f, 0f, 3.0f ), 2.85f + i * 0.55f, 0.35f, YellowPaint, 2.95f + i * 0.55f, 28 );
 	}
 
 	/// <summary> A little Gore Vac for the station's hologram (metres, nozzle toward -Z). </summary>

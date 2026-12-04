@@ -92,22 +92,20 @@ public static class TridentModel
 
 	/// <summary> A box, optionally tipped about the side axis (degrees, like the Blender grip's rot=(0, -18, 0)). </summary>
 	static void Box( Node3D parent, Vector3 centre, Vector3 size, Material material, float tipDegrees = 0f ) =>
-		Part( parent, new BoxMesh { Size = size }, material, centre, tipDegrees == 0f ? null : new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( tipDegrees ) ) );
+		Part( parent, GunKit.RoundBox( size, MathF.Min( MathF.Min( size.X, size.Y ), size.Z ) * 0.17f ), material, centre, tipDegrees == 0f ? null : new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( tipDegrees ) ) );
 
 	/// <summary> A cylinder along the barrel (X); the end radius is the front one. </summary>
 	static void AlongX( Node3D parent, Vector3 centre, float radius, float length, Material material, float frontRadius = -1f, int sides = 18 ) =>
-		Part( parent, new CylinderMesh { BottomRadius = radius, TopRadius = frontRadius < 0f ? radius : frontRadius, Height = length, RadialSegments = sides, Rings = 1 }, material, centre, new Basis( Vector3.Back, -MathF.PI * 0.5f ) );
+		Part( parent, GunKit.Rimmed( radius, frontRadius < 0f ? radius : frontRadius, length, Math.Max( sides, 20 ) ), material, centre, new Basis( Vector3.Back, -MathF.PI * 0.5f ) );
 
 	/// <summary> A cylinder standing up (Z). </summary>
 	static void AlongZ( Node3D parent, Vector3 centre, float radius, float length, Material material, int sides = 16 ) =>
-		Part( parent, new CylinderMesh { BottomRadius = radius, TopRadius = radius, Height = length, RadialSegments = sides, Rings = 1 }, material, centre, new Basis( Vector3.Right, MathF.PI * 0.5f ) );
+		Part( parent, GunKit.Rimmed( radius, radius, length, Math.Max( sides, 20 ) ), material, centre, new Basis( Vector3.Right, MathF.PI * 0.5f ) );
 
 	static void BuildGun( Node3D gun )
 	{
 		// Grip, trigger and guard where the Blaster's were, so the right hand closes round them.
-		Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), BlackPaint, 18f );   // the foot leans back, as the fingers are posed
-		Box( gun, new Vector3( 1.6f, 0f, -1.1f ), new Vector3( 0.5f, 0.5f, 1.6f ), YellowPaint );
-		Box( gun, new Vector3( 2.4f, 0f, -2.1f ), new Vector3( 4.2f, 0.6f, 0.5f ), BlackPaint );
+		GunKit.Grip( gun, BlackPaint );
 		// Receiver: purple, a black underframe, yellow stripes and glowing green windows down both sides.
 		Box( gun, new Vector3( 5.0f, 0f, 3.4f ), new Vector3( 18f, 3.8f, 4.8f ), PurplePaint );
 		Box( gun, new Vector3( 5.0f, 0f, 1.0f ), new Vector3( 14f, 3.0f, 1.6f ), BlackPaint );
@@ -135,12 +133,24 @@ public static class TridentModel
 			var a = i / 3f * MathF.Tau + MathF.PI * 0.5f;
 			var radial = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) );
 			// The fin's long side runs along the tube, its depth (local Z) turned out along `radial`.
-			Part( gun, new BoxMesh { Size = new Vector3( 3.2f, 0.3f, 1.2f ) }, PurplePaint, new Vector3( 31.5f, 0f, 3.0f ) + radial * 1.9f, new Basis( Vector3.Right, a - MathF.PI * 0.5f ) );
+			Part( gun, GunKit.RoundBox( new Vector3( 3.2f, 0.3f, 1.2f ), 0.12f ), PurplePaint, new Vector3( 31.5f, 0f, 3.0f ) + radial * 1.9f, new Basis( Vector3.Right, a - MathF.PI * 0.5f ) );
 		}
 		// Stock: black with a purple band and a yellow butt plate.
 		Box( gun, new Vector3( -7.0f, 0f, 2.9f ), new Vector3( 8f, 3.0f, 4.6f ), BlackPaint );
 		Box( gun, new Vector3( -4.0f, 0f, 2.9f ), new Vector3( 0.7f, 3.15f, 4.75f ), PurplePaint );
 		Box( gun, new Vector3( -11.2f, 0f, 2.7f ), new Vector3( 0.9f, 3.1f, 5.4f ), YellowPaint );
+		// Detail: cooling slots along the receiver's top, bolts down the underframe, a charge lamp on the back for the
+		// player, a clamp where the launch tube leaves the shroud, and bolts round the mouth's collar.
+		GunKit.Vents( gun, new Vector3( 6.5f, 0f, 5.82f ), 4, 1.2f, new Vector3( 0.45f, 2.2f, 0.1f ), BlackPaint );
+		foreach ( var side in new[] { -1f, 1f } )
+			GunKit.Bolts( gun, new Vector3( -0.6f, side * 1.52f, 1.0f ), new Vector3( 10.6f, side * 1.52f, 1.0f ), 5, 0.2f, new Vector3( 0f, side, 0f ), YellowPaint );
+		GunKit.Lamp( gun, new Vector3( -3.9f, 0f, 5.2f ), new Vector3( -0.6f, 0f, 1f ), 0.4f, new Color( 0.45f, 1f, 0.5f ) );
+		AlongX( gun, new Vector3( 25.6f, 0f, 3.0f ), 1.6f, 0.8f, BlackPaint, sides: 20 );
+		for ( var i = 0; i < 6; i++ )
+		{
+			var a = i / 6f * MathF.Tau;
+			GunKit.Bolts( gun, new Vector3( 34.02f, MathF.Cos( a ) * 1.35f, 3.0f + MathF.Sin( a ) * 1.35f ), Vector3.Zero, 1, 0.16f, Vector3.Right, BlackPaint );
+		}
 
 		// The next trident, loaded: its head out of the mouth, the shaft hidden down the tube.
 		var loaded = new Node3D { Name = "Loaded" };
@@ -170,7 +180,7 @@ public static class TridentModel
 	static readonly Basis TridentToGun = new( new Vector3( 0f, -1f, 0f ), new Vector3( 0f, 0f, 1f ), new Vector3( -1f, 0f, 0f ) );
 
 	static void AlongMinusZ( Node3D parent, Vector3 centre, float radius, float length, Material material, float frontRadius = -1f, int sides = 10 ) =>
-		Part( parent, new CylinderMesh { BottomRadius = radius, TopRadius = frontRadius < 0f ? radius : frontRadius, Height = length, RadialSegments = sides, Rings = 1 }, material, centre, new Basis( Vector3.Right, -MathF.PI * 0.5f ) );
+		Part( parent, GunKit.Rimmed( radius, frontRadius < 0f ? radius : frontRadius, length, Math.Max( sides, 12 ) ), material, centre, new Basis( Vector3.Right, -MathF.PI * 0.5f ) );
 
 	/// <summary>
 	/// A trident about 0.95 m long: a yellow shaft with purple bindings and a black butt, a yellow crossbar, three
@@ -184,8 +194,8 @@ public static class TridentModel
 		Part( parent, new SphereMesh { Radius = 0.03f, Height = 0.06f, RadialSegments = 8, Rings = 4 }, BlackPaint, new Vector3( 0f, 0f, 0.45f ) );
 		if ( tail )
 			foreach ( var side in new[] { -1f, 1f } )
-				Part( parent, new BoxMesh { Size = new Vector3( 0.07f, 0.005f, 0.12f ) }, BlackPaint, new Vector3( side * 0.045f, 0f, 0.38f ), new Basis( Vector3.Up, side * 0.35f ) );
-		Part( parent, new BoxMesh { Size = new Vector3( 0.23f, 0.03f, 0.035f ) }, YellowPaint, new Vector3( 0f, 0f, HeadAt ) );
+				Part( parent, GunKit.RoundBox( new Vector3( 0.07f, 0.005f, 0.12f ), 0.002f ), BlackPaint, new Vector3( side * 0.045f, 0f, 0.38f ), new Basis( Vector3.Up, side * 0.35f ) );
+		Part( parent, GunKit.RoundBox( new Vector3( 0.23f, 0.03f, 0.035f ), 0.01f ), YellowPaint, new Vector3( 0f, 0f, HeadAt ) );
 		Part( parent, new SphereMesh { Radius = 0.03f, Height = 0.06f, RadialSegments = 8, Rings = 4 }, PurplePaint, new Vector3( 0f, 0f, HeadAt + 0.02f ) );
 		foreach ( var x in new[] { -0.1f, 0f, 0.1f } )
 		{
@@ -194,7 +204,7 @@ public static class TridentModel
 			var tip = HeadAt - length;
 			AlongMinusZ( parent, new Vector3( x, 0f, tip - 0.035f ), 0.022f, 0.07f, GreenGlow, 0f, 8 );
 			// A barb on the outer prongs, angled back.
-			if ( x != 0f ) Part( parent, new BoxMesh { Size = new Vector3( 0.012f, 0.012f, 0.06f ) }, GreenGlow, new Vector3( x + MathF.Sign( x ) * 0.018f, 0f, tip + 0.03f ), new Basis( Vector3.Up, -MathF.Sign( x ) * 0.5f ) );
+			if ( x != 0f ) Part( parent, GunKit.RoundBox( new Vector3( 0.012f, 0.012f, 0.06f ), 0.004f ), GreenGlow, new Vector3( x + MathF.Sign( x ) * 0.018f, 0f, tip + 0.03f ), new Basis( Vector3.Up, -MathF.Sign( x ) * 0.5f ) );
 		}
 	}
 }

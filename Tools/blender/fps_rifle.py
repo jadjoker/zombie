@@ -68,12 +68,14 @@ def bevel_box(center, size, bevel, bone, material, rot=(0, 0, 0)):
     o = bpy.context.active_object
     o.scale = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    b = o.modifiers.new("bevel", 'BEVEL'); b.width = min(bevel, min(size) * 0.4); b.segments = 3; b.limit_method = 'NONE'
+    # Weapon pass: four segment bevels with hardened normals, so flat faces shade flat and the rounded edges catch
+    # the light (the machined look), instead of smooth shading bending across the whole box.
+    b = o.modifiers.new("bevel", 'BEVEL'); b.width = min(bevel, min(size) * 0.4); b.segments = 4; b.limit_method = 'NONE'
+    b.harden_normals = True
     bpy.ops.object.modifier_apply(modifier="bevel")
     o.rotation_euler = tuple(math.radians(a) for a in rot)
     o.location = center
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=False)
-    bpy.ops.object.shade_smooth()
     return finish(o, bone, material)
 
 def ball(center, radii, bone, material, segs=24):
@@ -85,15 +87,25 @@ def ball(center, radii, bone, material, segs=24):
     return finish(o, bone, material)
 
 def tube(a, b, r0, r1, bone, material, verts=20):
+    """A turned part from a to b (radius r0 to r1): flat ends, their rims rounded over, the sides smooth (weapon pass:
+    it was a plain cone with smooth shading bent across its hard ends)."""
     a, b = Vector(a), Vector(b)
     d = b - a
-    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r0, radius2=r1, depth=d.length, location=(a + b) / 2)
-    o = bpy.context.active_object
-    o.rotation_mode = 'QUATERNION'
-    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=False)
-    bpy.ops.object.shade_smooth()
-    return finish(o, bone, material)
+    ln = d.length
+    n = d.normalized()
+    e = max(min(min(r0, r1) * 0.2, ln * 0.2, 0.3), 0.0)
+    steps = 4
+    rings = []
+    for i in range(steps + 1):
+        t = math.pi / 2 * i / steps
+        rings.append((a + n * (e - e * math.cos(t)), (r0 - e) + e * math.sin(t)))
+    for i in range(steps + 1):
+        t = math.pi / 2 * i / steps
+        rings.append((b - n * (e - e * math.sin(t)), (r1 - e) + e * math.cos(t)))
+    rings = [(c, max(r, 1e-3), max(r, 1e-3), 2.0) for c, r in rings]
+    up = (0, 0, 1) if abs(n.z) < 0.9 else (1, 0, 0)
+    o = loft(rings, bone, material, up=up, segs=max(verts, 8), sharp=34, name="tube")
+    return o
 
 def x_cyl(center, r, length, bone, material, verts=24):
     c = Vector(center)
@@ -256,6 +268,23 @@ def rifle_carbine():
     bevel_box((8.6, 0, -7.3), (3.2, 2.2, 3.6), 0.5, "mag", "metal2", rot=(0, -14, 0))
     bevel_box((9.1, 0, -9.3), (3.7, 2.5, 0.7), 0.25, "mag", "dark", rot=(0, -14, 0))
     bevel_box((-1.6, 0, 5.75), (2.6, 2.2, 0.6), 0.2, "bolt", "dark")                       # charging handle
+    # Weapon pass detail: rail teeth on the flat top, a seam and pins between upper and lower, a forward assist and a
+    # selector, screws down the handguard, a gas block and a sling cup, ribs on the magazine.
+    for i in range(14):
+        bevel_box((2.0 + i * 1.05, 0, 6.02), (0.5, 1.7, 0.25), 0.05, "gun", "metal")
+    bevel_box((4.5, 0, 2.95), (11.2, 3.1, 0.18), 0.05, "gun", "dark")
+    for x in (0.6, 9.2):
+        y_cyl((x, 0, 1.8), 0.3, 3.2, "gun", "metal2", 12)
+    y_cyl((1.4, -1.75, 4.6), 0.5, 0.8, "gun", "metal2", 14)
+    y_cyl((-0.2, 1.6, 2.0), 0.55, 0.25, "gun", "dark", 14)
+    bevel_box((0.0, 1.7, 2.0), (1.0, 0.18, 0.32), 0.08, "gun", "dark")
+    for sy in (-1, 1):
+        for x in (12.4, 22.6):
+            y_cyl((x, sy * 1.72, 2.1), 0.28, 0.15, "gun", "metal2", 10)
+    bevel_box((26.0, 0, 3.0), (1.4, 1.9, 1.9), 0.3, "gun", "dark")
+    y_cyl((-11.0, 1.2, 1.2), 0.55, 0.35, "gun", "metal2", 14)
+    for i in range(3):
+        bevel_box((8.08 + i * 0.12, 0, -2.0 - i * 1.5), (2.4, 2.32, 0.3), 0.1, "mag", "dark", rot=(0, -4 - i * 3, 0))
     return dict(half_width=2.3, top=3.9)
 
 
@@ -297,7 +326,22 @@ def rifle_marksman():
     bevel_box((8.0, 0, -3.6), (3.9, 2.5, 0.6), 0.2, "mag", "dark")
     # Bolt handle (rides the bolt bone), on the right.
     tube((2.0, -1.3, z + 0.6), (2.0, -3.0, z - 0.4), 0.3, 0.3, "bolt", "metal2", 10)
-    ball((2.0, -3.2, z - 0.5), (0.6, 0.6, 0.6), "bolt", "metal2", 12)
+    ball((2.0, -3.2, z - 0.5), (0.6, 0.6, 0.6), "bolt", "metal2", 16)
+    # Weapon pass detail: a bolt shroud at the back of the receiver, action screws, a barrel band holding the fore-end,
+    # a recoil lug, a chequered panel on the grip, and a muzzle brake.
+    x_cyl((-1.4, 0, z + 0.2), 1.0, 1.6, "gun", "metal", 18)
+    x_cyl((-2.3, 0, z + 0.2), 0.7, 0.3, "gun", "metal2", 16)
+    for x in (1.0, 9.4):
+        z_cyl((x, 0, 0.0), 0.35, 0.3, "gun", "metal2", 12)
+    x_cyl((21.0, 0, z - 0.3), 0.98, 0.6, "gun", "metal2", 20)
+    bevel_box((21.0, 0, 2.6), (0.6, 3.35, 1.4), 0.15, "gun", "metal2")
+    bevel_box((10.8, 0, 2.2), (0.8, 3.0, 1.0), 0.15, "gun", "metal")
+    for sy in (-1, 1):
+        bevel_box((-0.9, sy * 1.42, -2.8), (1.8, 0.12, 3.4), 0.05, "gun", "dark", rot=(0, -22, 0))
+    x_cyl((35.4, 0, z), 0.95, 1.6, "gun", "dark", 20)
+    for x in (35.0, 35.8):
+        for sy in (-1, 1):
+            bevel_box((x, sy * 0.82, z), (0.35, 0.3, 1.1), 0.05, "gun", "metal2")
     return dict(half_width=2.2, top=3.5)
 
 
@@ -337,6 +381,19 @@ def rifle_blaster():
     bevel_box((9.8, 0, -3.7), (0.14, 1.4, 4.2), 0.05, "mag", "core", rot=(0, -4, 0))
     bevel_box((8.25, 0, -6.9), (3.9, 2.8, 0.7), 0.25, "mag", "band", rot=(0, -4, 0))
     bevel_box((-2.4, 0, 6.3), (1.8, 2.0, 0.8), 0.3, "bolt", "band")                        # charging knob
+    # Weapon pass detail: panel seams and bolts on the shell, a status light on the back for the player, vent slots
+    # under the carry handle, and glowing coils in the emitter.
+    for sy in (-1, 1):
+        bevel_box((2.0, sy * 1.92, 3.6), (0.12, 0.1, 4.0), 0.03, "gun", "dark")
+        bevel_box((13.0, sy * 1.92, 3.6), (0.12, 0.1, 4.0), 0.03, "gun", "dark")
+        for x in (-1.6, 3.4, 11.8, 14.0):
+            y_cyl((x, sy * 1.93, 1.9), 0.22, 0.14, "gun", "dark", 10)
+    bevel_box((-3.05, 0, 4.4), (0.2, 1.4, 1.0), 0.08, "gun", "dark")
+    ball((-3.15, 0, 4.4), (0.12, 0.35, 0.3), "gun", "core", 12)
+    for i in range(5):
+        bevel_box((3.4 + i * 1.3, 0, 6.12), (0.5, 2.2, 0.12), 0.04, "gun", "dark")
+    for x in (29.6, 30.6):
+        x_cyl((x, 0, 3.0), 1.38, 0.3, "gun", "core", 16)
     return dict(half_width=2.75, top=4.4)
 
 

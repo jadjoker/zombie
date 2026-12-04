@@ -92,6 +92,8 @@ public abstract partial class Creature : Node3D, ICreature
 	/// <summary> Carried by something (a bubble or the Grab Reel): moved directly, not snapped back to the navmesh. </summary>
 	public bool Carried => Bubbled || Grabbed;
 	/// <summary> Its brain is off: the dev menu froze enemies, it is in a bubble or grabbed, or it is an online copy of the host's (Puppet). </summary>
+	/// <summary> Its brain is off this frame (`Frozen`), for systems outside the creature (BossShove). </summary>
+	public bool BrainOff => Frozen;
 	protected bool Frozen => Puppet || DevFlags.FreezeEnemies || Bubbled || Grabbed || Clock.Now < StunnedUntil || (DaveyJones.InLocker && this is not DaveyJones);
 	/// <summary> Stunned until then (a harpoon yank, a burrow eruption, a lure's jaw): its brain is off for a moment. Bosses ignore it. </summary>
 	public double StunnedUntil;

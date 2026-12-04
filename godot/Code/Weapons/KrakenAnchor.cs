@@ -23,7 +23,7 @@ public partial class PlayerWeapon
 	float CastRangeNow => KrakenFx.CastRange + KrakenFx.LongChainPer * Skill( SkillId.LongChain );
 	float SwingReachNow => KrakenFx.SwingReach + KrakenFx.LongChainReachPer * Skill( SkillId.LongChain );
 	/// <summary> How much bigger Long Chain makes the swing's hit box. </summary>
-	float SwingBoxScale => 1f + KrakenFx.LongChainSwingPer * Skill( SkillId.LongChain );
+	float SwingBoxScale => KrakenFx.SwingBoxBase + KrakenFx.LongChainSwingPer * Skill( SkillId.LongChain );
 	float IronBonus => 1f + KrakenFx.IronWeightPer * Skill( SkillId.IronWeight );
 	/// <summary> Tests: where the cast anchor is (0 home, 1 out, 2 thud, 3 back, 4 sinking). </summary>
 	public int CastLeg => castLeg;

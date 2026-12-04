@@ -691,6 +691,7 @@ public partial class WaveDirector : Node3D
 	{
 		EnemyVoices.Step();
 		AreaLife.Step( this, (float)delta );
+		if ( !Net.IsClient ) BossShove.Step( (float)delta );   // bosses throw off players who stay in their face
 		// Online, a joiner's director only shows the host's run (ApplyNet); the host's spawns and counts.
 		if ( Net.IsClient )
 		{

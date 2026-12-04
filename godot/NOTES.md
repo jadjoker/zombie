@@ -52,6 +52,7 @@ line here with every change.
   Stage 5 is in (`WaveDirector.RollKraken`, `KrakenSpot`): 10% on wave 7, then odds that climb with the rounds
   since it last came (0, 5, 15, 25, 45, 75, 100%), never on an MC61 wave, coming up near the map centre clear of
   the buy stations. Dev menu (World, waves): Kraken next wave, Wave 7; (Enemies, Wave spawning): Kraken waves.
+- Boss shove (`Creatures/BossShove.cs`, user's ask 12/4: melee robots stood in a boss hitting it forever): any boss with a player within `CloseRange` 4.5 m of its body for `CloseFor` 3 s (time away counts back down) winds up 0.6 s (`boss_shove_warn`, a small ring), then blasts (`boss_shove`, a fast ring): every player within 7 m takes 20 and is thrown 14 m/s out and 5 up; then rests 7 s. Host side, stepped by `WaveDirector`; joiners are thrown through their velocity but don't see the ring or hear it. Off under `--autotest` except `--bossshove` (MC-51, robot held 2 m off).
 - Boss pacing (user's ask): every boss rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King Raymond's `kingWait` (the zap too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), the Lantern Mother's `Done` (0.75 of it Unveiled, her design), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
@@ -651,11 +652,12 @@ line here with every change.
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
   mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (70, 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
+  left click a slow swing (73, 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
-  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +10 degrees and +5%
-  knockback, Quick Haul -5% swing and cast time (5 ranks each: 50%, 50 degrees and 25%, 25%). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
+  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +4 degrees and +2%
+  knockback (12/4, was +10 and +5%), Quick Haul -5% swing and cast time (5 ranks each: 50%, 20 degrees and 10%, 25%). Long Chain casts +1 m a rank (+5 m, 12/4, was +10). A fish swarm can't be squeezed
+  (12/4, `KrakenSqueeze.Grab`) but an eruption still throws it. Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
   capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
   tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
@@ -669,7 +671,7 @@ line here with every change.
   person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
   middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
   the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
-  12/4: it was hard to land in first person, then grown again to match the swing; grown 6% a rank by Long Chain (12/4, was 12%); it keeps hitting
+  12/4: it was hard to land in first person, then grown again to match the swing; `SwingBoxBase` 1.15 at the start, +3% a rank by Long Chain to 1.3 at 5 (12/4, `LongChainSwingPer`); it keeps hitting
   through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth
   (`KrakenModels.GunMuzzle`) is the brass ring's middle so the tentacle grows out of the gun; the loaded stake model is
   hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands

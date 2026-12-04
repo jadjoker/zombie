@@ -385,7 +385,7 @@ public static class Skills
 			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Eruption tentacles wrap every mob in the circle that can be thrown, hold it still and crush it for {KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (n - 1):0.#} s ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second), then erupt; a crush kill pops it, one that lives is thrown", max: 3 ),
 			// ---- Kraken-Bot: Anchor Flail ----
 			S( SkillId.IronWeight, kraken, 1, 0, "Iron Weight", "cannonball", Steel, n => $"+{Pct( KrakenFx.IronWeightPer * n )} anchor damage" ),
-			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, n => $"+{KrakenFx.LongChainPer * n:0} m cast range (from {KrakenFx.CastRange:0} m), a longer swing and a {Pct( KrakenFx.LongChainSwingPer * n )} bigger anchor hit box" ),
+			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, n => $"+{KrakenFx.LongChainPer * n:0} m cast range (from {KrakenFx.CastRange:0} m), a longer swing and a {Pct( KrakenFx.SwingBoxBase - 1f + KrakenFx.LongChainSwingPer * n )} bigger anchor hit box (from {Pct( KrakenFx.SwingBoxBase - 1f )})" ),
 			S( SkillId.Broadside, kraken, 1, 1, "Broadside", "heavyhitter", Orange, n => $"+{KrakenFx.BroadsidePer * n:0} degrees of swing and {Pct( KrakenFx.BroadsideKnockPer * n )} more knockback" ),
 			S( SkillId.QuickHaul, kraken, 1, 1, "Quick Haul", "quickcharge", Blue, n => $"-{Pct( KrakenFx.QuickHaulPer * n )} swing and cast time, the anchor hauls back faster" ),
 			S( SkillId.BarnacleCrust, kraken, 1, 2, "Barnacle Crust", "barbed", Lime, n => $"Anchor hits bleed {KrakenFx.BarnaclePer * n:0} a second for {KrakenFx.BarnacleTime:0} s" ),

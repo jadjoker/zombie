@@ -722,6 +722,10 @@ def build():
                           (spectral(noise(0.62), lo=250, hi=1200) * bell(n, 0.4) * 0.1, 0, 1.0)))
     s["fry_start"] = dense(reverb(mix((spatter(0.12, 9000) * env(int(SR * 0.12), 0.002, 0.06), 0, 1.0), (spatter(0.6, 3200) * env(int(SR * 0.6), 0.01, 0.4), 0.03, 0.9),
                                 (whoosh(0.35, 400, 3000, 0.15, 0.6), 0, 0.5)), room=0.25, wet=0.2), 2.5)
+    # The bosses' "get off me" (BossShove, 12/4): a low rumble rising as it winds up, then a deep boom and a rush of water.
+    s["boss_shove_warn"] = mix((whoosh(0.65, 60, 420, 0.7, 0.8), 0, 0.9), (tone(0.65, 45, 90, "saw") * env(int(SR * 0.65), 0.4, 0.3) * 0.5, 0, 0.6))
+    s["boss_shove"] = reverb(mix((thump(0.6, 95, 28, 0.4), 0, 1.0), (whoosh(0.7, 2400, 160, 0.08, 0.8), 0, 0.8),
+                                 (spectral(noise(0.5), hi=500) * env(int(SR * 0.5), 0.003, 0.3), 0, 0.7)), room=0.4, wet=0.3)
     def ding(f, ring=0.9):
         s_ = ring + 0.05
         partial = tone(s_, f) + 0.45 * tone(s_, f * 2.76) + 0.2 * tone(s_, f * 5.4) + 0.08 * tone(s_, f * 8.9)

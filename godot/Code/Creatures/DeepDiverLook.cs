@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// The Deep Diver's look and motion, built in code in metres (facing -Z, root on the ground, about 17 m to the top of the
 /// helmet). A patched, barnacled canvas suit on two lead boots with brass toe caps; a brass corselet bolted round the
-/// shoulders; a great brass helmet with one huge round porthole (an alien eye peers through the green glass) and two small
+/// shoulders; a great brass helmet with one huge round porthole (smoked green glass; no face is ever shown) and two small
 /// barred side ports; two ribbed air hoses from the back of the helmet to a riveted tank on its back; brass-cuffed mitts; a
 /// belt of glowing specimen jars; a long net on a pole in its right hand. The legs step by two-bone reach so the boots plant on
 /// the sand; arms and body follow springs posed per move.
@@ -371,7 +371,7 @@ void fragment()
 		SmoothKit.Ball( helmet, Vector3.Zero, new Vector3( 5f, 5.3f, 5f ), brass, null, "Bonnet" );
 		SmoothKit.Ball( helmet, new Vector3( 0f, -1.7f, 0f ), new Vector3( 4.7f, 1.4f, 4.7f ), brass, null, "Bonnet Skirt" );
 		Sculpt.Limb( helmet, new Vector3( 0f, -0.08f, 0f ), new Vector3( 0f, 0.08f, 0f ), 2.52f, 2.52f, brassClean, "Seam Band" );
-		// The porthole stands out of the bonnet as a short brass tunnel: dark at the back, the eye inside, a bulging glass
+		// The porthole stands out of the bonnet as a short brass tunnel, dark inside (no face is ever shown), a bulging glass
 		// in front behind a thick bezel with eight bolts.
 		const float PortZ = -2.95f;
 		var collar = new MeshInstance3D { Name = "Port Collar", Mesh = new CylinderMesh { TopRadius = 1.68f, BottomRadius = 1.78f, Height = 1.1f, CapTop = false, CapBottom = false, RadialSegments = 32 }, MaterialOverride = brass };
@@ -394,20 +394,17 @@ void fragment()
 			SmoothKit.Ball( helmet, new Vector3( MathF.Cos( a ) * 1.78f, 0.1f + MathF.Sin( a ) * 1.78f, PortZ - 0.22f ), new Vector3( 0.32f, 0.32f, 0.24f ), brass, null, "Port Bolt" );
 		}
 		eyeBall = Sculpt.Joint( helmet, new Vector3( 0f, 0.1f, PortZ + 0.6f ), "Eye" );
-		var almond = new Node3D { Name = "Alien Eye" };
-		eyeBall.AddChild( almond );
-		Sculpt.Blob( almond, Vector3.Zero, new Vector3( 1.45f, 2.1f, 0.7f ), eyeGlow, name: "Eye Rim" );
-		Sculpt.Blob( almond, new Vector3( 0f, 0f, -0.1f ), new Vector3( 1.22f, 1.85f, 0.7f ), black, name: "Eye" );
-		Sculpt.Blob( almond, new Vector3( 0.28f, 0.45f, -0.42f ), Vector3.One * 0.22f, Sculpt.Glow( Colors.White, 2f ), name: "Glint" );
-		almond.Rotation = new Vector3( 0f, 0f, MathX.Rad( 20f ) );
 		glass = Sculpt.Joint( helmet, new Vector3( 0f, 0.1f, PortZ - 0.05f ), "Glass" );
 		// Smoked glass: nothing of the face shows through it, only a faint glow inside that flares as the flash charges.
 		glassPaint = new StandardMaterial3D { AlbedoColor = new Color( 0.03f, 0.08f, 0.07f ), Roughness = 0.04f, Metallic = 0.55f, RimEnabled = true, Rim = 0.7f, RimTint = 0.3f,
 			ClearcoatEnabled = true, Clearcoat = 1f, EmissionEnabled = true, Emission = Goo, EmissionEnergyMultiplier = 0.15f };
 		glassMesh = SmoothKit.Ball( glass, Vector3.Zero, new Vector3( 3.05f, 3.05f, 0.55f ), glassPaint, null, "Porthole Glass" );
 		SmoothKit.Ball( glass, new Vector3( -0.55f, 0.6f, -0.3f ), new Vector3( 0.7f, 0.35f, 0.05f ), Sculpt.Glow( new Color( 0.85f, 1f, 0.95f ), 0.6f ), Basis.FromEuler( new Vector3( 0f, 0f, 0.6f ) ), "Glass Glint" );
-		almond.Visible = false;   // hidden behind the glass until it shatters
-		face = almond;
+		// No face, ever (user's ask: a human is in there): behind the glass only a featureless glow far back in the dark,
+		// shown once the glass is gone; it flares as the flash charges.
+		var haze = SmoothKit.Ball( helmet, new Vector3( 0f, 0.1f, PortZ + 0.98f ), new Vector3( 2.4f, 2.4f, 0.1f ), eyeGlow, null, "Port Glow" );
+		haze.Visible = false;
+		face = haze;
 		foreach ( var x in new[] { -1f, 1f } )
 		{
 			var port = new Vector3( x * 2.35f, 0.3f, -0.4f );
@@ -553,7 +550,7 @@ void fragment()
 		foreach ( var p in glass.GetChildren().OfType<CreaturePart>().ToList() ) p.QueueFree();
 		if ( glassMesh is not null && IsInstanceValid( glassMesh ) ) glassMesh.Visible = false;
 		foreach ( var c in glass.GetChildren().OfType<MeshInstance3D>() ) c.Visible = false;
-		if ( face is not null && IsInstanceValid( face ) ) face.Visible = true;   // the eye at last
+		if ( face is not null && IsInstanceValid( face ) ) face.Visible = true;   // the glow deep inside, no face
 		gore?.GooBurst( at, Forward, new Color( 0.7f, 0.95f, 0.9f ), 16, 300f, 0.5f );
 		for ( var i = 0; i < 20; i++ ) GpuFx.Bubble( at + Rng.InSphere( 1.2f ), Rng.Float( 0.1f, 0.3f ), Rng.Float( 0f, 0.4f ), Rng.Float( 1f, 2f ) );
 	}

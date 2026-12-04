@@ -3838,12 +3838,48 @@ public partial class AutoTest : Node
 		// The fight.
 		DevFlags.FreezeEnemies = false;
 		survivor.Health.Heal( 999f );
+		// Every frame: each tail tip in its mermaid's own frame, and the mermaid in the world. A swim wave turns back about
+		// twice a second; a shake turns back nearly every frame (playtest 12/4: tails shook as the player walked).
+		var tipLast = new Vector3[mermaids.Count]; var tipStep = new Vector3[mermaids.Count]; var tipFlips = new int[mermaids.Count];
+		var bodyLast = new Vector3[mermaids.Count]; var bodyStep = new Vector3[mermaids.Count]; var bodyFlips = new int[mermaids.Count];
+		var sampled = 0f;
+		void Sample( float dt )
+		{
+			for ( var i = 0; i < mermaids.Count; i++ )
+			{
+				var m = mermaids[i];
+				if ( !IsInstanceValid( m ) || m.IsDead || m.TailTip is not { } tip ) continue;
+				var local = m.GlobalTransform.AffineInverse() * tip.GlobalPosition;
+				Flips( local, ref tipLast[i], ref tipStep[i], ref tipFlips[i], 0.002f );
+				Flips( m.GlobalPosition, ref bodyLast[i], ref bodyStep[i], ref bodyFlips[i], 0.002f );
+			}
+			sampled += dt;
+		}
+		static void Flips( Vector3 at, ref Vector3 last, ref Vector3 step, ref int flips, float least )
+		{
+			var d = at - last;
+			if ( last != Vector3.Zero && d.Length() > least )
+			{
+				if ( step != Vector3.Zero && d.Dot( step ) < -0.5f * d.Length() * step.Length() ) flips++;
+				step = d;
+			}
+			last = at;
+		}
 		for ( var t = 0f; t < 12f; t += 0.25f )
 		{
 			player.GlobalPosition = home + Vector3.Up * 0.1f;
 			player.Velocity = Vector3.Zero;
 			if ( survivor.Health.Current < 60f ) survivor.Health.Heal( 999f );
-			await Wait( 0.25f );
+			var until = Clock.Now + 0.25;
+			while ( Clock.Now < until ) { await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame ); Sample( (float)GetProcessDeltaTime() ); }
+		}
+		for ( var i = 0; i < mermaids.Count; i++ )
+		{
+			var tipRate = tipFlips[i] / MathF.Max( sampled, 1f );
+			var bodyRate = bodyFlips[i] / MathF.Max( sampled, 1f );
+			GD.Print( $"[autotest] mermaid {i} shake: tail tip turns back {tipRate:0.0}/s, body {bodyRate:0.0}/s" );
+			Check( tipRate < 8f, $"mermaid {i}'s tail shakes ({tipRate:0.0} turns a second)" );
+			Check( bodyRate < 8f, $"mermaid {i} shakes as it swims ({bodyRate:0.0} turns a second)" );
 		}
 		var stabs = mermaids.Where( m => IsInstanceValid( m ) && !m.Archer ).Sum( m => m.Hits );
 		var shot = mermaids.Where( m => IsInstanceValid( m ) && m.Archer ).Sum( m => m.ArrowsShot );

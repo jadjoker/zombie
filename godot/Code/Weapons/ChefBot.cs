@@ -4,16 +4,16 @@ using Godot;
 public static class ChefFx
 {
 	// The Fish Fryer: a short spray of hot oil in a cone; everything in it cooks (Rare, Medium, Well Done).
-	public const float TickTime = 0.1f, FryDamage = 7f, FryReach = 7f, FryCone = 22f, CookPerTick = 5f;
+	public const float TickTime = 0.1f, FryDamage = 7f, FryReach = 7.2f, FryCone = 12f, CookPerTick = 5f;
 	public const float CookMax = 100f, RareAt = 30f, MediumAt = 65f, CookHold = 3f, CookDecay = 6f;
 	public static readonly float[] StageBonus = { 0f, 0.10f, 0.20f, 0.35f };
-	public const float HotOilPer = 0.1f, LongSpoutPer = 0.6f, QuickCookPer = 0.15f, BigTankPer = 0.2f, SeasonedPer = 0.05f, GreasePer = 5f, GreaseTime = 3f;
+	public const float HotOilPer = 0.1f, LongSpoutPer = 0.6f, QuickCookPer = 0.1f, BigTankPer = 0.2f, SeasonedPer = 0.05f, GreasePer = 5f, GreaseTime = 3f;
 	public static float FlambeDamage( int n ) => 50f + 35f * n;
 	public const float FlambeRadius = 3.5f, FlambeCook = 40f;
 	// The Meat Tenderiser: left click smashes, right click flips them up with the spatula end.
 	public const float MalletDamage = 100f, MalletReach = 2.8f, MalletRadius = 0.5f, MalletArc = 30f, MalletCooldown = 0.85f, MalletWindUp = 0.18f, MalletStun = 0.5f;
 	public const float FlipDamage = 45f, FlipCooldown = 1.4f, FlipStun = 1.2f, FlipLift = 2.4f;
-	public const float HeavyMalletPer = 0.12f, QuickHandsPer = 0.08f, PancakePer = 0.2f, WideSwingPer = 0.12f, TenderisePer = 10f, ShortOrderPer = 2f;
+	public const float HeavyMalletPer = 0.1f, QuickHandsPer = 0.05f, PancakePer = 0.1f, WideSwingPer = 0.04f, TenderisePer = 10f, ShortOrderPer = 2f;
 	public static float MealHeal( int n ) => 15f + 10f * n;
 	public const float MealLife = 10f, MealReach = 1.6f;
 	// The Food Truck (mouse 4): a charge along the ground on a serving cart.
@@ -51,7 +51,8 @@ public partial class ChefCook : Node
 		return s == 0 ? 1f : 1f + ChefFx.StageBonus[s] + ChefFx.SeasonedPer * Skills.Rank( chef, SkillId.Seasoned ) * s;
 	}
 
-	public static void Heat( Creature c, float amount, PlayerController owner )
+	/// <summary> Cooks an enemy. `ding`: ring the kitchen timer on a new stage (not under the fryer's sizzle, user's ask 12/4; Tenderise and Flambé still ring). </summary>
+	public static void Heat( Creature c, float amount, PlayerController owner, bool ding = true )
 	{
 		if ( c is null || c.IsDead || amount <= 0f ) return;
 		Ensure( owner );
@@ -64,7 +65,7 @@ public partial class ChefCook : Node
 		if ( after > before )
 		{
 			PinballPopup.Show( SkillFx.NearestPart( c, c.GlobalPosition + Vector3.Up ) + Vector3.Up * 0.8f, StageName( after ), after == 3 ? ChefFx.Flame : ChefFx.Oil, 0.7f + 0.15f * after );
-			if ( Clock.Now - lastDing > 0.12 || after == 3 && Clock.Now - lastDing > 0.05 )   // a crowd cooking at once would ring like a slot machine
+			if ( ding && (Clock.Now - lastDing > 0.12 || after == 3 && Clock.Now - lastDing > 0.05) )   // a crowd cooking at once would ring like a slot machine
 			{
 				lastDing = Clock.Now;
 				Sfx.Play( "cook_ding", c.GlobalPosition, 0.35f + 0.15f * after, after == 3 ? 1.5f : after == 2 ? 1.19f : 1f );   // the kitchen timer climbs a stage at a time
@@ -84,7 +85,7 @@ public partial class ChefCook : Node
 		{
 			if ( !GodotObject.IsInstanceValid( o ) || !o.IsEnemy || o.IsDead || o.GlobalPosition.DistanceTo( at ) > ChefFx.FlambeRadius && o != c ) continue;
 			SkillFx.HitPart( o, ChefFx.FlambeDamage( n ) * scale * (o == c ? 1f : 0.6f), at, owner );
-			if ( o != c && !o.IsDead ) Heat( o, ChefFx.FlambeCook, owner );
+			if ( o != c && !o.IsDead ) Heat( o, ChefFx.FlambeCook, owner, ding: false );
 		}
 		for ( var i = 0; i < 26; i++ ) GooDroplet.Spawn( at, (Rng.OnSphere() + Vector3.Up).SafeNormal() * Rng.Float( 2f, 6f ), i % 2 == 0 ? ChefFx.Flame : ChefFx.Oil, Rng.Float( 0.6f, 1.2f ) );
 		Shockwave.Spawn( (Engine.GetMainLoop() as SceneTree)?.CurrentScene, at, ChefFx.FlambeRadius, ChefFx.Flame );
@@ -191,7 +192,7 @@ public partial class PlayerWeapon
 		if ( controller.In.JustPressed( "reload" ) ) StartReload();
 		var held = free && (controller.In.Pressed( "attack1" ) || TestFry) && !IsReloading;
 		if ( held && Ammo <= 0 && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); held = false; }
-		if ( held && !Frying ) Sfx.Play2D( "fry_start", 0.6f, Rng.Float( 0.95f, 1.05f ), Sfx.GunBus );   // the oil hits the pan
+		if ( held && !Frying ) Sfx.Play2D( "fry_start", 0.45f, Rng.Float( 0.95f, 1.05f ), Sfx.GunBus );   // the oil hits the pan
 		Frying = held;
 		spray ??= ChefSpray.Make( controller );
 		spray.Run( held, SprayFrom(), Aim, FryReachNow, dt );
@@ -203,7 +204,7 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo--;
 		TimeSinceShot = 0f;
 		ChefFx.Ticks++;
-		if ( ChefFx.Ticks % 5 == 0 ) Sfx.Play2D( "fry_sizzle", 0.55f, Rng.Float( 0.92f, 1.08f ), Sfx.GunBus );
+		if ( ChefFx.Ticks % 5 == 0 ) Sfx.Play2D( "fry_sizzle", 0.4f, Rng.Float( 0.92f, 1.08f ), Sfx.GunBus );
 		juice?.Shake( ShakePerShot );
 		var eye = Eye;
 		var aim = Aim;
@@ -225,7 +226,7 @@ public partial class PlayerWeapon
 			SkillFx.HitPart( c, damage * ChefCook.Scale( controller, c ), eye, controller );
 			if ( c.IsDead ) { MarkKill(); continue; }
 			MarkHit();
-			ChefCook.Heat( c, ChefFx.CookPerTick, controller );
+			ChefCook.Heat( c, ChefFx.CookPerTick, controller, ding: false );
 			if ( grease > 0 && ChefCook.Stage( c ) == 3 ) Affliction.Apply( c, Affliction.Kind.Burn, ChefFx.GreasePer * grease * UpgradeScale, ChefFx.GreaseTime, controller );
 		}
 	}

@@ -706,9 +706,19 @@ def build():
             k = int(rng.uniform(0.0003, 0.0018) * SR)
             x[i:i + k] += rng.uniform(-1, 1, len(x[i:i + k])) * rng.uniform(0.2, 1.0) * np.exp(-np.arange(len(x[i:i + k])) / max(k / 3, 1))
         return spectral(x, lo=1200, hi=12000)
-    n = int(SR * 0.56)
-    s["fry_sizzle"] = mix((sizzle(0.56) * bell(n, 0.25), 0, 1.0), (spectral(noise(0.56), lo=200, hi=900) * bell(n, 0.3) * 0.12, 0, 1.0))
-    s["fry_start"] = reverb(mix((whoosh(0.3, 300, 2400, 0.2, 0.6), 0, 0.7), (sizzle(0.5, 1400) * env(int(SR * 0.5), 0.004, 0.35), 0.03, 1.0)), room=0.25, wet=0.2)
+    def spatter(seconds, rate=2600):
+        """Water thrown into hot oil (user's ask 12/4): a violent crackling spit, fat pops and small ones in a rush, over steam."""
+        n = int(SR * seconds)
+        x = spectral(noise(seconds), lo=2500, hi=10000) * 0.3 * (0.5 + 0.5 * np.abs(spectral(noise(seconds), hi=18)) * 8)
+        for i in rng.integers(0, n, int(rate * seconds)):
+            k = int(rng.uniform(0.0004, 0.005) * SR)
+            x[i:i + k] += rng.uniform(-1, 1, len(x[i:i + k])) * rng.uniform(0.15, 1.0) ** 2 * np.exp(-np.arange(len(x[i:i + k])) / max(k / 3, 1))
+        return spectral(x, lo=500, hi=12000)
+    n = int(SR * 0.62)
+    s["fry_sizzle"] = mix((spatter(0.62) * (0.35 + 0.65 * bell(n, 0.35)), 0, 0.8), (sizzle(0.62, 1400) * bell(n, 0.4), 0, 0.5),
+                          (spectral(noise(0.62), lo=250, hi=1200) * bell(n, 0.4) * 0.1, 0, 1.0))
+    s["fry_start"] = reverb(mix((spatter(0.12, 9000) * env(int(SR * 0.12), 0.002, 0.06), 0, 1.0), (spatter(0.6, 3200) * env(int(SR * 0.6), 0.01, 0.4), 0.03, 0.9),
+                                (whoosh(0.35, 400, 3000, 0.15, 0.6), 0, 0.5)), room=0.25, wet=0.2)
     def ding(f, ring=0.9):
         s_ = ring + 0.05
         partial = tone(s_, f) + 0.45 * tone(s_, f * 2.76) + 0.2 * tone(s_, f * 5.4) + 0.08 * tone(s_, f * 8.9)

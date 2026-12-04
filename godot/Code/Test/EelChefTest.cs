@@ -134,10 +134,11 @@ public partial class AutoTest
 		await Wait( 0.4f );
 
 		// ---- The fryer cooks two crabs in its cone to Well Done ----
-		var one = Crab( a, a.Spot + a.Ahead * 4f + a.Side * 0.8f, 2000f );
-		var two = Crab( a, a.Spot + a.Ahead * 4.5f - a.Side * 0.8f, 2000f );
+		var one = Crab( a, a.Spot + a.Ahead * 4f + a.Side * 0.45f, 2000f );   // inside the 12 degree cone (12/4)
+		var two = Crab( a, a.Spot + a.Ahead * 4.5f - a.Side * 0.45f, 2000f );
 		await Wait( 0.8f );
 		await Face( a, (CrabBody( one ) + CrabBody( two )) * 0.5f );
+		var dings = Sfx.Requested.GetValueOrDefault( "cook_ding" ).Count;
 		fryer.TestFry = true;
 		for ( var t = 0f; t < 2.6f; t += 0.1f ) { AimAt( (CrabBody( one ) + CrabBody( two )) * 0.5f ); await Wait( 0.1f ); }
 		if ( shots is not null ) await Shot( "chef_fryer" );
@@ -145,6 +146,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] chefbot: ticks {ChefFx.Ticks}, fried {ChefFx.Fried}; the crabs lost {2000f - Hp( one ):0} and {2000f - Hp( two ):0}, stages {ChefCook.Stage( one )} and {ChefCook.Stage( two )}, well done {ChefFx.WellDone}" );
 		Check( 2000f - Hp( one ) > 80f && 2000f - Hp( two ) > 80f, "the fryer did not hurt both crabs in its cone" );
 		Check( ChefCook.Stage( one ) == 3 && ChefCook.Scale( player, one ) > 1.3f, "the fryer did not cook the crab Well Done" );
+		Check( Sfx.Requested.GetValueOrDefault( "cook_ding" ).Count == dings, "the cook timer dinged under the fryer (12/4: no dings while it fries)" );
 		Clear( a );
 		// Flambé: turning Well Done bursts into flame.
 		skills.Set( SkillId.Flambe, 2 );

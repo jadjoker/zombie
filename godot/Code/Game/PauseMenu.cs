@@ -93,7 +93,7 @@ public partial class PauseMenu : CanvasLayer
 		calibrate.AddThemeFontSizeOverride( "font_size", 20 );
 		calibrate.Pressed += () => { Controls.CalibrateGyro(); calibrate.Text = "Calibrating... keep it still"; GetTree().CreateTimer( 1.4, true, false, true ).Timeout += () => calibrate.Text = "Calibrate gyro (put the controller down first)"; };
 		column.AddChild( calibrate );
-		column.AddChild( Slider( "Music volume", 0f, 1f, 0.05f, () => GameSettings.MusicVolume, v => GameSettings.MusicVolume = v, v => $"{v * 100f:0}%" ) );
+		column.AddChild( Slider( "Music volume", 0f, GameSettings.MusicMax, 0.05f, () => GameSettings.MusicVolume, v => GameSettings.MusicVolume = MathF.Min( v, GameSettings.MusicMax ), v => $"{v * 100f:0}%" ) );
 		column.AddChild( Slider( "Volume", 0f, 1f, 0.05f, () => GameSettings.Volume, v => GameSettings.Volume = v, v => $"{v * 100f:0}%" ) );
 		column.AddChild( Slider( "Field of view", GameSettings.MinFov, GameSettings.MaxFov, 1f, () => GameSettings.Fov, v => GameSettings.Fov = v, v => $"{v:0}" ) );
 		column.AddChild( Slider( "Gun up and down", GameSettings.MinGunHeight, GameSettings.MaxGunHeight, 0.5f, () => GameSettings.GunHeight, v => GameSettings.GunHeight = v, v => v == 0f ? "Default" : $"{v:+0.0;-0.0}" ) );

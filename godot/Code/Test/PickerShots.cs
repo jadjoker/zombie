@@ -13,6 +13,20 @@ public partial class AutoTest
 		if ( picker is null ) { Finish(); return; }
 		picker.SetOpen( true );
 		await Wait( 1.5f );
+		// Every dance fits in its tank: nothing reaches through the glass or up into the lid.
+		foreach ( var tank in picker.FindChildren( "*", "", true, false ).OfType<PickerTank>() )
+		{
+			var reach = 0f; var top = 0f; var worst = "";
+			for ( var t = 0f; t < 16f; t += 0.04f )
+			{
+				var (r, h) = tank.Clearance( t );
+				if ( r > reach ) { worst = $"bone {tank.WidestBone} at {t:0.00} s"; }
+				reach = MathF.Max( reach, r );
+				top = MathF.Max( top, h );
+			}
+			GD.Print( $"[autotest] picker: {tank.Robot.Id} reaches {reach:0.00} m out (glass {PickerTank.GlassRadius}), {top:0.00} m up (lid {PickerTank.LidBottom}), widest {worst}" );
+			Check( reach < PickerTank.GlassRadius - 0.03f && top < PickerTank.LidBottom - 0.05f, $"{tank.Robot.Name}'s dance clips its tank ({reach:0.00} m out, {top:0.00} m up)" );
+		}
 		for ( var i = 0; i < RobotClass.All.Length; i++ )
 		{
 			picker.TurnTo( i );

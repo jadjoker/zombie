@@ -8,7 +8,7 @@ using Godot;
 /// </summary>
 public partial class PickerStage : SubViewportContainer
 {
-	const float Radius = 3.6f;
+	const float Radius = 4.4f;
 	static float Step => MathF.Tau / RobotClass.All.Length;
 
 	SubViewport view;
@@ -88,54 +88,72 @@ public partial class PickerStage : SubViewportContainer
 		foreach ( var t in tanks ) t.Tick( time, dt );
 	}
 
-	/// <summary> The dark room: a camera on the front tank, a key light, a spot on the front and a hazy blue dark. </summary>
+	static readonly Color Wood = new( 0.55f, 0.37f, 0.21f ), WoodDark = new( 0.36f, 0.23f, 0.13f ), WoodPale = new( 0.68f, 0.5f, 0.32f );
+	static readonly Color LampColour = new( 1f, 0.85f, 0.5f );
+
+	/// <summary> A wooden room like the dock house inside: plank floor and walls, beams, a few warm lamps; a camera on the front tank. </summary>
 	static void Room( Node3D world )
 	{
 		var env = new Godot.Environment
 		{
-			BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color( 0.01f, 0.025f, 0.05f ),
-			AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color( 0.35f, 0.5f, 0.7f ), AmbientLightEnergy = 0.35f,
-			TonemapMode = Godot.Environment.ToneMapper.Filmic, GlowEnabled = true, GlowIntensity = 0.6f, GlowBloom = 0.05f, GlowHdrThreshold = 0.9f,
-			FogEnabled = true, FogLightColor = new Color( 0.03f, 0.08f, 0.14f ), FogDensity = 0.05f, FogSkyAffect = 0f,
+			BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color( 0.05f, 0.035f, 0.025f ),
+			AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color( 1f, 0.82f, 0.62f ), AmbientLightEnergy = 0.38f,
+			TonemapMode = Godot.Environment.ToneMapper.Filmic, GlowEnabled = true, GlowIntensity = 0.3f, GlowBloom = 0f, GlowHdrThreshold = 1.1f,
 		};
 		world.AddChild( new WorldEnvironment { Environment = env } );
 		var camera = new Camera3D { Name = "Picker Camera", Fov = 39f, Current = true };
 		world.AddChild( camera );
-		var eye = new Vector3( 0f, 2.1f, Radius + 7f );
-		var at = new Vector3( 0f, 0.95f, Radius );
+		var eye = new Vector3( 0f, 2.35f, Radius + 8.1f );
+		var at = new Vector3( 0f, 1.0f, Radius );
 		camera.GlobalTransform = new Transform3D( Basis.LookingAt( at - eye, Vector3.Up ), eye );
-		var key = new DirectionalLight3D { LightEnergy = 0.7f, LightColor = new Color( 0.75f, 0.85f, 1f ), ShadowEnabled = true };
+		var key = new DirectionalLight3D { LightEnergy = 0.45f, LightColor = new Color( 1f, 0.9f, 0.75f ), ShadowEnabled = true };
 		world.AddChild( key );
 		key.GlobalTransform = new Transform3D( Basis.LookingAt( new Vector3( -0.4f, -1f, -0.7f ), Vector3.Up ), Vector3.Zero );
-		var spot = new SpotLight3D { LightEnergy = 6f, SpotRange = 7f, SpotAngle = 22f, LightColor = new Color( 1f, 0.96f, 0.9f ), ShadowEnabled = false };
+		var spot = new SpotLight3D { LightEnergy = 4f, SpotRange = 7f, SpotAngle = 24f, LightColor = LampColour, ShadowEnabled = false };
 		world.AddChild( spot );
-		spot.GlobalTransform = new Transform3D( Basis.LookingAt( Vector3.Down, Vector3.Forward ), new Vector3( 0f, 5.5f, Radius + 0.3f ) );
-		// The floor round the turntable, and a far wall of dim lamps for depth.
-		var floor = GunKit.Paint( new Color( 0.05f, 0.07f, 0.09f ), 0.6f, 0.5f );
-		GunKit.Part( world, new CylinderMesh { TopRadius = 14f, BottomRadius = 14f, Height = 0.1f, RadialSegments = 48 }, floor, new Vector3( 0f, -0.1f, 0f ) );
-		var lamp = GunKit.Paint( new Color( 0.3f, 0.7f, 1f ), 0.4f, 0f, 2f );
-		for ( var i = 0; i < 26; i++ )
+		spot.GlobalTransform = new Transform3D( Basis.LookingAt( Vector3.Down, Vector3.Forward ), new Vector3( 0f, 5.8f, Radius + 0.3f ) );
+
+		Material Plank( Color c ) => new StandardMaterial3D { AlbedoColor = c, Roughness = 0.85f };
+		var wood = Plank( Wood ); var dark = Plank( WoodDark ); var pale = Plank( WoodPale );
+		// Floor planks running across the view, every third paler (as on the pier).
+		for ( var i = 0; i < 46; i++ )
 		{
-			var a = i / 26f * MathF.Tau;
-			GunKit.Box( world, new Vector3( MathF.Sin( a ) * 11f, 5f, MathF.Cos( a ) * 11f ), new Vector3( 0.5f, 0.08f, 0.5f ), lamp );
+			var z = -16.5f + i * 0.72f;
+			GunKit.Box( world, new Vector3( 0f, -0.06f, z ), new Vector3( 34f, 0.1f, 0.68f ), i % 3 == 0 ? pale : wood );
+		}
+		// Walls of upright planks in a ring round the turntable, with a dark sill and top rail.
+		const float wall = 16f, high = 8f;
+		const int planks = 130;
+		for ( var i = 0; i < planks; i++ )
+		{
+			var a = i / (float)planks * MathF.Tau;
+			var p = new Vector3( MathF.Sin( a ), 0f, MathF.Cos( a ) ) * wall;
+			var plank = GunKit.Box( world, p + Vector3.Up * high * 0.5f, new Vector3( MathF.Tau * wall / planks - 0.03f, high, 0.12f ), i % 3 == 0 ? pale : wood );
+			plank.Rotation = new Vector3( 0f, a, 0f );
+		}
+		GunKit.Part( world, new CylinderMesh { TopRadius = wall - 0.08f, BottomRadius = wall - 0.08f, Height = 0.35f, RadialSegments = 64, CapTop = false, CapBottom = false }, dark, new Vector3( 0f, 0.17f, 0f ) );
+		// Ceiling beams and the dark roof above them.
+		foreach ( var x in new[] { -9f, -4.5f, 0f, 4.5f, 9f } ) GunKit.Box( world, new Vector3( x, high - 0.2f, 0f ), new Vector3( 0.35f, 0.4f, wall * 2f ), dark );
+		GunKit.Box( world, new Vector3( 0f, high + 0.05f, 0f ), new Vector3( wall * 2.2f, 0.1f, wall * 2.2f ), dark );
+		// A few hanging lamps (the dock's warm bulbs).
+		var bulb = new StandardMaterial3D { AlbedoColor = LampColour, EmissionEnabled = true, Emission = LampColour, EmissionEnergyMultiplier = 2f };
+		foreach ( var p in new[] { new Vector3( -6.5f, 5f, 2f ), new Vector3( 6.5f, 5f, 2f ), new Vector3( 0f, 5.2f, -6f ) } )
+		{
+			GunKit.Rod( world, p, p with { Y = high - 0.4f }, 0.015f, dark, 4 );
+			GunKit.Ball( world, p, 0.12f, bulb );
+			var lamp = new OmniLight3D { LightColor = LampColour, LightEnergy = 1f, OmniRange = 7f, ShadowEnabled = false };
+			world.AddChild( lamp );
+			lamp.Position = p + Vector3.Down * 0.2f;
 		}
 	}
 
-	/// <summary> The turntable: a dark steel disc with a lit rim and spokes between the tanks. </summary>
+	/// <summary> The turntable: a round dark wood platform with a pale rim. </summary>
 	static void Turntable( Node3D ring )
 	{
-		var steel = GunKit.Paint( new Color( 0.13f, 0.15f, 0.18f ), 0.35f, 0.8f );
-		var edge = GunKit.Paint( new Color( 0.2f, 0.85f, 1f ), 0.4f, 0f, 2.2f );
-		GunKit.Part( ring, new CylinderMesh { TopRadius = Radius + 1f, BottomRadius = Radius + 1.1f, Height = 0.16f, RadialSegments = 64 }, steel, new Vector3( 0f, 0.0f, 0f ) );
-		GunKit.Part( ring, new TorusMesh { InnerRadius = Radius + 0.98f, OuterRadius = Radius + 1.04f, Rings = 64, RingSegments = 6 }, edge, new Vector3( 0f, 0.08f, 0f ) );
-		GunKit.Part( ring, new TorusMesh { InnerRadius = Radius - 0.86f, OuterRadius = Radius - 0.82f, Rings = 64, RingSegments = 6 }, edge, new Vector3( 0f, 0.08f, 0f ) );
-		var n = RobotClass.All.Length;
-		for ( var i = 0; i < n; i++ )
-		{
-			var a = (i + 0.5f) * Step;
-			var dir = new Vector3( MathF.Sin( a ), 0f, MathF.Cos( a ) );
-			GunKit.Rod( ring, dir * (Radius - 0.8f) + Vector3.Up * 0.09f, dir * (Radius + 0.95f) + Vector3.Up * 0.09f, 0.025f, edge, 6 );
-		}
+		var dark = new StandardMaterial3D { AlbedoColor = WoodDark, Roughness = 0.8f };
+		var pale = new StandardMaterial3D { AlbedoColor = WoodPale, Roughness = 0.8f };
+		GunKit.Part( ring, new CylinderMesh { TopRadius = Radius + 1.2f, BottomRadius = Radius + 1.25f, Height = 0.16f, RadialSegments = 64 }, dark, Vector3.Zero );
+		GunKit.Part( ring, new TorusMesh { InnerRadius = Radius + 1.14f, OuterRadius = Radius + 1.24f, Rings = 64, RingSegments = 6 }, pale, new Vector3( 0f, 0.07f, 0f ) );
 	}
 }
 
@@ -156,6 +174,8 @@ public partial class PickerTank : Node3D
 	Basis pelvisParent;
 	float awake, wantAwake;
 
+	public RobotClass Robot => robot;
+
 	public PickerTank( RobotClass robot, int index )
 	{
 		this.robot = robot;
@@ -167,23 +187,20 @@ public partial class PickerTank : Node3D
 	{
 		var steel = GunKit.Paint( new Color( 0.2f, 0.22f, 0.26f ), 0.3f, 0.85f );
 		var dark = GunKit.Paint( new Color( 0.07f, 0.08f, 0.1f ), 0.5f, 0.6f );
-		var glow = GunKit.Paint( tint, 0.4f, 0f, 2.6f );
-		// The base and lid, a lit ring on each, four struts and the pipes up out of sight.
-		GunKit.Part( this, new CylinderMesh { TopRadius = 0.72f, BottomRadius = 0.8f, Height = 0.32f, RadialSegments = 32 }, steel, new Vector3( 0f, 0.16f, 0f ) );
-		GunKit.Part( this, new TorusMesh { InnerRadius = 0.67f, OuterRadius = 0.72f, Rings = 40, RingSegments = 6 }, glow, new Vector3( 0f, 0.33f, 0f ) );
-		GunKit.Part( this, new CylinderMesh { TopRadius = 0.6f, BottomRadius = 0.76f, Height = 0.3f, RadialSegments = 32 }, steel, new Vector3( 0f, 2.98f, 0f ) );
-		GunKit.Part( this, new TorusMesh { InnerRadius = 0.67f, OuterRadius = 0.72f, Rings = 40, RingSegments = 6 }, glow, new Vector3( 0f, 2.83f, 0f ) );
+		var glow = GunKit.Paint( tint, 0.4f, 0f, 1.1f );
+		// The base with its lit ring, the lid and four struts.
+		GunKit.Part( this, new CylinderMesh { TopRadius = 0.97f, BottomRadius = 1.05f, Height = 0.32f, RadialSegments = 32 }, steel, new Vector3( 0f, 0.16f, 0f ) );
+		GunKit.Part( this, new TorusMesh { InnerRadius = 0.9f, OuterRadius = 0.94f, Rings = 48, RingSegments = 6 }, glow, new Vector3( 0f, 0.33f, 0f ) );
+		GunKit.Part( this, new CylinderMesh { TopRadius = 0.82f, BottomRadius = 1.01f, Height = 0.3f, RadialSegments = 32 }, steel, new Vector3( 0f, 2.98f, 0f ) );
 		for ( var i = 0; i < 4; i++ )
 		{
 			var a = (i + 0.5f) * MathF.Tau / 4f;
-			var at = new Vector3( MathF.Sin( a ), 0f, MathF.Cos( a ) ) * 0.7f;
+			var at = new Vector3( MathF.Sin( a ), 0f, MathF.Cos( a ) ) * 0.97f;
 			GunKit.Rod( this, at + Vector3.Up * 0.3f, at + Vector3.Up * 2.86f, 0.028f, steel, 8 );
 		}
-		foreach ( var x in new[] { -0.22f, 0.2f } )
-			GunKit.Rod( this, new Vector3( x, 3.1f, -0.1f ), new Vector3( x * 1.3f, 6f, -0.25f ), 0.06f, dark, 10 );
 		// The charge readout on the front of the base: a dark slot with a bar that fills (full when awake).
-		GunKit.Box( this, new Vector3( 0f, 0.17f, 0.775f ), new Vector3( 0.46f, 0.1f, 0.03f ), dark, 0f ).Rotation = new Vector3( -0.24f, 0f, 0f );
-		chargeBar = GunKit.Box( this, new Vector3( 0f, 0.17f, 0.792f ), new Vector3( 0.42f, 0.06f, 0.012f ), glow, 0f );
+		GunKit.Box( this, new Vector3( 0f, 0.17f, 1.025f ), new Vector3( 0.46f, 0.1f, 0.03f ), dark, 0f ).Rotation = new Vector3( -0.24f, 0f, 0f );
+		chargeBar = GunKit.Box( this, new Vector3( 0f, 0.17f, 1.042f ), new Vector3( 0.42f, 0.06f, 0.012f ), glow, 0f );
 		chargeBar.Rotation = new Vector3( -0.24f, 0f, 0f );
 
 		// The robot, facing out, in its robot's paint.
@@ -219,39 +236,39 @@ public partial class PickerTank : Node3D
 			AlbedoColor = new Color( 0.75f, 0.92f, 1f, 0.08f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.04f,
 			MetallicSpecular = 1f, RimEnabled = true, Rim = 1f, RimTint = 0.1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
 		};
-		GunKit.Part( this, new CylinderMesh { TopRadius = 0.68f, BottomRadius = 0.68f, Height = 2.5f, RadialSegments = 40, CapTop = false, CapBottom = false }, glass, new Vector3( 0f, 1.58f, 0f ), null, "Glass" );
+		GunKit.Part( this, new CylinderMesh { TopRadius = GlassRadius + 0.02f, BottomRadius = GlassRadius + 0.02f, Height = 2.5f, RadialSegments = 40, CapTop = false, CapBottom = false }, glass, new Vector3( 0f, 1.58f, 0f ), null, "Glass" );
 		var water = new StandardMaterial3D
 		{
-			AlbedoColor = tint with { A = 0.05f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			AlbedoColor = tint with { A = 0.025f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
 			CullMode = BaseMaterial3D.CullModeEnum.Front,
 		};
-		GunKit.Part( this, new CylinderMesh { TopRadius = 0.66f, BottomRadius = 0.66f, Height = 2.46f, RadialSegments = 32 }, water, new Vector3( 0f, 1.58f, 0f ), null, "Charge" );
+		GunKit.Part( this, new CylinderMesh { TopRadius = GlassRadius, BottomRadius = GlassRadius, Height = 2.46f, RadialSegments = 32 }, water, new Vector3( 0f, 1.58f, 0f ), null, "Charge" );
 		var sweep = new StandardMaterial3D
 		{
-			AlbedoColor = tint with { A = 0.6f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			EmissionEnabled = true, Emission = tint, EmissionEnergyMultiplier = 1.5f,
+			AlbedoColor = tint with { A = 0.35f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			EmissionEnabled = true, Emission = tint, EmissionEnergyMultiplier = 0.6f,
 		};
-		sweeps = new MeshInstance3D[2];
+		sweeps = new MeshInstance3D[1];
 		for ( var i = 0; i < sweeps.Length; i++ )
 		{
-			sweeps[i] = GunKit.Part( this, new TorusMesh { InnerRadius = 0.655f, OuterRadius = 0.67f, Rings = 40, RingSegments = 4 }, sweep, Vector3.Up, null, "Sweep" );
+			sweeps[i] = GunKit.Part( this, new TorusMesh { InnerRadius = GlassRadius - 0.005f, OuterRadius = GlassRadius + 0.01f, Rings = 40, RingSegments = 4 }, sweep, Vector3.Up, null, "Sweep" );
 			sweeps[i].Transparency = 1f;
 		}
 		var bubble = new StandardMaterial3D
 		{
-			AlbedoColor = new Color( 0.85f, 0.97f, 1f, 0.55f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			AlbedoColor = new Color( 0.9f, 0.97f, 1f, 0.3f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
 		};
 		var bubbles = new CpuParticles3D
 		{
-			Name = "Bubbles", Amount = 18, Lifetime = 3.2, Preprocess = 3.2, Mesh = new SphereMesh { Radius = 0.018f, Height = 0.036f, RadialSegments = 6, Rings = 3 },
-			EmissionShape = CpuParticles3D.EmissionShapeEnum.Ring, EmissionRingRadius = 0.52f, EmissionRingInnerRadius = 0.05f, EmissionRingHeight = 0.02f, EmissionRingAxis = Vector3.Up,
+			Name = "Bubbles", Amount = 7, Lifetime = 3.2, Preprocess = 3.2, Mesh = new SphereMesh { Radius = 0.018f, Height = 0.036f, RadialSegments = 6, Rings = 3 },
+			EmissionShape = CpuParticles3D.EmissionShapeEnum.Ring, EmissionRingRadius = 0.7f, EmissionRingInnerRadius = 0.05f, EmissionRingHeight = 0.02f, EmissionRingAxis = Vector3.Up,
 			Direction = Vector3.Up, Spread = 6f, Gravity = new Vector3( 0f, 0.18f, 0f ), InitialVelocityMin = 0.35f, InitialVelocityMax = 0.6f,
 			ScaleAmountMin = 0.6f, ScaleAmountMax = 1.4f, MaterialOverride = bubble, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			LocalCoords = true,
 		};
 		AddChild( bubbles );
 		bubbles.Position = new Vector3( 0f, 0.4f, 0f );
-		light = new OmniLight3D { LightColor = tint, LightEnergy = 0.8f, OmniRange = 1.9f, ShadowEnabled = false };
+		light = new OmniLight3D { LightColor = tint, LightEnergy = 0.8f, OmniRange = 2.1f, ShadowEnabled = false };
 		AddChild( light );
 		light.Position = new Vector3( 0f, 1.6f, 0.25f );
 	}
@@ -273,14 +290,14 @@ public partial class PickerTank : Node3D
 		// Rings of charge sweep up the tank (faster when it's awake), and the readout fills.
 		for ( var i = 0; i < sweeps.Length; i++ )
 		{
-			var u = (time * (0.32f + 0.5f * on) + i * 0.5f + phase) % 1f;
+			var u = (time * (0.2f + 0.25f * on) + i * 0.5f + phase) % 1f;
 			sweeps[i].Position = new Vector3( 0f, 0.4f + u * 2.35f, 0f );
-			sweeps[i].Transparency = 1f - MathF.Sin( u * MathF.PI ) * (0.45f + 0.5f * on);
+			sweeps[i].Transparency = 1f - MathF.Sin( u * MathF.PI ) * (0.25f + 0.45f * on);
 		}
 		var charge = Mathf.Lerp( 0.25f + 0.6f * ((time * 0.13f + phase) % 1f), 1f, on );
 		chargeBar.Scale = new Vector3( MathF.Max( 0.02f, charge ), 1f, 1f );
-		chargeBar.Position = new Vector3( -0.21f * (1f - charge), 0.17f, 0.792f );
-		light.LightEnergy = 0.7f + 1.3f * on + 0.15f * MathF.Sin( time * 3f + phase );
+		chargeBar.Position = new Vector3( -0.21f * (1f - charge), 0.17f, 1.042f );
+		light.LightEnergy = 0.25f + 1.1f * on;
 		foreach ( var e in eyes ) e.SetShaderParameter( "glow_strength", 0.5f + 2.2f * on );
 
 		var asleep = Asleep( time + phase );
@@ -288,6 +305,35 @@ public partial class PickerTank : Node3D
 		// Asleep it floats in the water a little; awake it stands and dances on the base.
 		model.Position = new Vector3( 0f, 0.34f + (1f - on) * (0.05f + 0.025f * MathF.Sin( (time + phase) * 1.1f )), 0f );
 		Apply( pose );
+	}
+
+	/// <summary> Inside of the glass (m from the tank's middle), and the underside of the lid. </summary>
+	public const float GlassRadius = 0.95f, LidBottom = 2.85f;
+
+	/// <summary>
+	/// Tests: the robot's dance at `time`, fully awake: how far out from the tank's middle its arms and legs reach (each
+	/// bone plus the bulk of the part round it) and how high anything comes. Leaves it posed.
+	/// </summary>
+	public int WidestBone;
+
+	public (float Reach, float Top) Clearance( float time )
+	{
+		if ( skeleton is null ) return (0f, 0f);
+		model.Position = new Vector3( 0f, 0.34f, 0f );
+		Apply( Dance( robot, time ) );
+		skeleton.ForceUpdateAllBoneTransforms();
+		var reach = 0f; var top = 0f;
+		var toTank = GlobalTransform.AffineInverse() * skeleton.GlobalTransform;
+		for ( var b = 1; b < skeleton.GetBoneCount(); b++ )
+		{
+			// The hands and feet stick out past their bones; the shoulder balls are wide; the head has its antenna.
+			var bulk = b is 6 or 9 ? 0.15f : b is 4 or 7 ? 0.17f : b is 5 or 8 ? 0.11f : b is 12 or 15 ? 0.14f : 0.1f;
+			var at = toTank * skeleton.GetBoneGlobalPose( b ).Origin;
+			var r = new Vector2( at.X, at.Z ).Length() + bulk;
+			if ( r > reach ) { reach = r; WidestBone = b; }
+			top = MathF.Max( top, at.Y + (b == Head ? 0.75f : bulk) );
+		}
+		return (reach, top);
 	}
 
 	// ---- the dances ----
@@ -363,8 +409,8 @@ public partial class PickerTank : Node3D
 		new() { LFwd = 0.3f, LElbow = 1.57f, RFwd = 1.35f, RElbow = 0.9f, HeadYaw = -0.45f },
 		new() { LFwd = 0.3f, LElbow = 1.57f, RFwd = 0.3f, RElbow = 1.57f, SpineYaw = 0.5f, HeadYaw = 0.3f, Drop = 0.03f },
 		new() { LFwd = 0.3f, LElbow = 1.57f, RFwd = 0.3f, RElbow = 1.57f, SpineYaw = -0.5f, HeadYaw = -0.3f, Drop = 0.03f },
-		new() { LFwd = 1.57f, RFwd = 1.57f, HeadPitch = -0.15f },
-		new() { LOut = 1.25f, LTwist = 1.57f, LElbow = 1.57f, ROut = 1.25f, RTwist = 1.57f, RElbow = 1.57f, Drop = 0.04f },
+		new() { LFwd = 1.4f, LElbow = 0.55f, RFwd = 1.4f, RElbow = 0.55f, HeadPitch = -0.15f },
+		new() { LOut = 0.95f, LTwist = 1.57f, LElbow = 1.8f, ROut = 0.95f, RTwist = 1.57f, RElbow = 1.57f, Drop = 0.04f },
 		new() { LFwd = 0.2f, LElbow = 0.4f, RFwd = 0.2f, RElbow = 0.4f, HeadRoll = 0.3f },
 	};
 
@@ -383,7 +429,7 @@ public partial class PickerTank : Node3D
 		var up = Smooth( 0.5f + 0.5f * Sin( b * 0.5f - 0.125f ) * 1.6f );
 		return new Pose
 		{
-			ROut = Mathf.Lerp( -0.35f, 0.5f, up ), RFwd = Mathf.Lerp( 0.7f, 2.7f, up ), RElbow = 0.05f,
+			ROut = Mathf.Lerp( -0.25f, 0.32f, up ), RFwd = Mathf.Lerp( 0.7f, 2.7f, up ), RElbow = 0.35f,
 			LOut = 0.75f, LFwd = -0.35f, LTwist = -1.2f, LElbow = 1.7f,
 			HeadYaw = Mathf.Lerp( 0.25f, -0.35f, up ), HeadPitch = Mathf.Lerp( 0.25f, -0.3f, up ),
 			Sway = 0.04f * Sin( b * 0.5f ), HipRoll = 0.09f * Sin( b * 0.5f ), SpineRoll = -0.12f * Sin( b * 0.5f ), Drop = 0.02f * OnBeat( b ),
@@ -411,10 +457,10 @@ public partial class PickerTank : Node3D
 		var w = b * 0.5f;
 		return new Pose
 		{
-			LOut = 0.85f + 0.2f * Sin( w ), LTwist = 1.4f, LElbow = 0.9f + 0.6f * Sin( w - 0.15f ),
-			ROut = 0.85f + 0.2f * Sin( w - 0.35f ), RTwist = 1.4f, RElbow = 0.9f + 0.6f * Sin( w - 0.5f ),
-			SpineRoll = 0.1f * Sin( w - 0.2f ), HeadRoll = -0.12f * Sin( w - 0.3f ),
-			Sway = 0.045f * Sin( b * 0.5f ), HipRoll = 0.1f * Sin( b * 0.5f ), Drop = 0.015f * OnBeat( b ),
+			LOut = 0.4f + 0.1f * Sin( w ), LTwist = 1.4f, LElbow = 0.9f + 0.3f * Sin( w - 0.15f ),
+			ROut = 0.4f + 0.1f * Sin( w - 0.35f ), RTwist = 1.4f, RElbow = 0.9f + 0.3f * Sin( w - 0.5f ),
+			SpineRoll = 0.05f * Sin( w - 0.2f ), HeadRoll = -0.12f * Sin( w - 0.3f ),
+			Sway = 0.02f * Sin( b * 0.5f ), HipRoll = 0.06f * Sin( b * 0.5f ), Drop = 0.015f * OnBeat( b ),
 		};
 	}
 
@@ -423,8 +469,8 @@ public partial class PickerTank : Node3D
 	{
 		Drop = 0.05f * OnBeat( b ), SpineRoll = 0.2f * Sin( b * 0.5f ), HeadRoll = -0.28f * Sin( b * 0.5f - 0.12f ), HeadPitch = 0.1f * OnBeat( b - 0.15f ),
 		Sway = -0.03f * Sin( b * 0.5f ), SpinePitch = 0.06f * OnBeat( b ),
-		LOut = 0.55f + 0.35f * Sin( b * 0.5f - 0.2f ), LElbow = 0.7f + 0.5f * Sin( b - 0.25f ), LFwd = 0.2f,
-		ROut = 0.55f - 0.35f * Sin( b * 0.5f - 0.2f ), RElbow = 0.7f + 0.5f * Sin( b - 0.4f ), RFwd = 0.2f,
+		LOut = 0.42f + 0.25f * Sin( b * 0.5f - 0.2f ), LElbow = 0.7f + 0.5f * Sin( b - 0.25f ), LFwd = 0.2f,
+		ROut = 0.42f - 0.25f * Sin( b * 0.5f - 0.2f ), RElbow = 0.7f + 0.5f * Sin( b - 0.4f ), RFwd = 0.2f,
 	};
 
 	/// <summary> Eel-Bot: a body wave from the hips up, arms buzzing. </summary>
@@ -435,8 +481,8 @@ public partial class PickerTank : Node3D
 		{
 			Sway = 0.035f * Sin( w ), SpineRoll = -0.16f * Sin( w - 0.12f ), HeadRoll = 0.2f * Sin( w - 0.25f ),
 			SpinePitch = 0.1f * Sin( b * 0.5f + 0.25f ), HeadPitch = -0.12f * Sin( b * 0.5f ),
-			LFwd = 1.1f + 0.12f * Sin( b * 4f ), LOut = 0.6f, LElbow = 0.8f + 0.25f * Sin( b * 4f + 0.3f ),
-			RFwd = 1.1f + 0.12f * Sin( b * 4f + 0.5f ), ROut = 0.6f, RElbow = 0.8f + 0.25f * Sin( b * 4f + 0.8f ),
+			LFwd = 0.9f + 0.12f * Sin( b * 4f ), LOut = 0.35f, LElbow = 0.8f + 0.25f * Sin( b * 4f + 0.3f ),
+			RFwd = 0.9f + 0.12f * Sin( b * 4f + 0.5f ), ROut = 0.35f, RElbow = 0.8f + 0.25f * Sin( b * 4f + 0.8f ),
 			Drop = 0.03f * OnBeat( b ),
 		};
 	}
@@ -456,8 +502,8 @@ public partial class PickerTank : Node3D
 		float Flip( float x ) { var u = ((x % 1f) + 1f) % 1f; return u < 0.12f ? Smooth( u / 0.12f ) : 1f - Smooth( (u - 0.12f) / 0.4f ); }
 		return new Pose
 		{
-			LOut = 0.3f + 0.6f * Flip( b * 0.5f ), LTwist = 1.4f, LElbow = 0.3f + 0.7f * Flip( b * 0.5f ), LFwd = 0.3f,
-			ROut = 0.3f + 0.6f * Flip( b * 0.5f + 0.5f ), RTwist = 1.4f, RElbow = 0.3f + 0.7f * Flip( b * 0.5f + 0.5f ), RFwd = 0.3f,
+			LOut = 0.2f + 0.35f * Flip( b * 0.5f ), LTwist = 1.4f, LElbow = 0.6f + 0.7f * Flip( b * 0.5f ), LFwd = 0.3f,
+			ROut = 0.2f + 0.35f * Flip( b * 0.5f + 0.5f ), RTwist = 1.4f, RElbow = 0.6f + 0.7f * Flip( b * 0.5f + 0.5f ), RFwd = 0.3f,
 			Hop = 0.06f * MathF.Max( 0f, Sin( b * 0.5f ) ) * MathF.Max( 0f, Sin( b * 0.5f ) ),
 			HeadYaw = 0.25f * Sin( b * 0.5f ), SpineRoll = 0.08f * Sin( b * 0.5f ), LKick = 0.25f * Flip( b * 0.5f + 0.5f ), RKick = 0.25f * Flip( b * 0.5f ),
 		};

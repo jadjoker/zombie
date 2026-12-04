@@ -241,14 +241,16 @@ line here with every change.
   `Pull` skip the navmesh snap), so the Gore Vac can reel a bubble in.
   Test: `--classes` (with `--shots`: the picker, a bubbled crab, a Mega Bubble, a pop, the gun).
 - Robot picker (user's ask 12/3, "a turntable ... in the charging tanks ... robots dancing"): `Game/PickerStage.cs`, a
-  SubViewport world of its own drawn full screen (the level's 3D is off while it's up, `Root.Disable3D`). Ten glass
-  charging tanks on a turntable (`Radius` 3.6 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
+  SubViewport world of its own drawn full screen (the level's 3D is off while it's up, `Root.Disable3D`). A wooden
+  room like the dock house inside (plank floor and walls, beams, three warm lamps; user's ask 12/4: wood, calmer). Ten
+  glass charging tanks (`GlassRadius` 0.95 m) on a dark wood turntable (`Radius` 4.4 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
   front one wakes (eyes up, readout full) and dances, the rest hang asleep, bubbles and charge rings sweeping up.
   Dances are bone turns from rest (`PickerTank.Pose`, legs by two-bone IK so the feet stay down), one per robot at
   116 bpm: Ram groove, Vac the robot, Trident disco point, Hook sprinkler, Coral arm wave, Goo jelly, Eel body wave,
   Chef stir, Pinball flippers, Kraken tentacles. Few words (user's ask): name, tagline, chips (weapons, move), a dot
   per robot (`Pick1`..`Pick10`), arrows, Play, Back. Left/right, stick, wheel and arrows turn it; 1 to 0 turn to a
-  robot, the same key again picks. Test: `--pickershots` (CI headless; in a window with `--shots` every robot and
+  robot, the same key again picks. Test: `--pickershots` (every dance sampled for 16 s stays 3 cm inside the glass and
+  under the lid, `PickerTank.Clearance`; CI headless; in a window with `--shots` every robot and
   dance strips, `--dances id,id`).
 - The Gore Vac (slot 4, slot 1 for Vac-Bot, `Weapons/GoreVac.cs` as a `PlayerWeapon` partial with `Vacuum` set, model `GoreVacModel.cs` on
   the Blaster's rig like the trident) is all pushes and pulls. Controls (user's choice): right click sucks, left click

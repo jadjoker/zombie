@@ -57,13 +57,14 @@ line here with every change.
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
-  `BossPicks`: the shore's boss waves (5, 10) from MC-51, the Lighthouse Hermit and the Deep Diver; the wreck site's (15, 20) from King
-  Raymond, Davey and the Deep Diver; the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order; no repeats, the Diver once a
-  run at most. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
+  `BossPicks`: fixed up to 20 (user's ask): MC-51 (shown to players as "Morris the Magnificent": banner, boss bar, model viewer,
+  dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King Raymond on 15 and 20
+  the Deep Diver (`DiverWave`, user's ask: Davey is out of runs for now, his code, test and dev menu spawn stay; the Diver no longer in the
+  pool); the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
   off its own wave has its health scaled by MC-51's growth between the two waves (`PoolHealth`, `HomeWave`). `RandomBosses` is off under
   autotest unless `--randombosses`; the dev menu (World, Waves) toggles it, shows the draw, and its boss wave buttons set the boss first
   (`SetBoss`). Joiners get the boss with the wave (`NetWorld` Pack slot 10).
-- The Deep Diver (pool boss, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
+- The Deep Diver (wave 20 boss in Davey's place, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
   `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
   canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
   brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass

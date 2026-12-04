@@ -39,14 +39,14 @@ public partial class AutoTest
 		d.Wave = 10; var on10 = d.BossKind;
 		d.Wave = 20; var on20 = d.BossKind;
 		d.Wave = waveWas;
-		Check( on15 == WaveDirector.EnemyKind.KingRaymond && on10 == WaveDirector.EnemyKind.Boss && on20 == WaveDirector.EnemyKind.Davey, $"the boss waves are wrong (10 {on10}, 15 {on15}, 20 {on20})" );
+		Check( on15 == WaveDirector.EnemyKind.KingRaymond && on10 == WaveDirector.EnemyKind.Boss && on20 == WaveDirector.EnemyKind.Diver, $"the boss waves are wrong (10 {on10}, 15 {on15}, 20 {on20})" );
 		// The real thing: wave 15 starts and he comes.
 		d.JumpToWave( 15 );
 		d.SpawningPaused = false;
 		for ( var t = 0f; t < 8f && KingRaymond.All.Count == 0; t += 0.1f ) await Wait( 0.1f );
 		var banner = GameHud.BossArrives( d.BossKind );
 		GD.Print( $"[autotest] kingray: wave {d.Wave} banner \"{banner}\", MC-51s {MC61.All.Count}" );
-		Check( d.BossWave && banner.Contains( "KING RAYMOND" ) && !banner.Contains( "MC-51" ), $"wave 15's banner says \"{banner}\"" );
+		Check( d.BossWave && banner.Contains( "KING RAYMOND" ) && !banner.Contains( "MORRIS" ), $"wave 15's banner says \"{banner}\"" );
 		Check( MC61.All.Count == 0, "MC-51 came on wave 15 as well as the king" );
 		d.SpawningPaused = true;
 		foreach ( var c in Creature.Everyone.Where( c => c is not KingRaymond ).ToList() ) c.QueueFree();

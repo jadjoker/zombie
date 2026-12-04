@@ -3990,7 +3990,10 @@ public partial class AutoTest : Node
 		await Wait( 3.5f );
 		GD.Print( $"[autotest] davey after: in locker {DaveyJones.InLocker}, player {player.GlobalPosition.DistanceTo( home ):0.0} m from where they were grabbed" );
 		Check( !DaveyJones.InLocker && player.GlobalPosition.DistanceTo( home ) < 6f, "the player was not taken back up after Davey died" );
-		Check( WaveDirector.Current.DaveyWave == 20, "Davey is not the wave 20 boss" );
+		var waveWas = WaveDirector.Current.Wave;
+		WaveDirector.Current.Wave = 20;
+		Check( WaveDirector.Current.FixedBossKind == WaveDirector.EnemyKind.Diver, "the Deep Diver is not the wave 20 boss (Davey is out for now)" );
+		WaveDirector.Current.Wave = waveWas;
 		GD.Print( $"[autotest] davey health on wave 20: {WaveDirector.Current.DaveyHealth:0}" );
 		Check( MathF.Abs( WaveDirector.Current.DaveyHealth - 15000f ) < 1f, "Davey's wave 20 health is not 15000" );
 		GD.Print( "[autotest] done" );

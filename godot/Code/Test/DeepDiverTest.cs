@@ -46,8 +46,10 @@ public partial class AutoTest
 			divers += picks.Values.Count( k => k == WaveDirector.EnemyKind.Diver );
 		}
 		GD.Print( $"[autotest] pool: {string.Join( "; ", seen.OrderBy( kv => kv.Key ).Select( kv => $"{kv.Key}: {string.Join( ",", kv.Value )}" ) )}; the Diver came {divers} times in 40 runs" );
-		Check( seen.Count == 6 && seen[10].Count == 3 && seen[15].Count == 3 && seen[25].Count == 2, "the pool did not vary the bosses" );
-		Check( divers > 0, "the Deep Diver never came in the draw" );
+		Check( seen.Count == 6 && seen[25].Count == 2, "the Abyss draw did not vary its bosses" );
+		Check( seen[5].SetEquals( new[] { WaveDirector.EnemyKind.Boss } ) && seen[10].SetEquals( new[] { WaveDirector.EnemyKind.Lighthouse } ), "Morris is not always on 5 and the Hermit on 10" );
+		Check( divers == 40 && seen[20].SetEquals( new[] { WaveDirector.EnemyKind.Diver } ), "the Deep Diver is not on wave 20 every run" );
+		Check( !seen.Values.Any( s => s.Contains( WaveDirector.EnemyKind.Davey ) ), "Davey was drawn (he is out for now)" );
 		WaveDirector.RandomBosses = false;
 		d.DrawBosses();
 		d.Wave = 10; var fixed10 = d.BossKind; d.Wave = 0;

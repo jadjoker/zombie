@@ -556,6 +556,6 @@ public partial class GameHud : Control
 		WaveDirector.EnemyKind.Queen => "THE MERMAID QUEEN is singing. Don't listen",
 		WaveDirector.EnemyKind.LanternMother => "THE LANTERN MOTHER rises from the dark. Shoot her lure",
 		WaveDirector.EnemyKind.Leviathan => "THE LEVIATHAN is coming down through the skylight",
-		_ => "MC-51 has entered the arena",
+		_ => "MORRIS THE MAGNIFICENT has entered the arena",
 	};
 }

@@ -39,6 +39,20 @@ public partial class AutoTest
 			player.CameraOverride = _ => view;
 			player.ThirdPerson = true;   // no first person gun in the frames
 		}
+		if ( shots is not null )
+		{
+			// Portraits: three quarters from the front, side on, from below (for the model passes).
+			var face = -jelly.GlobalBasis.Z.Flat().SafeNormal();
+			if ( face.LengthSquared() < 0.5f ) face = -ahead;
+			var right = face.Cross( Vector3.Up ).Normalized();
+			foreach ( var (name, dir) in new[] { ("front", (face + right * 0.7f + Vector3.Up * 0.25f).Normalized()), ("side", (right + Vector3.Up * 0.1f).Normalized()), ("below", (face * 0.5f + Vector3.Down).Normalized()) } )
+			{
+				var centre = jelly.GlobalPosition + Vector3.Down * 0.35f;
+				view = new Transform3D( Shapes.LookAt( -dir ), centre + dir * 2.6f );
+				foreach ( var child in player.Camera.GetChildren() ) if ( child is Node3D held ) held.Visible = false;
+				await Shot( $"squilien_{name}" );
+			}
+		}
 		var tips = jelly.TentacleTips().ToList();
 		var fastestTip = 0f;
 		for ( var i = 0; i < 30; i++ )

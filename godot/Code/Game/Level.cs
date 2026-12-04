@@ -288,22 +288,7 @@ public partial class Level : Node3D
 			ApplySettings( proceduralMap, pm );
 			AddChild( proceduralMap );
 		}
-		if ( o.TryGetProperty( "text", out var text ) && text.GetProperty( "text" ).GetString() is { Length: > 0 } words )
-		{
-			// s&box TextRenderer: world text, facing the camera.
-			var c = Col( text.GetProperty( "color" ) );
-			node.AddChild( new Label3D
-			{
-				Font = UiStyle.Display,
-				Text = words,
-				Modulate = c,
-				FontSize = text.TryGetProperty( "size", out var fs ) ? fs.GetInt32() : 32,
-				PixelSize = (text.TryGetProperty( "scale", out var sc ) ? sc.GetSingle() : 1f) * U.In,
-				Billboard = !text.TryGetProperty( "billboard", out var bb ) || bb.GetBoolean() ? BaseMaterial3D.BillboardModeEnum.Enabled : BaseMaterial3D.BillboardModeEnum.Disabled,
-				OutlineSize = 6,
-				OutlineModulate = new Color( 0, 0, 0, 0.6f ),
-			} );
-		}
+		// s&box TextRenderer world text ("AMMO", "HEALTH") is skipped: no floating words (user's ask).
 		if ( o.TryGetProperty( "point_light", out var pl2 ) )
 		{
 			// s&box light colours carry the brightness (above 1); Godot splits colour and energy.

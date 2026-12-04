@@ -24,7 +24,6 @@ public partial class PistolShrimp
 	readonly List<Node3D> legs = new();
 	readonly List<Node3D> tailLinks = new();
 	readonly List<Node3D> feelers = new();
-	Label3D drawSign;
 	OmniLight3D flashLight;
 	StandardMaterial3D glint;
 	float snapFlash, cock, cockVel, raise, raiseVel, twirl, gait, lean, leanVel, lastJingle;
@@ -179,14 +178,6 @@ public partial class PistolShrimp
 		body.AddChild( bodyPart );
 		bodyPart.Position = new Vector3( 0f, 0f, 0.05f );
 
-		// "DRAW!" over its head while it squares up.
-		drawSign = new Label3D
-		{
-			Name = "Draw Sign", Text = "DRAW!", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 64, PixelSize = 0.004f,
-			Modulate = new Color( 1f, 0.85f, 0.3f ), OutlineModulate = new Color( 0.3f, 0.1f, 0.02f ), OutlineSize = 14, NoDepthTest = true,
-			Position = new Vector3( 0f, 1.05f * Size, 0f ), Visible = false, Font = UiStyle.Display,
-		};
-		AddChild( drawSign );
 	}
 
 	void Pose( float t, float dt )
@@ -233,8 +224,6 @@ public partial class PistolShrimp
 		// The little claw twirls while it strafes (and idles round now and then).
 		twirl += dt * (act == Act.Strafe ? 18f : MathF.Max( 0f, MathF.Sin( t * 0.4f ) ) * 6f);
 		smallWrist.Rotation = new Vector3( 0f, 0f, twirl );
-		drawSign.Visible = drawing && !IsDead;
-		drawSign.Scale = Vector3.One * (1f + 0.15f * MathF.Sin( t * 14f ));
 	}
 
 	/// <summary> The big claw is shot off: it falls away as a gib and the shrimp can only rush and pinch. </summary>

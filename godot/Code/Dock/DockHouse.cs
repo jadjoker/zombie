@@ -302,6 +302,7 @@ public partial class DockHouse : Node3D
 		// The blue hole you dive into: a dark circle just off the end of the diving board, the board reaching over its edge.
 		waves.SetBlueHole( new Vector2( BoardEnd.X + BlueHoleRadius * 0.62f, BoardEnd.Y ), BlueHoleRadius );
 		BuildReefRing( root );
+		NightSky.Add( root, SurfaceHeight * U.In );
 		// The level's murk is underwater fog; above the surface it glowed green in the air and filled the hut.
 		// A big negative-density volume clears it from the surface up.
 		var air = new FogVolume

@@ -162,7 +162,6 @@ public partial class MantisShrimp : Creature
 				Taunts++;
 				sinceTaunt = 0f;
 				Sfx.Play( "mantis_cheer", GlobalPosition + Vector3.Up, 0.8f, Rng.Float( 0.95f, 1.08f ) );
-				ShowTaunt();
 				break;
 		}
 	}

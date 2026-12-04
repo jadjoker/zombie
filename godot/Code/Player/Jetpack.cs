@@ -5,7 +5,7 @@ using Godot;
 ///
 /// Hold Jump in the air to thrust upward. Thrust draws on a power cell; when it hits empty the propeller stalls (it
 /// chews bubbles instead of pushing) and has to refill before it fires again. The cell tops up while idle, faster on
-/// the ground, and much faster docked under an ally sea spider, which also flicks you back up if you drop onto it.
+/// the ground, and much faster docked under an ally sea spider (it no longer bounces you up if you drop onto it, user's ask).
 ///
 /// Surge (mouse 4): hold to wind up (you hang in the water, bubbles swirling), release to dump the cell into one hard
 /// burst along your view (or up if Jump is held). Bursting into enemies slams them (the one you hit bursts and you
@@ -88,7 +88,6 @@ public partial class Jetpack : Node
 	TimeSince timeSinceThrust = 999f;
 	TimeSince timeSinceBubble;
 	TimeSince timeSinceDockStrand;
-	TimeSince timeSinceKick = 999f;
 	TimeSince timeSinceSurgeFx;
 	readonly HashSet<Node> rammed = new();
 	float surgeLeft;
@@ -183,22 +182,6 @@ public partial class Jetpack : Node
 		}
 		DockedTo = best;
 
-		if ( best is not null && timeSinceKick > 2.5f )
-		{
-			var offset = (Feet - best.GlobalPosition) / U.In;
-			if ( offset.Flat().Length() < 110f && offset.Y > 15f && offset.Y < 150f && controller.Velocity.Y < -60f * U.In && !controller.IsOnGround )
-			{
-				timeSinceKick = 0f;
-				controller.Velocity = controller.Velocity.Flat() * 0.6f + Vector3.Up * 520f * U.In;
-				controller.PreventGrounding( 0.2f );
-				if ( Stalled ) { Stalled = false; Power = MathF.Max( Power, MaxPower * RestartAt ); }
-				SpiderStrand.Create( best.LureTip, Feet + Vector3.Up * 20f * U.In, new Color( 0.35f, 1f, 0.9f ), 0.35f, 1.4f );
-				Juice?.Shake( 0.15f );
-				Juice?.KickFov( 6f );
-				for ( var i = 0; i < 8; i++ )
-					WaterBubble.Create( Feet + Rng.InSphere( 12f * U.In ), Rng.Float( 0.8f, 2f ), i * 0.015f );
-			}
-		}
 		if ( best is not null && Power < MaxPower - 0.5f && timeSinceDockStrand > 0.45f )
 		{
 			timeSinceDockStrand = 0f;

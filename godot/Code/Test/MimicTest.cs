@@ -113,7 +113,7 @@ public partial class AutoTest
 		Check( grabbed && player.Scripted, "the mimic never grabbed the player" );
 		Check( endGap < startGap - 0.3f || endGap < mimic.HoldAt + 0.4f, "the held player was not drawn in" );
 		Check( lost > 3f, "being held did no harm" );
-		Check( HudOverlays.CutPromptShown && mimic.HoldsLocal, "the HUD did not say CUT THE TENTACLE OFF!" );
+		Check( HudOverlays.CutPromptShown && mimic.HoldsLocal, "the HUD did not flag the mimic hold" );
 		if ( shots is not null )
 		{
 			var look = (mimic.GlobalPosition - player.GlobalPosition).Flat();

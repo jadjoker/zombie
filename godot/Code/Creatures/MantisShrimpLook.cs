@@ -25,7 +25,6 @@ public partial class MantisShrimp
 	public override Color Blood => new( 0.4f, 1f, 0.5f );
 	public override GibRecipe Gibs => GibRecipes.Crab( Shell, Belly, Blood );
 
-	static readonly string[] TauntLines = { "WHO'S NEXT?!", "FLOAT LIKE A JELLYFISH!", "I'M THE GREATEST!", "TOO SLOW!", "STILL THE CHAMP!" };
 
 	Node3D body, torso, head;
 	readonly Node3D[] shoulders = new Node3D[2], elbows = new Node3D[2], gloves = new Node3D[2], eyes = new Node3D[2];
@@ -33,7 +32,6 @@ public partial class MantisShrimp
 	readonly List<Node3D> tailLinks = new();
 	readonly List<Node3D> feelers = new();
 	readonly float[] punchKick = new float[2], extend = new float[2];
-	Label3D tauntSign;
 	float bounce, lean, leanVel, guard, guardVel, flex, flexVel, cock, cockVel, roll, rollVel, rollSpin, gait;
 
 	/// <summary> Where a glove is in the world (its arm's end when the glove is off). </summary>
@@ -167,16 +165,8 @@ public partial class MantisShrimp
 		torso.AddChild( bodyPart );
 		bodyPart.Position = new Vector3( 0f, 0.3f, 0f );
 
-		tauntSign = new Label3D
-		{
-			Name = "Taunt Sign", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 56, PixelSize = 0.004f,
-			Modulate = new Color( 1f, 0.85f, 0.3f ), OutlineModulate = new Color( 0.35f, 0.05f, 0.25f ), OutlineSize = 14, NoDepthTest = true,
-			Position = new Vector3( 0f, 1.75f * Size, 0f ), Visible = false, Font = UiStyle.Display,
-		};
-		AddChild( tauntSign );
 	}
 
-	void ShowTaunt() { if ( tauntSign is not null ) tauntSign.Text = TauntLines[Rng.Int( 0, TauntLines.Length - 1 )]; }
 
 	void Pose( float t, float dt )
 	{
@@ -244,8 +234,6 @@ public partial class MantisShrimp
 			// Flexing, the gloves turn in toward its head.
 			if ( gloves[side] is { } g && IsInstanceValid( g ) ) g.Rotation = new Vector3( 0f, 0f, x * flex * 0.6f );
 		}
-		tauntSign.Visible = act == Act.Taunt && !IsDead;
-		tauntSign.Scale = Vector3.One * (1f + 0.12f * MathF.Sin( t * 12f ));
 	}
 
 	/// <summary> A glove is shot off: it flies away and that arm can only slap. </summary>

@@ -214,6 +214,7 @@ public static class Abyss
 	public static void Build( Node3D level )
 	{
 		Clear();
+		ChaseMap.Invalidate();
 		var watch = System.Diagnostics.Stopwatch.StartNew();
 		Root = new Node3D { Name = "Abyss" };
 		level.AddChild( Root );

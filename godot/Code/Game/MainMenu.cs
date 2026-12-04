@@ -12,7 +12,11 @@ public partial class MainMenu : CanvasLayer
 	/// <summary> Past the menu this launch. </summary>
 	static bool passed;
 
-	Control window, front, online;
+	Control window, front, online, face;
+	NoDumpingSign sign;
+	/// <summary> The menu's size before it is scaled onto the sign's face. </summary>
+	static readonly Vector2 FaceSize = new( 480f, 720f );
+	static readonly Color Paint = new( 0.13f, 0.15f, 0.2f ), PaintRed = new( 0.78f, 0.1f, 0.08f );
 	Button single, multi, settings, quit, host, join, back;
 	LineEdit nameBox, address;
 	Label status;
@@ -34,25 +38,18 @@ public partial class MainMenu : CanvasLayer
 		window = new Control { Visible = false, Theme = UiStyle.Menu };
 		window.SetAnchorsPreset( Control.LayoutPreset.FullRect );
 		AddChild( window );
-		// Dark on the left, under the words, clearing to the view.
-		var shade = new TextureRect { Texture = new GradientTexture2D { Gradient = new Gradient { Colors = new[] { new Color( 0f, 0.03f, 0.07f, 0.88f ), new Color( 0f, 0.03f, 0.07f, 0f ) }, Offsets = new[] { 0f, 1f } }, Width = 256, Height = 4 }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale };
-		shade.SetAnchorsPreset( Control.LayoutPreset.FullRect );
-		shade.AnchorRight = 0.75f;
-		shade.MouseFilter = Control.MouseFilterEnum.Ignore;
-		window.AddChild( shade );
-		var margin = new MarginContainer();
-		margin.SetAnchorsPreset( Control.LayoutPreset.LeftWide );
-		margin.GrowHorizontal = Control.GrowDirection.End;
-		margin.AddThemeConstantOverride( "margin_left", 90 );
-		margin.AddThemeConstantOverride( "margin_top", 30 );
-		margin.AddThemeConstantOverride( "margin_bottom", 30 );
-		window.AddChild( margin );
-		var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		// The words are painted on the NO DUMPING sign (user's ask): a box of FaceSize laid over the sign's face each frame.
+		face = new Control { Name = "Sign Face", Size = FaceSize, PivotOffset = FaceSize * 0.5f, MouseFilter = Control.MouseFilterEnum.Ignore };
+		window.AddChild( face );
+		var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, Size = FaceSize };
 		column.AddThemeConstantOverride( "separation", 4 );
-		margin.AddChild( column );
-		UiStyle.Big( column, 62, Colors.White, HorizontalAlignment.Left ).Text = "RISK OF";
-		UiStyle.Big( column, 92, UiStyle.Gold, HorizontalAlignment.Left ).Text = "COPYRIGHT";
-		column.AddChild( new Control { CustomMinimumSize = new Vector2( 0, 34 ) } );
+		face.AddChild( column );
+		// The version, small along the bottom of the sign (user's ask), so both players can see they're on the same build.
+		var version = new Label { Name = "Version", Text = GameVersion.Text, HorizontalAlignment = HorizontalAlignment.Center, Position = new Vector2( 0f, FaceSize.Y - 46f ), Size = new Vector2( FaceSize.X, 40f ), MouseFilter = Control.MouseFilterEnum.Ignore };
+		version.AddThemeFontOverride( "font", UiStyle.LabelBold );
+		version.AddThemeFontSizeOverride( "font_size", 22 );
+		version.AddThemeColorOverride( "font_color", Paint with { A = 0.6f } );
+		face.AddChild( version );
 
 		front = Page( column );
 		single = Item( front, "Single player", () => Go() );
@@ -62,18 +59,20 @@ public partial class MainMenu : CanvasLayer
 
 		online = Page( column );
 		Caption( online, "YOUR NAME" );
-		nameBox = new LineEdit { PlaceholderText = "Your name", Text = GameSettings.PlayerName, MaxLength = 16, CustomMinimumSize = new Vector2( 420, 48 ), Name = "PlayerName" };
+		nameBox = Field( online, "PlayerName", "Your name", GameSettings.PlayerName );
+		nameBox.MaxLength = 16;
 		nameBox.TextChanged += t => GameSettings.PlayerName = t;
 		nameBox.FocusExited += GameSettings.Save;
-		online.AddChild( nameBox );
 		host = Item( online, "Host a game", Host );
 		Caption( online, "OR JOIN A FRIEND" );
-		address = new LineEdit { PlaceholderText = "Host's address", Text = GameSettings.LastJoin, CustomMinimumSize = new Vector2( 420, 48 ), Name = "Address" };
+		address = Field( online, "Address", "Host's address", GameSettings.LastJoin );
 		address.TextSubmitted += _ => Join();
-		online.AddChild( address );
 		join = Item( online, "Join", Join );
-		status = new Label { Name = "Status", CustomMinimumSize = new Vector2( 420, 30 ) };
-		status.AddThemeColorOverride( "font_color", UiStyle.Readout );
+		status = new Label { Name = "Status", CustomMinimumSize = new Vector2( 440, 30 ) };
+		status.AddThemeFontSizeOverride( "font_size", 22 );
+		status.AddThemeColorOverride( "font_color", Paint );
+		status.HorizontalAlignment = HorizontalAlignment.Center;
+		status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		online.AddChild( status );
 		back = Item( online, "Back", () => Show( false ) );
 		online.Visible = false;
@@ -93,17 +92,46 @@ public partial class MainMenu : CanvasLayer
 
 	static Button Item( Control parent, string text, Action pressed )
 	{
-		var b = new Button { Text = text, Name = text, CustomMinimumSize = new Vector2( 420, 60 ) };
-		b.AddThemeFontSizeOverride( "font_size", 28 );
+		// Stencilled on the sign: dark paint, a red painted bar behind the one chosen.
+		var b = new Button { Text = text.ToUpperInvariant(), Name = text, CustomMinimumSize = new Vector2( 440, 80 ), Alignment = HorizontalAlignment.Center };
+		b.AddThemeFontOverride( "font", UiStyle.Display );
+		b.AddThemeFontSizeOverride( "font_size", 52 );
+		var none = new StyleBoxEmpty();
+		var bar = new StyleBoxFlat { BgColor = PaintRed, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3, Skew = new Vector2( 0.08f, 0f ) };
+		foreach ( var s in new[] { "normal", "disabled" } ) b.AddThemeStyleboxOverride( s, none );
+		foreach ( var s in new[] { "hover", "focus", "pressed", "hover_pressed" } ) b.AddThemeStyleboxOverride( s, bar );
+		b.AddThemeColorOverride( "font_color", Paint );
+		foreach ( var s in new[] { "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" } ) b.AddThemeColorOverride( s, new Color( 0.96f, 0.93f, 0.84f ) );
 		b.Pressed += () => { Sfx.Play2D( "ui_click", 0.5f ); pressed(); };
 		parent.AddChild( b );
 		return b;
 	}
 
+	/// <summary> A box to type in, painted on the sign: a pale panel with a dark painted edge. </summary>
+	static LineEdit Field( Control parent, string name, string placeholder, string text )
+	{
+		var e = new LineEdit { PlaceholderText = placeholder, Text = text, Name = name, CustomMinimumSize = new Vector2( 440, 62 ), Alignment = HorizontalAlignment.Center };
+		e.AddThemeFontOverride( "font", UiStyle.LabelBold );
+		e.AddThemeFontSizeOverride( "font_size", 30 );
+		e.AddThemeColorOverride( "font_color", Paint );
+		e.AddThemeColorOverride( "font_placeholder_color", Paint with { A = 0.45f } );
+		e.AddThemeColorOverride( "caret_color", PaintRed );
+		var box = new StyleBoxFlat { BgColor = new Color( 1f, 1f, 1f, 0.35f ), BorderColor = Paint, ContentMarginLeft = 10, ContentMarginRight = 10 };
+		box.SetBorderWidthAll( 3 );
+		var on = (StyleBoxFlat)box.Duplicate();
+		on.BorderColor = PaintRed;
+		e.AddThemeStyleboxOverride( "normal", box );
+		e.AddThemeStyleboxOverride( "focus", on );
+		parent.AddChild( e );
+		return e;
+	}
+
 	static void Caption( Control parent, string text )
 	{
-		var l = new Label { Text = text };
-		l.AddThemeColorOverride( "font_color", UiStyle.Gold );
+		var l = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
+		l.AddThemeColorOverride( "font_color", PaintRed );
+		l.AddThemeFontOverride( "font", UiStyle.Caption );
+		l.AddThemeFontSizeOverride( "font_size", 26 );
 		parent.AddChild( l );
 	}
 
@@ -132,6 +160,8 @@ public partial class MainMenu : CanvasLayer
 		IsOpen = open;
 		window.Visible = open;
 		if ( GetTree().Root.FindChild( "Hud", true, false ) is CanvasLayer hud ) hud.Visible = !open;
+		if ( open && (sign is null || !IsInstanceValid( sign )) && GetTree().CurrentScene is { } scene ) sign = NoDumpingSign.Make( scene );
+		if ( !open && sign is not null && IsInstanceValid( sign ) ) { sign.QueueFree(); sign = null; }
 		if ( open ) HideGuns();
 		else { foreach ( var g in hidden ) if ( IsInstanceValid( g ) ) g.Visible = true; hidden.Clear(); }
 		GetTree().Paused = open && !Net.Online;
@@ -216,8 +246,44 @@ public partial class MainMenu : CanvasLayer
 		if ( joining && Net.IsClient && Net.Connected ) { Go(); return; }
 		if ( joining && !Net.Online ) joining = false;
 		HideGuns();   // (closing the settings shows it again)
-		// The view: drifting slowly out over the water, looking back at the dock.
-		if ( DockHouse.Current is { } dock && Level.Current?.Player?.Camera is { } camera && IsInstanceValid( camera ) ) camera.GlobalTransform = dock.MenuView( time );
+		// The view: out over the water looking back at the dock, turned so the dock sits right of the sign, which is held close on
+		// the left with the menu painted on its face.
+		if ( DockHouse.Current is { } dock && Level.Current?.Player?.Camera is { } camera && IsInstanceValid( camera ) )
+		{
+			var view = dock.MenuView( time * 0.5f );
+			view.Basis = new Basis( Vector3.Up, ViewTurn ) * view.Basis;
+			camera.GlobalTransform = view;
+			if ( sign is not null && IsInstanceValid( sign ) )
+			{
+				sign.Hold( view, (float)delta );
+				OnSign( camera );
+			}
+		}
+	}
+
+	/// <summary> How far the menu view turns left of the dock view (the dock then sits on the right). </summary>
+	public static float ViewTurn = 0.22f;
+
+	/// <summary> Lays the menu over the sign's face as the camera sees it (scaled to its height, centred on it). </summary>
+	void OnSign( Camera3D camera )
+	{
+		var c = sign.FaceCorners();
+		var tl = camera.UnprojectPosition( c[0] );
+		var tr = camera.UnprojectPosition( c[1] );
+		var br = camera.UnprojectPosition( c[2] );
+		var bl = camera.UnprojectPosition( c[3] );
+		var top = (tl.Y + tr.Y) * 0.5f;
+		var bottom = (bl.Y + br.Y) * 0.5f;
+		var left = (tl.X + bl.X) * 0.5f;
+		var right = (tr.X + br.X) * 0.5f;
+		var scale = MathF.Min( (bottom - top) / FaceSize.Y, (right - left) / FaceSize.X );
+		if ( !(scale > 0.05f) ) return;
+		// The viewport may be stretched to the window: the menu's units are the window's.
+		var fit = window.GetViewportRect().Size / GetViewport().GetVisibleRect().Size;
+		// (It scales and turns about its middle.)
+		face.Scale = scale * fit;
+		face.Position = new Vector2( (left + right) * 0.5f, (top + bottom) * 0.5f ) * fit - FaceSize * 0.5f;
+		face.Rotation = MathF.Atan2( tr.Y - tl.Y, tr.X - tl.X );
 	}
 
 	public override void _Input( InputEvent e )

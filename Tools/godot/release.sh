@@ -28,7 +28,8 @@ TARGET="$( { tr -d ' \r\n' < "$ROOT/Tools/godot/itch_target.txt"; } 2>/dev/null 
 if [ "$DRY" = 0 ] && { [ -z "$TARGET" ] || [[ "$TARGET" != */* ]]; }; then
 	echo "Set the itch page in Tools/godot/itch_target.txt as user/game first."; exit 1
 fi
-VERSION="$(date +%Y.%m.%d)-$(git -C "$ROOT" rev-parse --short HEAD)"
+# The number the game shows (GameVersion.Number): Major.Minor from GameVersion.cs, then the commit count.
+VERSION="$(sed -nE 's/.*Major = ([0-9]+), Minor = ([0-9]+);.*/./p' "$ROOT/godot/Code/Core/GameVersion.cs").$(git -C "$ROOT" rev-list --count HEAD)"
 echo "== Risk of Copyright $VERSION"
 
 echo "== build"

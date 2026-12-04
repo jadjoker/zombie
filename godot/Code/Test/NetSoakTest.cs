@@ -52,6 +52,7 @@ public partial class AutoTest
 				("Poseidon", at => Poseidon.Spawn( scene, at + Vector3.Up * 2f, 3000f )),
 				("Kraken", at => Kraken.Spawn( scene, at, 3500f )),
 				("MC-51", at => MC61.Spawn( scene, at + Vector3.Up * 3f, 2500f )),
+				("Deep Diver", at => DeepDiver.Spawn( scene, at, 4000f )),
 			};
 			var only = Arg( "--only" );
 			foreach ( var (name, make) in bosses )
@@ -96,14 +97,15 @@ public partial class AutoTest
 						c.Killed += _ => deadBosses.Add( name );   // (many free themselves the frame they die)
 					}
 				quiet = Creature.Everyone.Any( c => IsInstanceValid( c ) && c.Puppet && c.IsEnemy && !c.IsDead ) ? 0f : quiet + 0.25f;
-				if ( bossesSeen.Count >= (Arg( "--only" ) is null ? 9 : 1) && quiet > 6f ) break;
+				if ( bossesSeen.Count >= (Arg( "--only" ) is null ? 10 : 1) && quiet > 6f ) break;
 			}
 			var left = Creature.Everyone.Where( c => IsInstanceValid( c ) && c.Puppet && !c.IsDead && c.IsEnemy ).ToList();
 			GD.Print( $"[autotest] netsoak: bosses seen {bossesSeen.Count} ({string.Join( ", ", bossesSeen )}), died here {deadBosses.Count}; puppets still alive {left.Count} ({string.Join( ", ", left.Select( c => $"{c.GetType().Name} {c.NetId}" ) )})" );
-			Check( bossesSeen.Count >= (Arg( "--only" ) is null ? 9 : 1), "not every boss showed up on the joiner" );
+			Check( bossesSeen.Count >= (Arg( "--only" ) is null ? 10 : 1), "not every boss showed up on the joiner" );
 			Check( !DaveyLocker.Active, "still in Davey's locker at the end" );
 			Check( deadBosses.Count >= bossesSeen.Count, $"some bosses never died here: {string.Join( ", ", bossesSeen.Except( deadBosses ) )}" );
 			Check( left.Count == 0, "puppets outlived their creatures on the host" );
+			Check( DeepDiver.All.Count == 0, "a dead Deep Diver was left on the sand here (it never burst)" );
 		}
 		soaking = false;
 		GD.Print( $"[autotest] netsoak: this robot died {soakDeaths} times, came back {soakRespawns}, at y {player.GlobalPosition.Y:0}" );

@@ -161,6 +161,41 @@ void fragment() {
 		parent.AddChild( fish );
 	}
 
+	/// <summary> Where the statue grinds to when every key is found (m from the middle, toward this angle). </summary>
+	public const float SlideDistance = 12f, SlideAngle = 236.25f, SlideTime = 4.5f;
+	/// <summary> The hole under it (the way on to Atlantis, user's design). </summary>
+	public static Vector3 HoleAt => new( 0f, SeaTerrain.HeightAt( Vector3.Zero ), 0f );
+
+	/// <summary>
+	/// Every key found and the Abyss's last boss down: the statue grinds aside over <see cref="SlideTime"/> s with a rumble,
+	/// shaking, and silt and bubbles off its base, and the route map is read again.
+	/// </summary>
+	public static void SlideAside()
+	{
+		if ( Root is null || !GodotObject.IsInstanceValid( Root ) || Root.HasMeta( "slid" ) ) return;
+		Root.SetMeta( "slid", true );
+		var from = Root.Position;
+		var to = from + Abyss.Polar( SlideDistance, SlideAngle ).Flat();
+		Sfx.Play( "rock_crumble", Root.GlobalPosition, 1f, 0.7f );
+		Sfx.Play( "hull_groan", Root.GlobalPosition, 1f, 0.6f );
+		var tween = Root.CreateTween();
+		tween.TweenMethod( Callable.From<float>( t =>
+		{
+			if ( !GodotObject.IsInstanceValid( Root ) ) return;
+			var eased = t * t * (3f - 2f * t);
+			var shudder = new Vector3( Rng.Float( -1f, 1f ), 0f, Rng.Float( -1f, 1f ) ) * 0.04f * MathF.Sin( t * MathF.PI );
+			Root.Position = from.Lerp( to, eased ) + shudder;
+			foreach ( var p in PlayerSurvivor.All )
+				if ( p.IsAlive && p.RealPosition.Flat().Length() < 40f ) p.Juice?.Shake( 0.06f );
+			if ( Rng.Float() < 0.5f ) WaterBubble.Create( Root.GlobalPosition + Rng.OnSphere().Flat().SafeNormal() * 5.6f + Vector3.Up * 0.3f, Rng.Float( 0.3f, 0.8f ), 0f, Rng.Float( 0.8f, 1.6f ) );
+		} ), 0f, 1f, SlideTime );
+		tween.TweenCallback( Callable.From( () =>
+		{
+			Sfx.Play( "rock_crumble", Root.GlobalPosition, 0.9f, 0.5f );
+			ChaseMap.Invalidate();
+		} ) );
+	}
+
 	/// <summary> Poseidon's head is drawn this much of his size on the statue. </summary>
 	public const float HeadScale = 0.42f;
 

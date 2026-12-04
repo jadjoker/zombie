@@ -17,7 +17,6 @@ public partial class Charioteer
 	public override Color Blood => new( 0.4f, 1f, 0.5f );
 	public override GibRecipe Gibs => GibRecipes.Crab( CrabRed, CrabBelly, Blood );
 
-	static readonly string[] VictoryLines = { "VENI, VIDI, VICI!", "VICTORY LAP!", "HAIL ME!", "TO THE COLOSSEUM!", "ROAD KILL!" };
 
 	/// <summary> Playtest 12/2: the crab was hidden in the chariot and its claws went through the front. The chariot is
 	/// drawn `ChariotSize` up, the crab `CrabSize` up and riding at `RideHeight`, its claws over the front rim. </summary>
@@ -28,7 +27,6 @@ public partial class Charioteer
 	readonly List<Node3D> whipLinks = new(), crabLegs = new();
 	MeshInstance3D strip;
 	StandardMaterial3D stripMat;
-	Label3D sign;
 	float whipKick, pinchKick, footBlend, footVel, gallop, wheelTurn, rear, rearVel;
 
 	/// <summary> Where a seahorse is in the world. </summary>
@@ -148,13 +146,6 @@ public partial class Charioteer
 		strip.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 		strip.Visible = false;
 
-		sign = new Label3D
-		{
-			Name = "Victory Sign", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 60, PixelSize = 0.004f,
-			Modulate = new Color( 1f, 0.85f, 0.3f ), OutlineModulate = new Color( 0.4f, 0.05f, 0.05f ), OutlineSize = 14, NoDepthTest = true,
-			Position = new Vector3( 0f, 2.7f, 0f ), Visible = false, Font = UiStyle.Display,
-		};
-		AddChild( sign );
 	}
 
 	void BuildHorse( int side, Material gold, Material crest, Material black, Material rim )
@@ -203,7 +194,6 @@ public partial class Charioteer
 		horseHeads[side] = head;
 	}
 
-	void ShowVictory() { if ( sign is not null ) sign.Text = VictoryLines[Rng.Int( 0, VictoryLines.Length - 1 )]; }
 
 	void Pose( float t, float dt )
 	{
@@ -271,8 +261,6 @@ public partial class Charioteer
 			var locked = a >= LineUpTime - LockBefore;
 			stripMat.AlbedoColor = (locked ? new Color( 1f, 0.25f, 0.15f ) : new Color( 1f, 0.75f, 0.2f )) with { A = 0.35f + 0.25f * MathF.Sin( t * 14f ) };
 		}
-		sign.Visible = act == Act.Victory && !IsDead;
-		sign.Scale = Vector3.One * (1f + 0.12f * MathF.Sin( t * 12f ));
 	}
 
 	/// <summary> A seahorse cut loose swims off up and away. </summary>

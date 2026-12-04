@@ -75,10 +75,8 @@ public partial class AutoTest
 		var snaps = PistolShrimp.Snaps;
 		shrimp.Force( PistolShrimp.Act.Draw );
 		await Wait( shrimp.DrawTime * 0.5f );
-		var sign = shrimp.GetNodeOrNull<Label3D>( "Draw Sign" )?.Visible ?? false;
 		for ( var t = 0f; t < 2f && PistolShrimp.ShotHits == hits; t += 0.05f ) { Stand(); await Wait( 0.05f ); }
-		GD.Print( $"[autotest] shrimp: quick draw, sign {sign}, snaps {PistolShrimp.Snaps - snaps}, hits {PistolShrimp.ShotHits - hits}" );
-		Check( sign, "no DRAW! over the shrimp while it drew" );
+		GD.Print( $"[autotest] shrimp: quick draw, snaps {PistolShrimp.Snaps - snaps}, hits {PistolShrimp.ShotHits - hits}" );
 		Check( PistolShrimp.Snaps > snaps && PistolShrimp.ShotHits > hits, "the quick draw's bubble did not hit the player" );
 		await Wait( 2f );
 

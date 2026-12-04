@@ -106,6 +106,7 @@ public static class AbyssArea
 		var dropped = Nav.KeepConnected( arrival );
 		GD.Print( $"[area3] navmesh: {dropped} polygons not joined to the cave floor dropped" );
 		Abyss.AddRoofCollider();
+		AbyssKeys.Place( Abyss.Root );
 		SeaMine.Lay( level );
 		EelBed.Lay( level );
 

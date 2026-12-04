@@ -39,6 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true
+          fetch-depth: 0   # the whole history: the build number is the commit count (GameVersion)
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -152,7 +153,8 @@ jobs:
         run: |
           if [ -z "$BUTLER_API_KEY" ]; then echo "::warning::No BUTLER_API_KEY secret: built and tested, not uploaded."; exit 0; fi
           target="${ITCH_TARGET:-$(tr -d ' \r\n' < Tools/godot/itch_target.txt)}"
-          version="$(date +%Y.%m.%d)-$(git rev-parse --short HEAD)"
+          # The number the game shows (GameVersion.Number): Major.Minor from GameVersion.cs, then the commit count.
+          version="$(sed -nE 's/.*Major = ([0-9]+), Minor = ([0-9]+);.*/\1.\2/p' godot/Code/Core/GameVersion.cs).$(git rev-list --count HEAD)"
           # butler's download host (itch has used both names): the first one that answers.
           for host in broth.itch.zone broth.itch.ovh; do
             curl -fsSL --retry 3 -o butler.zip "https://$host/butler/linux-amd64/LATEST/archive/default" && break

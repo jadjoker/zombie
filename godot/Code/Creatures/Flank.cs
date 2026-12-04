@@ -21,7 +21,9 @@ public static class Flank
 	public const float MaxTurn = 2f;
 	const float Every = 0.5f, Forget = 1f;
 
-	sealed class Seat { public float Bearing, Asked; public PlayerSurvivor Prey; public bool Set; }
+	sealed class Seat { public float Bearing, Asked; public PlayerSurvivor Prey; public bool Set, CutOff; }
+	/// <summary> In the Abyss, every third chaser heads for where the player is going, this far (s) ahead, to come at them from the front. </summary>
+	public const float CutOffLead = 2.5f;
 	static readonly Dictionary<Creature, Seat> seats = new();
 	static readonly List<(Creature c, float b)> work = new();
 	static readonly List<Creature> gone = new();
@@ -40,6 +42,13 @@ public static class Flank
 		var at = p.WorldPosition;
 		var flat = (c.GlobalPosition - at).Flat();
 		var d = flat.Length();
+		// The Abyss's maze: round the walls by the route map until it has a clear line (a flank point there was behind rock).
+		if ( ChaseMap.Active && d > Near && !c.PathsOnNav )
+		{
+			var goal = at;
+			if ( seat.CutOff && d > 12f && p.Controller is { } pc ) goal = at + (pc.Velocity.Flat() * CutOffLead).LimitLength( 12f );
+			if ( ChaseMap.Waypoint( c.GlobalPosition, goal ) is { } via ) return via;
+		}
 		if ( !seat.Set || d < Near ) return at;
 		// Far from its bearing it keeps its distance and goes round; on its bearing it closes in.
 		var off = MathF.Abs( Mathf.Wrap( seat.Bearing - MathF.Atan2( flat.Z, flat.X ), -MathF.PI, MathF.PI ) );
@@ -66,7 +75,7 @@ public static class Flank
 				var f = (c.GlobalPosition - at).Flat();
 				work.Add( (c, MathF.Atan2( f.Z, f.X )) );
 			}
-			if ( work.Count < 2 ) { foreach ( var (c, _) in work ) seats[c].Set = false; continue; }
+			if ( work.Count < 2 ) { foreach ( var (c, _) in work ) { seats[c].Set = false; seats[c].CutOff = false; } continue; }
 			work.Sort( ( a, b ) => a.b.CompareTo( b.b ) );
 			var step = MathF.Tau / work.Count;
 			// The turn of the whole even ring that moves them least: the mean of each one's offset from its seat.
@@ -80,6 +89,7 @@ public static class Flank
 				var delta = Mathf.Wrap( want - b, -MathF.PI, MathF.PI );
 				var s = seats[c];
 				s.Bearing = b + Math.Clamp( delta, -MaxTurn, MaxTurn );
+				s.CutOff = i % 3 == 1;
 				if ( !s.Set || MathF.Abs( delta ) > 0.3f ) Spread++;
 				s.Set = true;
 			}

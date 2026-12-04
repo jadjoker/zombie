@@ -349,6 +349,12 @@ public sealed class NavAgent
 			}
 			else goal = null;
 		}
+		// Enemies shuffle off each other (Crowd), moving or standing at the player.
+		if ( owner is Creature { IsEnemy: true } c )
+		{
+			var push = Crowd.Push( c, flat: true );
+			if ( push != Vector3.Zero ) wanted += push.LimitLength( 1.5f ) * MathF.Max( MaxSpeed * 0.6f, 1.2f );
+		}
 		Velocity = Velocity.MoveToward( wanted, Acceleration * dt );
 		var next = owner.GlobalPosition + Velocity * dt;
 		// Stick to the navmesh (and so the ground).

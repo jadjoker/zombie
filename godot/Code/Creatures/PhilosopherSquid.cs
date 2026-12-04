@@ -196,7 +196,6 @@ public partial class PhilosopherSquid : Creature
 			Answered++;
 			Sfx.Play( "bubble_pop", questionAt, 1f, 1.2f );
 			Sfx.Play( "squid_hmm", GlobalPosition + Vector3.Up, 0.8f, 0.85f );
-			ShowAnswer();
 			Begin( Act.Drift );
 			return;
 		}

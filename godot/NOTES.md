@@ -71,8 +71,7 @@ line here with every change.
   a belt of glowing jars), `DeepDiverFx.cs` (`SpecimenJar`). It wades in and rests `BossPace` between Boot Stomp (hurts under the boot, sand
   `ShockRing`s), Net Sweep (the hoop scoops a player, `Scripted`, and slams them), Specimen Jar (lobbed at a ring on the sand; a player
   caught is held in a jar until they mash jump `JarMashes`, a teammate shoots it open (`JarIndex`, `JarHealth`) or `JarTime` runs out; the
-  air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; the HUD
-  says LOOK AWAY!). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
+  air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; no words on the HUD). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
   (part 0) takes `EyeMultiplier` (2.2x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 32000 on wave 15
   (raised for the phased fight: the `--diver --fight` bot, a rifle at 55%, takes about 3.7 min, phases about 82/54/86 s).
   Phased fight (`DeepDiverBrain.cs`, user's ask 12/3: the best boss so far, intelligent, interactive, adaptive to lost limbs, never on
@@ -85,7 +84,19 @@ line here with every change.
   cut hoses, the cracked panel (part 12 `PanelIndex`, `PanelShare`), the split tank. New moves (`DeepDiverMoves.cs`): Trawl (net dragged
   through the sand, the whole pole is a wall: jump), Short Circuit (lines on the sand, then arcs: jump), Specimen Release (crab adds,
   `AddCap`, only when players do well), Leap (marked, chained 1 to 3 by pressure, shorter on hurt legs), Grab (lifted to its eye; mash
-  `GrabMashes` or teammates shoot the hand `GrabFreeShare`; HUD MASH / SHOOT HIS HAND), Ground Pound (fists, rings), Barge (no net arm).
+  `GrabMashes` or teammates shoot the hand `GrabFreeShare`; HUD MASH; squeezes land every `SqueezeEvery` 0.6 s, not every
+  frame: the hurt sound every frame was a loud buzz), Ground Pound (fists, rings), Barge (no net arm, or a charge at a far player).
+  Playtest pass 12/3 (`DeepDiverStrike.cs`; "make him a threat, attacks miss, more variety, hard to follow"): rests `PhaseRest` x`BossPace`
+  (0.4/0.33/0.27), staggers `StaggerTime` 2.4 s; past `ChaseAt` 18 m it breaks into a fast stride (`Striding`, `StrideSpeed` 8 m/s, more
+  each phase; longer, quicker, heavier steps); the charge steers after its target (`BargeTurn`); leaps (phase 1 only past 16 m) and charges close the gap from phase 1; close moves step in
+  during the wind-up (`Close`), jars and leaps lead a running player. New: Swipe (a quick backhand across the front, `SwipeReach`) and
+  Anchor (a hook on a chain thrown at a far player along their run, `AnchorHook`; hooked, reeled to its feet `AnchorReel`,
+  then a Swipe). HUD (`HudOverlays.DiverBar`): phase number and name in the title, notches at 70%/40%, its air bar from phase 2. No objective line
+  or phase banner any more (user's ask 12/3: no boss instruction text; `Objective`, `PhaseAt` are unused by the HUD).
+  Second pass: the last breath hooks a far player with the Anchor instead of grabbing at air; breaks and choking wait for a reel to
+  end; the anchor is brass with a glow and a bubble trail (dark iron was lost in the murk); a joiner's copy gets its walk speed from
+  how it moves (`PuppetMoving`), so its legs keep up with the stride. Bot numbers (strafing at 6 m/s): about 74% of
+  attacks land (was 62%, jars 0 of 7).
   The brain: no fixed order; each move is scored (`Want`: range to its target, phase, limbs, what players do, recency) and drawn by
   weight; targets by threat (who hurts it lately), distance, isolation, mercy on the nearly dead; `Pressure` (damage rate against
   `TargetFight` 200 s, downs, players' health) sets rests, combos, adds, windows and geysers; it covers a weak spot shot hard while it
@@ -93,7 +104,7 @@ line here with every change.
   stomps with the left (`StompFoot`). Online: phase, air, line, guard, hop, grab victim and geysers ride the snapshot (`WriteMore`).
   Dev menu: to phase 2/3, cut the air line, crack the panel; the model viewer has both breaks. Tests: `--diver --phases` (every piece
   above, shots need a window), `--diver --fight` (`--speed`, `--dps`; checks length, each phase over 25 s, at least 7 moves, none over a
-  third); `--diver --moves --only break2,trawl,short,release,pound,choke,break3,leap,grab,barge` films them.
+  third, prints attacks landed and how often it attacks); `--diver --moves --only break2,trawl,short,release,pound,choke,break3,leap,grab,barge` films them.
   Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
   slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
   films each move from the side (`--only stomp,net,...`, shots need a window).
@@ -110,7 +121,9 @@ line here with every change.
   on the sand, hurts on the host) as it walks; the belt jars smash, a thigh tears, and it bleeds a trail. Death (`DeepDiverDeath.cs`,
   beats `DeathRear`..`DeathBurst` 5.4 s): rears, clutches, staggers back, drops to its knees, swells as seams split and spurt, the tank
   blows (`DiverAirBurst`), then bursts: flash, air bursts, a sand `ShockRing` (no damage), the helmet blown high, the suit in sinking
-  pieces, `BossBurst.Explode`, slag and a silt column left. Chest panel (`BuildPanel`): depth and air gauges and an air tube that
+  pieces, `BossBurst.Explode`, slag and a silt column left. A beat that throws is skipped, never retried (playtest: a shin shot off
+  and since freed as a gib threw in the kneel beat every frame, and it shook on the sand and never burst); `--phases` kills it 30 s
+  after a leg comes off, `--fight` checks it bursts, and `--netsoak --only deep` checks a joiner's copy goes too. Chest panel (`BuildPanel`): depth and air gauges and an air tube that
   show its `Air` (the depth needle spins once the panel is cracked). Test: `--diver --damage`.
   Sounds `diver_flash`, `diver_hiss` (`make_sounds.py`). Dev menu: Enemies (spawn; its moves; cut both hoses), World, Waves (Deep Diver
   wave). Test: `--diver` (also the pool's draws; shots need a window).
@@ -157,6 +170,22 @@ line here with every change.
   kelp and coral alien (neon green, black, purple, violet), and 230 glowing floating alien plants (`AlienFloaters`). The
   sea surface has a dark blue hole off the end of the diving board (`water.gdshader` hole uniforms,
   `DockHouse.BlueHoleRadius`), ringed by a low reef after the Great Blue Hole of Belize (`DockHouse.BuildReefRing`, show only).
+  Water pass (user's ask 12/3: better, more real wave physics, and why the stilts' outlines showed through): the swell is four
+  sharp-crested trains (`wave()`: exp of a sine, crests peaked and troughs flat, deep water speed sqrt(g k)), mirrored on the CPU
+  in `WaterWaves.Height` (floaters ride it; up to about 11 inches, under the deck); shading adds short chop trains, see-through
+  shallows (the screen behind, bent by the waves and lost in a few feet), light through crests, whitecaps and contact froth.
+  The outlines: the water reads the depth texture, so it was drawn in the transparent pass without writing depth, and the outline
+  pass (`stylize_compute`) saw the stilts under it; `depth_draw_always` fixes it. The blocky squares in the foam and glow (there
+  before too) were `hash21` running out of float precision far from the origin; it wraps the cell index (mod 289) first.
+  Sky (user's ask): `Dock/NightSky.cs` swaps the level's murk-only sky for `night_sky.gdshader` (two star layers, a galaxy band
+  with dust lanes, a teal aurora low on one side, a ringed gas giant at `planet_dir`, a moon at the level's light). Underwater it
+  draws the level's murk gradient (same maths as the procedural sky) with what lies past the fog (`under()`, user's ask): the
+  surface overhead as a rippled Snell's window (about 49 degrees round straight up) with the moon in it and a bright rim, light
+  rays fanning down, a hazy far range and a darker near range of ridges and spires on the horizon, a dark deep with faint specks.
+  `FogSkyAffect` is `UnderFog` 0.55 underwater (was the level's 1, which hid the sky) and `AirFog` 0.1 above, so the haze stops
+  painting over it. No TIME in it, so the reflection map only rebuilds on a change. Test: `--water` (checks the swell
+  stays under the deck and moves; `--shots` in a window films the sky from the sea floor, then the dock at the level's light
+  and at noon).
   `SeaTerrain.Fit` removes the arena's invisible crate and barricade boxes (they were invisible walls). Converted props keep their s&box name in `Level.Kind(node)` (Godot renames duplicates).
 - The teleporter and the wreck site (issue #35): after wave 10 `Teleporter.cs` zaps in near the landing spot on clear
   ground (`FindSpot`), and wave 11 waits (`WaveDirector.TeleportAfterWave`, `WaitingForTeleport`) until the player uses
@@ -252,6 +281,17 @@ line here with every change.
   statue figure hulls of its pieces (`FigureSolid`); the base steps are wound clockwise and drawn down into the sand (`--statue`: pictures of it from round the hub). After the bake `Nav.KeepConnected` drops navmesh not joined to the
   floor (patches on wall tops and in pockets). `AbyssSolidTest.cs` (in `--abyss`): wall holes, walking into walls and
   props (eye clear of the drawn rock), the statue, navmesh in rock, enemies chasing through the maze.
+- The Abyss's keys (`Game/AbyssKeys.cs`, user's design: nothing drew players out of the hub): `AbyssKeys.Count` 5 golden
+  keys (`KeyPickup`) over stone plinths, 3 in the outer ring and 2 in the middle one, off the walls, props and main
+  tunnels, spread out (fixed seed 5151, so every machine lays the same), each with a faint beam to the roof. Walk within
+  `Reach` 1.8 m to take one: a flash, a bell, a spark arcs to the statue and one of five lamps on its base lights. The
+  way on to Atlantis is the hole under the statue, in place of the teleporter (user's pick): after wave 30, with every
+  key found, `Teleporter` spawns in its `Hole` form at `AbyssStatue.HoleAt`, the statue grinds `SlideDistance` 12 m
+  aside over `SlideTime` 4.5 s (`AbyssStatue.SlideAside`), and walking onto the hole takes everyone through (the use
+  prompt works on its rim too). The HUD shows `Keys n/5` beside the wave line, and after wave 30 "Find the keys to
+  open the statue". Online: the host keeps `AbyssKeys.Mask` (sent in the wave state); a joiner asks with
+  `Net.RequestKey`. Sea mines keep 6 m off the keys. Test: `--abysskeys` (with `--shots`, the key, its beam, the lamps,
+  the slide and the hole); `--atlantis` takes every key first.
 - The Abyss's bosses (user's picks): the Lantern Mother on wave 25 (in place of the Blind Warden, user's ask) and the Leviathan on wave 30
   (`WaveDirector.LanternWave`, `LeviathanWave`, `BossKind`; health `LanternHealth` 21000, `LeviathanHealth` 33000; every boss got +10%, then about +25% rounded to the nearest 1000, user's asks).
   The Lantern Mother (`Creatures/LanternMother.cs` brain and moves, `LanternMotherLook.cs` build and motion, `LanternMotherFx.cs` the
@@ -261,7 +301,7 @@ line here with every change.
   `BossPace` between six moves (`Force`; dev menu): Lights Out (the moss lamps go out one after another through `LampLevel`, which
   `AreaLife.Flicker` multiplies in; she slips behind a player and lunges; `RelightShare` of her health shot into the lure relights them and
   she breaks off), Hypnotic Lure (players looking within `LureCone` of the lure are drawn to her mouth and their view pulled onto it,
-  `LocalCharmed`, the HUD says LOOK AWAY!; `LureBreakShare` into the lure breaks it; reaching her is a bite), Gaping Lunge (a glowing
+  `LocalCharmed` tints the HUD edges green; `LureBreakShare` into the lure breaks it; reaching her is a bite), Gaping Lunge (a glowing
   strip marks the path, locking `LockBefore`; the mouth, part 6, takes triple while she lunges; she bites and throws whoever she runs down;
   playtest 12/2 dropped the swallow into her throat, a repeat of the Leviathan's stomach), Snuffing Breath (playtest 12/2: she swells for
   `BreathWindUp`, then blows a black current in a `BreathCone` cone to `BreathRange`: a shove, and `HipLantern.BlowOut` puts each player's
@@ -355,8 +395,7 @@ line here with every change.
   mouth of four petals over a glowing throat, a crown of violet crystal spires, tentacle hair with lit tips, a jellyfish ruff,
   a gold shell collar and bodice with a glowing pearl heart, a tail with a line of lights down each side (`QueenTail`), a
   sceptre with a pearl in a coral claw. Attacks (`Force`: song, pearls, riptide, guard, gaze, plus dash and ascend): Siren
-  Song (players who can see her are drawn in and their view turned to her, `LocalCharmed` drives the HUD's pink edges and
-  SHOOT HER THROAT!; one that reaches her `Lap` is bitten; `ChokeShare` of her health shot into the throat, part 7, open
+  Song (players who can see her are drawn in and their view turned to her, `LocalCharmed` drives the HUD's pink edges; one that reaches her `Lap` is bitten; `ChokeShare` of her health shot into the throat, part 7, open
   only while she sings, or the heart, part 1, chokes it off and she takes `ChokeMultiplier`), Pearl Storm (pearls gather
   round the sceptre and are flung, home gently, burst; a shot bursts one harmlessly, `PearlBody`), Riptide (crescents of
   water roll out in a fan; jump them), Royal Guard (mermen through `WaveDirector.SpawnAt`, `Mermaid.Guard`, at most
@@ -599,6 +638,16 @@ line here with every change.
 - The main menu (issue 49, `Game/MainMenu.cs`): opens once a launch on the dock (`DockHouse.MenuView`): Single player (the robots),
   Multiplayer (name, host, join, then the robots), Settings (the pause menu's page), Quit. `ClassPicker.IsOpen` covers it too, so
   everything that waits for the picker waits for it. The picker's Back and the pause menu's Main menu return to it. Test: `--mainmenu`.
+  The look (user's ask 12/3, the game to be called NO DUMPING; lore: aliens dumped radioactive garbage in our water, the robots clean
+  it up): a close-up NO DUMPING sign (`Game/NoDumpingSign.cs`, built in code: glowing cream enamel, red border and header, "violators
+  will be liquidated", rusty bolts, alien goo dripping over the top, a pier post) held left of the camera with a slow sway, the view
+  turned `ViewTurn` so the dock sits on the right. The menu is painted on its face: `MainMenu.OnSign` scales and turns a `FaceSize` box
+  over the face's corners each frame; buttons are dark stencil text with a red painted bar on focus, the typing boxes pale panels.
+  Version (user's ask: build numbers that count up by themselves): `Core/GameVersion.cs`, "ALPHA v0.1.N" painted small along the
+  sign's bottom, where N is the commit count, stamped from git on every build (`StampBuild` in RiskOfCopyright.csproj writes
+  `BuildStamp.g.cs`; CI checks out the full history). CI and `release.sh` push to itch under the same number (Major.Minor read
+  from GameVersion.cs, so a milestone is one edit). Logged at start as `[version]`. Online, the joiner's `Hello` carries it; a
+  different build is turned away with both numbers on the menu (`Net.Refused`). Test the mismatch with `-- --asversion 0.0.1`.
 - Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the main menu's Multiplayer page, or
   `-- --host` / `-- --join <address>`. `Net` lives at /root/Clock/Net and carries every message with the sender's peer id.
   Each machine runs its own robot; others are `PlayerFactory.CreateRemote` copies (`PlayerController.IsRemote`, `PeerId`,
@@ -823,19 +872,41 @@ line here with every change.
   music (`Radio.WatchDeath`); it comes back with the next run or a respawn. MC-51 has 20% more health each visit on top
   of the flat `BossHealthPerVisit` (`WaveDirector.BossHealthAt`, `BossHealthGrowth`). The ally spider only stabs an
   enemy whose lowest part is within `ReachHeight` over its feet and harpoons no higher than `HarpoonRise` (4 m, user's pick).
+  Its harpoon is now a lure laser (12/3, user's ask: better animation, more impact; `Creatures/SpiderLaser.cs`):
+  `SpiderLaser.Charge` 0.55 s (it stops, rears up on its hind legs trembling, the lure pulls straight at the target, an orb
+  swells on the bulb, a ring spins in, motes stream in, a faint aim line), `Fire` 0.32 s (a thick beam with a white core and
+  running energy, muzzle flash, light, recoil kick on body and lure, `ray_zap`/`eel_discharge`, a small shake near the hit),
+  `Recover` 0.3 s; `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
+  (`UpdateLaser`, traced: a wall stops the beam and the damage); `HarpoonCooldown` 2.2 s, `HarpoonDamage` 1.36 (same damage
+  over time as the old strand). Joiners get `timeSinceLaser` and the aim in the snapshot and play the same effect. The
+  glow shader is `SpiderLaser.GlowShader`; `--spawnlag --record` spawns one so it's in the warmup. Test `--spiderlaser`
+  (slow motion shots with `--shots`, needs a window). You can no longer bounce off the ally by dropping onto it (user's
+  ask; `Jetpack.UpdateDock` still docks and refills power).
+  Ally brain deep pass (12/3, user's ask; `Creatures/SeaSpiderAlly.cs`, `ThinkAlly`, host only): follows a slot behind and to
+  one side of its robot (`FollowDistance` 3.2 m, `FollowSlack` 1.4 m, led by the robot's speed, out of the line of fire),
+  sprints to catch up (`CatchUpScale`, up to `SprintScale` 2.6x: it used to top out at 5 m/s, slower than a walk, and stood
+  still until 9.6 m behind); in a corridor where that spot is through a wall it follows the robot's breadcrumb trail
+  (`TrailBack`). When the robot stands still it pokes about near it, mostly on its own side, and looks where the robot looks.
+  Targets are scored every 0.3 s (`PickTarget`: near the robot first, sticks with its pick, high ones cost more; follow
+  leash `LeashRange` 16 m, `GuardRange` 7 m round a downed owner it now guards), it lasers anything out of reach past
+  `LaserMin` 4.5 m, and steps round its enemy between jabs. Stuck (`WatchProgress`): replans, steps aside, then pops back
+  beside the robot in bubbles (`PopTo`, also when over `TeleportRange` 30 m behind and out of sight). Test `--allyai`
+  (follow walk/run, idle, a pack of crabs, a lone crab at 10 m; `--maze` adds a walk through the Abyss; `--shots` films).
+  Before/after: 5.3 to 3.5 m behind at a walk, 2 s to 0 s standing still while left behind, 13 to 0 target flips, 123 to
+  303 damage on the crab pack in 12 s; in the Abyss 5.8 m behind on average (16.7 m at worst round corners).
 - The mimic octopus (`Creatures/MimicOctopus.cs`, `MimicLook.cs`, user's pick): scenery like the garden eels (never in the
   round). Each sea mine (`SeaMine.PlaceRandom`, respawns too) and glow bulb (`AlienFloaters.AddBulb`) laid is a mimic
   `MimicOctopus.Chance` (0.2%) of the time, host and offline only, disguised with the mine's own ball and chain
   (`SeaMine.MakeBall`, `MakeChain`, `LayChain`) or a bulb. Within `RevealRange` (or shot) it gives itself away (colours run
   over it), drops to the sand, crawls after the nearest player and lashes an arm out (`Lash`) to grab them: held
-  (`Scripted`), drawn in, squeezed and bitten; the HUD says CUT THE TENTACLE OFF! (`HudOverlays`, `HoldingLocal`). Any melee
+  (`Scripted`), drawn in, squeezed and bitten; `HudOverlays.CutPromptShown` flags it (no words, user's ask 12/3). Any melee
   strike by the held player cuts the arm off (`PlayerMelee.Swung`, raised for the axe, the spear and anything striking through
   `PlayerMelee`), frees them and takes `CutShare` of its health; shooting the arm (part 2, `LashHealth`) does too. Health `MimicOctopus.HealthAt(wave)`: 360 + 25 a wave, 1.3x from the Abyss on (user's ask), set again when it gives itself away (most wait in disguise for waves). Eight arms
   (skinned chains with suckers). Dev menu: Enemies, Mimic octopus. Test: `--mimic` (shots need a window).
 - The pistol shrimp (`Creatures/PistolShrimp.cs`, `PistolShrimpLook.cs`, `EnemyKind.Shrimp`, user's ask: a cowboy, the fastest
   shot in the sea): waves `ShrimpFromWave` 11 to `ShrimpToWave` 30, `ShrimpChance` of each wave, at most `MaxShrimp` (3), health
   `ShrimpBaseHealth` + `ShrimpHealthPerWave`. A banded shrimp drawn `Size` (1.6, playtest 12/2) in a cowboy hat (part 6, shot off as `ShrimpHat`) and spurred boots,
-  one huge snapping claw (part 5). It walks the navmesh keeping 7 to 14 m off. Quick Draw: "DRAW!" over it, cocks for `DrawTime`
+  one huge snapping claw (part 5). It walks the navmesh keeping 7 to 14 m off. Quick Draw: cocks for `DrawTime`
   (aim locks `LockBefore`), snaps a `ShrimpBubble` (18); a hit during the draw staggers it and wastes the shot (shoot first).
   Fan the Hammer: `FanShots` quick snaps. Snap Blast: a player within `BlastRange` is thrown back. Eyes take double; `ClawShare`
   of its health into the claw shoots it off and it can only come in and pinch. Sounds `shrimp_*`, `spur_jingle`. Dev menu:
@@ -846,7 +917,7 @@ line here with every change.
   gold title belt, a gum shield, alien eyes on stalks that swivel on their own (2, 3, double damage). It bounces like a boxer and
   fights close: the one-two (a dash, jab and cross at `JabAt` and `CrossAt`, quicker since playtest 12/2; each punch a `MantisFlash` cavitation pop), the haymaker (a wind-up, the old-timey "why I oughta" fist roll in front of its face for `RollShare` of it, then a
   punch that launches; `HaymakerBreakShare` shot into a glove during the wind-up staggers it), Rope-a-Dope (under fire it may cover
-  up: shots from in front take `GuardScale`, then it counters), the taunt after a landed punch (a line over it, a crowd cheers, it
+  up: shots from in front take `GuardScale`, then it counters), the taunt after a landed punch (a crowd cheers, it
   takes `TauntMultiplier` 0.6, 40% resist, user's ask). `GloveShare` into a glove knocks it off; that arm only slaps. Sounds `mantis_*` (no bell on death, playtest 12/2). Dev menu: Enemies,
   Spawn an enemy, The Champ; its moves. Test: `--mantis` (shots need a window).
 - Atlantis's own mobs (user's design, waves 31 to 40 only, scaled for the late game like the mermaids; `WaveDirector.SpawnAtlanteans`,
@@ -858,10 +929,13 @@ line here with every change.
   front rim and its legs tucked in; they went through the chariot). Chariot Charge: it lines up (a strip on the sand,
   locks `LockBefore`), thunders `ChargeLength` along it, a player in the way takes `ChargeDamage` and is knocked flying (`ChargeKnock`,
   user's ask); into a wall or off the navmesh it crashes, dazed (`DazedMultiplier`). Whip Crack pulls a close player in. After a hit, a
-  Victory Lap (a line over it, `VictoryMultiplier`). A seahorse (parts 2, 3) shot for `HorseShare` swims off; with both gone the chariot
+  Victory Lap (`VictoryMultiplier`). A seahorse (parts 2, 3) shot for `HorseShare` swims off; with both gone the chariot
   crashes and the crab fights on foot (pinches, `OnFootMultiplier`). Head weak (0), chariot armour (4).
   The Philosopher Squid (`Creatures/PhilosopherSquid.cs`, `PhilosopherSquidLook.cs`, `EnemyKind.Philosopher`, at most `MaxPhilosopher` 1, health
-  450 + 45 a wave): a purple squid in a toga, laurel wreath and gold spectacles with a tentacle beard and a scroll. It hovers 3 to 5 m up
+  450 + 45 a wave): a purple squid in a toga, laurel wreath and gold spectacles with a tentacle beard and a scroll (deep pass 12/3, user's ask: a lofted mantle swept back to a point, diamond fins,
+  wreath at its base, spectacles and moving brows, a pale skinned beard in front of a draped gold hemmed toga, skinned arms (beard
+  stroke, scroll on rods), 8 skinned tentacles and 2 club tentacles; each move eases into its own pose, `Pose`; portraits
+  `--philoshots --shots dir`, needs a window). It hovers 3 to 5 m up
   (no navmesh, `Sculpt.InBounds`), keeps 10 to 16 m off and jets up (`HighHover`) and back from anyone within `JetRange`, then throws a volley from up there and
   fights for `HighTime` instead of jetting again (playtest 12/2: rushed, it only ever backed off). The Question: a "?" hangs `QuestionSide`
   (60 degrees) off the player's view; looking at it for `AnswerTime` answers it, left `QuestionTime` it hurts and curses Slow. Scroll Volley:
@@ -882,10 +956,35 @@ line here with every change.
   (`RingShare` of the distance, at most `Radius` 9 m; one still far round from its bearing keeps its distance and circles), so they spiral in from all sides; close up they go straight in.
   Used by crabs and hermit crabs, spiders, Bloobers, Rocky Sharks and the pistol shrimp (the others already circle or
   ambush). Test: `--flank`.
-- The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).
+- Crowd spacing (`Creatures/Crowd.cs`, 12/3, user's ask: enemies spread out, not piled into one heap): once a physics
+  frame living enemies narrower than `MaxMember` (2.2 m, so not bosses) go in a 3 m grid; `Crowd.Push` is the shove off
+  neighbours closer than `Gap` (1.25) x their summed body radii (`RadiusOf`, from the spread of their hit parts, as the
+  bodies live in rigs of their own; a heavier neighbour shoves harder), cached per creature per frame. `Creature.Approach`
+  adds `Crowd.Offset` (up to `MaxOffset` 2.5 m) to every chaser's goal, so swimmers and walkers steer round each other and
+  fan out round the player; `NavAgent.Update` adds the flat push to a walker's velocity, so crabs and spiders at the player
+  shuffle into a ring instead of standing in each other. Host only. `--nocrowd` turns it off. Test `--crowd` (8 crabs and 6
+  Bloobers from one side): overlapping pairs 10.5 to 0.5 on average, about 0.08 ms a frame; `--chase` unchanged (19-20 of 36).
+- The Abyss's route map (`Creatures/ChaseMap.cs`, user's ask: enemies should hunt the player through the maze): the cave
+  floor as 1.5 m cells, open or rock (read from the colliders on first use, again after the statue slides), and a
+  distance map filled out from each hunted spot (Dijkstra, cells beside rock cost 2.5x, refreshed every 0.6 s, 8 kept).
+  `ChaseMap.Waypoint` gives the furthest point down the route a chaser can see (at least two cells on); `Flank.Point`
+  uses it in the Abyss for chasers without their own navmesh agent (`Creature.PathsOnNav`: crabs, spiders, shrimps keep
+  theirs), so swimmers go round the corridors instead of popping up over the walls, and every third chaser (`Flank.CutOffLead`)
+  heads for where the player is going, 2.5 s ahead, to come at them from the front. The Puffer and the Squilien use it
+  too. `Creature.HuntBoost`: a Bloober, Rocky Shark or Puffer far round the maze from its player swims up to 1.45x faster
+  (from 25 to 60 m of route), so players out after keys stay hunted. Test: `--chase` (every Abyss kind from the far cave
+  mouths to a player waiting in the middle or outer ring, 40 s: before 16 of 36 reached the player, Bloobers 0 of 4,
+  Puffers stuck 10 s; after 18 to 20, Bloobers 4 of 4, no Puffer stuck. Squiliens keep their distance by design, the
+  Warden is slow).
+- The Squilien steers by the navmesh when a wall is between it and the player (`Squilien.Detour`; in the Abyss the route map first, `Squilien.Route`; they were stuck behind the Abyss's maze walls and the wreck's decks; checked in `--abyss`).
 - The Squilien swims like a jellyfish (user's reference video): each stroke the bell squeezes narrow and tall, then
   relaxes wide and flat on an underdamped spring (the jelly wobble), and the tentacles trail and sway slowly instead of
-  whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, a side-on frame every 0.1 s).
+  whipping (`Squilien.PoseBody`). Test: `--jelly` (with `--shots` in a window, portraits from the front, side and
+  below, then a side-on frame every 0.1 s).
+- The Squilien's frill of spines round the bottom of the bell is gone (user's ask 12/3; a simpler smooth-dome remake
+  was tried and turned down: keep the bell, spots, eyes, crown and tentacles as they are). The spots, the crown and the
+  eyes ride the bell's squeeze and relax (`Squilien.spotDots`, `SpotRestWide`/`SpotRestTall`; user's ask: they sank in
+  and popped out as it swam, fixed to the bell while its skin changed shape).
 - Sounds (`Tools/godot/make_sounds.py`, `godot/assets/sounds/README.md`): needs numpy only. Each recipe's randomness is seeded from its
   name (`Sounds`), so editing one leaves the others alone and a full run matches the files; the real recordings (`RECORDED`) are
   skipped unless named; `finish` eases the ends on a cosine (straight cuts clicked). The sound review (user's ask) dropped the dead
@@ -974,6 +1073,12 @@ Alien sea creatures (Bloober, Squilien, Junk Crab, MC61 boss) with part-by-part 
 - One agent per set of files. Don't edit files another agent is working on.
 - Ask before downloading packages. The user does the publishing.
 - Writing style: no em-dashes, keep it short.
+- No on-screen instruction text for bosses and no floating world labels (user's ask 12/3): `HudOverlays` boss
+  callouts (SHOOT HER THROAT!, LOOK AWAY!, HOOKED!, SHOOT HIS HAND!, the Hermit's FOGHORN/BELLY, SHOOT YOUR WAY OUT!,
+  CUT THE TENTACLE OFF!, the Diver's objective and phase banner, the whirlpool hint) are gone; so are the Label3Ds over the
+  teleporter, the Abyss hole, the buy stations, level `text` objects, the Champ's taunts, the Charioteer's victory
+  lines, the shrimp's DRAW! and the squid's answers. Kept: MASH prompts and counters, revive, IRRADIATED, WHIRLPOOL
+  countdown, boss bars, the squid's "?", painted shop signs. Tell the player with looks and sounds, not words.
 
 ## Layout
 - `Code/` game code. Enemies in `Code/Enemies` (shared ICreature, CreaturePart, CreatureGore), movement in `Code/Movement`.

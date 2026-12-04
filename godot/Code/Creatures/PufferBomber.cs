@@ -90,7 +90,8 @@ public partial class PufferBomber : Creature
 			switch ( act )
 			{
 				case Act.Swim:
-					wish = dir * Speed;
+					// Round the Abyss's walls by the route map (it slid along them and stuck).
+					wish = (ChaseMap.Waypoint( GlobalPosition, chest ) is { } via ? (via - GlobalPosition).SafeNormal() : dir) * Speed * HuntBoost( prey );
 					if ( dist < ArmRange && !Trace.Ray( this, GlobalPosition, chest, Layers.World ).Hit ) Begin( Act.Fuse );
 					break;
 				case Act.Fuse:

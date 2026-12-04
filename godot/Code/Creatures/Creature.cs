@@ -55,8 +55,22 @@ public abstract partial class Creature : Node3D, ICreature
 
 	/// <summary> Where it sees this player: the player, or while scared the point it is running to. </summary>
 	protected Vector3 Seen( PlayerSurvivor p ) => Scared ? fleeTo : p.WorldPosition;
-	/// <summary> Where to head for to reach this player: round its flank while further off (<see cref="Flank"/>), the player close up. </summary>
-	public Vector3 Approach( PlayerSurvivor p ) => Scared ? fleeTo : Flank.Point( this, p );
+	/// <summary> Where to head for to reach this player: round its flank while further off (<see cref="Flank"/>), the player
+	/// close up; either way moved off its neighbours (<see cref="Crowd"/>). </summary>
+	public Vector3 Approach( PlayerSurvivor p ) => Scared ? fleeTo : Flank.Point( this, p ) + Crowd.Offset( this );
+	/// <summary> Walks the navmesh itself (its agent finds the way round walls; the Abyss's route map is for the rest). </summary>
+	public bool PathsOnNav => this is JunkCrab or SeaSpider or PistolShrimp or MantisShrimp;
+	/// <summary>
+	/// In the Abyss a chaser far round the maze from its player hunts faster, up to <see cref="HuntBoostMax"/> times its speed
+	/// from 60 m of route on (user's ask: players out after the keys should feel hunted, not left alone).
+	/// </summary>
+	public float HuntBoost( PlayerSurvivor p )
+	{
+		if ( p is null || !ChaseMap.Active ) return 1f;
+		var route = MathF.Min( ChaseMap.RouteLength( GlobalPosition, p.WorldPosition ), 200f );
+		return 1f + (HuntBoostMax - 1f) * Mathf.SmoothStep( 25f, 60f, route );
+	}
+	public const float HuntBoostMax = 1.45f;
 	/// <summary> The colour of its goo (the haze a big one leaves when it dies). </summary>
 	public virtual Color Blood => new( 0.35f, 0.8f, 0.3f );
 	/// <summary>

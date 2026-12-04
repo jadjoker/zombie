@@ -542,7 +542,7 @@ public partial class Bloober : Creature
 		var aim = target is null ? GlobalPosition + heading * 200f * U.In : Seen( target ) + Vector3.Up * AimHeight * U.In;
 		var toAim = aim - GlobalPosition;
 		var lost = segments.Count( s => s.Gone );
-		var speed = MoveSpeed * (1f + 0.05f * lost) * (Puffed ? 0.7f : 1f) * U.In;
+		var speed = MoveSpeed * (1f + 0.05f * lost) * (Puffed ? 0.7f : 1f) * U.In * HuntBoost( target );
 		var now = (float)Clock.Now;
 
 		switch ( mode )

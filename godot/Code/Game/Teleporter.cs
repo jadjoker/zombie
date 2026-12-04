@@ -15,7 +15,11 @@ public partial class Teleporter : Node3D
 	public const float Clearance = 2.6f;
 
 	public bool Arrival;
+	/// <summary> In the Abyss the way on is the hole under the statue (user's design, <see cref="AbyssKeys"/>), not a pad. </summary>
+	public bool Hole { get; private set; }
+	public const float HoleRadius = 2.6f;
 	TimeSince born;
+	Node3D swirl;
 	Node3D beam, rings;
 	OmniLight3D glow;
 	bool taking;
@@ -91,6 +95,13 @@ public partial class Teleporter : Node3D
 	public override void _Ready()
 	{
 		born = 0f;
+		if ( !Arrival && SeaTerrain.Area == SeaTerrain.Caves )
+		{
+			Hole = true;
+			BuildHole();
+			AbyssStatue.SlideAside();
+			return;
+		}
 		Build();
 		if ( !Arrival )
 		{
@@ -137,8 +148,6 @@ public partial class Teleporter : Node3D
 			Add( new TorusMesh { InnerRadius = 0.95f, OuterRadius = 1.05f, Rings = 32, RingSegments = 6 }, Glow( i % 2 == 0 ? Green : Purple, 3f ), new Vector3( 0f, 0.4f + i, 0f ), rings );
 		glow = new OmniLight3D { LightColor = Green, LightEnergy = 1.5f, OmniRange = 7f, ShadowEnabled = false, Position = new Vector3( 0f, 1.5f, 0f ) };
 		AddChild( glow );
-		var label = new Label3D { Text = Arrival ? "" : "TELEPORTER", Modulate = Green, FontSize = 48, PixelSize = 0.01f, Font = UiStyle.Display, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3( 0f, 3.8f, 0f ), OutlineSize = 10, OutlineModulate = UiStyle.Ink };
-		AddChild( label );
 		// Solid pylons, so nothing walks through them; the pad itself is walked onto.
 		var body = new StaticBody3D { CollisionLayer = Layers.World, CollisionMask = 0 };
 		AddChild( body );
@@ -177,8 +186,32 @@ public partial class Teleporter : Node3D
 		Scale = Vector3.One * 0.05f;
 	}
 
+	/// <summary> A dark pit ringed with broken stone, a cold glow far down it and bubbles rising out. </summary>
+	void BuildHole()
+	{
+		var black = new StandardMaterial3D { AlbedoColor = new Color( 0.01f, 0.012f, 0.02f ), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+		AddChild( new MeshInstance3D { Name = "Pit", Mesh = new CylinderMesh { TopRadius = HoleRadius, BottomRadius = HoleRadius * 0.7f, Height = 0.06f, RadialSegments = 32 }, MaterialOverride = black, Position = new Vector3( 0f, 0.04f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+		var random = new Random( 77 );
+		for ( var i = 0; i < 14; i++ )
+		{
+			var a = i / 14f * MathF.Tau + (float)random.NextDouble() * 0.2f;
+			var size = 0.35f + (float)random.NextDouble() * 0.35f;
+			AddChild( new MeshInstance3D { Mesh = new SphereMesh { Radius = size, Height = size * 1.4f, RadialSegments = 7, Rings = 4 }, MaterialOverride = AbyssKeys.Stone, Position = new Vector3( MathF.Cos( a ) * (HoleRadius + 0.15f), 0.05f, MathF.Sin( a ) * (HoleRadius + 0.15f) ), Rotation = new Vector3( (float)random.NextDouble(), (float)random.NextDouble() * 3f, 0f ) } );
+		}
+		// A slow swirl of faint light over the dark, as if something far below were lit.
+		swirl = new Node3D { Name = "Swirl" };
+		AddChild( swirl );
+		var cold = new StandardMaterial3D { AlbedoColor = new Color( 0.35f, 0.7f, 1f, 0.35f ), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+		for ( var i = 0; i < 3; i++ )
+			swirl.AddChild( new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.5f + i * 0.6f, OuterRadius = 0.62f + i * 0.6f, Rings = 28, RingSegments = 4 }, MaterialOverride = cold, Position = new Vector3( 0f, 0.09f, 0f ), Scale = new Vector3( 1f, 0.05f, 1f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+		glow = new OmniLight3D { LightColor = new Color( 0.45f, 0.75f, 1f ), LightEnergy = 0f, OmniRange = 7f, ShadowEnabled = false, Position = new Vector3( 0f, 0.6f, 0f ) };
+		AddChild( glow );
+		Visible = true;
+	}
+
 	public override void _Process( double delta )
 	{
+		if ( Hole ) { HoleProcess( (float)delta ); return; }
 		var t = (float)born;
 		// Grow in with a little overshoot, then hum.
 		if ( !Arrival && t < 1.2f ) Scale = Vector3.One * MathF.Max( 0.05f, 1f + MathF.Sin( MathF.Min( t / 0.6f, 1f ) * MathF.PI * 1.5f ) * 0.15f * MathF.Max( 0f, 1f - t ) - MathF.Max( 0f, 1f - t / 0.5f ) );
@@ -197,7 +230,18 @@ public partial class Teleporter : Node3D
 
 	/// <summary> True when the player is standing at the pad (the prompt shows "Teleport"). </summary>
 	public bool InReach( PlayerController controller ) =>
-		!Arrival && !taking && (float)born > 1f && controller.GlobalPosition.Flat().DistanceTo( GlobalPosition.Flat() ) < Reach && MathF.Abs( controller.GlobalPosition.Y - GlobalPosition.Y ) < 2.5f;
+		!Arrival && !taking && (float)born > (Hole ? AbyssStatue.SlideTime : 1f) && controller.GlobalPosition.Flat().DistanceTo( GlobalPosition.Flat() ) < (Hole ? HoleRadius : Reach) && MathF.Abs( controller.GlobalPosition.Y - GlobalPosition.Y ) < 2.5f;
+
+	/// <summary> The hole opens as the statue slides off it; walking onto it drops you in. </summary>
+	void HoleProcess( float dt )
+	{
+		var t = (float)born;
+		var open = Mathf.Clamp( (t - AbyssStatue.SlideTime * 0.3f) / (AbyssStatue.SlideTime * 0.7f), 0f, 1f );
+		swirl.Rotation = new Vector3( 0f, t * 0.5f, 0f );
+		glow.LightEnergy = 1.4f * open + 0.3f * MathF.Sin( t * 2f ) * open;
+		if ( open > 0f && Rng.Float() < dt * 6f ) WaterBubble.Create( GlobalPosition + Rng.OnSphere().Flat().SafeNormal() * Rng.Float( 0f, HoleRadius * 0.8f ) + Vector3.Up * 0.2f, Rng.Float( 0.2f, 0.6f ), 0f, Rng.Float( 1f, 2f ) );
+		if ( PlayerSurvivor.Local is { IsAlive: true } me && me.Controller is { } c && InReach( c ) && c.GlobalPosition.Flat().DistanceTo( GlobalPosition.Flat() ) < HoleRadius * 0.75f ) Take( c );
+	}
 
 	/// <summary> Into the beam: a fade to a loading screen, and out the other side in the next area, where its first wave begins. </summary>
 	public void Take( PlayerController controller, bool fromHost = false )

@@ -27,6 +27,32 @@ public partial class DeepDiver
 	public const float Phase2At = 0.7f, Phase3At = 0.4f, LastBreathAt = 0.1f;
 	public float BreakTime = 4.6f, BreakHit = 1.3f, BreakMultiplier = 1.5f;
 	public int Phase { get; private set; } = 1;
+	/// <summary> When the latest phase began (the HUD's banner). </summary>
+	public double PhaseAt { get; private set; } = -99;
+	public static readonly string[] PhaseNames = { "THE COLLECTOR", "LEAKING", "DROWNING MAN" };
+	public string PhaseName => PhaseNames[Math.Clamp( Phase - 1, 0, 2 )];
+
+	/// <summary> What the players should be doing right now, for the HUD under its bar (playtest: hard to follow the phases). </summary>
+	public string Objective => act switch
+	{
+		Act.Arrive => "Get clear of the ring!",
+		Act.Break => "He's breaking: free damage, shoot him!",
+		Act.Suffocate => "He's choking: unload on him, every hit counts more!",
+		Act.Dead => "",
+		_ => Phase switch
+		{
+			1 when GlassGone => "His eye is bare: shoot the eye!",
+			1 when PanelCracked => "Shoot his air hoses to flood his helmet",
+			1 => "Shoot his air hoses and the gauge on his chest",
+			2 when LineOn => "Shoot the green coupling on his back to cut his air",
+			2 when lineState == 1 => "His air line is coming back down: get ready",
+			2 => "His air is cut: keep shooting, he will choke soon",
+			_ => "He's drowning: shoot the bare eye. Grabbed? Mash jump",
+		},
+	};
+
+	/// <summary> Its last attack drawn (tests). </summary>
+	public string LastPick;
 	bool lastBreath;
 	public static int Breaks, Suffocations, LinesCut, LinesBack, PanelsCracked, Guards, Combos;
 
@@ -93,7 +119,7 @@ public partial class DeepDiver
 		if ( GuardIndex >= 0 && ((float)guardFor > GuardTime || act != Act.Walk || armGone[guardArm] > 0) ) EndGuard();
 		// The breaks: wait for a leap or a grab to finish.
 		var f = health.Fraction;
-		var canBreak = act is not (Act.Break or Act.Leap or Act.Grab or Act.Suffocate);
+		var canBreak = act is not (Act.Break or Act.Leap or Act.Grab or Act.Suffocate or Act.Anchor);
 		if ( canBreak && Phase == 1 && f <= Phase2At ) { StartBreak( 2 ); return true; }
 		if ( canBreak && Phase == 2 && f <= Phase3At ) { StartBreak( 3 ); return true; }
 		if ( !lastBreath && Phase == 3 && f <= LastBreathAt && act is Act.Walk or Act.Stagger )
@@ -103,7 +129,9 @@ public partial class DeepDiver
 			Sfx.Play( "queen_scream", PortholeAt, 1.4f, 0.4f );
 			var who = MostThreat();
 			if ( who is not null ) target = who;
-			Begin( HasJarHand ? Act.Grab : Act.Leap );
+			// Far off, it hooks them in instead of grabbing at air.
+			var far = target is not null && (target.RealPosition - GlobalPosition).Flat().Length() > 14f;
+			Begin( far && AnyHand ? Act.Anchor : HasJarHand ? Act.Grab : Act.Leap );
 			return true;
 		}
 		Breathe( dt );
@@ -122,7 +150,7 @@ public partial class DeepDiver
 		if ( LineOn ) leak -= LineFill;
 		if ( act == Act.Suffocate ) leak = 0f;
 		Air = MathX.Clamp( Air - leak * dt, 0f, 1f );
-		if ( Air <= 0f && act is not (Act.Suffocate or Act.Break or Act.Leap or Act.Grab) ) Suffocate();
+		if ( Air <= 0f && act is not (Act.Suffocate or Act.Break or Act.Leap or Act.Grab or Act.Anchor) ) Suffocate();
 	}
 
 	/// <summary> The pressure gauge: damage taken against what a fight of <see cref="TargetFight"/> needs, and the players' state. </summary>
@@ -148,13 +176,16 @@ public partial class DeepDiver
 		Pressure = MathX.Lerp( Pressure, want, 1f - MathF.Exp( -dt / 6f ) );
 	}
 
+	public float[] PhaseRest = { 0.4f, 0.33f, 0.27f };
+
 	/// <summary> The rest before its next attack: <see cref="BossPace"/>, shorter as the players do well, in later phases and when panicking. </summary>
 	float Rest()
 	{
-		var rest = BossPace.Next() * (Enraged ? 0.85f : 1f) * MathX.Lerp( 1.25f, 0.75f, Pressure ) * (Phase == 3 ? 0.72f : Phase == 2 ? 0.85f : 1f) * (Frantic ? 0.55f : 1f);
-		// Later phases chain a quick follow-up now and then.
-		var chance = (Phase - 1) * 0.25f + Pressure * 0.25f - 0.05f;
-		if ( combo < 2 && Phase > 1 && Rng.Float() < chance ) { combo++; Combos++; return Rng.Float( 0.5f, 0.9f ); }
+		// (Playtest: one attack every eight seconds was no threat. About half the usual boss rest, less each phase.)
+		var rest = BossPace.Next() * PhaseRest[Phase - 1] * (Enraged ? 0.9f : 1f) * MathX.Lerp( 1.2f, 0.8f, Pressure ) * (Frantic ? 0.6f : 1f);
+		// It chains a quick follow-up now and then, more in later phases.
+		var chance = 0.1f + (Phase - 1) * 0.2f + Pressure * 0.2f - 0.1f;
+		if ( combo < 2 && Rng.Float() < chance ) { combo++; Combos++; return Rng.Float( 0.4f, 0.8f ); }
 		combo = 0;
 		return rest;
 	}
@@ -237,9 +268,12 @@ public partial class DeepDiver
 			case "release":
 				if ( Phase < 2 || !AnyHand || (float)sinceRelease < 25f || Pressure < 0.5f || AddsAlive() >= AddCap ) return 0f;
 				return 0.6f + Pressure;
-			case "leap": return Phase < 3 ? 0f : 1.4f * Range( d, 10f, 35f, 50f );
+			// Leaps and charges close the gap on a player who runs (from phase 1 now: playtest, you could just walk away).
+			case "leap": return Phase == 1 ? (d > 16f ? 0.9f * Range( d, 18f, 35f, 50f ) : 0f) : (Phase == 2 ? 1.1f : 1.4f) * Range( d, 10f, 35f, 50f );
 			case "grab": return Phase < 3 || !HasJarHand ? 0f : 1.5f * Range( d, 0f, 12f, 20f );
-			case "barge": return HasNet ? 0f : 1.2f * Range( d, 7f, 22f, 30f );
+			case "barge": return HasNet ? (d > 12f ? 0.8f * Range( d, 14f, 28f, 36f ) : 0f) : 1.2f * Range( d, 7f, 22f, 30f );
+			case "swipe": return AnyArm ? 1.3f * Range( d, 0f, 7.5f, 12f ) : 0f;
+			case "anchor": return AnyHand && d > 12f ? (Phase == 1 ? 1.1f : 1.25f) * Range( d, 16f, 40f, 55f ) : 0f;
 			case "pound": return !AnyArm || (Phase == 1 && CanStomp) ? 0f : (CanStomp ? 0.5f : 1.4f) * Range( d, 0f, 9f, 14f );
 		}
 		return 0f;
@@ -273,6 +307,7 @@ public partial class DeepDiver
 		recent.Insert( 0, pick );
 		if ( recent.Count > 3 ) recent.RemoveAt( 3 );
 		Picks[pick] = Picks.GetValueOrDefault( pick ) + 1;
+		LastPick = pick;
 		return pick;
 	}
 
@@ -318,6 +353,7 @@ public partial class DeepDiver
 	void StartBreak( int phase )
 	{
 		Phase = phase;
+		PhaseAt = Clock.Now;
 		Breaks++;
 		ReleaseScooped();
 		ReleaseGrab( false );
@@ -446,6 +482,7 @@ public partial class DeepDiver
 		s.Add( leapTo.X ); s.Add( leapTo.Y ); s.Add( leapTo.Z );
 		s.Add( grabbed?.Controller is not null ? 1 : 0 );
 		NetCreatures.WritePeer( s, grabbed?.Controller is { } c ? (c.IsRemote ? c.PeerId : Net.Me) : 0 );
+		s.Add( Striding ); s.Add( hookSpot.X ); s.Add( hookSpot.Y ); s.Add( hookSpot.Z ); s.Add( reelStart );
 		var n = 0;
 		foreach ( var g in DiverGeyser.All ) if ( g.Owner_ == this && n < 3 ) n++;
 		s.Add( n );
@@ -458,9 +495,9 @@ public partial class DeepDiver
 
 	void ReadMore( ReadOnlySpan<float> s, int at )
 	{
-		if ( s.Length < at + 16 ) return;
+		if ( s.Length < at + 21 ) return;
 		var phase = (int)s[at];
-		if ( phase > Phase ) Phase = phase;
+		if ( phase > Phase ) { Phase = phase; PhaseAt = Clock.Now; }
 		Air = s[at + 1];
 		var state = (int)s[at + 2];
 		var flags = (int)s[at + 4];
@@ -486,7 +523,10 @@ public partial class DeepDiver
 			if ( grabbed is not null && grabbed == PlayerSurvivor.Local && grabbed.Controller is { } lc ) lc.Scripted = false;
 			grabbed = who;
 		}
-		var k = at + 15;
+		Striding = s[at + 15];
+		hookSpot = new Vector3( s[at + 16], s[at + 17], s[at + 18] );
+		reelStart = s[at + 19];
+		var k = at + 20;
 		var n = (int)s[k++];
 		for ( var i = 0; i < n && k + 3 < s.Length; i++, k += 4 )
 		{

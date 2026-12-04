@@ -455,6 +455,15 @@ public partial class Net : Node
 		if ( IsHost && AbyssArea.Active ) AbyssKeys.Take( index );
 	}
 
+	/// <summary> A joiner walked up to the spider egg: the host hatches it for them. </summary>
+	public void RequestEgg( int number ) { if ( Connected && IsClient ) RpcId( 1, MethodName.EggRequest, number ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void EggRequest( int number )
+	{
+		if ( IsHost && number == SpiderEgg.Number && RemoteOf( Multiplayer.GetRemoteSenderId() ) is { } p && SpiderEgg.Lacks( p ) ) SpiderEgg.Hatch( p );
+	}
+
 	/// <summary> A joiner stepped into the teleporter: the host takes everyone through. </summary>
 	public void RequestTeleport() { if ( Connected && IsClient ) RpcId( 1, MethodName.TeleportRequest ); }
 

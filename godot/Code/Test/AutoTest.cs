@@ -80,6 +80,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--spiderlaser" ) ) { await SpiderLaserTest(); return; }
 		if ( args.Contains( "--allyai" ) ) { await AllyAiTest(); return; }
 		if ( args.Contains( "--crowd" ) ) { await CrowdTest(); return; }
+		if ( args.Contains( "--egg" ) ) { await SpiderEggTest(); return; }
 		if ( args.Contains( "--looks" ) ) { await LooksTest(); return; }
 		if ( args.Contains( "--diver" ) ) { await DeepDiverTest(); return; }
 		if ( args.Contains( "--gooall" ) ) { await GooAllTest(); return; }

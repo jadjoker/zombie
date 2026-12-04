@@ -68,7 +68,8 @@ public static class NetCreatures
 		Bloober x => ("Bloober", new[] { x.Hue, 0f }),
 		Squilien x => ("Squilien", new[] { x.Hue, 0f }),
 		RockyShark x => ("RockyShark", new[] { x.Hue, x.Size }),
-		SeaSpider x => ("SeaSpider", new[] { x.Hue, x.Size, x.IsAlly ? 1f : 0f, x.OwnerPlayer?.NetPeer ?? 0 }),
+		// The owner's peer id in two 16 bit halves (a float rounds ids past 2^24).
+		SeaSpider x => ("SeaSpider", new[] { x.Hue, x.GrownSize > 0f ? x.GrownSize : x.Size, x.IsAlly ? 1f : 0f, ((x.OwnerPlayer?.NetPeer ?? 0) >> 16) & 0xFFFF, (x.OwnerPlayer?.NetPeer ?? 0) & 0xFFFF, x.HatchAge }),
 		Mermaid x => ("Mermaid", new[] { x.Male ? 1f : 0f, x.Archer ? 1f : 0f, x.HairColour }),
 		Seahorse => ("Seahorse", Array.Empty<float>()),
 		Angler => ("Angler", Array.Empty<float>()),
@@ -110,7 +111,7 @@ public static class NetCreatures
 			"Bloober" => Set( Bloober.Spawn( scene, position, maxHealth ), x => x.Hue = L( 0, -1f ) ),
 			"Squilien" => Set( Squilien.Spawn( scene, position, maxHealth ), x => x.Hue = L( 0, -1f ) ),
 			"RockyShark" => Set( RockyShark.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); } ),
-			"SeaSpider" => Set( SeaSpider.Spawn( scene, position, maxHealth, L( 2 ) > 0.5f, PlayerOf( (long)L( 3 ) ) ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); } ),
+			"SeaSpider" => Set( SeaSpider.Spawn( scene, position, maxHealth, L( 2 ) > 0.5f, PlayerOf( ((long)L( 3 ) << 16) | (long)L( 4 ) ) ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); if ( L( 5, -1f ) >= 0f ) x.StartHatch( L( 5, -1f ) ); } ),
 			"MermaidQueen" => MermaidQueen.Spawn( scene, position, maxHealth ),
 			"LighthouseHermit" => LighthouseHermit.Spawn( scene, position, maxHealth ),
 			"DeepDiver" => DeepDiver.Spawn( scene, position, maxHealth ),

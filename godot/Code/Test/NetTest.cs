@@ -368,6 +368,14 @@ public partial class AutoTest
 			await Wait( 4f );
 			GD.Print( $"[autotest] net: host King Raymond rings sent {Stingray.RingsSent}" );
 			if ( IsInstanceValid( king ) ) king.QueueFree();
+			// Boss shove: the host's wind-up and blast show on the joiner's puppet.
+			if ( IsInstanceValid( other ) ) at = other.GlobalPosition;
+			var shover = MC61.Spawn( scene, at + new Vector3( -9f, 3f, -9f ), 20000f );
+			await Wait( 2f );
+			if ( IsInstanceValid( shover ) ) BossShove.Force( shover );
+			await Wait( BossShove.WindUp + 1.5f );
+			GD.Print( $"[autotest] net: host boss shoves {BossShove.Blasts}" );
+			if ( IsInstanceValid( shover ) ) shover.QueueFree();
 			// The Mermaid Queen's pearls and riptide.
 			// (Placed by where the joiner is now: the slams and rings before may have thrown it a long way.)
 			if ( IsInstanceValid( other ) ) at = other.GlobalPosition;
@@ -446,12 +454,14 @@ public partial class AutoTest
 			int hermitSlams = LighthouseHermit.PuppetSlams, hermitFogs = LighthouseHermit.PuppetFogs;
 			var fogged = 0f;
 			bool HermitShown() => LighthouseHermit.PuppetSlams > hermitSlams && LighthouseHermit.PuppetFogs > hermitFogs && fogged > 0.3f;
+			int shoveWarns = BossShove.PuppetWarns, shoveBlasts = BossShove.PuppetBlasts;
+			bool ShoveShown() => BossShove.PuppetWarns > shoveWarns && BossShove.PuppetBlasts > shoveBlasts;
 			bool gulped = false, spat = false, venom = false, glow = false;
 			float spatAt = -1f, flung = 0f, swarmMax = 0f;
 			int swarmAlive = -1, swarmCount = 0, diverHoles = 0;
 			var mine = player.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" );
 			var surface = player.GlobalPosition.Y;
-			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat && venom && glow && diverHoles > 0); t += 0.05f )
+			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat && venom && glow && diverHoles > 0 && ShoveShown()); t += 0.05f )
 			{
 				await Wait( 0.05f );
 				gulped |= Leviathan.SwallowedLocal;
@@ -490,6 +500,8 @@ public partial class AutoTest
 			Check( Poseidon.PuppetTridents > tridents, "the host's Poseidon trident never showed on the joiner" );
 			Check( cannons, "the host's Davey cannons never showed on the joiner" );
 			Check( rings, "the host's King Raymond shock rings never showed on the joiner" );
+			GD.Print( $"[autotest] net: boss shove wind-ups {BossShove.PuppetWarns - shoveWarns}, blasts {BossShove.PuppetBlasts - shoveBlasts} shown here" );
+			Check( ShoveShown(), "the host's boss shove wind-up and blast never showed on the joiner" );
 			GD.Print( $"[autotest] net: queen pearls {MermaidQueen.PuppetPearls - pearls}, riptides {MermaidQueen.PuppetWaves - waves}, song drew the joiner from {songStart:0.0} to {songNearest:0.0} m" );
 			Check( MermaidQueen.PuppetPearls > pearls && MermaidQueen.PuppetWaves > waves, "the host's Mermaid Queen pearls and riptide never showed on the joiner" );
 			Check( songStart - songNearest > 0.8f, "the host's Mermaid Queen song never drew the joiner in" );

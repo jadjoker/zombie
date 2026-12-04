@@ -32,8 +32,8 @@ public partial class SeaSpider : PartCreature
 	public float HarpoonCooldown = 2.2f;
 	public float HarpoonDamage = 1.36f;
 	/// <summary> The ally lasers 2/5 as often (user's ask 12/4): 2.5x the wait between shots. </summary>
-	public const float AllyLaserWait = 2.5f;
-	public float LaserCooldown => IsAlly ? HarpoonCooldown * AllyLaserWait : HarpoonCooldown;
+	public const float AllyLaserCooldown = 6.5f;   // the ally waits longer between lasers (user's ask 12/4)
+	public float LaserCooldown => IsAlly ? AllyLaserCooldown : HarpoonCooldown;
 
 	public float Hue = -1f;
 	public float Size = 1f;

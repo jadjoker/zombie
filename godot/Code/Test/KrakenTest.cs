@@ -5,7 +5,7 @@ using Godot;
 /// --krakenbot (issue #52): the swat knocks a crab flying and spikes one in the air; an eruption launches a crab and only
 /// staggers a heavy one (the shared boss stagger refuses a second inside its gap); a right click tap fires a stake and a
 /// hold squeezes (a crush kill pops and splashes the crab beside it, an airborne crab can't be squeezed); the anchor's
-/// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; nothing is squeezed before Squeezin', and a squeezed mob that lives is flung out.
+/// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; nothing is squeezed before Squeezin', and a squeezed mob is held still, then thrown by an eruption.
 /// What flies is the Whiplash's list (`HookFx.WhipThrowable`), whatever its health: a Cave Warden only staggers.
 /// </summary>
 public partial class AutoTest
@@ -136,8 +136,10 @@ public partial class AutoTest
 		var hpRight = Hp( right );
 		gun.FireStake();
 		for ( var t = 0f; t < 2f && gun.Squeezing < 2; t += 0.05f ) await Wait( 0.05f );
-		await Wait( 1.2f );
+		var grabbedAt = left.GlobalPosition;
+		await Wait( 0.8f );
 		var holding = gun.Squeezing;
+		var drift = left.GlobalPosition.DistanceTo( grabbedAt );
 		var grip = KrakenSqueeze.Of( left );
 		var scale = grip?.Swell ?? 1f;
 		var wrapped = grip?.FindChildren( "*", "MeshInstance3D", true, false ).Count( n => n is MeshInstance3D { Visible: true } ) ?? 0;
@@ -146,12 +148,15 @@ public partial class AutoTest
 		GD.Print( $"[autotest] krakenbot: squeezes {KrakenFx.Squeezes - squeezes}, holding {holding}, swell {scale:0.00}, wrap pieces {wrapped}, lying {grip?.Lying}, crushed {hpLeft - Hp( left ):0} and {hpRight - Hp( right ):0}" );
 		Check( KrakenFx.Squeezes >= squeezes + 2 && holding == 2, "the eruption's tentacles did not wrap both crabs in the circle" );
 		Check( stayed, "a wrapped crab was thrown instead of held" );
+		Check( drift < 0.05f, $"a wrapped crab moved {drift:0.00} m while held (12/4: held still)" );
 		Check( wrapped >= 40, "the wrapping tentacle is not drawn round the crab" );
 		Check( scale > 1.2f, "the squeezed crab did not swell" );
 		Check( hpLeft - Hp( left ) > KrakenFx.EruptDamage * 0.9f + KrakenFx.CrushMin * 0.5f, "the squeeze did not crush the crab" );
 		for ( var t = 0f; t < KrakenFx.SqueezeHold + 1f && gun.Squeezing > 0; t += 0.05f ) await Wait( 0.05f );
 		await Wait( 0.1f );
-		GD.Print( $"[autotest] krakenbot: after the hold {gun.Squeezing} held, flung {KrakenFx.Flung - flung}" );
+		var thrown = KrakenFlight.Airborne( left ) || KrakenFlight.Airborne( right );
+		GD.Print( $"[autotest] krakenbot: after the hold {gun.Squeezing} held, flung {KrakenFx.Flung - flung}, in the air {thrown}" );
+		Check( thrown, "the squeezed crabs were not thrown up by the eruption at the end of the hold" );
 		Check( gun.Squeezing == 0 && KrakenSqueeze.Of( left ) is null, "the squeeze held on past its time" );
 		Check( KrakenFx.Flung >= flung + 2, "the squeezed crabs were not flung out at the end" );
 		await Wait( 1.5f );
@@ -179,14 +184,17 @@ public partial class AutoTest
 		inventory.Select( anchor, force: true );
 		await Wait( 0.5f );
 		var batted = Crab( a, a.Spot + a.Ahead * 3.2f, 800f );   // under the anchor head, not the robot's nose (#54)
+		var chained = Crab( a, a.Spot + a.Ahead * 1.5f + a.Side * 0.6f, 800f );   // close in, on the floor: the chain hits it (12/4)
 		await Wait( 0.8f );
 		await Face( a, CrabBody( batted ) );
 		hp = Hp( batted );
+		var chainedHp = Hp( chained );
 		anchor.StartAnchorSwing();
 		await Wait( 0.7f );
 		if ( shots is not null ) await Shot( "kraken_anchor" );
-		GD.Print( $"[autotest] krakenbot: swings {KrakenFx.Swings}, swing hits {KrakenFx.SwingHits}; the crab lost {hp - Hp( batted ):0}" );
+		GD.Print( $"[autotest] krakenbot: swings {KrakenFx.Swings}, swing hits {KrakenFx.SwingHits}; the crab lost {hp - Hp( batted ):0}, the close one {chainedHp - Hp( chained ):0}" );
 		Check( KrakenFx.SwingHits >= 1 && hp - Hp( batted ) >= KrakenFx.SwingDamage * 0.9f, "the anchor swing did not hit the crab" );
+		Check( chainedHp - Hp( chained ) >= KrakenFx.SwingDamage * 0.9f, "the anchor's chain did not hit the crab close in on the floor" );
 		await Wait( 1.2f );
 		Clear( a );
 		var cast = Crab( a, a.Spot + a.Ahead * 7f, 800f );
@@ -213,6 +221,12 @@ public partial class AutoTest
 		GD.Print( $"[autotest] krakenbot: sinks {KrakenFx.Sinks}, cooldown {anchor.SinkCooldownLeft:0.0} s; the crab lost {hp - Hp( sunk ):0}" );
 		Check( KrakenFx.Sinks == 1 && KrakenFx.Casts == 1 && hp - Hp( sunk ) >= KrakenFx.SinkDamage( 1 ) * 0.9f, "Sunken Ship did not land on the crab" );
 		Check( anchor.SinkCooldownLeft > KrakenFx.SinkCooldown - 3f, "Sunken Ship has no cooldown" );
+		for ( var t = 0f; t < 3f && anchor.CastLeg != 0; t += 0.05f ) await Wait( 0.05f );
+		anchor.TestRight = true;   // cooling down: right click no longer falls back to the cast (12/4)
+		await Wait( 0.06f );
+		anchor.TestRight = false;
+		await Wait( 0.2f );
+		Check( KrakenFx.Casts == 1 && anchor.CastLeg == 0, "right click cast the anchor after Sunken Ship was learned" );
 		for ( var t = 0f; t < 3f && anchor.CastLeg != 0; t += 0.05f ) await Wait( 0.05f );
 		Check( anchor.CastLeg == 0, "the anchor was not hauled back after Sunken Ship" );
 		Clear( a );

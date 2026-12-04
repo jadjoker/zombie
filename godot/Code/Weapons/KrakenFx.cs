@@ -22,16 +22,16 @@ public static class KrakenFx
 	public const float HeavyStakesPer = 0.08f;
 	// ---- Squeezin' (Brawler capstone, user's ask: replaces Kraken's Wrath; nothing is squeezed before it; 12/4: no
 	// more holding right click): an eruption's tentacles wrap every mob in its circle that can be thrown (the Whiplash's
-	// list), crush it for `SqueezeHold` (longer a rank) and fling out whatever lives ----
-	public const float SqueezinFling = 7f, SqueezinLift = 4.5f;
-	public const float SqueezeHold = 3f, SqueezeHoldPer = 0.5f, SqueezeTick = 0.25f, SqueezeRamp = 3f;
+	// list), hold it still and crush it for `SqueezeHold` (longer a rank), then erupt and throw whatever lives (12/4) ----
+	public const float SqueezinFling = 2f, SqueezeOut = 0.7f;
+	public const float SqueezeHold = 1.5f, SqueezeHoldPer = 0.5f, SqueezeTick = 0.25f;
 	public const float CrushMin = 10f, CrushMax = 40f, CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
-	public const float SwingHeadLong = 0.7f, SwingHeadWide = 0.8f, SwingHeadTall = 0.9f, SwingChainRadius = 0.4f, LongChainSwingPer = 0.12f, LongChainReachPer = 0.2f;
-	public const float SwingDamage = 70f, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.1f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
+	public const float SwingHeadLong = 0.7f, SwingHeadWide = 0.8f, SwingHeadTall = 0.9f, SwingBelow = 1.6f, SwingChainRadius = 0.6f, LongChainSwingPer = 0.12f, LongChainReachPer = 0.2f;
+	public const float SwingDamage = 70f, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.27f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
 	public const float CastDamage = 50f, CastBackDamage = 30f, CastRange = 12f, CastOut = 30f, CastBack = 22f, CastThud = 0.15f, CastCooldown = 1.6f, CastRadius = 1f;
-	public const float IronWeightPer = 0.12f, LongChainPer = 2f, BroadsidePer = 15f, BroadsideKnockPer = 0.15f, QuickHaulPer = 0.08f;
+	public const float IronWeightPer = 0.1f, LongChainPer = 2f, BroadsidePer = 10f, BroadsideKnockPer = 0.05f, QuickHaulPer = 0.05f;   // 12/4: smaller ranks
 	public const float BarnaclePer = 6f, BarnacleTime = 3f, UndertowPer = 1.5f;
 	public const float SinkRadius = 4f, SinkCooldown = 15f, SinkFlight = 0.9f, SinkRange = 22f, SinkStagger = 1.2f;
 	public static float SinkDamage( int n ) => 150f + 50f * (n - 1);
@@ -264,7 +264,7 @@ public partial class KrakenFlight : Node3D
 /// of the sea bed and each one coils round a mob in its circle that can be thrown, turn against turn with no gaps, round
 /// the middle of the body (over the back and under the belly of a long, lying one like a shark; round the waist of a
 /// standing one), leaving the head and tail free. Those swell up like balloons with the pressure and the middle is
-/// pinched thin, more as the crush ramps. The mob is held for `SqueezeHold`, crushed, then flung out of the circle; a
+/// pinched thin, more as the crush ramps. The mob is held still for `SqueezeHold`, crushed, then the arm erupts and throws it; a
 /// mob the crush kills pops (`Pop`), splashing the ones round it and knocking them out of the middle; only a crush kill
 /// pops, never the splash (rule 7). Drawn on every machine that runs the eruption.
 /// </summary>
@@ -281,8 +281,9 @@ public partial class KrakenSqueeze : Node3D
 	/// <summary> The pressure now, 0 to 1 (with the quiver). </summary>
 	float press;
 	int rank = 1;
-	float crushTick, hold;
+	float crushTick, hold, outAge = -1f;
 	Vector3 middle, root;
+	Transform3D pin;   // where the mob is held (it can't swim off while wrapped, user's ask 12/4)
 	// The mob's meshes, deformed after the mob has posed itself (its body is drawn by a rig that copies only its rotation,
 	// so scaling the mob itself shows nothing). `Base` is the mesh's own pose, `Wrote` what was last written over it,
 	// `Mid` the middle of its mesh in its own space.
@@ -298,7 +299,7 @@ public partial class KrakenSqueeze : Node3D
 	static bool popping;
 
 	public static KrakenSqueeze Of( Creature c ) => c is not null && held.TryGetValue( c, out var s ) && GodotObject.IsInstanceValid( s ) ? s : null;
-	public float Ramp => MathX.Clamp( Age / KrakenFx.SqueezeRamp, 0f, 1f );
+	public float Ramp => MathX.Clamp( Age / MathF.Max( 0.1f, hold ), 0f, 1f );   // full by the end of the hold
 	/// <summary> The wrap goes round a lying body's length (over the back and under the belly), else round the waist. </summary>
 	public bool Lying => lying;
 	/// <summary> Tests: how many mobs this robot's tentacles hold now. </summary>
@@ -317,6 +318,7 @@ public partial class KrakenSqueeze : Node3D
 		var s = new KrakenSqueeze { Name = "Kraken Squeeze", Victim = c, Squeezer = owner, weapon = weapon, ProcessPriority = 100, middle = middle, rank = Math.Max( 1, rank ) };   // after the mob poses itself
 		s.hold = KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (s.rank - 1);
 		held[c] = s;
+		s.pin = c.GlobalTransform;
 		owner.GetTree().CurrentScene.AddChild( s );
 		s.Measure();
 		// Out of the sand on the side facing the eruption's middle (where the stake went in).
@@ -394,9 +396,12 @@ public partial class KrakenSqueeze : Node3D
 	public override void _Process( double delta )
 	{
 		if ( IsQueuedForDeletion() ) return;
-		if ( Victim is null || !GodotObject.IsInstanceValid( Victim ) || Victim.IsDead ) { Let(); return; }
 		var dt = (float)delta;
+		if ( outAge >= 0f ) { Erupting( dt ); return; }
+		if ( Victim is null || !GodotObject.IsInstanceValid( Victim ) || Victim.IsDead ) { Let(); return; }
 		Age += dt;
+		// Held where it was grabbed: its brain is dazed, and this stops anything else walking it off.
+		if ( !Victim.Puppet ) Victim.GlobalTransform = pin;
 		var b = Ramp;
 		// Wrapped tight at once, tighter as the crush ramps, quivering harder the tighter it gets.
 		var quiver = MathF.Sin( (float)Clock.Now * 38f ) * 0.05f * (0.3f + b);
@@ -406,7 +411,7 @@ public partial class KrakenSqueeze : Node3D
 		Coil( wrapped );
 		Deform();
 		Crush( dt );
-		if ( Age >= hold && !IsQueuedForDeletion() ) Fling( middle );
+		if ( Age >= hold && !IsQueuedForDeletion() ) Erupt();
 	}
 
 	/// <summary> The wrap's frame now: the axis, two directions round it (the first over the back), the band's middle. </summary>
@@ -492,7 +497,7 @@ public partial class KrakenSqueeze : Node3D
 		}
 	}
 
-	/// <summary> The crush: ramps from `CrushMin` to `CrushMax` a second over `SqueezeRamp`; the mob is held still while it lasts. </summary>
+	/// <summary> The crush: ramps from `CrushMin` to `CrushMax` a second over the hold; the mob is held still while it lasts. </summary>
 	void Crush( float dt )
 	{
 		crushTick -= dt;
@@ -511,16 +516,38 @@ public partial class KrakenSqueeze : Node3D
 		if ( weapon is not null && GodotObject.IsInstanceValid( weapon ) ) { if ( c.IsDead ) weapon.MarkKill(); else weapon.MarkHit(); }
 	}
 
-	/// <summary> Lets go and throws the mob (if it lived) out away from `from` (the eruption's middle). </summary>
-	public void Fling( Vector3 from )
+	/// <summary>
+	/// The end of the hold (user's ask 12/4): the arm lets go and erupts straight up like the eruption's own tentacles,
+	/// throwing the mob (if it lived) up and a little out of the circle as the eruption does, then sinks back.
+	/// </summary>
+	public void Erupt()
 	{
 		var c = Victim;
-		Let();
+		Restore();
+		outAge = 0f;
+		Sfx.Play( "kraken_erupt", root, 0.7f, Rng.Float( 1f, 1.15f ) );
+		SeaStir.SiltRing( root, 0.35f );
 		if ( c is null || !GodotObject.IsInstanceValid( c ) || c.IsDead || !KrakenFx.Launchable( c ) ) return;
-		var out_ = (c.GlobalPosition - from).Flat().SafeNormal();
+		var out_ = (c.GlobalPosition - middle).Flat().SafeNormal();
 		if ( out_ == Vector3.Zero ) out_ = Rng.OnSphere().Flat().SafeNormal();
 		KrakenFx.Flung++;
-		KrakenFlight.Launch( Squeezer, weapon, c, out_ * KrakenFx.SqueezinFling + Vector3.Up * KrakenFx.SqueezinLift );
+		KrakenFlight.Launch( Squeezer, weapon, c, Vector3.Up * KrakenFx.LaunchSpeed * KrakenFx.EruptBreakLift + out_ * KrakenFx.SqueezinFling );
+	}
+
+	/// <summary> After the throw: the arm shoots up out of the sand like an eruption tentacle and sinks back. </summary>
+	void Erupting( float dt )
+	{
+		outAge += dt;
+		var t = outAge;
+		if ( t >= KrakenFx.SqueezeOut || arm is null || !GodotObject.IsInstanceValid( arm ) ) { QueueFree(); return; }
+		var up = t < 0.12f ? t / 0.12f : t < 0.3f ? 1f : MathX.Clamp( 1f - (t - 0.3f) / (KrakenFx.SqueezeOut - 0.3f), 0f, 1f );
+		up = up * up * (3f - 2f * up);
+		var height = 1.2f + radius * 2f;
+		var twist = t * 9f;
+		var bow = root + Vector3.Up * height * up * 0.55f + new Vector3( MathF.Cos( twist ), 0f, MathF.Sin( twist ) ) * 0.35f * up;
+		var tip = root + Vector3.Up * height * up + new Vector3( MathF.Sin( t * 7f ), 0f, MathF.Cos( t * 6f ) ) * 0.25f * up;
+		if ( up < 0.02f ) arm.Hide();
+		else arm.Curve( root + Vector3.Down * 0.3f, bow, tip, thick * 1.35f, thick * 0.5f, 0.1f );
 	}
 
 	/// <summary> Lets go of `c` if something has it (a swat or another eruption breaks the squeeze, rule 2). </summary>

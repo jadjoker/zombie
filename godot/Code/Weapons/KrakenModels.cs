@@ -9,7 +9,9 @@ using Godot;
 /// </summary>
 public static class KrakenModels
 {
-	public static readonly Vector3 GunMuzzle = new( 17f, 0f, 2.2f ), AnchorMuzzle = new( 8f, 0f, 2.4f );
+	// The gun's mouth is the brass ring's middle, so the live tentacle grows straight out of it (12/4: it started out at
+	// the loaded stake's glowing tip, which showed as a blue line between the gun and the arm).
+	public static readonly Vector3 GunMuzzle = new( 11.5f, 0f, 2.4f ), AnchorMuzzle = new( 8f, 0f, 2.4f );
 
 	public static StandardMaterial3D Hide => GunKit.Paint( KrakenFx.Maroon, 0.55f );
 	public static StandardMaterial3D Pale => GunKit.Paint( KrakenFx.Sucker, 0.5f );
@@ -109,7 +111,7 @@ public static class KrakenModels
 		if ( weapon.OctoGun )
 		{
 			if ( root.FindChild( "Drum", true, false ) is Node3D drum ) drum.Rotation = new Vector3( weapon.DrumTurn, 0f, 0f );
-			if ( root.FindChild( "Stake", true, false ) is Node3D stake ) stake.Visible = weapon.Ammo > 0 && weapon.TimeSinceShot > 0.3f && !weapon.IsReloading;
+			if ( root.FindChild( "Stake", true, false ) is Node3D stake ) stake.Visible = false;   // the tentacle fills the mouth now (12/4); stakes are counted on the HUD
 		}
 		if ( weapon.Anchor )
 		{

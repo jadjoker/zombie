@@ -382,7 +382,7 @@ public static class Skills
 			S( SkillId.DeepRoots, kraken, 0, 1, "Deep Roots", "geyser", Sky, n => $"+{KrakenFx.DeepRootsPer * n:0.0} m eruption radius (from {KrakenFx.EruptRadius:0} m)" ),
 			S( SkillId.HeavyStakes, kraken, 0, 2, "Heavy Stakes", "heavyhitter", Pink, n => $"+{Pct( KrakenFx.HeavyStakesPer * n )} eruption damage" ),
 			S( SkillId.Aftershock, kraken, 0, 2, "Aftershock", "upheaval", Orange, n => $"Each eruption bursts again {KrakenFx.AftershockDelay:0.0} s later for {Pct( KrakenFx.AftershockShare + KrakenFx.AftershockPer * n )} damage" ),
-			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Eruption tentacles wrap every mob in the circle that can be thrown and crush it for {KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (n - 1):0.#} s ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second); a crush kill pops it, one that lives is flung out", max: 3 ),
+			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Eruption tentacles wrap every mob in the circle that can be thrown, hold it still and crush it for {KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (n - 1):0.#} s ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second), then erupt; a crush kill pops it, one that lives is thrown", max: 3 ),
 			// ---- Kraken-Bot: Anchor Flail ----
 			S( SkillId.IronWeight, kraken, 1, 0, "Iron Weight", "cannonball", Steel, n => $"+{Pct( KrakenFx.IronWeightPer * n )} anchor damage" ),
 			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, n => $"+{KrakenFx.LongChainPer * n:0} m cast range (from {KrakenFx.CastRange:0} m), a longer swing and a {Pct( KrakenFx.LongChainSwingPer * n )} bigger anchor hit box" ),
@@ -390,7 +390,7 @@ public static class Skills
 			S( SkillId.QuickHaul, kraken, 1, 1, "Quick Haul", "quickcharge", Blue, n => $"-{Pct( KrakenFx.QuickHaulPer * n )} swing and cast time, the anchor hauls back faster" ),
 			S( SkillId.BarnacleCrust, kraken, 1, 2, "Barnacle Crust", "barbed", Lime, n => $"Anchor hits bleed {KrakenFx.BarnaclePer * n:0} a second for {KrakenFx.BarnacleTime:0} s" ),
 			S( SkillId.AnchorUndertow, kraken, 1, 2, "Undertow", "undertow", Sky, n => $"Mobs the cast hits on the way out are dragged back in with it ({Pct( 0.35f + 0.2f * n )} of its pull)" ),
-			S( SkillId.SunkenShip, kraken, 1, 3, "Sunken Ship", "leviathan", Gold, n => $"Right click when ready: the anchor arcs onto where you aim, {KrakenFx.SinkDamage( n ):0} to everything within {KrakenFx.SinkRadius:0} m ({KrakenFx.SinkCooldown:0} s cooldown)", max: 3 ),
+			S( SkillId.SunkenShip, kraken, 1, 3, "Sunken Ship", "leviathan", Gold, n => $"Replaces Cast Anchor on right click: the anchor arcs onto where you aim, {KrakenFx.SinkDamage( n ):0} to everything within {KrakenFx.SinkRadius:0} m ({KrakenFx.SinkCooldown:0} s cooldown)", max: 3 ),
 			// ---- Kraken-Bot: core (Abyss) ----
 			S( SkillId.LongLeap, kraken, 2, 0, "Long Leap", "spring", Green, n => $"+{Pct( KrakenFx.LongLeapPer * n )} vault distance" ),
 			S( SkillId.QuickRecoil, kraken, 2, 0, "Quick Recoil", "jets", Sky, n => $"-{Pct( KrakenFx.QuickRecoilPer * n )} vault cost" ),

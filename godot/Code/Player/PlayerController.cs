@@ -23,8 +23,8 @@ public partial class PlayerController : CharacterBody3D
 	public float EyeDistanceFromTop = 8f * U.In;
 
 	// ---- Input speeds (PlayerMovement.OnStart: walk = MoveSpeed, run (Shift) = SprintSpeed) ----
-	public float WalkSpeed = 320f * U.In;
-	public float RunSpeed = 470f * U.In;
+	public float WalkSpeed = 320f * U.In - PlayerMovement.SlowerBy;
+	public float RunSpeed = 470f * U.In - PlayerMovement.SlowerBy;
 	public float DuckedSpeed = 70f * U.In;
 	public float JumpSpeed = 300f * U.In;
 	public float CoyoteTime = 0.33f;   // the scene value (the s&box default was 0.12)

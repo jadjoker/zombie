@@ -91,6 +91,9 @@ public partial class PlayerMelee : Node
 	/// </summary>
 	public static event Action<PlayerController> Swung;
 
+	static readonly int[] FanYaw = { 0, -1, 1, -2, 2 };
+	static readonly float[] FanPitch = { 0f, -1f, 1f / 3f, 2f / 3f, 1f };
+
 	void Strike()
 	{
 		Swung?.Invoke( controller );
@@ -102,12 +105,15 @@ public partial class PlayerMelee : Node
 		var basis = camera.GlobalBasis;
 		var anyHit = false;
 		var exclude = new Godot.Collections.Array<Rid> { controller.GetRid() };
+		// The crosshair's own trace first, then outwards: a mob hit by several traces takes its one blow (the mallet's)
+		// where it was aimed at, not on whichever leg the edge of the fan found first.
 		var rows = pitchUp > 0f || pitchDown > 0f ? 5 : 1;
 		for ( var j = 0; j < rows; j++ )
 		{
-			var pitch = rows == 1 ? 0f : MathX.Lerp( -pitchDown, pitchUp, j / (rows - 1f) );
-			for ( var i = -2; i <= 2; i++ )
+			var pitch = rows == 1 ? 0f : FanPitch[j] < 0f ? FanPitch[j] * pitchDown : FanPitch[j] * pitchUp;
+			for ( var n = 0; n < 5; n++ )
 			{
+				var i = FanYaw[n];
 				var direction = -(basis * Basis.FromEuler( new Vector3( MathX.Rad( pitch ), MathX.Rad( i * ArcDegrees * 0.5f ), 0f ) )).Z;
 				var tr = Trace.Sphere( controller, Radius, start, start + direction * Reach, Layers.World | Layers.Creature | Layers.Gib, exclude );
 				if ( tr.Hit && Hit( tr, start, direction ) ) anyHit = true;

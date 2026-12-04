@@ -613,7 +613,7 @@ line here with every change.
   (rest raised over the shoulder, wound back, slammed onto the crosshair, held, lifted) poses first person (`PoseMallet`
   turns the whole holder, arm and all) and third person (`PlayerRig` turns the gun about the chest). The hitbox follows
   the head: 3.2 m reach, 0.5 m radius, a 16 degree yaw fan and a pitch fan (`StrikeWith` pitchUp 36, pitchDown 10); one
-  hit per mob per blow. `--chefbot` checks a crab 3 m out is hit. Ranks (12/4): Heavy Mallet +10% (to +50%), Quick Hands -5% (to -25%), Pancake +0.1 s, Wide Swing +4% reach (to +20%); Quick Cook +10% (to +50%). Mouse 4 is the Food Truck: a charge along the ground on a
+  hit per mob per blow, the crosshair trace tried first (`FanYaw`, `FanPitch`) so it lands where aimed, not on a leg. `--chefbot` checks a crab 3 m out is hit. Ranks (12/4): Heavy Mallet +10% (to +50%), Quick Hands -5% (to -25%), Pancake +0.1 s, Wide Swing +4% reach (to +20%); Quick Cook +10% (to +50%). Mouse 4 is the Food Truck: a charge along the ground on a
   serving cart (`ChefModels.Cart`), 70 to each enemy it bowls aside. Capstones: Flambé (turning Well Done bursts into
   flame), Chef's Kiss (a Well Done kill by the local chef drops a `ChefMeal`, sent to every machine by `Net.SendMeal`;
   each robot eats its own by walking over it; `Creature.AnyKilled`), Grease Trail. Online: each machine runs its own

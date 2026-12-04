@@ -128,6 +128,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--netsoak" ) ) { await NetSoakTest(); return; }
 		if ( args.Contains( "--netgameover" ) ) { await NetGameOverTest(); return; }
 		if ( args.Contains( "--emotes" ) ) { await EmoteTest(); return; }
+		if ( args.Contains( "--robotshots" ) ) { await RobotShotsTest(); return; }
 		if ( args.Contains( "--gorevac" ) ) { await GoreVacTest(); return; }
 		if ( args.Contains( "--classes" ) ) { await ClassTest(); return; }
 		if ( args.Contains( "--skills" ) ) { await SkillTest(); return; }

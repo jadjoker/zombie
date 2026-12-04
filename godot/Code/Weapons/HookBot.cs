@@ -591,6 +591,11 @@ public static class HookModels
 	public static readonly Vector3 LureMuzzle = new( 22f, 0f, 5f );
 	static readonly Color Navy = new( 0.08f, 0.12f, 0.22f ), Orange = new( 0.95f, 0.5f, 0.16f ), Rope = new( 0.86f, 0.74f, 0.5f ), Brass = new( 0.8f, 0.64f, 0.3f );
 
+	/// <summary>
+	/// The Lantern Lure (weapon redesign, user's ask "go bolder"): a gun that is an anglerfish. A fat orange head with
+	/// a navy under-jaw jutting out, rows of white teeth round a dark mouth, big eyes, swept fins, and the lure itself
+	/// ("Loaded"): a stalk curling up off the brow and over the mouth to a glowing green bulb in a brass cage.
+	/// </summary>
 	public static void LureLauncher( Node3D gun )
 	{
 		var navy = GunKit.Paint( Navy, 0.5f );
@@ -598,17 +603,48 @@ public static class HookModels
 		var brass = GunKit.Paint( Brass, 0.3f, 0.7f );
 		var fin = GunKit.Paint( new Color( 0.12f, 0.45f, 0.5f ), 0.5f );
 		var glow = GunKit.Paint( new Color( 0.55f, 1f, 0.45f ), 0.3f, 0f, 4f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), navy, 18f );
-		// A brass lantern frame on a short orange body, with the next lure's bulb glowing on a curled stalk.
-		GunKit.AlongX( gun, new Vector3( 6f, 0f, 3.2f ), 2.4f, 12f, orange, 2f, 18 );
-		GunKit.Ball( gun, new Vector3( 0f, 0f, 3.2f ), 2.4f, orange );
-		GunKit.AlongX( gun, new Vector3( 14f, 0f, 3.2f ), 1.6f, 5f, brass, 2.4f, 18 );
-		foreach ( var y in new[] { -1.6f, 1.6f } ) GunKit.Rod( gun, new Vector3( 12f, y, 5.4f ), new Vector3( 22f, y, 5.4f ), 0.3f, brass );
+		var white = GunKit.Paint( new Color( 0.97f, 0.96f, 0.92f ), 0.3f );
+		var black = GunKit.Paint( new Color( 0.02f, 0.02f, 0.04f ), 0.1f );
+		var mouth = GunKit.Paint( new Color( 0.12f, 0.03f, 0.06f ), 0.7f );
+		GunKit.Grip( gun, navy );
+		// The head, the jutting under-jaw, and the dark mouth between them.
+		GunKit.Hull( gun, new[] { (-2.6f, 1.3f, 1.4f, 3.6f), (0.5f, 2.5f, 2.6f, 3.9f), (6f, 3.0f, 3.0f, 4.1f), (11f, 2.6f, 2.2f, 4.5f), (14.2f, 2.0f, 1.2f, 4.8f) }, orange, 2.2f, 36, "Head" );
+		GunKit.Hull( gun, new[] { (3f, 2.0f, 1.0f, 1.8f), (9f, 3.3f, 1.3f, 1.7f), (14.5f, 3.6f, 1.0f, 2.1f), (15.6f, 3.2f, 0.8f, 2.3f) }, navy, 2.2f, 32, "Jaw" );
+		GunKit.Block( gun, new Vector3( 12.6f, 0f, 3.2f ), new Vector3( 5f, 4.2f, 2.4f ), mouth, 0f, 0.6f );
+		for ( var i = 0; i < 5; i++ )
+		{
+			var y = -1.6f + i * 0.8f;
+			GunKit.Spike( gun, new Vector3( 14f - MathF.Abs( y ) * 0.6f, y, 4.0f ), new Vector3( 14.4f - MathF.Abs( y ) * 0.6f, y, 2.7f ), 0.3f, white, 6 );
+		}
+		for ( var i = 0; i < 6; i++ )
+		{
+			var y = -2.8f + i * 1.12f;
+			GunKit.Spike( gun, new Vector3( 15.2f - MathF.Abs( y ) * 0.5f, y, 2.5f ), new Vector3( 15.0f - MathF.Abs( y ) * 0.5f, y * 1.05f, 4.4f ), 0.4f, white, 6 );
+		}
+		// Eyes, gill slits and swept fins.
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Ball( gun, new Vector3( 6.0f, y * 1.5f, 7.0f ), 1.35f, white );
+			GunKit.Ball( gun, new Vector3( 5.0f, y * 1.55f, 7.25f ), 0.62f, black );
+			GunKit.Hull( gun, new[] { (5.6f, 1.45f, 0.5f, 6.0f), (6.6f, 1.45f, 0.5f, 6.0f) }, orange, 2.2f, 20, "Lid" ).Position = new Vector3( 0f, y * 1.5f, 0f );
+			for ( var k = 0; k < 3; k++ ) GunKit.Block( gun, new Vector3( 3.2f + k * 0.8f, y * 2.95f, 3.6f ), new Vector3( 0.25f, 0.2f, 2.2f ), navy, -12f, 0.08f );
+			var pec = GunKit.Block( gun, new Vector3( 4.2f, y * 3.4f, 2.6f ), new Vector3( 3.6f, 0.3f, 1.8f ), fin, 0f, 0.12f );
+			pec.Basis = new Basis( Vector3.Up, y * 0.5f ) * new Basis( Vector3.Right, -y * 0.5f );
+		}
+		GunKit.Block( gun, new Vector3( 1.5f, 0f, 6.7f ), new Vector3( 3.4f, 0.35f, 1.8f ), fin, -24f, 0.12f );
+		// The lure: a stalk off the brow, brass rings up it, the glowing bulb in a little brass cage.
 		var loaded = new Node3D { Name = "Loaded" };
 		gun.AddChild( loaded );
-		GunKit.Rod( loaded, new Vector3( 12f, 0f, 5f ), new Vector3( 17f, 0f, 8.5f ), 0.4f, fin );
-		GunKit.Rod( loaded, new Vector3( 17f, 0f, 8.5f ), new Vector3( 21f, 0f, 7f ), 0.35f, fin );
-		GunKit.Ball( loaded, new Vector3( 21.5f, 0f, 6f ), 1.6f, glow );
-		GunKit.AlongX( gun, new Vector3( -3.2f, 0f, 2.6f ), 1f, 3.5f, navy, 1.3f, 12 );
+		var stalk = new[] { new Vector3( 9.6f, 0f, 6.4f ), new Vector3( 12f, 0f, 8.4f ), new Vector3( 16f, 0f, 9.2f ), new Vector3( 19.4f, 0f, 8.2f ), new Vector3( 21f, 0f, 7.2f ) };
+		GunKit.Pipe( loaded, stalk, 0.42f, fin );
+		foreach ( var p in stalk[1..^1] ) GunKit.Ball( loaded, p, 0.56f, brass );
+		GunKit.Ball( loaded, new Vector3( 21.5f, 0f, 6.0f ), 1.6f, glow );
+		for ( var k = 0; k < 4; k++ )
+		{
+			var a = k * MathF.Tau / 4f + 0.4f;
+			var side = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) * 0.2f ) * 1.75f;
+			GunKit.Pipe( loaded, new[] { new Vector3( 21.5f, 0f, 7.6f ), new Vector3( 21.5f, 0f, 6.0f ) + side, new Vector3( 21.5f, 0f, 4.4f ) }, 0.13f, brass );
+		}
+		GunKit.Lamp( gun, new Vector3( -2.5f, 0f, 4.1f ), new Vector3( -1f, 0f, 0.5f ), 0.38f, new Color( 0.55f, 1f, 0.45f ) );
 	}
 }

@@ -465,8 +465,8 @@ public static class HarpoonModel
 		var chrome = GunKit.Paint( new Color( 0.93f, 0.95f, 0.98f ), 0.15f, 0.6f );   // the loaded harpoon points
 		var rope = GunKit.Paint( Rope, 0.85f );
 		// The pistol grip (sawn-off: no stock) and its brass cap.
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -3.4f ), new Vector3( 2.9f, 2.5f, 7.2f ), wood, 18f );
-		GunKit.Box( gun, new Vector3( -1.7f, 0f, -7.0f ), new Vector3( 3.2f, 2.7f, 0.7f ), brass, 18f );
+		GunKit.Block( gun, new Vector3( -0.6f, 0f, -3.4f ), new Vector3( 2.9f, 2.5f, 7.2f ), wood, 18f );
+		GunKit.Block( gun, new Vector3( -1.7f, 0f, -7.0f ), new Vector3( 3.2f, 2.7f, 0.7f ), brass, 18f );
 		// The action, sized to the four barrels' square (user's ask 12/3: it was the old two barrel action, the top pair
 		// stood over it): tall and wide enough to back the whole block, brass side plates, a brass-rimmed breech face with
 		// a firing pin behind each barrel, a hammer for each barrel (the top pair on top, the bottom pair on the sides)
@@ -476,31 +476,55 @@ public static class HarpoonModel
 		var wide = BarrelSide + 0.95f + 0.2f;      // half its width
 		var roof = mid + half;
 		const float Floor = 0.9f;   // down to the trigger guard and the grip, as the old action
-		GunKit.Box( gun, new Vector3( 2.4f, 0f, (Floor + roof) * 0.5f ), new Vector3( 6.2f, wide * 2f, roof - Floor ), navy );
-		foreach ( var y in new[] { -wide - 0.04f, wide + 0.04f } ) GunKit.Box( gun, new Vector3( 2.6f, y, (Floor + roof) * 0.5f ), new Vector3( 4.4f, 0.08f, roof - Floor - 0.6f ), brass );
-		GunKit.Box( gun, new Vector3( 5.55f, 0f, (Floor + roof) * 0.5f ), new Vector3( 0.12f, wide * 2f + 0.1f, roof - Floor + 0.1f ), brass );
+		GunKit.Block( gun, new Vector3( 2.4f, 0f, (Floor + roof) * 0.5f ), new Vector3( 6.2f, wide * 2f, roof - Floor ), navy );
+		foreach ( var y in new[] { -wide - 0.04f, wide + 0.04f } ) GunKit.Block( gun, new Vector3( 2.6f, y, (Floor + roof) * 0.5f ), new Vector3( 4.4f, 0.08f, roof - Floor - 0.6f ), brass );
+		GunKit.Block( gun, new Vector3( 5.55f, 0f, (Floor + roof) * 0.5f ), new Vector3( 0.12f, wide * 2f + 0.1f, roof - Floor + 0.1f ), brass );
 		for ( var i = 0; i < Barrels; i++ )
 		{
 			var (y, z) = BarrelAt( i );
-			GunKit.AlongX( gun, new Vector3( 5.62f, y, Hinge.Z + z ), 0.22f, 0.12f, steel, -1f, 10 );
+			GunKit.Barrel( gun, new Vector3( 5.62f, y, Hinge.Z + z ), 0.22f, 0.12f, steel, -1f, 10 );
 		}
 		foreach ( var y in new[] { -BarrelSide, BarrelSide } )
 		{
-			GunKit.Box( gun, new Vector3( 0.2f, y, roof + 0.4f ), new Vector3( 1.1f, 0.5f, 1.4f ), steel, -25f );
-			GunKit.Box( gun, new Vector3( -0.4f, y, roof + 0.95f ), new Vector3( 0.9f, 0.55f, 0.35f ), steel );
-			GunKit.Box( gun, new Vector3( 0.4f, y * (wide + 0.3f) / BarrelSide, mid - BarrelStack ), new Vector3( 1.1f, 0.4f, 1.2f ), steel, -25f );
-			GunKit.Box( gun, new Vector3( -0.2f, y * (wide + 0.35f) / BarrelSide, mid - BarrelStack + 0.55f ), new Vector3( 0.8f, 0.45f, 0.3f ), steel );
+			GunKit.Block( gun, new Vector3( 0.2f, y, roof + 0.4f ), new Vector3( 1.1f, 0.5f, 1.4f ), steel, -25f );
+			GunKit.Block( gun, new Vector3( -0.4f, y, roof + 0.95f ), new Vector3( 0.9f, 0.55f, 0.35f ), steel );
+			GunKit.Block( gun, new Vector3( 0.4f, y * (wide + 0.3f) / BarrelSide, mid - BarrelStack ), new Vector3( 1.1f, 0.4f, 1.2f ), steel, -25f );
+			GunKit.Block( gun, new Vector3( -0.2f, y * (wide + 0.35f) / BarrelSide, mid - BarrelStack + 0.55f ), new Vector3( 0.8f, 0.45f, 0.3f ), steel );
 		}
-		GunKit.Box( gun, new Vector3( 2.2f, 0f, roof + 0.15f ), new Vector3( 2.6f, 0.6f, 0.3f ), brass );
+		GunKit.Block( gun, new Vector3( 2.2f, 0f, roof + 0.15f ), new Vector3( 2.6f, 0.6f, 0.3f ), brass );
 		// The trigger guard and trigger.
-		GunKit.Rod( gun, new Vector3( 0.6f, 0f, 0.8f ), new Vector3( 0.9f, 0f, -1.5f ), 0.2f, brass );
-		GunKit.Rod( gun, new Vector3( 0.9f, 0f, -1.5f ), new Vector3( 3.6f, 0f, -1.4f ), 0.2f, brass );
-		GunKit.Rod( gun, new Vector3( 3.6f, 0f, -1.4f ), new Vector3( 4.2f, 0f, 0.9f ), 0.2f, brass );
-		GunKit.Rod( gun, new Vector3( 2.4f, 0f, 0.8f ), new Vector3( 2.0f, 0f, -0.7f ), 0.16f, steel );
+		GunKit.Strut( gun, new Vector3( 0.6f, 0f, 0.8f ), new Vector3( 0.9f, 0f, -1.5f ), 0.2f, brass );
+		GunKit.Strut( gun, new Vector3( 0.9f, 0f, -1.5f ), new Vector3( 3.6f, 0f, -1.4f ), 0.2f, brass );
+		GunKit.Strut( gun, new Vector3( 3.6f, 0f, -1.4f ), new Vector3( 4.2f, 0f, 0.9f ), 0.2f, brass );
+		GunKit.Strut( gun, new Vector3( 2.4f, 0f, 0.8f ), new Vector3( 2.0f, 0f, -0.7f ), 0.16f, steel );
 		// The line reel on the side, its rope coil, and the hinge pin.
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.6f, Height = 0.9f, RadialSegments = 20 }, brass, new Vector3( 3.2f, -2.75f, 1.0f ), null, "Reel" );
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 1.3f, BottomRadius = 1.3f, Height = 1.0f, RadialSegments = 20 }, rope, new Vector3( 3.2f, -2.75f, 1.0f ), null, "Rope Coil" );
-		GunKit.Part( gun, new CylinderMesh { TopRadius = 0.45f, BottomRadius = 0.45f, Height = (BarrelSide + 1.15f) * 2f + 0.3f, RadialSegments = 12 }, brass, Hinge, null, "Hinge Pin" );
+		GunKit.Part( gun, GunKit.Rimmed( 1.6f, 1.6f, 0.9f, 24 ), brass, new Vector3( 3.2f, -2.75f, 1.0f ), null, "Reel" );
+		GunKit.Part( gun, GunKit.Rimmed( 1.3f, 1.3f, 1.0f, 24 ), rope, new Vector3( 3.2f, -2.75f, 1.0f ), null, "Rope Coil" );
+		// The reel's hub and a little crank with a wooden knob.
+		GunKit.Cap( gun, new Vector3( 3.2f, -3.2f, 1.0f ), new Vector3( 0f, -1f, 0f ), 0.55f, 0.3f, steel, 14 );
+		GunKit.Strut( gun, new Vector3( 3.2f, -3.45f, 1.0f ), new Vector3( 4.2f, -3.45f, 1.9f ), 0.16f, steel, 10 );
+		GunKit.Strut( gun, new Vector3( 4.2f, -3.45f, 1.9f ), new Vector3( 4.2f, -4.2f, 1.9f ), 0.24f, wood, 10 );
+		GunKit.Part( gun, GunKit.Rimmed( 0.45f, 0.45f, (BarrelSide + 1.15f) * 2f + 0.3f, 14 ), brass, Hinge, null, "Hinge Pin" );
+		// A big brass porthole on the action's back, facing the player: rim, glowing glass, four bolts.
+		var glass = GunKit.Paint( new Color( 0.4f, 0.85f, 1f ), 0.2f, 0f, 1.5f );
+		var back = 2.4f - 3.1f;
+		GunKit.Cap( gun, new Vector3( back, 0f, mid ), new Vector3( -1f, 0f, 0f ), 1.7f, 0.45f, brass, 28 );
+		GunKit.Cap( gun, new Vector3( back - 0.3f, 0f, mid ), new Vector3( -1f, 0f, 0f ), 1.2f, 0.25f, glass, 28 );
+		for ( var k = 0; k < 4; k++ )
+		{
+			var a = k * MathF.PI * 0.5f + MathF.PI * 0.25f;
+			GunKit.Bolts( gun, new Vector3( back - 0.45f, MathF.Cos( a ) * 1.45f, mid + MathF.Sin( a ) * 1.45f ), Vector3.Zero, 1, 0.2f, Vector3.Left, steel );
+		}
+		// A brass porthole on each side of the action with a glowing glass.
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Cap( gun, new Vector3( 2.8f, y * (wide + 0.08f), mid ), new Vector3( 0f, y, 0f ), 1.15f, 0.35f, brass, 24 );
+			GunKit.Cap( gun, new Vector3( 2.8f, y * (wide + 0.3f), mid ), new Vector3( 0f, y, 0f ), 0.82f, 0.18f, GunKit.Paint( new Color( 0.4f, 0.85f, 1f ), 0.2f, 0f, 1.5f ), 24 );
+		}
+		// Rivets on the brass side plates, and a brass bead on the top lever.
+		foreach ( var y in new[] { -1f, 1f } )
+			foreach ( var z in new[] { Floor + 0.7f, roof - 0.7f } )
+				GunKit.Bolts( gun, new Vector3( 1.0f, y * (wide + 0.08f), z ), new Vector3( 4.2f, y * (wide + 0.08f), z ), 3, 0.16f, new Vector3( 0f, y, 0f ), steel );
 
 		// The barrels, on their hinge.
 		var barrels = new Node3D { Name = "Barrels", Position = Hinge };
@@ -508,31 +532,38 @@ public static class HarpoonModel
 		for ( var i = 0; i < Barrels; i++ )
 		{
 			var (y, top) = BarrelAt( i );
-			GunKit.AlongX( barrels, new Vector3( BarrelLength * 0.5f, y, top ), 0.95f, BarrelLength, navy, -1f, 18 );
-			GunKit.AlongX( barrels, new Vector3( BarrelLength - 0.7f, y, top ), 1.04f, 1.4f, orange, -1f, 18 );
-			GunKit.AlongX( barrels, new Vector3( 0.12f, y, top ), 1.0f, 0.24f, brass, -1f, 18 );
+			GunKit.Barrel( barrels, new Vector3( BarrelLength * 0.5f, y, top ), 0.95f, BarrelLength, navy, -1f, 18 );
+			GunKit.Barrel( barrels, new Vector3( BarrelLength - 0.7f, y, top ), 1.04f, 1.4f, orange, -1f, 18 );
+			GunKit.Barrel( barrels, new Vector3( 0.12f, y, top ), 1.0f, 0.24f, brass, -1f, 18 );
 			// The shell in its chamber (shown at the breech when it is open), and the harpoon's head out of the mouth.
 			var chamber = new Node3D { Name = $"Chamber {i}" };
 			barrels.AddChild( chamber );
-			GunKit.AlongX( chamber, new Vector3( 0.55f, y, top ), 0.72f, 1.0f, orange, -1f, 14 );
-			GunKit.AlongX( chamber, new Vector3( 0.06f, y, top ), 0.8f, 0.14f, brass, -1f, 14 );
+			GunKit.Barrel( chamber, new Vector3( 0.55f, y, top ), 0.72f, 1.0f, orange, -1f, 14 );
+			GunKit.Barrel( chamber, new Vector3( 0.06f, y, top ), 0.8f, 0.14f, brass, -1f, 14 );
 			var head = new Node3D { Name = $"Head {i}" };
 			barrels.AddChild( head );
 			// Big, bright and well out of the mouth so a loaded barrel reads from behind (user's ask: they hid behind the
 			// muzzle rings): a shaft, an orange collar, a polished point wider than the barrel and four orange barbs swept back
 			// past the barrel's outline.
-			GunKit.AlongX( head, new Vector3( BarrelLength + 1.6f, y, top ), 0.42f, 3.2f, chrome, -1f, 10 );
-			GunKit.AlongX( head, new Vector3( BarrelLength + 3.5f, y, top ), 0.85f, 0.7f, orange, 0.6f, 12 );
+			GunKit.Barrel( head, new Vector3( BarrelLength + 1.6f, y, top ), 0.42f, 3.2f, chrome, -1f, 10 );
+			GunKit.Barrel( head, new Vector3( BarrelLength + 3.5f, y, top ), 0.85f, 0.7f, orange, 0.6f, 12 );
 			GunKit.Spike( head, new Vector3( BarrelLength + 3.8f, y, top ), new Vector3( BarrelLength + HeadOut, y, top ), 1.2f, chrome, 6 );
 			foreach ( var (dy, dz) in new[] { (0.75f, 0.75f), (-0.75f, 0.75f), (0.75f, -0.75f), (-0.75f, -0.75f) } )
 				GunKit.Spike( head, new Vector3( BarrelLength + 6.4f, y, top ), new Vector3( BarrelLength + 4f, y + dy * 2.4f, top + dz * 2.4f ), 0.38f, orange, 4 );
 			BuildCharge( head, i, y, top );
 		}
-		GunKit.Box( barrels, new Vector3( BarrelLength * 0.5f, 0f, BarrelUp + BarrelStack + 0.95f ), new Vector3( BarrelLength, 0.5f, 0.25f ), brass );
+		GunKit.Block( barrels, new Vector3( BarrelLength * 0.5f, 0f, BarrelUp + BarrelStack + 0.95f ), new Vector3( BarrelLength, 0.5f, 0.25f ), brass );
 		// A brass band round all four at the mouth and the breech holds them together.
 		foreach ( var x in new[] { 1.2f, BarrelLength - 2.2f } )
-			GunKit.Box( barrels, new Vector3( x, 0f, BarrelUp ), new Vector3( 0.6f, BarrelSide * 2f + 2.05f, BarrelStack * 2f + 2.05f ), brass );
-		GunKit.Box( barrels, new Vector3( 5.5f, 0f, BarrelUp - BarrelStack - 1.3f ), new Vector3( 9f, BarrelSide * 2f + 1.4f, 1.2f ), wood );
+			GunKit.Block( barrels, new Vector3( x, 0f, BarrelUp ), new Vector3( 0.6f, BarrelSide * 2f + 2.05f, BarrelStack * 2f + 2.05f ), brass );
+		GunKit.Block( barrels, new Vector3( 5.5f, 0f, BarrelUp - BarrelStack - 1.3f ), new Vector3( 9f, BarrelSide * 2f + 1.4f, 1.2f ), wood );
+		// Weapon redesign (user's ask "go bolder"): a navy shark fin of a sight riding the barrels, an orange tip on it,
+		// and rope lashed round the bundle in two places.
+		var finTop = BarrelUp + BarrelStack + 0.95f;
+		GunKit.Block( barrels, new Vector3( BarrelLength * 0.62f, 0f, finTop + 1.3f ), new Vector3( 4.6f, 0.45f, 2.8f ), navy, -32f, 0.18f );
+		GunKit.Block( barrels, new Vector3( BarrelLength * 0.62f + 1.5f, 0f, finTop + 2.3f ), new Vector3( 1.4f, 0.5f, 0.9f ), orange, -32f, 0.18f );
+		foreach ( var x in new[] { 7.5f, 13.5f } )
+			GunKit.Hull( barrels, new[] { (x - 0.6f, BarrelSide + 1.1f, BarrelStack + 1.1f, BarrelUp), (x + 0.6f, BarrelSide + 1.1f, BarrelStack + 1.1f, BarrelUp) }, rope, 4f, 32, "Lashing" );
 		barrels.AddChild( new Node3D { Name = "Breech", Position = new Vector3( 0f, 0f, BarrelUp ) } );
 	}
 
@@ -560,10 +591,10 @@ public static class HarpoonModel
 		var brass = GunKit.Paint( Brass, 0.25f, 0.8f );
 		var dark = GunKit.Paint( new Color( 0.12f, 0.12f, 0.14f ), 0.4f, 0.6f );
 		var x = BarrelLength;
-		GunKit.AlongX( charge, new Vector3( x + 2.0f, y, top ), 0.74f, 1.9f, Hot, -1f, 14 );
-		foreach ( var at in new[] { 1.0f, 2.0f, 3.0f } ) GunKit.AlongX( charge, new Vector3( x + at, y, top ), 0.8f, 0.2f, Core, -1f, 14 );
-		GunKit.AlongX( charge, new Vector3( x + 3.95f, y, top ), 1.0f, 0.35f, brass, 0.9f, 12 );
-		GunKit.AlongX( charge, new Vector3( x + 4.2f, y, top ), 0.55f, 0.25f, dark, 0.4f, 10 );
+		GunKit.Barrel( charge, new Vector3( x + 2.0f, y, top ), 0.74f, 1.9f, Hot, -1f, 14 );
+		foreach ( var at in new[] { 1.0f, 2.0f, 3.0f } ) GunKit.Barrel( charge, new Vector3( x + at, y, top ), 0.8f, 0.2f, Core, -1f, 14 );
+		GunKit.Barrel( charge, new Vector3( x + 3.95f, y, top ), 1.0f, 0.35f, brass, 0.9f, 12 );
+		GunKit.Barrel( charge, new Vector3( x + 4.2f, y, top ), 0.55f, 0.25f, dark, 0.4f, 10 );
 		foreach ( var (dy, dz) in new[] { (0.75f, 0.75f), (-0.75f, 0.75f), (0.75f, -0.75f), (-0.75f, -0.75f) } )
 		{
 			GunKit.Spike( charge, new Vector3( x + 6.4f, y, top ), new Vector3( x + 3.7f, y + dy * 2.9f, top + dz * 2.9f ), 0.44f, Hot, 4 );

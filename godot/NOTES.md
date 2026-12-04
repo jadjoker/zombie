@@ -25,6 +25,43 @@ line here with every change.
 - Art direction: simple, lightly cartoonish cel-shaded shapes in flat colours, not overly cartoonish, nothing
   photoreal. The player is a robot: first person arms and hands are robot parts (`robot_arm` and `robot_hand` in
   `Tools/blender/fps_rifle.py`, shared by the shotgun and axe scripts), never gloves.
+- The robot model pass (#27): the third person robot (`Tools/blender/player_char.py`, writes
+  `godot/assets/models/characters/survivor/survivor.fbx`; same 16 bones, joint positions and slots frame, body,
+  accent, metal, glow) and the first person arms are built from `Tools/blender/robot_kit.py` (exec'd by
+  `fps_rifle.py`): lofted superellipse armour shells (`shell`, `loft`), superellipsoids (`blob`), rounded discs
+  (`puck`), panel lines (`band`), finger links (`capsule`). Every joint is a ball centred on its pivot that the
+  shells either side dome round, so bends never open a gap; the shells are rigid on their bone, and only the ribbed
+  waist and neck bellows blend between two bones (`BLEND`, `skin_parts`). Hands are loose fists (palm, armoured
+  back, knuckle bar, two-link fingers, thumb) where the old mitten was; POV forearms are a slim shell lapped by a
+  wider gauntlet. First person arms keep to the plate, joint and trim slots (the third person gun hides those).
+  Rebuild everything: `blender -b --factory-startup --python Tools/blender/player_char.py`, then `fps_rifle.py`
+  for each `RIFLE_VARIANT` (classic, blaster, carbine, marksman, with `RIFLE_OUT`), `fps_shotgun.py`
+  (`SHOTGUN_OUT`) and `fps_axe.py` (`AXE_OUT`) into `godot/assets/models/weapons/<name>`; delete the .vmdl files
+  they also write. Test: `--robotshots` (a window: the robot from four sides in four paints, close-ups, two
+  emote poses, and each gun of Ram-Bot and Hook-Bot in first person).
+- The weapon pass (#27, user's ask: every weapon to the robot pass's level). Blender guns (`fps_rifle.py`,
+  `fps_shotgun.py`, `fps_axe.py`): `bevel_box` uses four segment bevels with hardened normals (flat faces shade flat,
+  edges catch the light) and `tube`/`x_cyl` are lofted turned parts with rounded rims (no smooth shading across hard
+  ends); each design got panel detail (rail teeth, pins, selector, gas block, mag ribs on the carbine; bolt shroud,
+  barrel band, brake on the marksman; seams, bolts, status light, vents, glowing coils on the blaster; rivets,
+  swivels, grip panels on the shotgun; cheek panels, pick collar, grip ridges on the axe). Code-built guns
+  (`GunKit.cs`): `Block` (rounded box), `Barrel`/`Strut` (rimmed cylinders, cached meshes), `Band`, `Bolts`,
+  `Vents`, `Cap`, `Dial` (gauge), `Lamp` (status light), `Pipe`, and the shared `Grip` (raked grip with finger
+  ridges, flared base, trigger and guard, where the rig's right hand closes). Raw Box/Cylinder meshes are gone from
+  the gun models; each gun got its own detail (clamp bands, bolts, a gauge or lamp facing the player, vents,
+  conduits). The old `Box`/`AlongX`/`Rod` stay for `PickerStage` and the player rigs. Test: `--robotshots --allguns`
+  (a window: every robot's guns in first person, at rest and a closer look; `--only id,id` for some robots).
+- The bold gun redesign (#27, user's ask "go bolder": each code-built gun clearly new in first person). `GunKit.Hull`
+  lofts rounded-square sections (X, half width, half height, centre height) eased along +X for bulging bodies and
+  flared mouths. Spine Gun: urchin cannon (spike crown, coral antler sight, bone drum). Reef Seeds: giant clam with a
+  trumpet mouth. Goo Gun: pump sprayer with a tall glass tank. Golem Launcher: fanged monster mouth with eyes on
+  stalks. Arc Lance: eel body, dorsal fin, tesla coils, forked tip. Capacitor Mine: battery with +/- terminals. Fish
+  Fryer: vat with a fish basket and a flame nozzle. The Meat Tenderiser keeps the giant one-handed mallet (#55). Lantern
+  Lure: anglerfish with googly eyes on top. Harpoon: shark-fin sight, lashings, brass porthole on its back. Octopus
+  Gun: a kraken cannon (user's ask: no octopus face), iron ship's cannon with a cascabel knob, a glass jar with a
+  glowing tentacle tip, a glowing drum, two tentacles spiralling round it. Anchor Flail: chain winch with a ship's
+  wheel ("Chain Drum", not "Drum", which the Octopus pose looks up). The camera sees guns from behind, so faces and
+  features sit up and back. Muzzles and pose node names are unchanged.
 - The rifle has four designs (Blaster, the default; Carbine; Marksman; Classic): `RIFLE_VARIANT=<name>
   RIFLE_OUT=godot/assets/models/weapons/rifle_<name>` with `fps_rifle.py`, listed in
   `godot/Code/Weapons/RifleModels.cs`, picked in the dev menu (Player, Appearance, Rifle) and saved with the
@@ -68,13 +105,18 @@ line here with every change.
 - The Deep Diver (wave 20 boss in Davey's place, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
   `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
   canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
-  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
-  corselet, a helmet with one great porthole of smoked glass that hides the face (the alien eye shows only once the glass shatters), two air hoses to a tank on its back, a specimen net on a pole,
+  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain; model pass 12/4 (user's ask: polished,
+  professional, same design; `DiverKit.cs` shapes, `DeepDiverModel.cs`): one baggy lofted sleeve per limb that bunches into soft folds,
+  bevelled bands for every ring and cuff (no faceted cylinders), lofted lead boots (sole with bolts, brass toe cap, strap, buckle), a
+  sloped corselet yoke with a bevelled rim, collar gasket and rivets, stitched knee pads, the pre-cut plates as stitched canvas patches, a
+  domed tank with a valve wheel, hoses swept in one ribbed piece, two-jointed glove fingers; before and after: `--diver --portrait`
+  (needs a window). a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
+  corselet, a helmet with one great porthole of smoked glass that hides the face; no face is ever shown (user's ask 12/4: a human is in there), shattered it shows only a featureless glow far inside (`Port Glow`), two air hoses to a tank on its back, a specimen net on a pole,
   a belt of glowing jars), `DeepDiverFx.cs` (`SpecimenJar`). It wades in and rests `BossPace` between Boot Stomp (hurts under the boot, sand
   `ShockRing`s), Net Sweep (the hoop scoops a player, `Scripted`, and slams them), Specimen Jar (lobbed at a ring on the sand; a player
   caught is held in a jar until they mash jump `JarMashes`, a teammate shoots it open (`JarIndex`, `JarHealth`) or `JarTime` runs out; the
-  air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; no words on the HUD). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
-  (part 0) takes `EyeMultiplier` (2.2x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 32000 on wave 15
+  air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; no words on the HUD). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the open porthole (eye part
+  0) takes `EyeMultiplier` (2.2x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 32000 on wave 15
   (raised for the phased fight: the `--diver --fight` bot, a rifle at 55%, takes about 3.7 min, phases about 82/54/86 s).
   Phased fight (`DeepDiverBrain.cs`, user's ask 12/3: the best boss so far, intelligent, interactive, adaptive to lost limbs, never on
   rails): phase 1 The Collector to `Phase2At` 70%; a break (`Act.Break`, `BreakTime`, hits x`BreakMultiplier`): the tank splits, bubble
@@ -673,7 +715,7 @@ line here with every change.
   the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
   12/4: it was hard to land in first person, then grown again to match the swing; `SwingBoxBase` 1.15 at the start, +3% a rank by Long Chain to 1.3 at 5 (12/4, `LongChainSwingPer`); it keeps hitting
   through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth
-  (`KrakenModels.GunMuzzle`) is the brass ring's middle so the tentacle grows out of the gun; the loaded stake model is
+  (`KrakenModels.GunMuzzle`) is the kraken cannon's bore (16.9, 0, 2.4) so the tentacle grows out of the gun; the loaded stake model is
   hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
   (`PoseidonVortex`), not a Kraken move.

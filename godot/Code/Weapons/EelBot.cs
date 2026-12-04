@@ -515,35 +515,97 @@ public static class EelModels
 		return n;
 	}
 
+	/// <summary>
+	/// The Arc Lance (weapon redesign, user's ask "go bolder"): an eel's body of a gun with a finned crest down its back
+	/// and a yellow belly, a glowing glass rod out the front threaded through tesla rings that grow toward the tip, and a
+	/// big copper fork crackling with an arc.
+	/// </summary>
 	public static void Lance( Node3D gun )
 	{
 		var hide = GunKit.Paint( EelFx.Hide, 0.4f, 0.3f );
 		var belly = GunKit.Paint( EelFx.Belly, 0.5f );
 		var copper = GunKit.Paint( EelFx.Copper, 0.3f, 0.8f );
 		var glow = GunKit.Paint( EelFx.Arc, 0.2f, 0f, 3f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), hide, 18f );
-		GunKit.Box( gun, new Vector3( 4f, 0f, 2.6f ), new Vector3( 10f, 3.2f, 3.4f ), hide );
-		GunKit.Box( gun, new Vector3( 4f, 0f, 0.8f ), new Vector3( 9f, 2.6f, 0.6f ), belly );
-		// Copper coils down a glass rod to a forked tip, the rod glowing.
-		GunKit.AlongX( gun, new Vector3( 15f, 0f, 3.4f ), 0.7f, 14f, glow, 0.7f, 12 );
-		for ( var i = 0; i < 5; i++ ) GunKit.AlongX( gun, new Vector3( 10f + i * 2.6f, 0f, 3.4f ), 1.5f, 0.8f, copper, -1f, 16 );
-		GunKit.Spike( gun, new Vector3( 22f, 0.6f, 3.4f ), new Vector3( 27f, 1.4f, 3.4f ), 0.5f, copper );
-		GunKit.Spike( gun, new Vector3( 22f, -0.6f, 3.4f ), new Vector3( 27f, -1.4f, 3.4f ), 0.5f, copper );
-		GunKit.AlongX( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, hide, 1.3f, 12 );
+		var dark = GunKit.Paint( new Color( 0.07f, 0.08f, 0.1f ), 0.55f );
+		GunKit.Grip( gun, hide );
+		// The eel body, its yellow belly, and the crest of fins down its back.
+		GunKit.Hull( gun, new[] { (-2.6f, 1.1f, 1.2f, 3.2f), (0.5f, 2.0f, 2.3f, 3.4f), (5f, 2.3f, 2.6f, 3.5f), (9.5f, 1.8f, 2.0f, 3.4f), (11.2f, 1.2f, 1.3f, 3.4f) }, hide, 2.2f, 32, "Body" );
+		GunKit.Hull( gun, new[] { (-1.5f, 1.2f, 0.9f, 2.0f), (5f, 2.0f, 1.3f, 1.7f), (10f, 1.3f, 0.8f, 2.4f) }, belly, 2.2f, 32, "Belly" );
+		for ( var i = 0; i < 6; i++ )
+		{
+			var x = -0.6f + i * 1.9f;
+			var h = 2.6f - MathF.Abs( i - 2f ) * 0.4f;
+			GunKit.Block( gun, new Vector3( x, 0f, 5.6f + h * 0.4f ), new Vector3( 1.5f, 0.3f, h ), i % 2 == 0 ? hide : belly, -28f, 0.12f );
+		}
+		// The glowing rod, its socket, and the tesla rings growing toward the tip.
+		GunKit.Barrel( gun, new Vector3( 11.6f, 0f, 3.4f ), 1.3f, 1.4f, copper, 1.0f, 20 );
+		GunKit.Barrel( gun, new Vector3( 16.5f, 0f, 3.4f ), 0.7f, 10f, glow, 0.7f, 14 );
+		for ( var i = 0; i < 4; i++ )
+		{
+			var r = 1.5f + i * 0.35f;
+			GunKit.Part( gun, new TorusMesh { InnerRadius = r - 0.45f, OuterRadius = r, Rings = 28, RingSegments = 10 }, copper, new Vector3( 12.8f + i * 2.4f, 0f, 3.4f ), new Basis( Vector3.Back, -MathF.PI * 0.5f ), "Coil" );
+			GunKit.Band( gun, new Vector3( 12.8f + i * 2.4f, 0f, 3.4f ), 0.95f, 0.5f, dark );
+		}
+		// The fork: two heavy copper prongs bowed apart, a bead of light and a zigzag arc between them.
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Pipe( gun, new[] { new Vector3( 21f, y * 0.6f, 3.4f ), new Vector3( 23.5f, y * 1.9f, 3.4f ), new Vector3( 27f, y * 1.6f, 3.4f ) }, 0.55f, copper );
+			GunKit.Spike( gun, new Vector3( 27f, y * 1.6f, 3.4f ), new Vector3( 28.6f, y * 1.2f, 3.4f ), 0.55f, copper, 10 );
+		}
+		GunKit.Barrel( gun, new Vector3( 21.2f, 0f, 3.4f ), 1.15f, 1.0f, copper, 0.95f, 18 );
+		GunKit.Ball( gun, new Vector3( 24.8f, 0f, 3.4f ), 0.7f, glow );
+		var zig = new[] { new Vector3( 26.4f, -1.5f, 3.4f ), new Vector3( 25.8f, -0.6f, 3.9f ), new Vector3( 26.6f, 0.2f, 2.9f ), new Vector3( 25.9f, 0.9f, 3.8f ), new Vector3( 26.4f, 1.5f, 3.4f ) };
+		for ( var i = 0; i + 1 < zig.Length; i++ ) GunKit.Strut( gun, zig[i], zig[i + 1], 0.13f, glow, 6 );
+		GunKit.Lamp( gun, new Vector3( -2.3f, 0f, 3.7f ), new Vector3( -1f, 0f, 0.4f ), 0.4f, EelFx.Arc );
 	}
 
+	/// <summary>
+	/// The Capacitor Mine launcher (weapon redesign): a battery cannon. A chunky square-shouldered cell with a yellow
+	/// band, a red plus and a black minus terminal standing up on top, copper coils round its back, and a copper funnel
+	/// with four claws holding the next mine ("Loaded").
+	/// </summary>
 	public static void MineLauncher( Node3D gun )
 	{
 		var hide = GunKit.Paint( EelFx.Hide, 0.4f, 0.3f );
+		var belly = GunKit.Paint( EelFx.Belly, 0.5f );
 		var copper = GunKit.Paint( EelFx.Copper, 0.3f, 0.8f );
 		var glow = GunKit.Paint( EelFx.Arc, 0.2f, 0f, 3f );
-		GunKit.Box( gun, new Vector3( -0.6f, 0f, -4.0f ), new Vector3( 3.0f, 2.7f, 7.8f ), hide, 18f );
-		GunKit.Box( gun, new Vector3( 6f, 0f, 3f ), new Vector3( 12f, 4.6f, 4f ), hide );
-		GunKit.AlongX( gun, new Vector3( 13f, 0f, 3.4f ), 2.2f, 4f, copper, 2.4f, 18 );
+		var red = GunKit.Paint( new Color( 0.9f, 0.16f, 0.14f ), 0.45f );
+		var black = GunKit.Paint( new Color( 0.06f, 0.065f, 0.07f ), 0.5f );
+		GunKit.Grip( gun, hide );
+		// The cell: square shoulders, a yellow band round its middle, copper coils at the back, a glowing window.
+		GunKit.Hull( gun, new[] { (-2.6f, 1.6f, 1.6f, 3.3f), (-1f, 2.7f, 2.7f, 3.3f), (11f, 2.7f, 2.7f, 3.3f), (12.4f, 2.1f, 2.1f, 3.3f) }, hide, 4.5f, 36, "Cell" );
+		GunKit.Hull( gun, new[] { (4f, 2.82f, 2.82f, 3.3f), (7.4f, 2.82f, 2.82f, 3.3f) }, belly, 4.5f, 36, "Band" );
+		foreach ( var x in new[] { 0f, 1.1f, 2.2f } ) GunKit.Hull( gun, new[] { (x - 0.3f, 2.85f, 2.85f, 3.3f), (x + 0.3f, 2.85f, 2.85f, 3.3f) }, copper, 4.5f, 36, "Coil" );
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Block( gun, new Vector3( 9.4f, y * 2.72f, 3.3f ), new Vector3( 2.2f, 0.12f, 3.2f ), black, 0f, 0.05f );
+			GunKit.Block( gun, new Vector3( 9.4f, y * 2.76f, 3.3f ), new Vector3( 1.6f, 0.1f, 2.6f ), glow, 0f, 0.04f );
+		}
+		// The terminals: a red plus and a black minus on copper posts.
+		foreach ( var (x, cap, plus) in new[] { (1.8f, red, true), (8.4f, black, false) } )
+		{
+			GunKit.Strut( gun, new Vector3( x, 0f, 5.6f ), new Vector3( x, 0f, 6.8f ), 0.75f, copper, 18 );
+			GunKit.Strut( gun, new Vector3( x, 0f, 6.8f ), new Vector3( x, 0f, 7.8f ), 1.15f, cap, 20 );
+			GunKit.Block( gun, new Vector3( x, 0f, 7.95f ), new Vector3( 1.2f, 0.32f, 0.2f ), belly, 0f, 0.08f );
+			if ( plus ) GunKit.Block( gun, new Vector3( x, 0f, 7.95f ), new Vector3( 0.32f, 1.2f, 0.2f ), belly, 0f, 0.08f );
+		}
+		GunKit.Pipe( gun, new[] { new Vector3( 1.8f, 0.9f, 6.4f ), new Vector3( 5.1f, 1.6f, 7.2f ), new Vector3( 8.4f, 0.9f, 6.4f ) }, 0.22f, glow );
+		// The funnel and its four claws round the loaded mine.
+		GunKit.Barrel( gun, new Vector3( 14.2f, 0f, 3.4f ), 2.0f, 3.8f, copper, 2.6f, 24 );
+		for ( var k = 0; k < 4; k++ )
+		{
+			var a = k * MathF.Tau / 4f + MathF.PI / 4f;
+			var dir = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) );
+			var root = new Vector3( 15.8f, 0f, 3.4f ) + dir * 2.3f;
+			GunKit.Pipe( gun, new[] { root, root + new Vector3( 1.6f, 0f, 0f ) + dir * 0.6f, root + new Vector3( 3.2f, 0f, 0f ) - dir * 0.3f }, 0.36f, copper );
+			GunKit.Spike( gun, root + new Vector3( 3.2f, 0f, 0f ) - dir * 0.3f, root + new Vector3( 4.0f, 0f, 0f ) - dir * 1.0f, 0.36f, copper, 8 );
+		}
 		var loaded = new Node3D { Name = "Loaded" };
 		gun.AddChild( loaded );
-		GunKit.AlongX( loaded, new Vector3( 16f, 0f, 3.4f ), 1.9f, 1.6f, hide, -1f, 18 );
-		GunKit.Ball( loaded, new Vector3( 17.2f, 0f, 3.4f ), 0.9f, glow );
-		GunKit.AlongX( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, hide, 1.3f, 12 );
+		GunKit.Barrel( loaded, new Vector3( 16.8f, 0f, 3.4f ), 1.9f, 1.6f, hide, -1f, 20 );
+		GunKit.Band( loaded, new Vector3( 16.8f, 0f, 3.4f ), 1.98f, 0.5f, belly );
+		GunKit.Ball( loaded, new Vector3( 18f, 0f, 3.4f ), 0.95f, glow );
+		GunKit.Dial( gun, new Vector3( -2.65f, 0f, 3.8f ), new Vector3( -1f, 0f, 0f ), 1.0f, copper, 20f );
 	}
 }

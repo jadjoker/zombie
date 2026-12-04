@@ -6,7 +6,9 @@
 # shows while the left hand is feeding it into the loading port.
 import math
 
-src = open(r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py", encoding="utf-8").read()
+import os
+_SCRIPT = os.path.abspath(globals().get("__file__") or r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py")
+src = open(os.path.join(os.path.dirname(_SCRIPT), "fps_rifle.py"), encoding="utf-8").read()
 src = src.replace("\nmain()\n", "\n")
 src = src.replace("relative_origin = [ 0.0, 36.2, 3.0 ]", "relative_origin = [ 0.0, 40.0, 5.2 ]")
 exec(src)
@@ -65,6 +67,16 @@ def build_meshes():
     # The loose shell (sits in the left hand; hidden unless it is being loaded).
     x_cyl((15.0, 0, -6.4), 1.0, 3.8, "mag", "axered", 16)
     x_cyl((17.1, 0, -6.4), 1.05, 0.7, "mag", "metal2", 16)
+    # Weapon pass detail: rivets on the shell holder, a sling swivel on the tube cap and on the stock, a band where the
+    # barrel leaves the receiver, a red stripe on the recoil pad and a chequered panel each side of the grip.
+    for x in (1.0, 9.0):
+        for z in (2.0, 4.0):
+            y_cyl((x, 2.22, z), 0.22, 0.12, "gun", "metal2", 10)
+    x_cyl((11.6, 0, 5.0), 1.3, 0.6, "gun", "metal2", 20)
+    y_cyl((35.0, 0, 1.0), 0.32, 1.2, "gun", "metal2", 10)
+    y_cyl((-8.6, 0, -0.2), 0.32, 1.4, "gun", "metal2", 10)
+    for sy in (-1, 1):
+        bevel_box((-0.9, sy * 1.47, -3.4), (1.9, 0.12, 4.2), 0.05, "gun", "dark", rot=(0, -18, 0))
 
     for obj, _, _ in PARTS:
         obj.matrix_world = G_REST @ obj.matrix_world
@@ -180,7 +192,7 @@ def main():
             b.matrix_basis = Matrix.Identity(4)
     write_vmdl(f"{OUT}/{NAME}.vmdl")
     arm.animation_data.action = None
-    bpy.ops.wm.save_as_mainfile(filepath=r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_shotgun.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(_HERE, "fps_shotgun.blend"))
     print("built", len(mesh.data.polygons), "polys")
 
 

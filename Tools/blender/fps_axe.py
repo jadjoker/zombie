@@ -6,7 +6,9 @@
 # the blade landing at 0.24 s to match PlayerMelee.WindUp.
 import math
 
-src = open(r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py", encoding="utf-8").read()
+import os
+_SCRIPT = os.path.abspath(globals().get("__file__") or r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py")
+src = open(os.path.join(os.path.dirname(_SCRIPT), "fps_rifle.py"), encoding="utf-8").read()
 src = src.replace("\nmain()\n", "\n")
 exec(src)
 
@@ -69,7 +71,15 @@ def build_meshes():
     tube((30.0, 0, 2.0), (30.6, 0, 7.4), 1.5, 0.3, "gun", "metal", 12)                 # pick
     x_cyl((32.9, 0, 0.0), 1.15, 0.8, "gun", "metal2", 12)                              # wedge cap
     for sy in (-1, 1):
-        y_cyl((30.0, sy * 1.36, -0.4), 0.42, 0.25, "gun", "metal2", 10)                # head rivets
+        y_cyl((30.0, sy * 1.36, -0.4), 0.42, 0.25, "gun", "metal2", 14)                # head rivets
+        # Weapon pass detail: a raised panel on each cheek, a dark band where the eye meets the cheeks, and grip
+        # ridges on the tape under each hand.
+        bevel_box((30.0, sy * 0.86, -4.4), (4.2, 0.12, 3.4), 0.1, "gun", "axered")
+    bevel_box((30.0, 0, -2.1), (5.3, 2.0, 0.35), 0.1, "gun", "dark")
+    z_cyl((30.12, 0, 2.6), 1.4, 0.4, "gun", "dark", 16)                                # collar at the pick root
+    for x in (1.0, 2.6, 4.2, 9.0, 10.6):
+        for dx in (-0.35, 0.35):
+            x_cyl((x + dx, 0, 0), 1.42, 0.16, "gun", "dark", 16)
 
     for obj, _, _ in PARTS:
         obj.matrix_world = G_REST @ obj.matrix_world

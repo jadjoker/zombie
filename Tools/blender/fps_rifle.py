@@ -68,12 +68,14 @@ def bevel_box(center, size, bevel, bone, material, rot=(0, 0, 0)):
     o = bpy.context.active_object
     o.scale = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    b = o.modifiers.new("bevel", 'BEVEL'); b.width = min(bevel, min(size) * 0.4); b.segments = 3; b.limit_method = 'NONE'
+    # Weapon pass: four segment bevels with hardened normals, so flat faces shade flat and the rounded edges catch
+    # the light (the machined look), instead of smooth shading bending across the whole box.
+    b = o.modifiers.new("bevel", 'BEVEL'); b.width = min(bevel, min(size) * 0.4); b.segments = 4; b.limit_method = 'NONE'
+    b.harden_normals = True
     bpy.ops.object.modifier_apply(modifier="bevel")
     o.rotation_euler = tuple(math.radians(a) for a in rot)
     o.location = center
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=False)
-    bpy.ops.object.shade_smooth()
     return finish(o, bone, material)
 
 def ball(center, radii, bone, material, segs=24):
@@ -85,19 +87,33 @@ def ball(center, radii, bone, material, segs=24):
     return finish(o, bone, material)
 
 def tube(a, b, r0, r1, bone, material, verts=20):
+    """A turned part from a to b (radius r0 to r1): flat ends, their rims rounded over, the sides smooth (weapon pass:
+    it was a plain cone with smooth shading bent across its hard ends)."""
     a, b = Vector(a), Vector(b)
     d = b - a
-    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r0, radius2=r1, depth=d.length, location=(a + b) / 2)
-    o = bpy.context.active_object
-    o.rotation_mode = 'QUATERNION'
-    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=False)
-    bpy.ops.object.shade_smooth()
-    return finish(o, bone, material)
+    ln = d.length
+    n = d.normalized()
+    e = max(min(min(r0, r1) * 0.2, ln * 0.2, 0.3), 0.0)
+    steps = 4
+    rings = []
+    for i in range(steps + 1):
+        t = math.pi / 2 * i / steps
+        rings.append((a + n * (e - e * math.cos(t)), (r0 - e) + e * math.sin(t)))
+    for i in range(steps + 1):
+        t = math.pi / 2 * i / steps
+        rings.append((b - n * (e - e * math.sin(t)), (r1 - e) + e * math.cos(t)))
+    rings = [(c, max(r, 1e-3), max(r, 1e-3), 2.0) for c, r in rings]
+    up = (0, 0, 1) if abs(n.z) < 0.9 else (1, 0, 0)
+    o = loft(rings, bone, material, up=up, segs=max(verts, 8), sharp=34, name="tube")
+    return o
 
 def x_cyl(center, r, length, bone, material, verts=24):
     c = Vector(center)
     return tube(c - Vector((length / 2, 0, 0)), c + Vector((length / 2, 0, 0)), r, r, bone, material, verts)
+
+# The shared robot modelling kit (lofted shells, superellipsoids, pivot-centred joints, blended weights).
+_HERE = os.path.dirname(os.path.abspath(globals().get("__file__") or r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py"))
+exec(open(os.path.join(_HERE, "robot_kit.py"), encoding="utf-8").read())
 
 # ---------------------------------------------------------------- rig layout (camera space, rest pose = hip hold)
 GUN = Vector((25.0, -9.0, -9.5))            # where the grip sits
@@ -139,35 +155,50 @@ def basis(y, up_hint):
 
 # ---------------------------------------------------------------- the robot's arms and hands
 def robot_arm(s, sh, el, wr):
-    """Shoulder to wrist: an orange shoulder ball, a plated upper arm, a dark elbow joint, a forearm that flares
-    into a gauntlet with an orange cuff, and a dark wrist joint. Points are in camera space."""
-    ball(sh, (4.4, 4.4, 4.4), f"upper_{s}", "trim")
-    tube(sh, el, 3.2, 2.8, f"upper_{s}", "plate")
-    ball(el, (3.2, 3.2, 3.2), f"lower_{s}", "joint")
-    mid = el.lerp(wr, 0.22)
-    tube(mid, wr.lerp(el, 0.12), 2.5, 3.2, f"lower_{s}", "plate")
-    tube(el, mid, 2.2, 2.2, f"lower_{s}", "joint")                        # the bare strut below the elbow
-    tube(wr.lerp(el, 0.2), wr.lerp(el, 0.11), 3.45, 3.45, f"lower_{s}", "trim")   # cuff
-    ball(wr, (2.5, 2.5, 2.5), f"hand_{s}", "joint")
+    """Shoulder to wrist, in camera space. Smooth lofted armour: an orange shoulder cap over a dark ball, a plated
+    upper arm, a dark elbow ball that both shells dome round (so the bend never shows a seam), a slim forearm shell
+    lapped by a wider gauntlet with an orange cuff, and a dark wrist ball."""
+    up = Vector((0, 0, 1))
+    d1 = (el - sh).normalized()
+    d2 = (wr - el).normalized()
+    joint_ball(sh, 3.4, f"upper_{s}", "joint")
+    blob(sh + Vector((0, 0, 0.9)), (4.5, 4.5, 4.0), f"upper_{s}", "trim", p=2.3, pz=2.2, cut=-0.35, segs=28, rings=14)
+    shell(sh + d1 * 2.2, el - d1 * 1.6, [(0, 3.15, 3.25), (0.35, 3.3, 3.35), (1, 2.75, 2.8)], f"upper_{s}", "plate", up=up, p=2.3, segs=28, dome=(0.5, 0.7))
+    band(sh + d1 * 2.2, el - d1 * 1.6, 0.62, 0.55, 3.2, f"upper_{s}", "joint", up=up, p=2.3, segs=28)
+    joint_ball(el, 2.75, f"lower_{s}", "joint")
+    a, b = el + d2 * 1.5, wr - d2 * 1.0
+    # Two overlapping armour pieces: a slim forearm shell, then a wider gauntlet that laps over it toward the wrist.
+    shell(a, a.lerp(b, 0.56), [(0, 2.45, 2.5), (0.6, 2.8, 2.85), (1, 2.85, 2.9)], f"lower_{s}", "plate", up=up, p=2.4, segs=28, dome=(0.7, 0.3))
+    band(a, b, 0.52, 0.5, (2.75, 2.8), f"lower_{s}", "joint", up=up, p=2.4, segs=28)
+    shell(a.lerp(b, 0.5), b, [(0, 3.05, 3.1), (0.55, 3.35, 3.4), (1, 3.15, 3.2)], f"lower_{s}", "plate", up=up, p=2.7, segs=28, dome=(0.25, 0.45))
+    band(a, b, 0.9, 1.1, (3.42, 3.47), f"lower_{s}", "trim", up=up, p=2.7, segs=28)
+    joint_ball(wr, 2.2, f"hand_{s}", "joint")
 
 
 def robot_finger(s, pts, r=0.62):
-    """One finger: rigid links between the given gun-space points, a dark knuckle at each joint, a rounded tip."""
+    """One finger: smooth links between the given gun-space points that dome round each joint, a slim dark joint
+    ball at each knuckle, tapering to a rounded tip."""
     p = [gl(v) for v in pts]
-    for a, b in zip(p, p[1:]):
-        tube(a, b, r, r * 0.92, f"hand_{s}", "plate", 10)
-    for q in p[:-1]:
-        ball(q, (r * 1.18,) * 3, f"hand_{s}", "joint", 10)
-    ball(p[-1], (r * 0.95,) * 3, f"hand_{s}", "plate", 10)
+    n = len(p) - 1
+    for i, (a, b) in enumerate(zip(p, p[1:])):
+        r0 = r * (1.0 - 0.07 * i)
+        capsule(a, b, r0, f"hand_{s}", "plate", r_end=r0 * (0.95 if i < n - 1 else 0.86), segs=16)
+    for q in p[1:-1]:
+        joint_ball(q, r * 1.1, f"hand_{s}", "joint", segs=18)
 
 
 def robot_hand(s, palm, palm_r, fingers, thumb):
-    """A hand closed round something: a rounded palm block, fingers and a thumb (each a list of gun-space points
-    from knuckle to tip)."""
-    ball(gl(palm), palm_r, f"hand_{s}", "plate", 16)
+    """A hand closed round something: a rounded palm block, a dark knuckle bar across the finger roots, fingers and
+    a thumb (each a list of gun-space points from knuckle to tip)."""
+    blob(gl(palm), palm_r, f"hand_{s}", "plate", p=2.6, pz=2.4, segs=20, rings=12)
+    roots = [gl(f[0]) for f in fingers]
+    if len(roots) > 1:
+        ends = max(((a, b) for a in roots for b in roots), key=lambda ab: (ab[0] - ab[1]).length)
+        capsule(ends[0], ends[1], 0.8, f"hand_{s}", "joint", segs=12)
     for f in fingers:
         robot_finger(s, f)
-    robot_finger(s, thumb, 0.72)
+    robot_finger(s, thumb, 0.74)
+    joint_ball(gl(thumb[0]), 0.95, f"hand_{s}", "joint", segs=12)
 
 
 def grip_hand_right():
@@ -237,6 +268,23 @@ def rifle_carbine():
     bevel_box((8.6, 0, -7.3), (3.2, 2.2, 3.6), 0.5, "mag", "metal2", rot=(0, -14, 0))
     bevel_box((9.1, 0, -9.3), (3.7, 2.5, 0.7), 0.25, "mag", "dark", rot=(0, -14, 0))
     bevel_box((-1.6, 0, 5.75), (2.6, 2.2, 0.6), 0.2, "bolt", "dark")                       # charging handle
+    # Weapon pass detail: rail teeth on the flat top, a seam and pins between upper and lower, a forward assist and a
+    # selector, screws down the handguard, a gas block and a sling cup, ribs on the magazine.
+    for i in range(14):
+        bevel_box((2.0 + i * 1.05, 0, 6.02), (0.5, 1.7, 0.25), 0.05, "gun", "metal")
+    bevel_box((4.5, 0, 2.95), (11.2, 3.1, 0.18), 0.05, "gun", "dark")
+    for x in (0.6, 9.2):
+        y_cyl((x, 0, 1.8), 0.3, 3.2, "gun", "metal2", 12)
+    y_cyl((1.4, -1.75, 4.6), 0.5, 0.8, "gun", "metal2", 14)
+    y_cyl((-0.2, 1.6, 2.0), 0.55, 0.25, "gun", "dark", 14)
+    bevel_box((0.0, 1.7, 2.0), (1.0, 0.18, 0.32), 0.08, "gun", "dark")
+    for sy in (-1, 1):
+        for x in (12.4, 22.6):
+            y_cyl((x, sy * 1.72, 2.1), 0.28, 0.15, "gun", "metal2", 10)
+    bevel_box((26.0, 0, 3.0), (1.4, 1.9, 1.9), 0.3, "gun", "dark")
+    y_cyl((-11.0, 1.2, 1.2), 0.55, 0.35, "gun", "metal2", 14)
+    for i in range(3):
+        bevel_box((8.08 + i * 0.12, 0, -2.0 - i * 1.5), (2.4, 2.32, 0.3), 0.1, "mag", "dark", rot=(0, -4 - i * 3, 0))
     return dict(half_width=2.3, top=3.9)
 
 
@@ -278,7 +326,22 @@ def rifle_marksman():
     bevel_box((8.0, 0, -3.6), (3.9, 2.5, 0.6), 0.2, "mag", "dark")
     # Bolt handle (rides the bolt bone), on the right.
     tube((2.0, -1.3, z + 0.6), (2.0, -3.0, z - 0.4), 0.3, 0.3, "bolt", "metal2", 10)
-    ball((2.0, -3.2, z - 0.5), (0.6, 0.6, 0.6), "bolt", "metal2", 12)
+    ball((2.0, -3.2, z - 0.5), (0.6, 0.6, 0.6), "bolt", "metal2", 16)
+    # Weapon pass detail: a bolt shroud at the back of the receiver, action screws, a barrel band holding the fore-end,
+    # a recoil lug, a chequered panel on the grip, and a muzzle brake.
+    x_cyl((-1.4, 0, z + 0.2), 1.0, 1.6, "gun", "metal", 18)
+    x_cyl((-2.3, 0, z + 0.2), 0.7, 0.3, "gun", "metal2", 16)
+    for x in (1.0, 9.4):
+        z_cyl((x, 0, 0.0), 0.35, 0.3, "gun", "metal2", 12)
+    x_cyl((21.0, 0, z - 0.3), 0.98, 0.6, "gun", "metal2", 20)
+    bevel_box((21.0, 0, 2.6), (0.6, 3.35, 1.4), 0.15, "gun", "metal2")
+    bevel_box((10.8, 0, 2.2), (0.8, 3.0, 1.0), 0.15, "gun", "metal")
+    for sy in (-1, 1):
+        bevel_box((-0.9, sy * 1.42, -2.8), (1.8, 0.12, 3.4), 0.05, "gun", "dark", rot=(0, -22, 0))
+    x_cyl((35.4, 0, z), 0.95, 1.6, "gun", "dark", 20)
+    for x in (35.0, 35.8):
+        for sy in (-1, 1):
+            bevel_box((x, sy * 0.82, z), (0.35, 0.3, 1.1), 0.05, "gun", "metal2")
     return dict(half_width=2.2, top=3.5)
 
 
@@ -318,6 +381,19 @@ def rifle_blaster():
     bevel_box((9.8, 0, -3.7), (0.14, 1.4, 4.2), 0.05, "mag", "core", rot=(0, -4, 0))
     bevel_box((8.25, 0, -6.9), (3.9, 2.8, 0.7), 0.25, "mag", "band", rot=(0, -4, 0))
     bevel_box((-2.4, 0, 6.3), (1.8, 2.0, 0.8), 0.3, "bolt", "band")                        # charging knob
+    # Weapon pass detail: panel seams and bolts on the shell, a status light on the back for the player, vent slots
+    # under the carry handle, and glowing coils in the emitter.
+    for sy in (-1, 1):
+        bevel_box((2.0, sy * 1.92, 3.6), (0.12, 0.1, 4.0), 0.03, "gun", "dark")
+        bevel_box((13.0, sy * 1.92, 3.6), (0.12, 0.1, 4.0), 0.03, "gun", "dark")
+        for x in (-1.6, 3.4, 11.8, 14.0):
+            y_cyl((x, sy * 1.93, 1.9), 0.22, 0.14, "gun", "dark", 10)
+    bevel_box((-3.05, 0, 4.4), (0.2, 1.4, 1.0), 0.08, "gun", "dark")
+    ball((-3.15, 0, 4.4), (0.12, 0.35, 0.3), "gun", "core", 12)
+    for i in range(5):
+        bevel_box((3.4 + i * 1.3, 0, 6.12), (0.5, 2.2, 0.12), 0.04, "gun", "dark")
+    for x in (29.6, 30.6):
+        x_cyl((x, 0, 3.0), 1.38, 0.3, "gun", "core", 16)
     return dict(half_width=2.75, top=4.4)
 
 
@@ -474,9 +550,7 @@ def build_armature():
 
 def join_and_skin(arm):
     # one vertex group per bone, every part fully weighted to its own bone
-    for o, bone, _ in PARTS:
-        vg = o.vertex_groups.new(name=bone)
-        vg.add([v.index for v in o.data.vertices], 1.0, 'REPLACE')
+    skin_parts()
     bpy.ops.object.select_all(action='DESELECT')
     for o, _, _ in PARTS:
         o.select_set(True)
@@ -810,7 +884,7 @@ def main():
     write_vmdl(f"{OUT}/{NAME}.vmdl")
     # keep a .blend for previews
     arm.animation_data.action = None
-    bpy.ops.wm.save_as_mainfile(filepath=rf"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_{NAME}.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(_HERE, f"fps_{NAME}.blend"))
     print("built", len(mesh.data.polygons), "polys")
 
 main()

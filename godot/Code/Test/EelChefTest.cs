@@ -183,6 +183,17 @@ public partial class AutoTest
 		Check( ChefFx.MalletHits >= 2 && hp - Hp( smashed ) > ChefFx.FlipDamage * 0.8f, "the spatula flip did not land" );
 		Clear( a );
 
+		// The giant mallet reaches as far as its head shows: a crab 3 m out still gets flattened.
+		await Wait( 0.6f );
+		var far = Crab( a, a.Spot + a.Ahead * 3f, 800f );
+		await Wait( 0.8f );
+		await Face( a, CrabBody( far ) );
+		hp = Hp( far );
+		mallet.TestSmash();
+		await Wait( 0.5f );
+		Check( hp - Hp( far ) >= ChefFx.MalletDamage * 0.9f, "the mallet's long head missed a crab 3 m out" );
+		Clear( a );
+
 		// ---- Chef's Kiss: a Well Done kill drops a meal that heals ----
 		skills.Set( SkillId.ChefsKiss, 1 );
 		var dinner = Crab( a, a.Spot + a.Ahead * 2f, 60f );

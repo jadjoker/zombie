@@ -59,7 +59,11 @@ public static class WeaponModels
 			else if ( skeleton is not null && name == "arclance" ) GunKit.Attach( skeleton, "Arc Lance", EelModels.Lance, EelModels.LanceMuzzle );
 			else if ( skeleton is not null && name == "capmine" ) GunKit.Attach( skeleton, "Capacitor Mine", EelModels.MineLauncher, EelModels.MineMuzzle );
 			else if ( skeleton is not null && name == "fryer" ) GunKit.Attach( skeleton, "Fish Fryer", ChefModels.Fryer, ChefModels.FryerMuzzle );
-			else if ( skeleton is not null && name == "mallet" ) GunKit.Attach( skeleton, "Meat Tenderiser", ChefModels.MalletHead, ChefModels.MalletMuzzle );
+			else if ( skeleton is not null && name == "mallet" )
+			{
+				GunKit.Attach( skeleton, "Meat Tenderiser", ChefModels.MalletHead, ChefModels.MalletMuzzle );
+				skeleton.AddChild( new OneHandGrip { Name = "One Hand Grip" } );
+			}
 			else if ( skeleton is not null && name == "pinball" ) GunKit.Attach( skeleton, "Pinball Launcher", PinballModels.Launcher, PinballModels.LauncherMuzzle );
 			else if ( skeleton is not null && name == "flippers" ) GunKit.Attach( skeleton, "Flipper Arms", PinballModels.Flippers, PinballModels.FlipperMuzzle );
 			else if ( skeleton is not null && name == "octogun" ) GunKit.Attach( skeleton, "Octopus Gun", KrakenModels.OctopusGun, KrakenModels.GunMuzzle );

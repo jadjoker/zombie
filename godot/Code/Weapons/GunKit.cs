@@ -268,6 +268,64 @@ public static class GunKit
 		return mesh;
 	}
 
+	/// <summary>
+	/// A sculpted body along the barrel (+X): rounded-square sections (superellipse, `p` 2 round, higher boxier) at
+	/// each station (X, half width, half height, centre height), eased between them, the ends closed. The bold shapes
+	/// of the weapon redesign (bulging bodies, tapering snouts, flared mouths) are built from these.
+	/// </summary>
+	public static MeshInstance3D Hull( Node3D parent, (float X, float W, float H, float Z)[] stations, Material material, float p = 3f, int segs = 32, string name = "Hull" )
+	{
+		// Ease between stations: four rings per span on a smoothstep, so the profile flows instead of kinking.
+		var rings = new List<(float X, float W, float H, float Z)>();
+		for ( var s = 0; s + 1 < stations.Length; s++ )
+			for ( var k = 0; k < 4; k++ )
+			{
+				var t = k / 4f;
+				var e = t * t * (3f - 2f * t);
+				var (a, b) = (stations[s], stations[s + 1]);
+				rings.Add( (a.X + (b.X - a.X) * t, a.W + (b.W - a.W) * e, a.H + (b.H - a.H) * e, a.Z + (b.Z - a.Z) * e) );
+			}
+		rings.Add( stations[^1] );
+		var n = rings.Count;
+		var pts = new Vector3[n, segs];
+		for ( var i = 0; i < n; i++ )
+			for ( var k = 0; k < segs; k++ )
+			{
+				var a = k * MathF.Tau / segs;
+				float c = MathF.Cos( a ), s = MathF.Sin( a );
+				var y = MathF.CopySign( MathF.Pow( MathF.Abs( c ), 2f / p ), c ) * rings[i].W;
+				var z = MathF.CopySign( MathF.Pow( MathF.Abs( s ), 2f / p ), s ) * rings[i].H;
+				pts[i, k] = new Vector3( rings[i].X, y, rings[i].Z + z );
+			}
+		var st = new SurfaceTool();
+		st.Begin( Mesh.PrimitiveType.Triangles );
+		(Vector3 P, Vector3 N) V( int i, int k )
+		{
+			k = (k + segs) % segs;
+			var around = pts[i, (k + 1) % segs] - pts[i, (k - 1 + segs) % segs];
+			var along = pts[Math.Min( i + 1, n - 1 ), k] - pts[Math.Max( i - 1, 0 ), k];
+			var nrm = around.Cross( along ).Normalized();
+			var mid = new Vector3( pts[i, k].X, 0f, rings[i].Z );
+			if ( nrm.Dot( pts[i, k] - mid ) < 0f ) nrm = -nrm;
+			return (pts[i, k], nrm);
+		}
+		for ( var i = 0; i + 1 < n; i++ )
+			for ( var k = 0; k < segs; k++ )
+			{
+				var q = new[] { V( i, k ), V( i, k + 1 ), V( i + 1, k + 1 ), V( i + 1, k ) };
+				var outward = q[0].N + q[2].N;
+				Tri( st, q[0], q[1], q[2], outward );
+				Tri( st, q[0], q[2], q[3], outward );
+			}
+		foreach ( var (i, dir) in new[] { (0, -1f), (n - 1, 1f) } )
+		{
+			var nrm = new Vector3( dir, 0f, 0f );
+			var centre = (new Vector3( rings[i].X, 0f, rings[i].Z ), nrm);
+			for ( var k = 0; k < segs; k++ ) Tri( st, centre, (pts[i, k], nrm), (pts[i, (k + 1) % segs], nrm), nrm );
+		}
+		return Part( parent, st.Commit(), material, Vector3.Zero, null, name );
+	}
+
 	/// <summary> One triangle, wound clockwise seen from outside (Godot's front faces). </summary>
 	static void Tri( SurfaceTool st, (Vector3 P, Vector3 N) a, (Vector3 P, Vector3 N) b, (Vector3 P, Vector3 N) c, Vector3 outward )
 	{

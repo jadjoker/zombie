@@ -50,7 +50,18 @@ line here with every change.
   ridges, flared base, trigger and guard, where the rig's right hand closes). Raw Box/Cylinder meshes are gone from
   the gun models; each gun got its own detail (clamp bands, bolts, a gauge or lamp facing the player, vents,
   conduits). The old `Box`/`AlongX`/`Rod` stay for `PickerStage` and the player rigs. Test: `--robotshots --allguns`
-  (a window: every robot's guns in first person, at rest and a closer look).
+  (a window: every robot's guns in first person, at rest and a closer look; `--only id,id` for some robots).
+- The bold gun redesign (#27, user's ask "go bolder": each code-built gun clearly new in first person). `GunKit.Hull`
+  lofts rounded-square sections (X, half width, half height, centre height) eased along +X for bulging bodies and
+  flared mouths. Spine Gun: urchin cannon (spike crown, coral antler sight, bone drum). Reef Seeds: giant clam with a
+  trumpet mouth. Goo Gun: pump sprayer with a tall glass tank. Golem Launcher: fanged monster mouth with eyes on
+  stalks. Arc Lance: eel body, dorsal fin, tesla coils, forked tip. Capacitor Mine: battery with +/- terminals. Fish
+  Fryer: vat with a fish basket and a flame nozzle. Meat Tenderiser: spiked mallet head with a cleaver blade. Lantern
+  Lure: anglerfish with googly eyes on top. Harpoon: shark-fin sight, lashings, brass porthole on its back. Octopus
+  Gun: a kraken cannon (user's ask: no octopus face), iron ship's cannon with a cascabel knob, a glass jar with a
+  glowing tentacle tip, a glowing drum, two tentacles spiralling round it. Anchor Flail: chain winch with a ship's
+  wheel ("Chain Drum", not "Drum", which the Octopus pose looks up). The camera sees guns from behind, so faces and
+  features sit up and back. Muzzles and pose node names are unchanged.
 - The rifle has four designs (Blaster, the default; Carbine; Marksman; Classic): `RIFLE_VARIANT=<name>
   RIFLE_OUT=godot/assets/models/weapons/rifle_<name>` with `fps_rifle.py`, listed in
   `godot/Code/Weapons/RifleModels.cs`, picked in the dev menu (Player, Appearance, Rifle) and saved with the

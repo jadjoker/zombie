@@ -91,7 +91,11 @@ public partial class AutoTest
 
 		// First person: each gun, at rest after the draw.
 		player.EyeAngles = new Angles( 4f, yaw, 0f );
-		foreach ( var robot in allGuns ? RobotClass.All : new[] { RobotClass.RamBot, RobotClass.HookBot } )
+		// --only id,id (with --allguns): just those robots' guns.
+		var args = OS.GetCmdlineUserArgs();
+		var onlyAt = Array.IndexOf( args, "--only" );
+		var only = onlyAt >= 0 && onlyAt + 1 < args.Length ? args[onlyAt + 1].Split( ',' ) : null;
+		foreach ( var robot in (allGuns ? RobotClass.All : new[] { RobotClass.RamBot, RobotClass.HookBot }).Where( r => only is null || only.Contains( r.Id ) ) )
 		{
 			RobotClass.Pick( robot, player );
 			await Wait( 0.5f );

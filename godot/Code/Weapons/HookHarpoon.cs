@@ -505,6 +505,22 @@ public static class HarpoonModel
 		GunKit.Strut( gun, new Vector3( 3.2f, -3.45f, 1.0f ), new Vector3( 4.2f, -3.45f, 1.9f ), 0.16f, steel, 10 );
 		GunKit.Strut( gun, new Vector3( 4.2f, -3.45f, 1.9f ), new Vector3( 4.2f, -4.2f, 1.9f ), 0.24f, wood, 10 );
 		GunKit.Part( gun, GunKit.Rimmed( 0.45f, 0.45f, (BarrelSide + 1.15f) * 2f + 0.3f, 14 ), brass, Hinge, null, "Hinge Pin" );
+		// A big brass porthole on the action's back, facing the player: rim, glowing glass, four bolts.
+		var glass = GunKit.Paint( new Color( 0.4f, 0.85f, 1f ), 0.2f, 0f, 1.5f );
+		var back = 2.4f - 3.1f;
+		GunKit.Cap( gun, new Vector3( back, 0f, mid ), new Vector3( -1f, 0f, 0f ), 1.7f, 0.45f, brass, 28 );
+		GunKit.Cap( gun, new Vector3( back - 0.3f, 0f, mid ), new Vector3( -1f, 0f, 0f ), 1.2f, 0.25f, glass, 28 );
+		for ( var k = 0; k < 4; k++ )
+		{
+			var a = k * MathF.PI * 0.5f + MathF.PI * 0.25f;
+			GunKit.Bolts( gun, new Vector3( back - 0.45f, MathF.Cos( a ) * 1.45f, mid + MathF.Sin( a ) * 1.45f ), Vector3.Zero, 1, 0.2f, Vector3.Left, steel );
+		}
+		// A brass porthole on each side of the action with a glowing glass.
+		foreach ( var y in new[] { -1f, 1f } )
+		{
+			GunKit.Cap( gun, new Vector3( 2.8f, y * (wide + 0.08f), mid ), new Vector3( 0f, y, 0f ), 1.15f, 0.35f, brass, 24 );
+			GunKit.Cap( gun, new Vector3( 2.8f, y * (wide + 0.3f), mid ), new Vector3( 0f, y, 0f ), 0.82f, 0.18f, GunKit.Paint( new Color( 0.4f, 0.85f, 1f ), 0.2f, 0f, 1.5f ), 24 );
+		}
 		// Rivets on the brass side plates, and a brass bead on the top lever.
 		foreach ( var y in new[] { -1f, 1f } )
 			foreach ( var z in new[] { Floor + 0.7f, roof - 0.7f } )
@@ -541,6 +557,13 @@ public static class HarpoonModel
 		foreach ( var x in new[] { 1.2f, BarrelLength - 2.2f } )
 			GunKit.Block( barrels, new Vector3( x, 0f, BarrelUp ), new Vector3( 0.6f, BarrelSide * 2f + 2.05f, BarrelStack * 2f + 2.05f ), brass );
 		GunKit.Block( barrels, new Vector3( 5.5f, 0f, BarrelUp - BarrelStack - 1.3f ), new Vector3( 9f, BarrelSide * 2f + 1.4f, 1.2f ), wood );
+		// Weapon redesign (user's ask "go bolder"): a navy shark fin of a sight riding the barrels, an orange tip on it,
+		// and rope lashed round the bundle in two places.
+		var finTop = BarrelUp + BarrelStack + 0.95f;
+		GunKit.Block( barrels, new Vector3( BarrelLength * 0.62f, 0f, finTop + 1.3f ), new Vector3( 4.6f, 0.45f, 2.8f ), navy, -32f, 0.18f );
+		GunKit.Block( barrels, new Vector3( BarrelLength * 0.62f + 1.5f, 0f, finTop + 2.3f ), new Vector3( 1.4f, 0.5f, 0.9f ), orange, -32f, 0.18f );
+		foreach ( var x in new[] { 7.5f, 13.5f } )
+			GunKit.Hull( barrels, new[] { (x - 0.6f, BarrelSide + 1.1f, BarrelStack + 1.1f, BarrelUp), (x + 0.6f, BarrelSide + 1.1f, BarrelStack + 1.1f, BarrelUp) }, rope, 4f, 32, "Lashing" );
 		barrels.AddChild( new Node3D { Name = "Breech", Position = new Vector3( 0f, 0f, BarrelUp ) } );
 	}
 

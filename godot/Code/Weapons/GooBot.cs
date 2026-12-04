@@ -739,89 +739,126 @@ public static class GooModels
 	public static readonly Vector3 GooMuzzle = new( 27f, 0f, 3.2f ), GolemMuzzle = new( 20f, 0f, 3.4f );
 	static readonly Color Dark = new( 0.16f, 0.12f, 0.22f );
 
+	/// <summary>
+	/// The Goo Gun (weapon redesign, user's ask "go bolder"): a big flit-gun sprayer. A fat plum pump body in chrome
+	/// bands, a tall glass tank of sloshing goo on top ("Tank", "Tank Goo"), hoses down to a ribbed barrel, a wide flared
+	/// bell of a nozzle ("Nozzle": it throbs as it sprays) dripping goo, a pressure gauge for the player ("Gauge",
+	/// "Needle") and a T-handled pump rod out the back.
+	/// </summary>
 	public static void GooGun( Node3D gun )
 	{
 		var dark = GunKit.Paint( Dark, 0.5f, 0.4f );
 		var plum = GunKit.Paint( GooFx.Grape.Darkened( 0.35f ), 0.4f, 0.3f );
+		var magenta = GunKit.Paint( GooFx.Magenta, 0.35f, 0.1f );
 		var chrome = GunKit.Paint( new Color( 0.82f, 0.82f, 0.88f ), 0.2f, 0.9f );
 		var glass = new StandardMaterial3D { AlbedoColor = new Color( 0.85f, 0.9f, 1f, 0.22f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.1f, RimEnabled = true, Rim = 0.6f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
 		GunKit.Grip( gun, dark );
-		// A sprayer: a plum pump body in chrome bands, a fat pressure tank of sloshing goo, hoses down to the nozzle, a
-		// gauge, and a wide flared mouth (its own node: it throbs as it sprays) dripping goo.
-		GunKit.Barrel( gun, new Vector3( 5f, 0f, 3.2f ), 2.4f, 11f, plum, 2.1f, 20 );
-		foreach ( var x in new[] { 0.6f, 4.8f, 9f } ) GunKit.Barrel( gun, new Vector3( x, 0f, 3.2f ), 2.6f, 0.6f, chrome, -1f, 20 );
-		GunKit.Barrel( gun, new Vector3( 14.5f, 0f, 3.2f ), 1.5f, 9f, dark, 1.2f, 16 );
-		foreach ( var x in new[] { 12f, 14.2f, 16.4f } ) GunKit.Barrel( gun, new Vector3( x, 0f, 3.2f ), 1.75f, 0.7f, plum, -1f, 16 );
-		var nozzle = new Node3D { Name = "Nozzle" };
+		// The pump body, fat in the middle, with chrome bands and a magenta stripe down each side.
+		GunKit.Hull( gun, new[] { (-2.6f, 1.3f, 1.4f, 3.2f), (0f, 2.5f, 2.6f, 3.3f), (6f, 2.9f, 3.0f, 3.3f), (10.5f, 2.2f, 2.3f, 3.2f), (12.2f, 1.6f, 1.7f, 3.2f) }, plum, 2.4f, 32, "Pump" );
+		foreach ( var (x, w, h) in new[] { (2.2f, 2.8f, 2.9f), (8.6f, 2.6f, 2.7f) } )
+			GunKit.Hull( gun, new[] { (x - 0.45f, w + 0.12f, h + 0.12f, 3.3f), (x + 0.45f, w + 0.1f, h + 0.1f, 3.3f) }, chrome, 2.4f, 32, "Band" );
+		foreach ( var y in new[] { -1f, 1f } ) GunKit.Block( gun, new Vector3( 5.4f, y * 2.82f, 2.6f ), new Vector3( 5.2f, 0.25f, 0.8f ), magenta );
+		// The barrel: dark, ringed with plum ribs.
+		GunKit.Barrel( gun, new Vector3( 15f, 0f, 3.2f ), 1.5f, 6.4f, dark, 1.3f, 20 );
+		foreach ( var x in new[] { 12.8f, 14.6f, 16.4f } ) GunKit.Band( gun, new Vector3( x, 0f, 3.2f ), 1.72f - (x - 12.8f) * 0.04f, 0.75f, plum );
+		// The nozzle: a wide flared bell with a chrome rim, goo in its mouth and drips off the lip.
+		var nozzle = new Node3D { Name = "Nozzle", Position = new Vector3( 19f, 0f, 3.2f ) };
 		gun.AddChild( nozzle );
-		nozzle.Position = new Vector3( 19f, 0f, 3.2f );
-		GunKit.Barrel( nozzle, new Vector3( 2f, 0f, 0f ), 1.3f, 5f, GunKit.Paint( GooFx.Magenta.Darkened( 0.15f ), 0.4f, 0.1f ), 2.5f, 20 );
-		GunKit.Barrel( nozzle, new Vector3( 4.7f, 0f, 0f ), 2.65f, 0.9f, chrome, -1f, 20 );
+		GunKit.Barrel( nozzle, new Vector3( 2.1f, 0f, 0f ), 1.3f, 5.4f, magenta, 3.3f, 28 );
+		GunKit.Barrel( nozzle, new Vector3( 4.9f, 0f, 0f ), 3.45f, 0.8f, chrome, -1f, 28 );
 		var inside = GooFx.Blob( nozzle, new Vector3( 4.6f, 0f, 0f ), 1f, GooFx.Goo, "Mouth Goo" );
-		inside.Scale = new Vector3( 1.1f, 2.1f, 2.1f );
+		inside.Scale = new Vector3( 1.1f, 2.8f, 2.8f );
 		inside.SetInstanceShaderParameter( "wobble", 0.12f );
-		GooFx.Blob( nozzle, new Vector3( 5.2f, 0f, -2.3f ), 0.75f, GooFx.Goo, "Drip" );
-		GooFx.Blob( nozzle, new Vector3( 4.9f, 0.9f, -2.1f ), 0.5f, GooFx.Goo, "Drip" );
-		var tank = new Node3D { Name = "Tank" };
+		GooFx.Blob( nozzle, new Vector3( 5.3f, 0f, -3.1f ), 0.85f, GooFx.Goo, "Drip" );
+		GooFx.Blob( nozzle, new Vector3( 5.0f, 1.3f, -2.8f ), 0.55f, GooFx.Goo, "Drip" );
+		// The tank: tall glass on chrome collars, the goo sloshing inside.
+		var tank = new Node3D { Name = "Tank", Position = new Vector3( 5.6f, 0f, 5.8f ) };
 		gun.AddChild( tank );
-		tank.Position = new Vector3( 5.4f, 0f, 5.2f );
-		GunKit.Strut( tank, Vector3.Zero, new Vector3( 0f, 0f, 5.4f ), 2.7f, glass, 20 );
+		GunKit.Strut( tank, Vector3.Zero, new Vector3( 0f, 0f, 5.6f ), 2.9f, glass, 24 );
 		var fill = new Node3D { Name = "Tank Goo" };
 		tank.AddChild( fill );
-		var goo = GooFx.Blob( fill, new Vector3( 0f, 0f, 2.6f ), 1f, GooFx.Goo, "Goo" );
-		goo.Scale = new Vector3( 2.4f, 2.4f, 2.6f );
+		var goo = GooFx.Blob( fill, new Vector3( 0f, 0f, 2.7f ), 1f, GooFx.Goo, "Goo" );
+		goo.Scale = new Vector3( 2.6f, 2.6f, 2.7f );
 		goo.SetInstanceShaderParameter( "wobble", 0.12f );
-		GunKit.Strut( tank, new Vector3( 0f, 0f, 5.3f ), new Vector3( 0f, 0f, 6f ), 2.9f, chrome, 20 );
-		GunKit.Strut( tank, new Vector3( 0f, 0f, -0.2f ), new Vector3( 0f, 0f, 0.5f ), 2.9f, chrome, 20 );
+		GunKit.Strut( tank, new Vector3( 0f, 0f, 5.4f ), new Vector3( 0f, 0f, 6.2f ), 3.15f, chrome, 24 );
+		GunKit.Strut( tank, new Vector3( 0f, 0f, -0.4f ), new Vector3( 0f, 0f, 0.5f ), 3.15f, chrome, 24 );
+		GunKit.Strut( tank, new Vector3( 0f, 0f, 6.2f ), new Vector3( 0f, 0f, 7.0f ), 1.0f, magenta, 16 );
 		foreach ( var y in new[] { -1f, 1f } )
 		{
-			var points = new[] { new Vector3( 6.5f, 2.2f * y, 6f ), new Vector3( 9.5f, 3f * y, 5.6f ), new Vector3( 13.5f, 2.9f * y, 4.2f ), new Vector3( 17f, 1.2f * y, 3.6f ) };
-			for ( var i = 0; i + 1 < points.Length; i++ ) { GunKit.Strut( gun, points[i], points[i + 1], 0.5f, dark, 10 ); GunKit.Ball( gun, points[i + 1], 0.52f, dark ); }
+			var points = new[] { new Vector3( 7.2f, 2.4f * y, 6.4f ), new Vector3( 10f, 3.1f * y, 5.6f ), new Vector3( 13.5f, 2.6f * y, 4.4f ), new Vector3( 17.4f, 1.3f * y, 3.6f ) };
+			GunKit.Pipe( gun, points, 0.5f, dark );
 			GunKit.Ball( gun, points[0], 0.8f, chrome );
+			GunKit.Ball( gun, points[^1], 0.7f, chrome );
 		}
 		// The pressure gauge, on the back of the body facing the player.
-		var gauge = new Node3D { Name = "Gauge" };
+		var gauge = new Node3D { Name = "Gauge", Position = new Vector3( -0.6f, 0f, 5.6f ) };
 		gun.AddChild( gauge );
-		gauge.Position = new Vector3( 0.4f, 0f, 6.1f );
-		GunKit.Barrel( gauge, Vector3.Zero, 1.2f, 0.7f, chrome, -1f, 18 );
-		GunKit.Barrel( gauge, new Vector3( -0.25f, 0f, 0f ), 0.98f, 0.35f, GunKit.Paint( new Color( 0.95f, 0.93f, 0.85f ), 0.6f, 0f ), -1f, 18 );
+		GunKit.Barrel( gauge, Vector3.Zero, 1.3f, 0.7f, chrome, -1f, 20 );
+		GunKit.Barrel( gauge, new Vector3( -0.25f, 0f, 0f ), 1.06f, 0.35f, GunKit.Paint( new Color( 0.95f, 0.93f, 0.85f ), 0.6f, 0f ), -1f, 20 );
 		var needle = new Node3D { Name = "Needle" };
 		gauge.AddChild( needle );
-		GunKit.Strut( needle, new Vector3( -0.5f, 0f, -0.15f ), new Vector3( -0.5f, 0f, 0.8f ), 0.1f, GunKit.Paint( new Color( 0.9f, 0.15f, 0.2f ), 0.4f, 0f ), 6 );
-		GunKit.Barrel( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, dark, 1.3f, 12 );
+		GunKit.Strut( needle, new Vector3( -0.5f, 0f, -0.15f ), new Vector3( -0.5f, 0f, 0.85f ), 0.11f, GunKit.Paint( new Color( 0.9f, 0.15f, 0.2f ), 0.4f, 0f ), 6 );
+		// The pump rod and its T-handle out the back.
+		GunKit.Strut( gun, new Vector3( -2.4f, 0f, 3.2f ), new Vector3( -5.2f, 0f, 3.2f ), 0.45f, chrome, 14 );
+		GunKit.Strut( gun, new Vector3( -5.6f, -2.0f, 3.2f ), new Vector3( -5.6f, 2.0f, 3.2f ), 0.6f, dark, 14 );
+		foreach ( var y in new[] { -2.1f, 2.1f } ) GunKit.Ball( gun, new Vector3( -5.6f, y, 3.2f ), 0.75f, magenta );
 	}
 
-	/// <summary> The Golem Launcher: a stubby bell-mouthed spitter with a glass brood jar on top, a little golem wobbling in it. </summary>
+	/// <summary>
+	/// The Golem Launcher (weapon redesign): a gun that is a monster. A plum body swelling into a wide mouth ringed with
+	/// white fangs, two goggling eyes on top, and the glass brood jar on its back with a little golem wobbling inside
+	/// ("Jar", "Loaded": it hides just after a shot).
+	/// </summary>
 	public static void GolemLauncher( Node3D gun )
 	{
 		var dark = GunKit.Paint( Dark, 0.5f, 0.4f );
 		var plum = GunKit.Paint( GooFx.Grape.Darkened( 0.35f ), 0.4f, 0.3f );
 		var pink = GunKit.Paint( GooFx.Magenta, 0.35f, 0.1f );
 		var chrome = GunKit.Paint( new Color( 0.82f, 0.82f, 0.88f ), 0.2f, 0.9f );
+		var white = GunKit.Paint( new Color( 0.97f, 0.97f, 1f ), 0.2f, 0f );
+		var black = GunKit.Paint( new Color( 0.02f, 0.02f, 0.04f ), 0.1f, 0f );
+		var throat = GunKit.Paint( new Color( 0.35f, 0.05f, 0.18f ), 0.6f );
 		var glass = new StandardMaterial3D { AlbedoColor = new Color( 0.85f, 0.9f, 1f, 0.22f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.1f, RimEnabled = true, Rim = 0.6f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
 		GunKit.Grip( gun, dark );
-		GunKit.Ball( gun, new Vector3( 3f, 0f, 3.4f ), 3.1f, plum );
-		GunKit.Barrel( gun, new Vector3( 11f, 0f, 3.4f ), 2.3f, 10f, plum, 3.1f, 20 );
-		GunKit.Barrel( gun, new Vector3( 18f, 0f, 3.4f ), 3.6f, 3.5f, pink, 4.6f, 20 );
-		foreach ( var x in new[] { 7f, 13f } ) GunKit.Barrel( gun, new Vector3( x, 0f, 3.4f ), 2.6f, 0.7f, chrome, -1f, 20 );
-		// The brood jar: a little golem in goo, eyes and all ("Loaded": it hides just after a shot).
-		var jar = new Node3D { Name = "Jar" };
+		// The body swells forward into the mouth.
+		GunKit.Hull( gun, new[] { (-2.4f, 1.1f, 1.2f, 3.4f), (1f, 2.1f, 2.3f, 3.4f), (7f, 2.6f, 2.8f, 3.4f), (12f, 3.0f, 3.1f, 3.4f), (16f, 4.6f, 4.6f, 3.4f), (16.6f, 4.7f, 4.7f, 3.4f) }, plum, 2.2f, 36, "Body" );
+		foreach ( var (x, w) in new[] { (4f, 2.4f), (9.5f, 2.85f) } ) GunKit.Hull( gun, new[] { (x - 0.4f, w + 0.1f, w + 0.25f, 3.4f), (x + 0.4f, w + 0.12f, w + 0.27f, 3.4f) }, chrome, 2.2f, 36, "Band" );
+		// The mouth: a pink lip, a dark red throat and a ring of fangs.
+		GunKit.Part( gun, new TorusMesh { InnerRadius = 3.8f, OuterRadius = 5.4f, Rings = 32, RingSegments = 12 }, pink, new Vector3( 16.9f, 0f, 3.4f ), new Basis( Vector3.Back, -MathF.PI * 0.5f ), "Lip" );
+		GunKit.Cap( gun, new Vector3( 16.4f, 0f, 3.4f ), Vector3.Right, 4.0f, 0.2f, throat, 28 );
+		for ( var i = 0; i < 10; i++ )
+		{
+			var a = i * MathF.Tau / 10f + 0.3f;
+			var dir = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) );
+			var at = new Vector3( 17.2f, 0f, 3.4f ) + dir * 3.9f;
+			GunKit.Spike( gun, at, at - dir * 1.9f + new Vector3( 0.6f, 0f, 0f ), 0.55f, white, 6 );
+			// Fins of fang round the outside of the lip, so the mouth reads from behind the gun.
+			GunKit.Spike( gun, at + dir * 1.2f - new Vector3( 0.4f, 0f, 0f ), at + dir * 2.6f + new Vector3( 1.0f, 0f, 0f ), 0.42f, pink, 6 );
+		}
+		// Two goggling eyes on top, behind the mouth.
+		foreach ( var y in new[] { -1.5f, 1.5f } )
+		{
+			GunKit.Pipe( gun, new[] { new Vector3( 9.4f, y * 1.2f, 5.6f ), new Vector3( 9.6f, y * 2.4f, 8.0f ), new Vector3( 9.0f, y * 2.9f, 9.2f ) }, 0.42f, plum );
+			GunKit.Ball( gun, new Vector3( 9.0f, y * 2.9f, 9.6f ), 1.25f, white );
+			GunKit.Ball( gun, new Vector3( 8.0f, y * 2.95f, 9.7f ), 0.6f, black );
+		}
+		// The brood jar on the back, with a little golem in goo, eyes and all.
+		var jar = new Node3D { Name = "Jar", Position = new Vector3( 4.5f, 0f, 6.2f ) };
 		gun.AddChild( jar );
-		jar.Position = new Vector3( 6f, 0f, 7.6f );
-		GunKit.Strut( jar, Vector3.Zero, new Vector3( 0f, 0f, 5f ), 2.4f, glass, 18 );
-		GunKit.Barrel( jar, new Vector3( 0f, 0f, 5.2f ), 2.6f, 0.5f, chrome, -1f, 18 ).RotateY( MathF.PI / 2f );
+		GunKit.Strut( jar, new Vector3( 0f, 0f, -0.6f ), new Vector3( 0f, 0f, 0.2f ), 2.75f, chrome, 22 );
+		GunKit.Strut( jar, Vector3.Zero, new Vector3( 0f, 0f, 5f ), 2.4f, glass, 22 );
+		GunKit.Strut( jar, new Vector3( 0f, 0f, 4.9f ), new Vector3( 0f, 0f, 5.5f ), 2.7f, chrome, 22 );
+		GunKit.Ball( jar, new Vector3( 0f, 0f, 5.8f ), 0.7f, pink );
 		var loaded = new Node3D { Name = "Loaded" };
 		jar.AddChild( loaded );
 		var g = GooFx.Blob( loaded, new Vector3( 0f, 0f, 2.2f ), 1.9f, GooFx.Jelly, "Jar Golem" );
 		g.SetInstanceShaderParameter( "wobble", 0.14f );
-		var white = GunKit.Paint( new Color( 0.97f, 0.97f, 1f ), 0.2f, 0f );
-		var black = GunKit.Paint( new Color( 0.02f, 0.02f, 0.04f ), 0.1f, 0f );
 		foreach ( var y in new[] { -0.7f, 0.7f } )
 		{
 			GunKit.Ball( loaded, new Vector3( -1.4f, y, 3.2f ), 0.75f, white );
 			GunKit.Ball( loaded, new Vector3( -2f, y, 3.25f ), 0.35f, black );
 		}
-		GunKit.Strut( gun, new Vector3( 6f, 0f, 7.2f ), new Vector3( 11f, 0f, 5.6f ), 0.45f, chrome, 8 );
-		GunKit.Barrel( gun, new Vector3( -3.4f, 0f, 2.5f ), 1.1f, 3.8f, dark, 1.3f, 12 );
+		GunKit.Pipe( gun, new[] { new Vector3( 6.4f, 1.4f, 8.6f ), new Vector3( 8.6f, 1.6f, 8.0f ), new Vector3( 10f, 1.6f, 6.0f ) }, 0.42f, chrome );
+		GunKit.Barrel( gun, new Vector3( -3.0f, 0f, 3.2f ), 1.0f, 1.6f, dark, 1.3f, 16 );
 	}
 }

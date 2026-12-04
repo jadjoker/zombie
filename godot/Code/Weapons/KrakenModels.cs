@@ -19,37 +19,104 @@ public static class KrakenModels
 	public static StandardMaterial3D Iron => GunKit.Paint( KrakenFx.Iron, 0.7f, 0.5f );
 	public static StandardMaterial3D Barnacle => GunKit.Paint( KrakenFx.BarnacleColour, 0.9f );
 
+	/// <summary>
+	/// The Octopus Gun (weapon redesign, user's ask "go bolder", then no octopus face): a squat iron ship's cannon in the
+	/// kraken's grip. A fat brass-banded breech with a cascabel knob at the back, a glass jar on top with a curled
+	/// tentacle tip glowing inside, a revolving iron drum ("Drum": it turns a notch a shot), a flared muzzle with the loaded
+	/// stake poking out ("Stake"), and two tentacles spiralling round the whole gun from under the breech to the muzzle.
+	/// </summary>
 	public static void OctopusGun( Node3D gun )
 	{
-		// The grip and a brass trigger guard, a maroon drum body with teal glow rings and a glass window.
 		GunKit.Grip( gun, Purple, Brass );
-		GunKit.Barrel( gun, new Vector3( -3.2f, 0f, 2.4f ), 1.2f, 4f, Purple, 1.5f, 14 );
-		// A frame from the grip to the drum's axle, a brass hub on its back and a teal lamp for the player.
-		GunKit.Block( gun, new Vector3( 0.6f, 0f, 1.0f ), new Vector3( 4f, 2.4f, 2.4f ), Iron );
-		GunKit.Cap( gun, new Vector3( 1.9f, 0f, 2.4f ), new Vector3( -1f, 0f, 0f ), 1.3f, 0.5f, Brass );
-		GunKit.Bolts( gun, new Vector3( 1.4f, 0f, 2.4f ), new Vector3( 1.4f, 0f, 2.4f ), 1, 0.35f, new Vector3( -1f, 0f, 0f ), Iron );
-		GunKit.Lamp( gun, new Vector3( -0.6f, 0f, 2.2f ), new Vector3( -0.5f, 0f, 1f ), 0.36f, KrakenFx.Teal );
-		var drum = new Node3D { Name = "Drum", Position = new Vector3( 6f, 0f, 2.4f ) };
+		var black = GunKit.Paint( new Color( 0.03f, 0.03f, 0.05f ), 0.6f );
+		// The breech: a fat round iron reinforce with brass bands and a teal glow band, the cascabel knob behind it.
+		GunKit.Hull( gun, new[] { (-3.4f, 1.6f, 1.6f, 2.6f), (-2.4f, 2.6f, 2.6f, 2.6f), (0.5f, 3.0f, 3.0f, 2.6f), (3.6f, 2.7f, 2.7f, 2.5f), (4.4f, 2.2f, 2.2f, 2.4f) }, Iron, 2f, 36, "Breech" );
+		GunKit.Band( gun, new Vector3( -2.3f, 0f, 2.6f ), 2.66f, 0.45f, Brass );
+		GunKit.Band( gun, new Vector3( 0.6f, 0f, 2.6f ), 3.04f, 0.3f, Glow );
+		GunKit.Band( gun, new Vector3( 3.2f, 0f, 2.55f ), 2.82f, 0.45f, Brass );
+		GunKit.Strut( gun, new Vector3( -3.2f, 0f, 2.6f ), new Vector3( -4.6f, 0f, 2.6f ), 0.55f, Brass );
+		GunKit.Ball( gun, new Vector3( -5.1f, 0f, 2.6f ), 1.0f, Brass );
+		GunKit.Band( gun, new Vector3( -4.4f, 0f, 2.6f ), 0.8f, 0.3f, Iron );
+		// The jar on top: brass base and lid on four rods, glass, a curled glowing tentacle tip inside.
+		var glass = new StandardMaterial3D { AlbedoColor = new Color( 0.85f, 0.9f, 1f, 0.22f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.1f, RimEnabled = true, Rim = 0.6f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+		var jar = new Vector3( 0.4f, 0f, 5.3f );
+		GunKit.Cap( gun, jar, Vector3.Up, 1.9f, 0.6f, Brass );
+		GunKit.Ball( gun, jar + new Vector3( 0f, 0f, 1.8f ), 1.75f, glass );
+		GunKit.Cap( gun, jar + new Vector3( 0f, 0f, 3.6f ), Vector3.Up, 1.2f, 0.5f, Brass );
+		GunKit.Ball( gun, jar + new Vector3( 0f, 0f, 4.2f ), 0.4f, Glow );
+		for ( var k = 0; k < 4; k++ )
+		{
+			var a = (k + 0.5f) / 4f * MathF.Tau;
+			var o = new Vector3( MathF.Cos( a ) * 1.85f, MathF.Sin( a ) * 1.85f, 0f );
+			GunKit.Rod( gun, jar + o, jar + o * 0.62f + new Vector3( 0f, 0f, 3.6f ), 0.14f, Brass, 6 );
+		}
+		var curl = new Vector3[7];
+		for ( var i = 0; i < curl.Length; i++ )
+		{
+			var t = i / (curl.Length - 1f);
+			var a = t * MathF.Tau * 1.1f;
+			var rad = 0.95f * (1f - t * 0.6f);
+			curl[i] = jar + new Vector3( MathF.Cos( a ) * rad, MathF.Sin( a ) * rad * 0.6f, 0.7f + t * 1.9f );
+		}
+		for ( var i = 0; i + 1 < curl.Length; i++ )
+		{
+			var r = 0.58f - i * 0.06f;
+			GunKit.Strut( gun, curl[i], curl[i + 1], r, Purple, 10 );
+			GunKit.Ball( gun, curl[i + 1], r, Purple );
+			GunKit.Ball( gun, curl[i].Lerp( curl[i + 1], 0.5f ) + new Vector3( 0f, 0f, -r * 0.7f ), r * 0.45f, Glow );
+		}
+		// The drum: iron, brass rims, six glowing chamber windows round it.
+		var drum = new Node3D { Name = "Drum", Position = new Vector3( 6.2f, 0f, 2.4f ) };
 		gun.AddChild( drum );
-		GunKit.Barrel( drum, Vector3.Zero, 3f, 8f, Hide, 3f, 22 );
-		for ( var i = -1; i <= 1; i++ ) GunKit.Barrel( drum, new Vector3( i * 2.6f, 0f, 0f ), 3.15f, 0.5f, i == 0 ? Glow : Brass, 3.15f, 22 );
-		for ( var k = 0; k < 6; k++ )
-		{
-			// Sucker rings painted round the drum.
-			var a = k / 6f * MathF.Tau;
-			GunKit.Ball( drum, new Vector3( -1.3f + (k % 2) * 2.6f, MathF.Cos( a ) * 2.95f, MathF.Sin( a ) * 2.95f ), 0.55f, Pale );
-		}
-		// The muzzle: a brass mouth ring with the stake in it.
-		GunKit.Barrel( gun, new Vector3( 11f, 0f, 2.4f ), 2.2f, 2f, Brass, 1.8f, 18 );
-		GunKit.Band( gun, new Vector3( 10.2f, 0f, 2.4f ), 2.3f, 0.35f, Iron );
+		GunKit.Barrel( drum, Vector3.Zero, 3f, 3.6f, Iron, 3f, 24 );
+		foreach ( var x in new[] { -1.8f, 1.8f } ) GunKit.Barrel( drum, new Vector3( x, 0f, 0f ), 3.2f, 0.5f, Brass, 3.2f, 24 );
 		for ( var k = 0; k < 6; k++ )
 		{
 			var a = k / 6f * MathF.Tau;
-			GunKit.Bolts( gun, new Vector3( 12.02f, MathF.Cos( a ) * 1.45f, 2.4f + MathF.Sin( a ) * 1.45f ), Vector3.Zero, 1, 0.2f, Vector3.Right, Iron );
+			GunKit.Ball( drum, new Vector3( 0f, MathF.Cos( a ) * 2.85f, MathF.Sin( a ) * 2.85f ), 0.6f, Glow );
 		}
-		var stake = new Node3D { Name = "Stake", Position = new Vector3( 12f, 0f, 2.4f ) };
+		// The barrel: iron, tapering then flaring into a ship's cannon muzzle, brass bands, a dark bore.
+		GunKit.Hull( gun, new[] { (7.6f, 2.5f, 2.5f, 2.4f), (9.4f, 2.0f, 2.0f, 2.4f), (13.6f, 1.7f, 1.7f, 2.4f), (15.4f, 1.9f, 1.9f, 2.4f), (16.4f, 2.6f, 2.6f, 2.4f), (16.9f, 2.4f, 2.4f, 2.4f) }, Iron, 2f, 32, "Barrel" );
+		GunKit.Band( gun, new Vector3( 9.6f, 0f, 2.4f ), 2.05f, 0.4f, Brass );
+		GunKit.Band( gun, new Vector3( 15.3f, 0f, 2.4f ), 1.95f, 0.4f, Brass );
+		GunKit.Band( gun, new Vector3( 16.5f, 0f, 2.4f ), 2.68f, 0.35f, Brass );
+		GunKit.Cap( gun, new Vector3( 16.95f, 0f, 2.4f ), Vector3.Right, 1.5f, 0.05f, black );
+		var stake = new Node3D { Name = "Stake", Position = new Vector3( 13f, 0f, 2.4f ) };
 		gun.AddChild( stake );
 		BuildStake( stake, 1f );
+		// Two tentacles spiralling round the gun from under the breech to the muzzle, tapering, suckers on the inside,
+		// one curling up over the muzzle.
+		foreach ( var (start, end, turns, curls) in new[] { (-MathF.PI / 2f - 0.5f, 16f, 1.25f, true), (-MathF.PI / 2f + 0.5f, 12f, 0.9f, false) } )
+		{
+			const int n = 12;
+			var pts = new List<Vector3>();
+			for ( var i = 0; i <= n; i++ )
+			{
+				var t = i / (float)n;
+				var x = 1.5f + t * (end - 1.5f);
+				var a = start + t * turns * MathF.Tau * (start < -MathF.PI / 2f ? 1f : -1f);
+				var round = x < 4.6f ? 3.2f : x < 8.4f ? 3.45f : x < 15f ? 2.15f : 2.4f;
+				pts.Add( new Vector3( x, MathF.Cos( a ) * round, 2.4f + MathF.Sin( a ) * round ) );
+			}
+			if ( curls )
+			{
+				var tip = pts[^1];
+				pts.Add( tip + new Vector3( 1.4f, 0f, 1.2f ) );
+				pts.Add( tip + new Vector3( 1.2f, 0f, 2.6f ) );
+				pts.Add( tip + new Vector3( 0.1f, 0f, 2.8f ) );
+			}
+			for ( var i = 0; i + 1 < pts.Count; i++ )
+			{
+				var r = 1.15f - 0.7f * i / pts.Count;
+				GunKit.Strut( gun, pts[i], pts[i + 1], r, Hide, 14 );
+				GunKit.Ball( gun, pts[i + 1], r, Hide );
+				var mid = pts[i].Lerp( pts[i + 1], 0.5f );
+				var axis = new Vector3( mid.X, 0f, 2.4f );
+				var side = (mid - axis).Normalized();
+				if ( i % 2 == 0 ) GunKit.Ball( gun, mid - side * r * 0.75f + new Vector3( 0f, 0f, 0f ), r * 0.5f, Pale );
+				else GunKit.Ball( gun, mid + new Vector3( 0f, 0f, 0f ) - side * r * 0.2f + (side.Cross( Vector3.Right ).Normalized() * r * 0.8f), r * 0.38f, Pale );
+			}
+		}
 	}
 
 	/// <summary> The spiked stake Eruption fires: a brass-banded spike with a glowing tip (gun inches, scaled by `s`). </summary>
@@ -65,30 +132,49 @@ public static class KrakenModels
 		}
 	}
 
+	/// <summary>
+	/// The Anchor Flail (weapon redesign): a ship's wheel of a winch ("Winch": it spins as the chain pays out) on the
+	/// gun's near side, a brass chain drum with iron flanges and links of chain round it, an iron frame, and a big
+	/// barnacled anchor hung forward off its ring ("Anchor Head": gone while it is out on its chain).
+	/// </summary>
 	public static void AnchorFlail( Node3D gun )
 	{
-		// A brass winch grip with a coil of chain, and the anchor hanging forward off its ring.
+		var wood = GunKit.Paint( new Color( 0.55f, 0.34f, 0.18f ), 0.65f );
 		GunKit.Grip( gun, Purple, Brass );
-		GunKit.Block( gun, new Vector3( 1.2f, 0f, 0.8f ), new Vector3( 3.4f, 2.0f, 1.8f ), Iron );
-		foreach ( var y in new[] { -2.35f, 2.35f } ) GunKit.Block( gun, new Vector3( 2.5f, y, 1.2f ), new Vector3( 2.2f, 0.3f, 3.0f ), Iron );
+		GunKit.Hull( gun, new[] { (-2.4f, 1.3f, 1.2f, 1.6f), (0f, 1.9f, 1.6f, 1.8f), (5.5f, 1.6f, 1.3f, 2.0f), (7.2f, 1.0f, 0.9f, 2.4f) }, Iron, 3f, 28, "Frame" );
+		foreach ( var y in new[] { -2.4f, 2.4f } ) GunKit.Block( gun, new Vector3( 2.5f, y, 2.0f ), new Vector3( 3.0f, 0.4f, 4.2f ), Iron );
 		var winch = new Node3D { Name = "Winch", Position = new Vector3( 2.5f, 0f, 2.4f ) };
 		gun.AddChild( winch );
-		GunKit.Part( winch, GunKit.Rimmed( 2.6f, 2.6f, 3.2f, 24 ), Brass, Vector3.Zero, null, "Drum" );
-		foreach ( var y in new[] { -1f, 1f } )
+		// The chain drum and its links.
+		GunKit.Part( winch, GunKit.Rimmed( 2.2f, 2.2f, 3.6f, 28 ), Brass, Vector3.Zero, null, "Chain Drum" );
+		foreach ( var y in new[] { -1f, 1f } ) GunKit.Cap( winch, new Vector3( 0f, y * 1.8f, 0f ), new Vector3( 0f, y, 0f ), 2.9f, 0.3f, Iron, 28 );
+		for ( var k = 0; k < 12; k++ )
 		{
-			GunKit.Cap( winch, new Vector3( 0f, y * 1.6f, 0f ), new Vector3( 0f, y, 0f ), 2.9f, 0.25f, Iron );
-			GunKit.Cap( winch, new Vector3( 0f, y * 1.85f, 0f ), new Vector3( 0f, y, 0f ), 0.7f, 0.35f, Brass, 14 );
+			var a = k / 12f * MathF.Tau;
+			var radial = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
+			foreach ( var y in new[] { -0.7f, 0.7f } )
+			{
+				var link = GunKit.Part( winch, new TorusMesh { InnerRadius = 0.22f, OuterRadius = 0.48f, Rings = 12, RingSegments = 6 }, Iron, radial * 2.35f + new Vector3( 0f, y, 0f ), GunKit.Along( radial ), "Link" );
+				if ( k % 2 == 1 ) link.Basis = link.Basis * new Basis( Vector3.Up, MathF.PI * 0.5f );
+			}
 		}
+		// The ship's wheel on the near side: a wooden rim, eight spokes through it with turned handles, a brass hub.
+		const float W = 2.9f;
+		var rim = GunKit.Part( winch, new TorusMesh { InnerRadius = 3.0f, OuterRadius = 3.6f, Rings = 36, RingSegments = 10 }, wood, new Vector3( 0f, W, 0f ), null, "Wheel" );
+		GunKit.Part( winch, new TorusMesh { InnerRadius = 3.15f, OuterRadius = 3.45f, Rings = 36, RingSegments = 8 }, Brass, new Vector3( 0f, W + 0.2f, 0f ), null, "Wheel Band" );
+		GunKit.Cap( winch, new Vector3( 0f, 1.8f, 0f ), Vector3.Up, 1.1f, W - 1.6f, Brass, 20 );
 		for ( var k = 0; k < 8; k++ )
 		{
-			var a = k / 8f * MathF.Tau;
-			GunKit.Block( winch, new Vector3( MathF.Cos( a ) * 2.7f, 0f, MathF.Sin( a ) * 2.7f ), new Vector3( 0.6f, 3.4f, 0.4f ), Iron );
+			var a = k / 8f * MathF.Tau + MathF.PI / 8f;
+			var dir = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
+			GunKit.Strut( winch, new Vector3( 0f, W, 0f ) + dir * 0.8f, new Vector3( 0f, W, 0f ) + dir * 3.4f, 0.24f, wood, 10 );
+			GunKit.Strut( winch, new Vector3( 0f, W, 0f ) + dir * 3.6f, new Vector3( 0f, W, 0f ) + dir * 4.6f, 0.36f, wood, 12 );
+			GunKit.Ball( winch, new Vector3( 0f, W, 0f ) + dir * 4.7f, 0.42f, wood );
 		}
-		GunKit.Block( gun, new Vector3( 5.5f, 0f, 2.4f ), new Vector3( 4f, 1f, 1f ), Iron );
-		GunKit.Barrel( gun, new Vector3( 7.4f, 0f, 2.4f ), 0.9f, 0.8f, Brass, 0.7f, 16 );
+		GunKit.Barrel( gun, new Vector3( 7.4f, 0f, 2.4f ), 1.0f, 0.9f, Brass, 0.8f, 18 );
 		var head = new Node3D { Name = "Anchor Head", Position = new Vector3( 8f, 0f, 2.4f ) };
 		gun.AddChild( head );
-		BuildAnchor( head, 1f );
+		BuildAnchor( head, 1.2f );
 	}
 
 	/// <summary>

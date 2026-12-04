@@ -173,7 +173,8 @@ line here with every change.
   Water pass (user's ask 12/3: better, more real wave physics, and why the stilts' outlines showed through): the swell is four
   sharp-crested trains (`wave()`: exp of a sine, crests peaked and troughs flat, deep water speed sqrt(g k)), mirrored on the CPU
   in `WaterWaves.Height` (floaters ride it; up to about 11 inches, under the deck); shading adds short chop trains, see-through
-  shallows (the screen behind, bent by the waves and lost in a few feet), light through crests, whitecaps and contact froth.
+  shallows (the screen behind, bent by the waves and lost in a few feet), light through crests, whitecaps and contact froth. Deeper than 4 m under it the surface is not drawn (its flat square showed as a
+  square in the sky from the sea floor and the far areas, 12/3); the sky's surface window stands in.
   The outlines: the water reads the depth texture, so it was drawn in the transparent pass without writing depth, and the outline
   pass (`stylize_compute`) saw the stilts under it; `depth_draw_always` fixes it. The blocky squares in the foam and glow (there
   before too) were `hash21` running out of float precision far from the origin; it wraps the cell index (mod 289) first.

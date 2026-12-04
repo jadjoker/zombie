@@ -93,6 +93,9 @@ void vertex() {
 }
 
 void fragment() {
+	// Deep under it, the sea is the sky's own surface window: the flat square's underside and its edges read as a square
+	// in the sky (user's ask 12/3), so it shows from below only within a few metres of the surface.
+	if (CAMERA_POSITION_WORLD.y < world_pos.y - 4.0) discard;
 	vec2 p = sb2(world_pos);
 	float t = wave_time;
 	vec3 to_cam = sb3(CAMERA_POSITION_WORLD - world_pos);

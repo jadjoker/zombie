@@ -475,7 +475,7 @@ public partial class KrakenSqueeze : Node3D
 			var (m, rest, wrote, meshMid) = skins[i];
 			if ( !GodotObject.IsInstanceValid( m ) ) continue;
 			var now = m.Transform;
-			var pose = now.IsEqualApprox( wrote ) ? rest : now;   // the mob reposed it this frame, or it kept ours
+			var pose = now.IsEqualApprox( wrote ) ? rest : Reposed( now, wrote, rest );   // the mob reposed it this frame, or it kept ours
 			var parent = m.GetParentNode3D()?.GlobalTransform ?? Transform3D.Identity;
 			var g = parent * pose;
 			var mid = g * meshMid;
@@ -560,11 +560,23 @@ public partial class KrakenSqueeze : Node3D
 		QueueFree();
 	}
 
+	/// <summary>
+	/// The mob moved a squeezed part itself (setting only its rotation or position keeps our stretch in the rest): take
+	/// what it set, but never our stretch. Taking it as it was grew the part again every frame, and a pop then threw
+	/// gore 50 times the size (12/4).
+	/// </summary>
+	static Transform3D Reposed( Transform3D now, Transform3D wrote, Transform3D rest )
+	{
+		var origin = now.Origin.IsEqualApprox( wrote.Origin ) ? rest.Origin : now.Origin;
+		var basis = now.Basis.IsEqualApprox( wrote.Basis ) ? rest.Basis : now.Basis.Orthonormalized() * Basis.FromScale( rest.Basis.Scale );
+		return new Transform3D( basis, origin );
+	}
+
 	void Restore()
 	{
 		if ( Victim is not null && held.TryGetValue( Victim, out var s ) && s == this ) held.Remove( Victim );
 		foreach ( var (m, rest, wrote, _) in skins )
-			if ( GodotObject.IsInstanceValid( m ) && m.Transform.IsEqualApprox( wrote ) ) m.Transform = rest;
+			if ( GodotObject.IsInstanceValid( m ) ) m.Transform = m.Transform.IsEqualApprox( wrote ) ? rest : Reposed( m.Transform, wrote, rest );
 		skins.Clear();
 		Swell = 1f;
 		press = 0f;
@@ -577,6 +589,7 @@ public partial class KrakenSqueeze : Node3D
 	{
 		if ( !held.TryGetValue( c, out var s ) || !GodotObject.IsInstanceValid( s ) ) return;
 		held.Remove( c );
+		s.Restore();   // its own death gore is cut from its parts as they are now: unsqueezed
 		var crushKill = Clock.Now - s.LastCrush < 0.6 && !popping;
 		if ( crushKill ) Pop( s, c );
 		s.QueueFree();

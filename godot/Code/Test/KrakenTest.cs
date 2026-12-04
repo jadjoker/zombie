@@ -137,7 +137,20 @@ public partial class AutoTest
 		gun.FireStake();
 		for ( var t = 0f; t < 2f && gun.Squeezing < 2; t += 0.05f ) await Wait( 0.05f );
 		var grabbedAt = left.GlobalPosition;
-		await Wait( 0.8f );
+		// A part the mob turns itself while squeezed (an animation setting only its rotation): it must not grow (12/4:
+		// the squeeze's stretch was taken as its rest and grew every frame, and the pop's gore came out 50 times the size).
+		var turned = left.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().FirstOrDefault( m => m.Mesh is not null && m.GetParent() is not KrakenTentacle );
+		var restSize = turned?.GlobalBasis.Scale.Length() ?? 1f;
+		var biggest = 0f;
+		for ( var t = 0f; t < 0.8f; t += 0.05f )
+		{
+			if ( turned is not null && GodotObject.IsInstanceValid( turned ) )
+			{
+				turned.Rotation = turned.Rotation + new Vector3( 0f, 0.001f, 0f );
+				biggest = MathF.Max( biggest, turned.GlobalBasis.Scale.Length() / restSize );
+			}
+			await Wait( 0.05f );
+		}
 		var holding = gun.Squeezing;
 		var drift = left.GlobalPosition.DistanceTo( grabbedAt );
 		var grip = KrakenSqueeze.Of( left );
@@ -149,6 +162,8 @@ public partial class AutoTest
 		Check( KrakenFx.Squeezes >= squeezes + 2 && holding == 2, "the eruption's tentacles did not wrap both crabs in the circle" );
 		Check( stayed, "a wrapped crab was thrown instead of held" );
 		Check( drift < 0.05f, $"a wrapped crab moved {drift:0.00} m while held (12/4: held still)" );
+		GD.Print( $"[autotest] krakenbot: a self-turned part grew to {biggest:0.00}x while squeezed" );
+		Check( biggest < 2f, $"a squeezed mob's own moving part grew {biggest:0.0}x (the stretch built up frame on frame)" );
 		Check( wrapped >= 40, "the wrapping tentacle is not drawn round the crab" );
 		Check( scale > 1.2f, "the squeezed crab did not swell" );
 		Check( hpLeft - Hp( left ) > KrakenFx.EruptDamage * 0.9f + KrakenFx.CrushMin * 0.5f, "the squeeze did not crush the crab" );

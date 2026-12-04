@@ -28,7 +28,7 @@ public static class KrakenFx
 	public const float CrushMin = 10f, CrushMax = 40f, CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
-	public const float SwingHeadLong = 0.7f, SwingHeadWide = 0.8f, SwingHeadTall = 0.9f, SwingBelow = 1.6f, SwingChainRadius = 0.6f, LongChainSwingPer = 0.12f, LongChainReachPer = 0.2f;
+	public const float SwingHeadLong = 1.05f, SwingHeadWide = 1.15f, SwingHeadTall = 1.2f, SwingBelow = 1.8f, SwingChainRadius = 0.9f, SwingFollow = 0.2f, LongChainSwingPer = 0.12f, LongChainReachPer = 0.2f;
 	public const float SwingDamage = 70f, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
 	public const float CastDamage = 50f, CastBackDamage = 30f, CastRange = 12f, CastOut = 30f, CastBack = 22f, CastThud = 0.15f, CastCooldown = 1.6f, CastRadius = 1f;
 	public const float IronWeightPer = 0.1f, LongChainPer = 2f, BroadsidePer = 10f, BroadsideKnockPer = 0.05f, QuickHaulPer = 0.05f;   // 12/4: smaller ranks

@@ -661,8 +661,9 @@ line here with every change.
   are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
   person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
   middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
-  the hand, `SwingChainRadius` 0.6 m, both reaching `SwingBelow` 1.6 m down for mobs on the floor under a level swing,
-  12/4: it was hard to land in first person; grown by Long Chain), not in front of the robot. The Octopus Gun's mouth
+  the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
+  12/4: it was hard to land in first person, then grown again to match the swing; grown by Long Chain; it keeps hitting
+  through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth
   (`KrakenModels.GunMuzzle`) is the brass ring's middle so the tentacle grows out of the gun; the loaded stake model is
   hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool

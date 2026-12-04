@@ -9,7 +9,9 @@ using Godot;
 /// </summary>
 public static class KrakenModels
 {
-	public static readonly Vector3 GunMuzzle = new( 17f, 0f, 2.2f ), AnchorMuzzle = new( 8f, 0f, 2.4f );
+	// The gun's mouth is the brass ring's middle, so the live tentacle grows straight out of it (12/4: it started out at
+	// the loaded stake's glowing tip, which showed as a blue line between the gun and the arm).
+	public static readonly Vector3 GunMuzzle = new( 11.5f, 0f, 2.4f ), AnchorMuzzle = new( 8f, 0f, 2.4f );
 
 	public static StandardMaterial3D Hide => GunKit.Paint( KrakenFx.Maroon, 0.55f );
 	public static StandardMaterial3D Pale => GunKit.Paint( KrakenFx.Sucker, 0.5f );
@@ -109,7 +111,7 @@ public static class KrakenModels
 		if ( weapon.OctoGun )
 		{
 			if ( root.FindChild( "Drum", true, false ) is Node3D drum ) drum.Rotation = new Vector3( weapon.DrumTurn, 0f, 0f );
-			if ( root.FindChild( "Stake", true, false ) is Node3D stake ) stake.Visible = weapon.Ammo > 0 && weapon.TimeSinceShot > 0.3f && !weapon.IsReloading;
+			if ( root.FindChild( "Stake", true, false ) is Node3D stake ) stake.Visible = false;   // the tentacle fills the mouth now (12/4); stakes are counted on the HUD
 		}
 		if ( weapon.Anchor )
 		{
@@ -125,20 +127,26 @@ public static class KrakenModels
 /// </summary>
 public partial class KrakenTentacle : Node3D
 {
-	const int Pieces = 16;
-	readonly MeshInstance3D[] segs = new MeshInstance3D[Pieces];
-	readonly MeshInstance3D[] suckers = new MeshInstance3D[Pieces];
+	int pieces = 16;
+	MeshInstance3D[] segs, suckers;
 	static CylinderMesh segMesh;
 	static SphereMesh suckerMesh;
-	readonly Vector3[] pts = new Vector3[Pieces + 1];
+	Vector3[] pts;
 
-	public static KrakenTentacle Make( Node parent, string name = "Tentacle" )
+	/// <summary> How many pieces it is laid in (a long wrap needs more). </summary>
+	public int Pieces => pieces;
+
+	public static KrakenTentacle Make( Node parent, string name = "Tentacle", int pieces = 16 )
 	{
 		segMesh ??= new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 1f, RadialSegments = 10, Rings = 1 };
 		suckerMesh ??= new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 8, Rings = 4 };
-		var t = new KrakenTentacle { Name = name, TopLevel = true };
+		var t = new KrakenTentacle { Name = name, TopLevel = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };   // placed every frame (interpolated, it shook as the robot walked)
+		t.pieces = Math.Max( 2, pieces );
+		t.segs = new MeshInstance3D[t.pieces];
+		t.suckers = new MeshInstance3D[t.pieces];
+		t.pts = new Vector3[t.pieces + 1];
 		parent.AddChild( t );
-		for ( var i = 0; i < Pieces; i++ )
+		for ( var i = 0; i < t.pieces; i++ )
 		{
 			t.segs[i] = new MeshInstance3D { Mesh = segMesh, MaterialOverride = i % 3 == 2 ? KrakenModels.Brass : KrakenModels.Hide, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 			t.suckers[i] = new MeshInstance3D { Mesh = suckerMesh, MaterialOverride = KrakenModels.Pale, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -155,33 +163,37 @@ public partial class KrakenTentacle : Node3D
 		var now = (float)Clock.Now;
 		var side = (b - a).Cross( Vector3.Up ).SafeNormal();
 		if ( side == Vector3.Zero ) side = Vector3.Right;
-		for ( var i = 0; i <= Pieces; i++ )
+		for ( var i = 0; i <= pieces; i++ )
 		{
-			var t = i / (float)Pieces;
+			var t = i / (float)pieces;
 			var u = 1f - t;
 			pts[i] = u * u * a + 2f * u * t * bow + t * t * b + side * MathF.Sin( t * 9f - now * 12f ) * wiggle * t;
 		}
 		Lay( pts, rootRadius, tipRadius );
 	}
 
-	/// <summary> Lays it through the given points (Pieces + 1 of them), tapering root to tip. </summary>
-	public void Lay( Vector3[] points, float rootRadius, float tipRadius )
+	/// <summary>
+	/// Lays it through the given points (Pieces + 1 of them), full thickness up to `holdUntil` of the way along, then
+	/// tapering to the tip. Suckers go on the side facing `inward` when it is given (a wrap's, against the body).
+	/// </summary>
+	public void Lay( Vector3[] points, float rootRadius, float tipRadius, float holdUntil = 0f, Vector3[] inward = null )
 	{
 		Visible = true;
-		for ( var i = 0; i < Pieces; i++ )
+		for ( var i = 0; i < pieces; i++ )
 		{
 			var from = points[i];
 			var to = points[i + 1];
 			var axis = to - from;
 			var length = axis.Length();
-			var r = MathX.Lerp( rootRadius, tipRadius, (i + 0.5f) / Pieces );
+			var along = (i + 0.5f) / pieces;
+			var r = along <= holdUntil ? rootRadius : MathX.Lerp( rootRadius, tipRadius, (along - holdUntil) / MathF.Max( 1e-3f, 1f - holdUntil ) );
 			if ( length < 1e-4f ) { segs[i].Visible = suckers[i].Visible = false; continue; }
 			segs[i].Visible = suckers[i].Visible = true;
 			var dir = axis / length;
 			var turn = GunKit.Along( dir );
-			segs[i].GlobalTransform = new Transform3D( turn * Basis.FromScale( new Vector3( r, length * 1.15f, r ) ), (from + to) * 0.5f );
-			// A sucker on the under side of each piece (the side facing down the curve's bend).
-			var under = (turn * Vector3.Back).SafeNormal();
+			segs[i].GlobalTransform = new Transform3D( turn * Basis.FromScale( new Vector3( r, length * 1.15f + r * 0.3f, r ) ), (from + to) * 0.5f );
+			// A sucker on the under side of each piece (the side facing down the curve's bend), or against the body.
+			var under = inward is not null ? (inward[i] - dir * inward[i].Dot( dir )).SafeNormal() : (turn * Vector3.Back).SafeNormal();
 			suckers[i].GlobalTransform = new Transform3D( Basis.FromScale( Vector3.One * r * 0.45f ), (from + to) * 0.5f + under * r * 0.8f );
 		}
 	}
@@ -199,7 +211,7 @@ public partial class KrakenFlail : Node3D
 
 	public static KrakenFlail Make( Node parent )
 	{
-		var f = new KrakenFlail { Name = "Kraken Flail", TopLevel = true };
+		var f = new KrakenFlail { Name = "Kraken Flail", TopLevel = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
 		parent.AddChild( f );
 		f.anchor = new Node3D { Name = "Anchor", TopLevel = true };
 		f.AddChild( f.anchor );

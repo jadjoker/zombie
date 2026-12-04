@@ -63,6 +63,19 @@ public partial class AutoTest
 				if ( record && round == 1 )
 				{
 					ShaderPrep.RecordFrom( GetTree().Root );
+					// The Deep Diver's wounded variants (WoundCarve): a shot into every one of its parts.
+					if ( node is DeepDiver diver )
+					{
+						var who = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
+						foreach ( var p in CreaturePart.All.ToArray() )
+						{
+							if ( p.Creature != diver || !IsInstanceValid( p ) ) continue;
+							var from = p.GlobalPosition + diver.Forward * 12f + Vector3.Up * 2f;
+							diver.ReceiveShot( p.Index, 0.1f, (p.GlobalPosition - from).Normalized(), p.GlobalPosition, from, who, true );
+						}
+						await Wait( 0.3f );
+						ShaderPrep.RecordFrom( diver );
+					}
 					// Random looks: enough of them to see every one.
 					if ( kind is WaveDirector.EnemyKind.FishSwarm or WaveDirector.EnemyKind.HermitCrab )
 						for ( var i = 0; i < 14; i++ )

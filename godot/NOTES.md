@@ -57,13 +57,14 @@ line here with every change.
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
-  `BossPicks`: the shore's boss waves (5, 10) from MC-51, the Lighthouse Hermit and the Deep Diver; the wreck site's (15, 20) from King
-  Raymond, Davey and the Deep Diver; the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order; no repeats, the Diver once a
-  run at most. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
+  `BossPicks`: fixed up to 20 (user's ask): MC-51 (shown to players as "Morris the Magnificent": banner, boss bar, model viewer,
+  dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King Raymond on 15 and 20
+  the Deep Diver (`DiverWave`, user's ask: Davey is out of runs for now, his code, test and dev menu spawn stay; the Diver no longer in the
+  pool); the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
   off its own wave has its health scaled by MC-51's growth between the two waves (`PoolHealth`, `HomeWave`). `RandomBosses` is off under
   autotest unless `--randombosses`; the dev menu (World, Waves) toggles it, shows the draw, and its boss wave buttons set the boss first
   (`SetBoss`). Joiners get the boss with the wave (`NetWorld` Pack slot 10).
-- The Deep Diver (pool boss, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
+- The Deep Diver (wave 20 boss in Davey's place, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
   `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
   canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
   brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
@@ -113,8 +114,12 @@ line here with every change.
   upper arm, boot or shin tear that piece off (`ForearmShare` etc.); it loses the net or the jar hand, limps or kneels; stumps keep spurting.
   Blood is red (`BloodRed`, it is a man inside): finer drops (`GooJet.Size` 0.4, bursts halved), no shell chips.
   Damage (`DeepDiverGore.cs`, user's ask): the suit wears as it is hurt (`wear` uniform: soot on brass, blood soaking the canvas); each
-  canvas hit leaves a small crater hole (only where the shot meets the suit, `SurfaceHit`) that spurts in beats and streaks down, brass hits
-  spark and dent, the glass cracks; at `Stages` (80/60/40/20% health) a pre-cut canvas plate (`BuildPrecut`, seam drawn on) falls off
+  hit carves a real wound into the suit's own mesh (`Gore/WoundCarve.cs`, user's ask: no flat discs): a ragged hole you can see into, with
+  flesh walls, a blood pool filling it, rivulets running down the body and drips from their tips, a red cloud in the water, a goo jet.
+  Shots into one spot grow one crater (up to `HoleMost`, brass `BrassMost`) instead of stacking; brass hits also spark and dent, the
+  glass cracks. Joiners see them too (a puppet's `ReceiveShot` replays the host's shot). Test: `--diver` (checks wounds, merging, legs,
+  arm, brass, a miss carves nothing), `--diver --wounds` films them fresh, bled and riddled (needs a window); `--nettest` checks a
+  joiner's puppet is wounded; at `Stages` (80/60/40/20% health) a pre-cut canvas plate (`BuildPrecut`, seam drawn on) falls off
   and leaves a simple dented hole that bleeds (chest, shoulder, thigh, elbow); bolts pop off; the
   helmet lamp shorts and keeps arcing, a shoulder tears; a side port bursts and the tank splits (underwater versions, user's ask, no
   fire: `DeepDiverVents.cs`, `DiverVent` Short arcs, Air jet, Hot red-hot split; `DiverAirBurst` for blasts; `DiverSlag` hot slag
@@ -209,6 +214,7 @@ line here with every change.
   `trident_flesh`, `trident_charge`, `bubble_pop`) come from `Tools/godot/make_sounds.py`; trail bubbles pop (`TridentBolt.Pop`). `ShipWreck.Kudzu` grows alien
   vines over the hull, deck and deckhouse.
 - Robot classes (`Player/RobotClass.cs`): each robot has its own weapons and mouse 4 move; both swing the axe.
+  Every robot walks and sprints `PlayerMovement.SlowerBy` (0.2 m/s) slower than the old 320/470 units (12/4, user's ask).
   Ram-Bot and Vac-Bot have 175 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
   (slot 2), and the reverse-thrust blink (`Jetpack.TryBlink`, `RobotClass.Blink`: a tap bursts you the way you move
   for `BlinkCost` power, burning `BlinkGunk` from the tank for `BlinkGunkBoost` more distance and a goo trail; it
@@ -223,7 +229,7 @@ line here with every change.
   jolt) at twice the axe's reach, and the energy shield in the left hand (`ShieldArm`, a `SkeletonModifier3D` that
   bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (40%, user's ask; Shield Bulwark +5% a point to 65%) of each hit. Healing in
   third person brings bristlenose plecos with hearts (`HealPlecos.cs`). Vac-Bot's `Paint` is "Vac": green and purple
-  camo (`PlayerRig.Camo`, wrapped noise blotches as an object-space triplanar texture) and yellow shoulders. With the
+  camo (`PlayerRig.Camo`, wrapped noise blotches; every robot paint slot, the "smooth" finish and the suit patterns read UVs that `PaintUv.Pinned` projects once in the rest pose, per triangle, with tangents, because object-space triplanar on the skinned robot slid over the limbs as they bent; test: `--krakenbot` checks no robot surface is left triplanar) and yellow shoulders. With the
   shield up `ShieldArm` shrinks the left arm away and hides the strap, so no hand shows in first person. Test: `--tridentbot`.
   The Bubble Cannon (`Weapons/BubbleCannon.cs`, model `BubbleCannonModel` on the Blaster rig; the globe's "Loaded"
   bubble regrows after a shot and swells while charging): left click blows a `BubbleShot` (grows out of the bell,
@@ -510,7 +516,7 @@ line here with every change.
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
   "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the 4 Barrel Harpoon and cutlass (user's design; four barrels since playtest 12/2, `HarpoonModel.Barrels`, `BarrelAt`; replaced
   the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
-  (`HarpoonModel`, built in code on the Blaster's rig; the action behind the barrels is sized to the 2x2 block, user's ask 12/3: a brass breech face with four firing pins, four hammers (two on top, two on the sides), a longer hinge pin, the reel moved out, a wider fore-end), 4 in the barrels and 44 spare (+8, 12/3), 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
+  (`HarpoonModel`, built in code on the Blaster's rig; the action behind the barrels is sized to the 2x2 block, user's ask 12/3: a brass breech face with four firing pins, four hammers (two on top, two on the sides), a longer hinge pin, the reel moved out, a wider fore-end), 4 in the barrels and 48 spare (+8 on 12/3, +4 on 12/4), 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
   line (`HarpoonLine`, one out at a time): a `Pullable` enemy it hits is reeled in (`GrabbedBody` on the line toward the
   chest at `ReelSpeed` 19.4 (playtest 12/1; enemies are caught by a fatter head, `CatchRadius` 0.35 m, so crabs low on the sand latch), slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
   heavy one, a puppet or the world it lodges in a moment, then it comes back; in a boss (`HookFx.IsBoss`) or any enemy too heavy to reel (not `Pullable`: the Charioteer, anglers, playtest 12/2) it pulls the robot to it (`Jetpack.HarpoonZip`, the grapple's zip at `BossPullSpeed`, 1.6x, free; to a boss `BossPullScale` 0.7, 30% slower, user's ask 12/3; test in `--hookbot`). A harpoon far from the gun (the robot spat out of the Leviathan, a teleporter) is home at once (it used to be stuck). Empty, it breaks open and reloads by itself
@@ -621,13 +627,25 @@ line here with every change.
   bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
   Squeezin' (Brawler capstone, replaced Kraken's Wrath; nothing is squeezed before it; row 3 is Heavy Stakes, +8%
-  eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3): tap still fires a stake, hold 0.2 s on a mob the Whiplash can
-  throw within 5 m coils it, and one that lives is flung out on letting go (`Fling`) (`KrakenSqueeze`: five coils,
-  its meshes swell and squash like a watermelon in rubber bands, since a mob's rig copies only its rotation), crush
-  10 to 40 a second; a crush kill pops (`Pop`, 40 splash in 3 m). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (70, 100 degrees, 1.1 s) with the anchor drawn in the world where the sweep is; right click
-  Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in), or Sunken Ship when ready
-  (capstone: arcs onto the aimed spot, 150+ in 4 m, 15 s). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
+  eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3). 12/4 (user's ask): no
+  more holding right click (right click always fires a stake on the press); with Squeezin' the eruption's tentacles
+  wrap every mob in the circle the Whiplash can throw instead of launching it (`KrakenEruption.Strike` ->
+  `KrakenSqueeze.Grab`), hold it still (pinned where it was grabbed, `pin`, and dazed) and crush it 10 to 40 a second
+  (ramping over the hold) for `SqueezeHold` 1.5 s (+0.5 s a rank; 12/4, was 3 s), then the arm lets go and erupts
+  straight up like an eruption tentacle, throwing what lives up and a little out (`Erupt`, `Erupting`, `SqueezeOut`);
+  an aftershock leaves wrapped mobs wrapped; a crush kill pops (`Pop`, 40 splash in 3 m).
+  The wrap (`KrakenSqueeze.Measure`/`Coil`): one eruption-style tentacle (`KrakenTentacle`, now with any number of
+  pieces) rises out of the sand on the circle's side and coils round the middle of the body turn against turn (the
+  coils overlap, no gaps), suckers against the body. Each mob is measured from its mesh bounds in its own frame: a
+  long, low body (shark, fish, ray, crab) is wrapped round its length, over the back and under the belly; a tall one
+  round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
+  again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
+  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
+  left click a slow swing (70, 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
+  where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
+  in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
+  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +10 degrees and +5%
+  knockback, Quick Haul -5% swing and cast time (5 ranks each: 50%, 50 degrees and 25%, 25%). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
   capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
   tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
@@ -636,11 +654,14 @@ line here with every change.
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
   Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
   Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
-  (`IdleArm`, first and third person). The squeeze wraps the waist with a strap over the back; meshes squash toward the
-  wrap from head and toe and bulge out beside it (`Deform`, after the mob poses); a pop knocks the rest out of the
-  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the outer half of
-  the chain, both grown by Long Chain), not in front of the robot. Right click fires Sunken Ship whenever it's ready,
-  else casts. Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
+  (`IdleArm`, first and third person). It no longer shakes as the robot walks (12/4): `KrakenTentacle` and `KrakenFlail`
+  are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
+  person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
+  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
+  the hand, `SwingChainRadius` 0.6 m, both reaching `SwingBelow` 1.6 m down for mobs on the floor under a level swing,
+  12/4: it was hard to land in first person; grown by Long Chain), not in front of the robot. The Octopus Gun's mouth
+  (`KrakenModels.GunMuzzle`) is the brass ring's middle so the tentacle grows out of the gun; the loaded stake model is
+  hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
   (`PoseidonVortex`), not a Kraken move.
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
@@ -735,7 +756,8 @@ line here with every change.
 - Robot oil and dismemberment (`Player/RobotOil.cs`, `RobotRagdoll.BreakApart`): hits spray black oil and sparks, hard
   hits splatter oil on the visor, a badly hurt robot leaks oil and sparks; on death the ragdoll loses 2 to 4 limbs (the
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.
-- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo, then the 0.5% pirate chest, 2500
+- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo (a magazine a gun, never past
+  `PlayerWeapon.MaxReserve`, the spare ammo it starts the run with plus `ExtraReserve` for any ammo upgrade; user's ask: it was twice the start), then the 0.5% pirate chest, 2500
   points; `PlayerPerks.Drops`). The other old pickups are skills now (above), at per-point numbers in `PlayerPerks`:
   rifle reload -10% and fire rate +8% a point, explosive round `ThrownClip` (heat seeking; blast `ClipRadius` 7.5 m, +1.5 m a point after the first), electric bullets
   `LightningArc` (25%, +5% a point), the shield through `Health.Absorb` (25, +10), movement +0.3 m/s and +10% stamina,
@@ -762,6 +784,13 @@ line here with every change.
   (`fx_light_shaft.gdshader`) out past the basin and leviathan silhouettes (`fx_silhouette.gdshader`, no fog) circling
   high over the rim. Marine snow is round and fades near the camera. Mood goes far away or high up, never between the
   player and the enemies. Tests: `--bulbs`, `--clarity` (shots need a window: before and after views of each area).
+- Wounds (`Gore/WoundCarve.cs`, made for the Deep Diver, any PartCreature can use it): real holes carved in the shader, no mesh
+  edits. `WoundCarve.Variant(code)` turns any spatial shader into a wounded one (front faces inside a ragged sphere are discarded, back
+  faces draw the cavity at the sphere's exit depth, blood runs down from each wound in model space); up to `Max` 12 wounds per mesh in
+  uniform arrays. `Wounds.Allow` a material (ShaderMaterial or StandardMaterial3D), `Gather` the meshes, `Hit` finds the exact skin point
+  (`TriangleMesh`), `Carve` adds or grows a wound; a wounded mesh gets its own material copy, uploads only when changed and ticks
+  `wound_now` at 10 Hz. Blood and flesh carry emission so they stay red under the Flat stylize pass. Keep the variant shaders in static
+  fields and rerun the warmup record (`--spawnlag --warmup --record` shoots the diver for them).
 - Gibs (the chunking pass): `Gore/GibKit.cs` builds detailed pieces in code (curved shell shards with a pale underside,
   faceted rocks with fresh broken faces, flesh chunks with skin, fat and meat, smooth jelly lumps, torn ends with a skin
   rim, meat, bone and sinew) and throws them with a hull collider. `Gore/GibRecipes.cs` says what each creature is made
@@ -889,7 +918,8 @@ line here with every change.
   `SpiderLaser.Charge` 0.55 s (it stops, rears up on its hind legs trembling, the lure pulls straight at the target, an orb
   swells on the bulb, a ring spins in, motes stream in, a faint aim line), `Fire` 0.32 s (a thick beam with a white core and
   running energy, muzzle flash, light, recoil kick on body and lure, `ray_zap`/`eel_discharge`, a small shake near the hit),
-  `Recover` 0.3 s; `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
+  `Recover` 0.3 s; the ally lasers 2/5 as often as an enemy spider would (12/4, user's ask: `AllyLaserCooldown`
+  6.5 s between shots, `LaserCooldown`); `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
   (`UpdateLaser`, traced: a wall stops the beam and the damage); `HarpoonCooldown` 2.2 s, `HarpoonDamage` 1.36 (same damage
   over time as the old strand). Joiners get `timeSinceLaser` and the aim in the snapshot and play the same effect. The
   glow shader is `SpiderLaser.GlowShader`; `--spawnlag --record` spawns one so it's in the warmup. Test `--spiderlaser`

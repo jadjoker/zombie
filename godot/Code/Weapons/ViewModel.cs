@@ -49,7 +49,7 @@ public partial class ViewModel : Node3D
 	public static ViewModel Create( Camera3D camera, string modelName, PlayerController controller, PlayerWeapon weapon )
 	{
 		var (root, player, _) = WeaponModels.Create( modelName );
-		var vm = new ViewModel { Name = "ViewModel_" + modelName, ModelName = modelName, controller = controller, weapon = weapon, Player = player, model = root };
+		var vm = new ViewModel { Name = "ViewModel_" + modelName, ModelName = modelName, controller = controller, weapon = weapon, Player = player, model = root, ProcessPriority = -1 };   // sways before the guns read its muzzle (the Kraken tentacle lagged a frame)
 		vm.AddChild( root );
 		camera.AddChild( vm );
 		// First person meshes live on their own render layer, so the studio lights below light only them.

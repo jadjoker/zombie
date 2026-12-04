@@ -758,8 +758,9 @@ public partial class DeepDiver
 			}
 		}
 		var mid = (feet[0] + feet[1]) * 0.5f;
-		canvasMat?.SetShaderParameter( "ground_y", ground );
-		canvasDarkMat?.SetShaderParameter( "ground_y", ground );
+		canvasMat?.SetShaderParameter( GroundName, ground );
+		canvasDarkMat?.SetShaderParameter( GroundName, ground );
+		if ( canvasMat is not null ) { carve?.Mirror( canvasMat, GroundName, ground ); carve?.Mirror( canvasDarkMat, GroundName, ground ); }
 		var stepping = MathF.Max( stepT[0] < 1f ? MathF.Sin( stepT[0] * MathF.PI ) : 0f, stepT[1] < 1f ? MathF.Sin( stepT[1] * MathF.PI ) : 0f );
 		bob = MathX.Lerp( bob, stepping * 0.35f, 1f - MathF.Exp( -10f * dt ) );
 		var swellScale = 1f + 0.34f * puff;

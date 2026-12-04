@@ -46,8 +46,10 @@ public partial class AutoTest
 			divers += picks.Values.Count( k => k == WaveDirector.EnemyKind.Diver );
 		}
 		GD.Print( $"[autotest] pool: {string.Join( "; ", seen.OrderBy( kv => kv.Key ).Select( kv => $"{kv.Key}: {string.Join( ",", kv.Value )}" ) )}; the Diver came {divers} times in 40 runs" );
-		Check( seen.Count == 6 && seen[10].Count == 3 && seen[15].Count == 3 && seen[25].Count == 2, "the pool did not vary the bosses" );
-		Check( divers > 0, "the Deep Diver never came in the draw" );
+		Check( seen.Count == 6 && seen[25].Count == 2, "the Abyss draw did not vary its bosses" );
+		Check( seen[5].SetEquals( new[] { WaveDirector.EnemyKind.Boss } ) && seen[10].SetEquals( new[] { WaveDirector.EnemyKind.Lighthouse } ), "Morris is not always on 5 and the Hermit on 10" );
+		Check( divers == 40 && seen[20].SetEquals( new[] { WaveDirector.EnemyKind.Diver } ), "the Deep Diver is not on wave 20 every run" );
+		Check( !seen.Values.Any( s => s.Contains( WaveDirector.EnemyKind.Davey ) ), "Davey was drawn (he is out for now)" );
 		WaveDirector.RandomBosses = false;
 		d.DrawBosses();
 		d.Wave = 10; var fixed10 = d.BossKind; d.Wave = 0;
@@ -81,10 +83,20 @@ public partial class AutoTest
 		var tall = g.PortholeAt.Y - g.GlobalPosition.Y;
 		GD.Print( $"[autotest] diver: health {g.Health.MaxHealth:0} (pool health on wave 10), porthole {tall:0.0} m up, hermit's lamp is about 9" );
 		Check( tall > 13f, $"the Deep Diver is only {tall:0.0} m tall to its porthole" );
+		if ( OS.GetCmdlineUserArgs().Contains( "--wounds" ) )
+		{
+			await DiverWounds( g, survivor, true );
+			g.Health.OnDamage( new DamageInfo { Damage = g.Health.MaxHealth * 2f } );
+			await Wait( 8f );
+			Check( DeepDiver.All.Count == 0, "the wounded Deep Diver is still there after dying" );
+			Done();
+			return;
+		}
 		if ( OS.GetCmdlineUserArgs().Contains( "--damage" ) ) { await DiverDamage( g, survivor ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--moves" ) ) { await DiverMoves( g, ahead ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--phases" ) ) { await DiverPhases( g, survivor, ahead, open, Stand ); return; }
 		if ( OS.GetCmdlineUserArgs().Contains( "--fight" ) ) { await DiverFight( g, survivor ); return; }
+		if ( !OS.GetCmdlineUserArgs().Contains( "--portrait" ) ) await DiverWounds( g, survivor, false );
 		if ( shots is not null && OS.GetCmdlineUserArgs().Contains( "--portrait" ) )
 		{
 			// Clean pictures: no HUD, no gun, the boss in its own light, from round about and close up.

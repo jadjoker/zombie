@@ -56,8 +56,9 @@ public partial class PlayerMovement : Node, ICameraModifier
 	public float SlideJumpBoost = 1.1f;
 
 	// Speed
-	public float MoveSpeed = 320f * U.In;
-	public float SprintSpeed = 470f * U.In;
+	public const float SlowerBy = 0.2f;   // every robot 0.2 m/s slower than before (user's ask 12/4)
+	public float MoveSpeed = 320f * U.In - SlowerBy;
+	public float SprintSpeed = 470f * U.In - SlowerBy;
 	public float MomentumCarryTime = 0.45f;
 	public float MaxHorizontalSpeed = 900f * U.In;
 

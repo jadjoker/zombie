@@ -4,8 +4,8 @@ using Godot;
 /// The Kraken-Bot's Anchor Flail (slot 2, issue #52). Left click: a big slow swing of the anchor on its chain, wound back
 /// over the shoulder then swept across; each mob is hit as the anchor reaches it. Right click tap: Cast Anchor, flung out
 /// along the crosshair and hauled back, hitting on both legs (Undertow drags what it hit on the way out back in with it,
-/// rule 3). Right click held (Sunken Ship, the Anchor tree's capstone): the anchor arcs onto the aimed spot and lands like
-/// a ship going down. The anchor is drawn in the world from the gun's mouth, so it reads the same in both views.
+/// rule 3). Once Sunken Ship (the Anchor tree's capstone) is learned, right click is that instead: the anchor arcs onto the
+/// aimed spot and lands like a ship going down. The anchor is drawn in the world from the gun's mouth, so it reads the same in both views.
 /// </summary>
 public partial class PlayerWeapon
 {
@@ -116,9 +116,11 @@ public partial class PlayerWeapon
 	}
 
 	/// <summary>
-	/// The swing's hits (user's ask, #54): only where the anchor really is. Each step of the sweep between two angles, a
-	/// mob is hit if it is in the diamond round the anchor head (along its length and out to the flukes, as tall as a mob)
-	/// or along the outer half of the chain; Long Chain makes the box bigger. Hits come in the order the anchor reaches them.
+	/// The swing's hits: anything the anchor or its chain passes through (user's ask 12/4: the whole chain hits, not just
+	/// the head; it was hard to land in first person). Each step of the sweep between two angles, a mob is hit if it is in
+	/// the diamond round the anchor head (along its length and out to the flukes) or within `SwingChainRadius` of the chain
+	/// anywhere from the hand to the head. Both reach `SwingBelow` down (a crab on the floor under a level swing) and
+	/// `SwingHeadTall` up. Long Chain makes the box bigger. Hits come in the order the anchor reaches them.
 	/// </summary>
 	void AnchorSweep( Vector3 eye, Vector3 aim, Vector3 hand, float reach, float fromAngle, float toAngle )
 	{
@@ -126,8 +128,10 @@ public partial class PlayerWeapon
 		var g = SwingBoxScale;
 		var longHalf = KrakenFx.SwingHeadLong * g;
 		var wideHalf = KrakenFx.SwingHeadWide * g;
-		var tallHalf = KrakenFx.SwingHeadTall * g;
+		var above = KrakenFx.SwingHeadTall * g;
+		var below = KrakenFx.SwingBelow * g;
 		var chainR = KrakenFx.SwingChainRadius * g;
+		bool Tall( float dy ) => dy <= above && dy >= -below;
 		var steps = Math.Max( 1, (int)MathF.Ceiling( MathF.Abs( toAngle - fromAngle ) / 4f ) );
 		for ( var k = 0; k <= steps; k++ )
 		{
@@ -137,21 +141,24 @@ public partial class PlayerWeapon
 			var radial = dir.Flat().SafeNormal();
 			if ( radial == Vector3.Zero ) radial = Vector3.Forward;
 			var along = Vector3.Up.Cross( radial ).SafeNormal();   // the anchor's length lies along the sweep
-			var mid = hand.Lerp( head, 0.5f );
+			var seg = head - hand;
+			var flatSeg = seg.Flat();
 			sweepHits.Clear();
 			foreach ( var c in Creature.Everyone )
 			{
 				if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || anchorHit.Contains( c ) ) continue;
 				var part = SkillFx.NearestPart( c, head );
 				var off = part - head;
-				var inHead = MathF.Abs( off.Dot( along ) ) / longHalf + MathF.Abs( off.Dot( radial ) ) / wideHalf <= 1f && MathF.Abs( off.Y ) <= tallHalf;
+				var inHead = MathF.Abs( off.Dot( along ) ) / longHalf + MathF.Abs( off.Dot( radial ) ) / wideHalf <= 1f && Tall( off.Y );
 				if ( !inHead )
 				{
-					var onChain = SkillFx.NearestPart( c, (mid + head) * 0.5f );
-					var seg = head - mid;
-					var u = MathX.Clamp( (onChain - mid).Dot( seg ) / MathF.Max( 0.0001f, seg.LengthSquared() ), 0f, 1f );
-					if ( onChain.DistanceTo( mid + seg * u ) > chainR ) continue;
-					part = onChain;
+					// The chain: the point on it nearest the mob (seen from above), then the mob's part nearest that.
+					var u = MathX.Clamp( (c.GlobalPosition - hand).Flat().Dot( flatSeg ) / MathF.Max( 0.0001f, flatSeg.LengthSquared() ), 0f, 1f );
+					var onChain = hand + seg * u;
+					part = SkillFx.NearestPart( c, onChain );
+					var v = MathX.Clamp( (part - hand).Flat().Dot( flatSeg ) / MathF.Max( 0.0001f, flatSeg.LengthSquared() ), 0f, 1f );
+					var near = hand + seg * v;
+					if ( (part - near).Flat().Length() > chainR || !Tall( part.Y - near.Y ) ) continue;
 				}
 				var wall = Trace.Ray( controller, eye, part, Layers.World, krakenExclude );
 				if ( wall.Hit && wall.Distance < eye.DistanceTo( part ) - 0.5f ) continue;
@@ -201,14 +208,15 @@ public partial class PlayerWeapon
 
 	// ---- Right click: Cast Anchor (tap) or Sunken Ship (hold, once unlocked) ----
 
-	/// <summary> Right click: Sunken Ship whenever it is ready (once learned), Cast Anchor otherwise (user's ask, #54: a hold was missed and cast). </summary>
+	/// <summary> Right click: Cast Anchor, or once Sunken Ship is learned, Sunken Ship (user's ask 12/4: it replaces the cast; a click while it cools down only clanks). </summary>
 	void UpdateAnchorRight( float dt, bool free )
 	{
 		if ( !(free && RightPressed) ) { anchorHeld = -1f; return; }
 		if ( anchorHeld >= 0f ) { anchorHeld += dt; return; }
 		anchorHeld = 0f;
-		if ( Skill( SkillId.SunkenShip ) > 0 && sinkCooldown <= 0f && castLeg == 0 ) SinkShip();
-		else CastAnchor();
+		if ( Skill( SkillId.SunkenShip ) <= 0 ) { CastAnchor(); return; }
+		if ( sinkCooldown <= 0f && castLeg == 0 ) SinkShip();
+		else Sfx.Play2D( "dry_fire", 0.5f, 0.8f, Sfx.GunBus );
 	}
 
 	bool AnchorBusy => castLeg != 0 || castCooldown > 0f || anchorClock < KrakenFx.SwingWindUp + KrakenFx.SwingStrike;

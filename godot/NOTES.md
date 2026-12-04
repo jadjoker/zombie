@@ -57,13 +57,14 @@ line here with every change.
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
-  `BossPicks`: the shore's boss waves (5, 10) from MC-51, the Lighthouse Hermit and the Deep Diver; the wreck site's (15, 20) from King
-  Raymond, Davey and the Deep Diver; the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order; no repeats, the Diver once a
-  run at most. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
+  `BossPicks`: fixed up to 20 (user's ask): MC-51 (shown to players as "Morris the Magnificent": banner, boss bar, model viewer,
+  dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King Raymond on 15 and 20
+  the Deep Diver (`DiverWave`, user's ask: Davey is out of runs for now, his code, test and dev menu spawn stay; the Diver no longer in the
+  pool); the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
   off its own wave has its health scaled by MC-51's growth between the two waves (`PoolHealth`, `HomeWave`). `RandomBosses` is off under
   autotest unless `--randombosses`; the dev menu (World, Waves) toggles it, shows the draw, and its boss wave buttons set the boss first
   (`SetBoss`). Joiners get the boss with the wave (`NetWorld` Pack slot 10).
-- The Deep Diver (pool boss, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
+- The Deep Diver (wave 20 boss in Davey's place, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
   `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
   canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
   brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
@@ -223,7 +224,7 @@ line here with every change.
   jolt) at twice the axe's reach, and the energy shield in the left hand (`ShieldArm`, a `SkeletonModifier3D` that
   bends the left arm to the shield, its forearm through a leather `Strap`; carried edge on at the side, raised to the left of the view with right click to take `BlockShare` (40%, user's ask; Shield Bulwark +5% a point to 65%) of each hit. Healing in
   third person brings bristlenose plecos with hearts (`HealPlecos.cs`). Vac-Bot's `Paint` is "Vac": green and purple
-  camo (`PlayerRig.Camo`, wrapped noise blotches as an object-space triplanar texture) and yellow shoulders. With the
+  camo (`PlayerRig.Camo`, wrapped noise blotches; every robot paint slot, the "smooth" finish and the suit patterns read UVs that `PaintUv.Pinned` projects once in the rest pose, per triangle, with tangents, because object-space triplanar on the skinned robot slid over the limbs as they bent; test: `--krakenbot` checks no robot surface is left triplanar) and yellow shoulders. With the
   shield up `ShieldArm` shrinks the left arm away and hides the strap, so no hand shows in first person. Test: `--tridentbot`.
   The Bubble Cannon (`Weapons/BubbleCannon.cs`, model `BubbleCannonModel` on the Blaster rig; the globe's "Loaded"
   bubble regrows after a shot and swells while charging): left click blows a `BubbleShot` (grows out of the bell,
@@ -510,7 +511,7 @@ line here with every change.
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
   "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the 4 Barrel Harpoon and cutlass (user's design; four barrels since playtest 12/2, `HarpoonModel.Barrels`, `BarrelAt`; replaced
   the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
-  (`HarpoonModel`, built in code on the Blaster's rig; the action behind the barrels is sized to the 2x2 block, user's ask 12/3: a brass breech face with four firing pins, four hammers (two on top, two on the sides), a longer hinge pin, the reel moved out, a wider fore-end), 4 in the barrels and 44 spare (+8, 12/3), 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
+  (`HarpoonModel`, built in code on the Blaster's rig; the action behind the barrels is sized to the 2x2 block, user's ask 12/3: a brass breech face with four firing pins, four hammers (two on top, two on the sides), a longer hinge pin, the reel moved out, a wider fore-end), 4 in the barrels and 48 spare (+8 on 12/3, +4 on 12/4), 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
   line (`HarpoonLine`, one out at a time): a `Pullable` enemy it hits is reeled in (`GrabbedBody` on the line toward the
   chest at `ReelSpeed` 19.4 (playtest 12/1; enemies are caught by a fatter head, `CatchRadius` 0.35 m, so crabs low on the sand latch), slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
   heavy one, a puppet or the world it lodges in a moment, then it comes back; in a boss (`HookFx.IsBoss`) or any enemy too heavy to reel (not `Pullable`: the Charioteer, anglers, playtest 12/2) it pulls the robot to it (`Jetpack.HarpoonZip`, the grapple's zip at `BossPullSpeed`, 1.6x, free; to a boss `BossPullScale` 0.7, 30% slower, user's ask 12/3; test in `--hookbot`). A harpoon far from the gun (the robot spat out of the Leviathan, a teleporter) is home at once (it used to be stuck). Empty, it breaks open and reloads by itself
@@ -735,7 +736,8 @@ line here with every change.
 - Robot oil and dismemberment (`Player/RobotOil.cs`, `RobotRagdoll.BreakApart`): hits spray black oil and sparks, hard
   hits splatter oil on the visor, a badly hurt robot leaks oil and sparks; on death the ragdoll loses 2 to 4 limbs (the
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.
-- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo, then the 0.5% pirate chest, 2500
+- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo (a magazine a gun, never past
+  `PlayerWeapon.MaxReserve`, the spare ammo it starts the run with plus `ExtraReserve` for any ammo upgrade; user's ask: it was twice the start), then the 0.5% pirate chest, 2500
   points; `PlayerPerks.Drops`). The other old pickups are skills now (above), at per-point numbers in `PlayerPerks`:
   rifle reload -10% and fire rate +8% a point, explosive round `ThrownClip` (heat seeking; blast `ClipRadius` 7.5 m, +1.5 m a point after the first), electric bullets
   `LightningArc` (25%, +5% a point), the shield through `Health.Absorb` (25, +10), movement +0.3 m/s and +10% stamina,

@@ -125,7 +125,12 @@ public partial class PlayerRig : Node
 		rigRoot.AddChild( model );
 		skeleton = model.FindChildren( "*", "Skeleton3D", true, false ).OfType<Skeleton3D>().FirstOrDefault();
 		if ( skeleton is null ) return false;
-		foreach ( var mesh in model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() ) meshes.Add( mesh );
+		foreach ( var mesh in model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() )
+		{
+			// Paint pinned to the skin once, first or third person (it slid over the limbs as they bent, see PaintUv).
+			mesh.Mesh = PaintUv.Pinned( mesh.Mesh, PaintedSlot );
+			meshes.Add( mesh );
+		}
 
 		K = rigRoot.GlobalTransform.AffineInverse() * skeleton.GlobalTransform;
 		kRot = K.Basis.Orthonormalized();
@@ -543,6 +548,8 @@ public partial class PlayerRig : Node
 		return ((h ^ (h >> 16)) & 0xffff) / 65535f;
 	}
 
+	static bool PaintedSlot( Material m ) => m?.ResourceName is "frame" or "body" or "accent" or "metal";
+
 	void ApplySkin()
 	{
 		// A robot with its own paint (the Trident-Bot's teal and red) wears it whatever skin is picked.
@@ -570,6 +577,7 @@ public partial class PlayerRig : Node
 		var extent = meshes.Select( m => m.Mesh.GetAabb().GetLongestAxisSize() ).DefaultIfEmpty( 1f ).Max();
 		foreach ( var mesh in meshes )
 		{
+			var pinned = PaintUv.IsPinned( mesh.Mesh );
 			for ( var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++ )
 			{
 				var slot = mesh.Mesh.SurfaceGetMaterial( i )?.ResourceName ?? "";
@@ -602,6 +610,7 @@ public partial class PlayerRig : Node
 					m.Uv1WorldTriplanar = false;
 					m.Uv1Scale = Vector3.One * 3f / MathF.Max( 0.01f, extent );
 				}
+				if ( pinned ) m.Uv1Triplanar = false;   // same scale, read from the pinned UVs
 				mesh.SetSurfaceOverrideMaterial( i, m );
 			}
 		}

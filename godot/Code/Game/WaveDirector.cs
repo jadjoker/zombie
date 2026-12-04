@@ -615,6 +615,8 @@ public partial class WaveDirector : Node3D
 	/// <summary> The Deep Diver (user's design): a giant brass diving suit, in the shore's and the wreck's pools. Health on wave 15; other waves scale it (`PoolHealth`). </summary>
 	public float DiverHealth = 32000f;
 	public const int DiverHomeWave = 15;
+	/// <summary> The Deep Diver's wave: the last on the wreck site, in Davey's place (user's ask; Davey is out of runs for now). </summary>
+	public int DiverWave = 20;
 
 	/// <summary>
 	/// The boss pool (user's ask): each run every area's boss waves draw their bosses at random, without repeats, from the bosses
@@ -639,8 +641,12 @@ public partial class WaveDirector : Node3D
 			var left = pool.Where( k => !used.Contains( k ) ).OrderBy( _ => Rng.Float() ).ToList();
 			for ( var i = 0; i < waves.Length && i < left.Count; i++ ) { bossPicks[waves[i]] = left[i]; used.Add( left[i] ); }
 		}
-		Area( new[] { BossEvery, LighthouseWave }, new[] { EnemyKind.Boss, EnemyKind.Lighthouse, EnemyKind.Diver } );
-		Area( new[] { KingRaymondWave, DaveyWave }, new[] { EnemyKind.KingRaymond, EnemyKind.Davey, EnemyKind.Diver } );
+		// Fixed up to wave 20 (user's ask): Morris the Magnificent (MC-51) on 5, the Lighthouse Hermit on 10, King Raymond
+		// on 15, the Deep Diver on 20 (Davey is out for now). Only the Abyss's two are drawn.
+		bossPicks[BossEvery] = EnemyKind.Boss;
+		bossPicks[LighthouseWave] = EnemyKind.Lighthouse;
+		bossPicks[KingRaymondWave] = EnemyKind.KingRaymond;
+		bossPicks[DiverWave] = EnemyKind.Diver;
 		Area( new[] { LanternWave, LeviathanWave }, new[] { EnemyKind.LanternMother, EnemyKind.Leviathan } );
 		GD.Print( $"[waves] bosses this run: {string.Join( ", ", bossPicks.OrderBy( kv => kv.Key ).Select( kv => $"{kv.Key} {kv.Value}" ) )}" );
 	}
@@ -661,8 +667,8 @@ public partial class WaveDirector : Node3D
 	/// <summary> Who comes on this boss wave: this run's draw (`DrawBosses`), else the fixed order below. </summary>
 	public EnemyKind BossKind => netBoss is { } n && Net.IsClient ? n : bossPicks.TryGetValue( Wave, out var picked ) ? picked : FixedBossKind;
 
-	/// <summary> Who comes on this boss wave: King Raymond IV on 15, Davey on 20, the Lantern Mother on 25, the Leviathan on 30 (in the Abyss), Poseidon on 40, MC-51 on the rest. </summary>
-	public EnemyKind FixedBossKind => Wave == QueenWave ? EnemyKind.Queen : Wave == LanternWave ? EnemyKind.LanternMother : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DaveyWave ? EnemyKind.Davey : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
+	/// <summary> Who comes on this boss wave: King Raymond IV on 15, the Deep Diver on 20, the Lantern Mother on 25, the Leviathan on 30 (in the Abyss), Poseidon on 40, MC-51 on the rest. </summary>
+	public EnemyKind FixedBossKind => Wave == QueenWave ? EnemyKind.Queen : Wave == LanternWave ? EnemyKind.LanternMother : SeaTerrain.Area == SeaTerrain.Caves && Wave == LeviathanWave ? EnemyKind.Leviathan : Wave == PoseidonWave ? EnemyKind.Poseidon : Wave == DiverWave ? EnemyKind.Diver : Wave == KingRaymondWave ? EnemyKind.KingRaymond : SeaTerrain.Area == SeaTerrain.Shore && Wave == LighthouseWave ? EnemyKind.Lighthouse : EnemyKind.Boss;
 
 	public float DangerProgress => DangerBy == DangerSource.Time
 		? (SurvivalSeconds % MathF.Max( 1f, SecondsPerLevel )) / MathF.Max( 1f, SecondsPerLevel )

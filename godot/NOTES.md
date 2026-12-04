@@ -212,8 +212,8 @@ line here with every change.
   Ram-Bot and Vac-Bot have 175 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
   (slot 2), and the reverse-thrust blink (`Jetpack.TryBlink`, `RobotClass.Blink`: a tap bursts you the way you move
   for `BlinkCost` power, burning `BlinkGunk` from the tank for `BlinkGunkBoost` more distance and a goo trail; it
-  never rams). Picked on the dock at the start of a run (`Game/ClassPicker.cs`, pauses the game; 1 or 2, a click or
-  the pad; the pause menu's "Change robot" until the dive), in the dev menu (Player, Robot class), saved as
+  never rams). Picked on the dock at the start of a run (`Game/ClassPicker.cs`, pauses the game; the pause menu's
+  "Change robot" until the dive), in the dev menu (Player, Robot class), saved as
   `game/robot_class`; `--class <name>` forces one (tests default to Ram-Bot). `RobotClass.Pick` swaps the kit
   (`WeaponInventory.Replace`, damage upgrades kept). No area builds a trident or Gore Vac station any more:
   weapons come with the robot (`RobotClass.Sells` and `BuyStation.Refresh` still hide one if it turns up).
@@ -240,6 +240,16 @@ line here with every change.
   `bubble_burst` (`make_sounds.py`). The HUD shows "N BUBBLED". Bubbled crabs and spiders move freely (hits and
   `Pull` skip the navmesh snap), so the Gore Vac can reel a bubble in.
   Test: `--classes` (with `--shots`: the picker, a bubbled crab, a Mega Bubble, a pop, the gun).
+- Robot picker (user's ask 12/3, "a turntable ... in the charging tanks ... robots dancing"): `Game/PickerStage.cs`, a
+  SubViewport world of its own drawn full screen (the level's 3D is off while it's up, `Root.Disable3D`). Ten glass
+  charging tanks on a turntable (`Radius` 3.6 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
+  front one wakes (eyes up, readout full) and dances, the rest hang asleep, bubbles and charge rings sweeping up.
+  Dances are bone turns from rest (`PickerTank.Pose`, legs by two-bone IK so the feet stay down), one per robot at
+  116 bpm: Ram groove, Vac the robot, Trident disco point, Hook sprinkler, Coral arm wave, Goo jelly, Eel body wave,
+  Chef stir, Pinball flippers, Kraken tentacles. Few words (user's ask): name, tagline, chips (weapons, move), a dot
+  per robot (`Pick1`..`Pick10`), arrows, Play, Back. Left/right, stick, wheel and arrows turn it; 1 to 0 turn to a
+  robot, the same key again picks. Test: `--pickershots` (CI headless; in a window with `--shots` every robot and
+  dance strips, `--dances id,id`).
 - The Gore Vac (slot 4, slot 1 for Vac-Bot, `Weapons/GoreVac.cs` as a `PlayerWeapon` partial with `Vacuum` set, model `GoreVacModel.cs` on
   the Blaster's rig like the trident) is all pushes and pulls. Controls (user's choice): right click sucks, left click
   shoots (hold it to charge the huge shot), reload blows. The suction reaches `VacRange` (25 m, user's ask; the pull weakens
@@ -573,7 +583,7 @@ line here with every change.
   (`JetpackToys.RollStep` through `PlayerController.MoveOverride`): third person while it lasts, a glass pinball shell,
   its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); enemies take `RollDamagePer` a m/s, light
   ones fly off as `HumanPinball`s, heavy ones bounce it off. Guns built with `GunKit` (`GooModels`, `PinballModels`); suits `GooTexture`, `PlayfieldTexture`. Balance as for Hook and Coral: skill
-  effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave. The picker shows two rows of five (`ClassPicker.CardWidth`).
+  effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave.
   Sounds `goo_shot`, `goo_stick`, `goo_pop`, `jelly_fire`, `jelly_boing`, `boing`, `pinball_ding`, `flipper`.
   Tests: `--goobot`, `--pinballbot`.
 - Eel-Bot and Chef-Bot (robots 8 and 9, user's picks to replace Plunger-Bot; three trees each, numbers set between the

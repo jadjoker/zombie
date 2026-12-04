@@ -72,7 +72,7 @@ public partial class AutoTest
 		var picker = ClassPicker.Find( GetTree() );
 		picker?.SetOpen( true );
 		await Wait( 0.3f );
-		var cards = picker?.FindChildren( "Pick", "Button", true, false ).OfType<Control>().ToList() ?? new();
+		var cards = picker?.FindChildren( "Pick*", "Button", true, false ).OfType<Control>().ToList() ?? new();
 		var screen = GetViewport().GetVisibleRect();
 		GD.Print( $"[autotest] hookbot: the picker shows {cards.Count} robots, all on screen {cards.All( c => screen.Encloses( c.GetGlobalRect() ) )}" );
 		Check( cards.Count == RobotClass.All.Length && cards.All( c => screen.Encloses( c.GetGlobalRect() ) ), $"the robot picker does not fit {RobotClass.All.Length} robots on screen" );

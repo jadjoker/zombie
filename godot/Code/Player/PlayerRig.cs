@@ -549,6 +549,13 @@ public partial class PlayerRig : Node
 		var wanted = controller.Robot.Paint ?? CharacterSkins.Current;
 		if ( appliedSkin == wanted ) return;
 		appliedSkin = wanted;
+		PaintRobot( meshes, appliedSkin );
+		GooGear( appliedSkin == "Goo" );
+	}
+
+	/// <summary> Paints the robot model's meshes in a skin (its frame, body, accent and metal slots, camo and glow). The rig and the robot picker's tanks. </summary>
+	public static void PaintRobot( IReadOnlyList<MeshInstance3D> meshes, string appliedSkin )
+	{
 		var paint = Paint.TryGetValue( appliedSkin, out var p ) ? p : Paint["Default"];
 		var frameCamo = FrameCamo.Contains( appliedSkin );
 		var camo = Camo.TryGetValue( appliedSkin, out var camoColours ) ? CamoTexture( paint[1], camoColours[0], camoColours[1] )
@@ -598,7 +605,6 @@ public partial class PlayerRig : Node
 				mesh.SetSurfaceOverrideMaterial( i, m );
 			}
 		}
-		GooGear( appliedSkin == "Goo" );
 	}
 
 	/// <summary> The character frame: feet and facing, tilted for the slide, swimming and the surge (the s&box driver moves). </summary>

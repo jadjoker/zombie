@@ -39,7 +39,7 @@ public partial class AutoTest
 		d.Wave = 10; var on10 = d.BossKind;
 		d.Wave = 20; var on20 = d.BossKind;
 		d.Wave = waveWas;
-		Check( on15 == WaveDirector.EnemyKind.KingRaymond && on10 == WaveDirector.EnemyKind.Boss && on20 == WaveDirector.EnemyKind.Davey, $"the boss waves are wrong (10 {on10}, 15 {on15}, 20 {on20})" );
+		Check( on15 == WaveDirector.EnemyKind.KingRaymond && on10 == WaveDirector.EnemyKind.Boss && on20 == WaveDirector.EnemyKind.Diver, $"the boss waves are wrong (10 {on10}, 15 {on15}, 20 {on20})" );
 		// The real thing: wave 15 starts and he comes.
 		d.JumpToWave( 15 );
 		d.SpawningPaused = false;

@@ -708,7 +708,7 @@ public partial class DevMenu : CanvasLayer
 			if ( d is { OpenWorld: false } ) Action( $"Kraken next wave (now {d.KrakenChanceNext * 100f:0}%)", () => d.ForceKrakenNextWave() );
 			if ( d is { OpenWorld: false } ) Action( "Wave 7 (first Kraken roll)", () => d.JumpToWave( 7 ) );
 			if ( d is { OpenWorld: false } && SeaTerrain.Area == SeaTerrain.Shore ) Action( $"Lighthouse Hermit wave ({d.LighthouseWave})", () => { d.SetBoss( d.LighthouseWave, WaveDirector.EnemyKind.Lighthouse ); d.JumpToWave( d.LighthouseWave ); } );
-			if ( d is { OpenWorld: false } && SeaTerrain.Area <= SeaTerrain.Wreck ) Action( $"Deep Diver wave ({(SeaTerrain.Area == SeaTerrain.Shore ? d.LighthouseWave : d.KingRaymondWave)})", () => { var w = SeaTerrain.Area == SeaTerrain.Shore ? d.LighthouseWave : d.KingRaymondWave; d.SetBoss( w, WaveDirector.EnemyKind.Diver ); d.JumpToWave( w ); } );
+			if ( d is { OpenWorld: false } && SeaTerrain.Area <= SeaTerrain.Wreck ) Action( $"Deep Diver wave ({d.DiverWave})", () => { d.SetBoss( d.DiverWave, WaveDirector.EnemyKind.Diver ); d.JumpToWave( d.DiverWave ); } );
 			if ( d is { OpenWorld: false } ) Action( $"King Raymond wave ({d.KingRaymondWave})", () => { d.SetBoss( d.KingRaymondWave, WaveDirector.EnemyKind.KingRaymond ); d.JumpToWave( d.KingRaymondWave ); } );
 			if ( d is { OpenWorld: false } ) Action( $"Davey wave ({d.DaveyWave})", () => { d.SetBoss( d.DaveyWave, WaveDirector.EnemyKind.Davey ); d.JumpToWave( d.DaveyWave ); } );
 			if ( d is { OpenWorld: false } ) Action( $"Lantern Mother wave ({d.LanternWave})", () => { d.SetBoss( d.LanternWave, WaveDirector.EnemyKind.LanternMother ); d.JumpToWave( d.LanternWave ); } );
@@ -780,11 +780,11 @@ public partial class DevMenu : CanvasLayer
 		new( "MC-51 boss", WaveDirector.EnemyKind.Boss ),
 		new( "Kraken", WaveDirector.EnemyKind.Kraken ),
 		new( "The Lighthouse Hermit (shore boss)", WaveDirector.EnemyKind.Lighthouse ),
-		new( "The Deep Diver (pool boss)", WaveDirector.EnemyKind.Diver ),
+		new( "The Deep Diver (wave 20)", WaveDirector.EnemyKind.Diver ),
 		new( "Seahorse", WaveDirector.EnemyKind.Seahorse ),
 		new( "Poseidon", WaveDirector.EnemyKind.Poseidon ),
 		new( "The Mermaid Queen (Atlantis boss)", WaveDirector.EnemyKind.Queen ),
-		new( "Davey (ghost pirate)", WaveDirector.EnemyKind.Davey ),
+		new( "Davey (ghost pirate, out of runs)", WaveDirector.EnemyKind.Davey ),
 		new( "Mermaid", WaveDirector.EnemyKind.Mermaid ),
 		new( "Angler (deep sea)", WaveDirector.EnemyKind.Angler ),
 		new( "Sting ray", WaveDirector.EnemyKind.Stingray ),

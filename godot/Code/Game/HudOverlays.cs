@@ -351,7 +351,7 @@ public partial class HudOverlays : Control
 
 		// Boss health bars: a suit frame across the top with TARGET and the name, the percentage, and a row of pills.
 		var b = Boss;
-		if ( b is not null ) BossBar( 0f, "MC-51", b.HealthFraction, UiStyle.Pink, UiStyle.PinkTop );
+		if ( b is not null ) BossBar( 0f, "Morris the Magnificent", b.HealthFraction, UiStyle.Pink, UiStyle.PinkTop );
 		else if ( DeepDiver.All.FirstOrDefault( g => !g.IsDead ) is { Health: not null } diver )
 			DiverBar( diver );
 		else if ( LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { Health: not null } hermit )

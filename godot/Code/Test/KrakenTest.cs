@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 
 /// <summary>
@@ -25,6 +26,11 @@ public partial class AutoTest
 		inventory.Select( gun, force: true );
 		gun.InfiniteAmmo = true;
 		await Wait( 0.4f );
+		// The paint rides the skin: rest pose UVs, no triplanar (it slid over the limbs as they bent, PaintUv).
+		var bodies = player.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().Where( m => PaintUv.IsPinned( m.Mesh ) ).ToList();
+		var sliding = bodies.SelectMany( m => Enumerable.Range( 0, m.Mesh.GetSurfaceCount() ).Select( i => m.GetSurfaceOverrideMaterial( i ) ) ).OfType<StandardMaterial3D>().Count( m => m.Uv1Triplanar );
+		GD.Print( $"[autotest] krakenbot: paint pinned on {bodies.Count} meshes, {sliding} surfaces still triplanar" );
+		Check( bodies.Count > 0 && sliding == 0, "the robot's paint is not pinned to its skin" );
 
 		// ---- Swat: a crab in front is hit and knocked flying ----
 		var swatted = Crab( a, a.Spot + a.Ahead * 2.5f, 800f );

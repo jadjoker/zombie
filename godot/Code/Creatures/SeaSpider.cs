@@ -31,6 +31,9 @@ public partial class SeaSpider : PartCreature
 	/// <summary> The harpoon is now a charged lure laser (<see cref="SpiderLaser"/>, user's ask): slower, harder shots, same damage over time. </summary>
 	public float HarpoonCooldown = 2.2f;
 	public float HarpoonDamage = 1.36f;
+	/// <summary> The ally lasers 2/5 as often (user's ask 12/4): 2.5x the wait between shots. </summary>
+	public const float AllyLaserWait = 2.5f;
+	public float LaserCooldown => IsAlly ? HarpoonCooldown * AllyLaserWait : HarpoonCooldown;
 
 	public float Hue = -1f;
 	public float Size = 1f;
@@ -820,7 +823,7 @@ public partial class SeaSpider : PartCreature
 
 	void Harpoon( Node3D enemy, PlayerSurvivor owner )
 	{
-		if ( timeSinceHarpoon < HarpoonCooldown || enemy is null || Lasering ) return;
+		if ( timeSinceHarpoon < LaserCooldown || enemy is null || Lasering ) return;
 		if ( IsAlly && LowestRise( enemy ) > HarpoonRise ) return;
 		var from = LureTip;
 		var to = enemy.GlobalPosition + Vector3.Up * 6f * U.In;   // low: close to the floor (playtest 11/11)

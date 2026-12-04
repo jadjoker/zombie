@@ -382,7 +382,7 @@ public static class Skills
 			S( SkillId.DeepRoots, kraken, 0, 1, "Deep Roots", "geyser", Sky, n => $"+{KrakenFx.DeepRootsPer * n:0.0} m eruption radius (from {KrakenFx.EruptRadius:0} m)" ),
 			S( SkillId.HeavyStakes, kraken, 0, 2, "Heavy Stakes", "heavyhitter", Pink, n => $"+{Pct( KrakenFx.HeavyStakesPer * n )} eruption damage" ),
 			S( SkillId.Aftershock, kraken, 0, 2, "Aftershock", "upheaval", Orange, n => $"Each eruption bursts again {KrakenFx.AftershockDelay:0.0} s later for {Pct( KrakenFx.AftershockShare + KrakenFx.AftershockPer * n )} damage" ),
-			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Hold right click on a mob close by that can be thrown to crush it ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second); a crush kill pops it, one that lives is flung out when you let go{(n >= KrakenFx.SecondArmAt ? ", and a second arm grabs the mob next to it" : "")}", max: 3 ),
+			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Eruption tentacles wrap every mob in the circle that can be thrown and crush it for {KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (n - 1):0.#} s ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second); a crush kill pops it, one that lives is flung out", max: 3 ),
 			// ---- Kraken-Bot: Anchor Flail ----
 			S( SkillId.IronWeight, kraken, 1, 0, "Iron Weight", "cannonball", Steel, n => $"+{Pct( KrakenFx.IronWeightPer * n )} anchor damage" ),
 			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, n => $"+{KrakenFx.LongChainPer * n:0} m cast range (from {KrakenFx.CastRange:0} m), a longer swing and a {Pct( KrakenFx.LongChainSwingPer * n )} bigger anchor hit box" ),

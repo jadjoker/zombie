@@ -620,10 +620,18 @@ line here with every change.
   bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
   Squeezin' (Brawler capstone, replaced Kraken's Wrath; nothing is squeezed before it; row 3 is Heavy Stakes, +8%
-  eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3): tap still fires a stake, hold 0.2 s on a mob the Whiplash can
-  throw within 5 m coils it, and one that lives is flung out on letting go (`Fling`) (`KrakenSqueeze`: five coils,
-  its meshes swell and squash like a watermelon in rubber bands, since a mob's rig copies only its rotation), crush
-  10 to 40 a second; a crush kill pops (`Pop`, 40 splash in 3 m). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
+  eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3). 12/4 (user's ask): no
+  more holding right click (right click always fires a stake on the press); with Squeezin' the eruption's tentacles
+  wrap every mob in the circle the Whiplash can throw instead of launching it (`KrakenEruption.Strike` ->
+  `KrakenSqueeze.Grab`), crush it 10 to 40 a second for `SqueezeHold` 3 s (+0.5 s a rank), then fling it out of the
+  circle (`Fling`); an aftershock leaves wrapped mobs wrapped; a crush kill pops (`Pop`, 40 splash in 3 m).
+  The wrap (`KrakenSqueeze.Measure`/`Coil`): one eruption-style tentacle (`KrakenTentacle`, now with any number of
+  pieces) rises out of the sand on the circle's side and coils round the middle of the body turn against turn (the
+  coils overlap, no gaps), suckers against the body. Each mob is measured from its mesh bounds in its own frame: a
+  long, low body (shark, fish, ray, crab) is wrapped round its length, over the back and under the belly; a tall one
+  round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
+  again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
+  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
   left click a slow swing (70, 100 degrees, 1.1 s) with the anchor drawn in the world where the sweep is; right click
   Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in), or Sunken Ship when ready
   (capstone: arcs onto the aimed spot, 150+ in 4 m, 15 s). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
@@ -635,8 +643,9 @@ line here with every change.
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
   Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
   Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
-  (`IdleArm`, first and third person). The squeeze wraps the waist with a strap over the back; meshes squash toward the
-  wrap from head and toe and bulge out beside it (`Deform`, after the mob poses); a pop knocks the rest out of the
+  (`IdleArm`, first and third person). It no longer shakes as the robot walks (12/4): `KrakenTentacle` and `KrakenFlail`
+  are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
+  person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
   middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the outer half of
   the chain, both grown by Long Chain), not in front of the robot. Right click fires Sunken Ship whenever it's ready,
   else casts. Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
@@ -889,7 +898,8 @@ line here with every change.
   `SpiderLaser.Charge` 0.55 s (it stops, rears up on its hind legs trembling, the lure pulls straight at the target, an orb
   swells on the bulb, a ring spins in, motes stream in, a faint aim line), `Fire` 0.32 s (a thick beam with a white core and
   running energy, muzzle flash, light, recoil kick on body and lure, `ray_zap`/`eel_discharge`, a small shake near the hit),
-  `Recover` 0.3 s; `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
+  `Recover` 0.3 s; the ally lasers 2/5 as often as an enemy spider would (12/4, user's ask: `AllyLaserWait` 2.5x
+  `HarpoonCooldown`, so 5.5 s between shots, `LaserCooldown`); `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
   (`UpdateLaser`, traced: a wall stops the beam and the damage); `HarpoonCooldown` 2.2 s, `HarpoonDamage` 1.36 (same damage
   over time as the old strand). Joiners get `timeSinceLaser` and the aim in the snapshot and play the same effect. The
   glow shader is `SpiderLaser.GlowShader`; `--spawnlag --record` spawns one so it's in the warmup. Test `--spiderlaser`

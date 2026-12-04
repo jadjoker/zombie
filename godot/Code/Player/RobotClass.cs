@@ -124,9 +124,11 @@ public sealed class RobotClass
 		Kit = () => new[] { PlayerWeapon.OctopusGun( 1 ), PlayerWeapon.AnchorFlail( 2 ) },
 	};
 
-	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, CoralBot, GooBot, PinballBot, EelBot, ChefBot, KrakenBot };
+	// Coral-Bot and Goo-Bot are cut from the roster (user's ask 12/4): their kits still build, for the old tests, but
+	// nobody can pick them, and a saved pick of either falls back to Ram-Bot.
+	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, PinballBot, EelBot, ChefBot, KrakenBot };
 
-	public static RobotClass Find( string id ) => string.Equals( id, "magnetbot", StringComparison.OrdinalIgnoreCase ) ? GooBot : string.Equals( id, "plungerbot", StringComparison.OrdinalIgnoreCase ) ? EelBot : All.FirstOrDefault( c => string.Equals( c.Id, id, StringComparison.OrdinalIgnoreCase ) || string.Equals( c.Name, id, StringComparison.OrdinalIgnoreCase ) ) ?? RamBot;
+	public static RobotClass Find( string id ) => string.Equals( id, "plungerbot", StringComparison.OrdinalIgnoreCase ) ? EelBot : All.FirstOrDefault( c => string.Equals( c.Id, id, StringComparison.OrdinalIgnoreCase ) || string.Equals( c.Name, id, StringComparison.OrdinalIgnoreCase ) ) ?? RamBot;
 
 	/// <summary> The robot being played. </summary>
 	public static RobotClass Current => Find( GameSettings.RobotClass );

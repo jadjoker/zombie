@@ -822,7 +822,7 @@ public partial class PlayerRig : Node
 				var axis = aimW.Cross( Vector3.Up );
 				if ( axis.LengthSquared() > 1e-4f )
 				{
-					var turn = new Basis( axis.Normalized(), weapon.MalletAngle );
+					var turn = new Basis( axis.Normalized(), weapon.MalletAngle - ChefFx.MalletTilt );   // the handle stands up out of the fist like a grip
 					gun.Root.GlobalTransform = new Transform3D( turn * gun.Root.GlobalBasis, at + turn * (gun.Root.GlobalPosition - at) );
 				}
 			}

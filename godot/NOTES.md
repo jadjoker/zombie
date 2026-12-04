@@ -614,7 +614,9 @@ line here with every change.
   every enemy in it; the cone is drawn, `ChefSpray`'s faint additive shimmer sized to the reach and angle) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
   from the chef's own blows (`ChefCook.Scale`); the Meat Tenderiser (slot 2; `PlayerMelee.StrikeWith`, `MalletHit`): left
   click smashes (100, stuns), right click flips them up (45). The mallet is 6x longer (12/4: head 90 in out, `MalletHeadAt`,
-  `ChefModels.MalletHead` with a spiked steel head), swung one-handed (`OneHandGrip` shrinks the left arm): `MalletAngle`
+  `ChefModels.MalletHead` with a spiked steel head; built on a "Mallet Axis" node whose handle, `MalletHandle` 1.05 in thick,
+  runs up through the fist like a gun grip, `MalletGrip`, raked `MalletRake` 16; rest `MalletRest` 0.5 keeps the fist where
+  guns are held, third person turns it down by `MalletTilt`), swung one-handed (`OneHandGrip` shrinks the left arm): `MalletAngle`
   (rest raised over the shoulder, wound back, slammed onto the crosshair, held, lifted) poses first person (`PoseMallet`
   turns the whole holder, arm and all) and third person (`PlayerRig` turns the gun about the chest). The hitbox follows
   the head: 3.2 m reach, 0.5 m radius, a 16 degree yaw fan and a pitch fan (`StrikeWith` pitchUp 36, pitchDown 10); one
@@ -626,7 +628,7 @@ line here with every change.
   `ChefModels`); icons `overload`, `thunderhead`, `stormtrail`, `flambe`, `chefskiss`, `greasetrail`
   (`make_skill_icons.py`). Sounds of their own (user's ask): `eel_*` and the chef's `fry_*`, `cook_ding` (throttled, pitch
   per stage; never under the fryer, 12/4: only the mallet's Tenderise rings it, `Heat( ding: false )`;
-  `fry_sizzle`/`fry_start` remade as water thrown into hot oil, `spatter`, played quieter), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
+  `fry_sizzle`/`fry_start` remade as water thrown into hot oil, `spatter`; later 12/4 soft clipped (`dense`) and played at 0.6/0.7 so it carries over the music), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
   `--eelbot`, `--chefbot` (each prints its damage a second on paper); `--netrobots` runs the beam, ride, fryer and mallet
   from the joiner.
 - Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,

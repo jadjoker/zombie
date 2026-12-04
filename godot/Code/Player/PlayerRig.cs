@@ -563,6 +563,9 @@ public partial class PlayerRig : Node
 		var extent = meshes.Select( m => m.Mesh.GetAabb().GetLongestAxisSize() ).DefaultIfEmpty( 1f ).Max();
 		foreach ( var mesh in meshes )
 		{
+			// Paint pinned to the skin with rest pose UVs (it slid over the limbs as they bent, see PaintUv).
+			mesh.Mesh = PaintUv.Pinned( mesh.Mesh, sm => sm?.ResourceName is "frame" or "body" or "accent" or "metal" );
+			var pinned = PaintUv.IsPinned( mesh.Mesh );
 			for ( var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++ )
 			{
 				var slot = mesh.Mesh.SurfaceGetMaterial( i )?.ResourceName ?? "";
@@ -595,6 +598,7 @@ public partial class PlayerRig : Node
 					m.Uv1WorldTriplanar = false;
 					m.Uv1Scale = Vector3.One * 3f / MathF.Max( 0.01f, extent );
 				}
+				if ( pinned ) m.Uv1Triplanar = false;   // same scale, read from the pinned UVs
 				mesh.SetSurfaceOverrideMaterial( i, m );
 			}
 		}

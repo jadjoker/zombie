@@ -122,7 +122,7 @@ public static class ModelCatalogue
 					(Node3D)MimicOctopus.Disguised( s.Level, s.Floor( 7f ), look, look == MimicOctopus.Disguise.Mine ? 2f : 1.4f ) ) ).ToArray(),
 				new[] { M<MimicOctopus>( "reveal", "Give itself away", m => m.ForceReveal(), 5f ) } ),
 
-			Boss( "mc51", "MC-51", "Wave 5, shore boss waves", "Mosaic seahorse in a top hat. Beam, charge, homing missiles.", WaveDirector.EnemyKind.Boss, 16f, 2.5f, 1.1f,
+			Boss( "mc51", "Morris the Magnificent", "Wave 5, shore", "Mosaic seahorse in a top hat. Beam, charge, homing missiles.", WaveDirector.EnemyKind.Boss, 16f, 2.5f, 1.1f,
 				M<MC61>( "charge", "Charge", b => b.ForceState( MC61.Mode.Charge ) ), M<MC61>( "beam", "Beam", b => b.ForceState( MC61.Mode.Beam ) ),
 				M<MC61>( "missiles", "Spin and missiles", b => b.ForceState( MC61.Mode.Cards ), 5f ), M<MC61>( "dance", "Dance", b => b.ForceState( MC61.Mode.Dance ) ) ),
 			Boss( "lighthouse", "The Lighthouse Hermit", "Wave 10, shore", "Giant hermit crab wearing a lighthouse. The tower breaks first.", WaveDirector.EnemyKind.Lighthouse, 16f, 0.4f, 1.1f,

@@ -57,7 +57,8 @@ line here with every change.
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
-  `BossPicks`: the shore's boss waves (5, 10) MC-51 and the Lighthouse Hermit in either order; the wreck site's 15 King Raymond and 20
+  `BossPicks`: fixed up to 20 (user's ask): MC-51 (shown to players as "Morris the Magnificent": banner, boss bar, model viewer,
+  dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King Raymond on 15 and 20
   the Deep Diver (`DiverWave`, user's ask: Davey is out of runs for now, his code, test and dev menu spawn stay; the Diver no longer in the
   pool); the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
   off its own wave has its health scaled by MC-51's growth between the two waves (`PoolHealth`, `HomeWave`). `RandomBosses` is off under

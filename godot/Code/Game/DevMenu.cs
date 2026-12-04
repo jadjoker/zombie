@@ -480,9 +480,9 @@ public partial class DevMenu : CanvasLayer
 			if ( Show( "Enemy debug", "show hitboxes" ) ) Chip( "Show hitboxes", DevFlags.ShowHitboxes, () => DevFlags.ShowHitboxes = !DevFlags.ShowHitboxes );
 		}
 
-		if ( Sec( "Enemies", "MC-51 boss", "boss mc61 mc51 mc-51 float charge beam missiles dance 10% hp teleport" ) )
+		if ( Sec( "Enemies", "Morris the Magnificent (MC-51)", "boss morris magnificent mc61 mc51 mc-51 float charge beam missiles dance 10% hp teleport" ) )
 		{
-			Section( "MC-51 boss" );
+			Section( "Morris the Magnificent (MC-51)" );
 			Row( "Force move" );
 			foreach ( var mode in Enum.GetValues<MC61.Mode>() )
 			{
@@ -491,7 +491,7 @@ public partial class DevMenu : CanvasLayer
 			}
 			Row();
 			Action( "Boss to 10% HP", () => { foreach ( var b in MC61.All ) if ( !b.IsDead && b.Health is { } h ) h.Current = h.MaxHealth * 0.1f; } );
-			Action( "Teleport to MC-51", TeleportToBoss );
+			Action( "Teleport to Morris", TeleportToBoss );
 		}
 
 		if ( Sec( "Enemies", "Kraken", "kraken boss dome helmet brain tentacle 10% hp slam ink spit davey poseidon king raymond sting ray" ) )
@@ -777,7 +777,7 @@ public partial class DevMenu : CanvasLayer
 		new( "Junk Crab", WaveDirector.EnemyKind.Crab ),
 		new( "Sea Spider", WaveDirector.EnemyKind.Spider ),
 		new( "Rocky Shark", WaveDirector.EnemyKind.RockyShark ),
-		new( "MC-51 boss", WaveDirector.EnemyKind.Boss ),
+		new( "Morris the Magnificent (MC-51)", WaveDirector.EnemyKind.Boss ),
 		new( "Kraken", WaveDirector.EnemyKind.Kraken ),
 		new( "The Lighthouse Hermit (shore boss)", WaveDirector.EnemyKind.Lighthouse ),
 		new( "The Deep Diver (wave 20)", WaveDirector.EnemyKind.Diver ),

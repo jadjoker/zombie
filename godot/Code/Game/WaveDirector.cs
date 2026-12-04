@@ -641,8 +641,10 @@ public partial class WaveDirector : Node3D
 			var left = pool.Where( k => !used.Contains( k ) ).OrderBy( _ => Rng.Float() ).ToList();
 			for ( var i = 0; i < waves.Length && i < left.Count; i++ ) { bossPicks[waves[i]] = left[i]; used.Add( left[i] ); }
 		}
-		// Davey is out for now and the Deep Diver always takes wave 20 (user's ask); the shore draws MC-51 and the Hermit.
-		Area( new[] { BossEvery, LighthouseWave }, new[] { EnemyKind.Boss, EnemyKind.Lighthouse } );
+		// Fixed up to wave 20 (user's ask): Morris the Magnificent (MC-51) on 5, the Lighthouse Hermit on 10, King Raymond
+		// on 15, the Deep Diver on 20 (Davey is out for now). Only the Abyss's two are drawn.
+		bossPicks[BossEvery] = EnemyKind.Boss;
+		bossPicks[LighthouseWave] = EnemyKind.Lighthouse;
 		bossPicks[KingRaymondWave] = EnemyKind.KingRaymond;
 		bossPicks[DiverWave] = EnemyKind.Diver;
 		Area( new[] { LanternWave, LeviathanWave }, new[] { EnemyKind.LanternMother, EnemyKind.Leviathan } );

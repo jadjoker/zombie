@@ -46,7 +46,7 @@ public partial class AutoTest
 		for ( var t = 0f; t < 8f && KingRaymond.All.Count == 0; t += 0.1f ) await Wait( 0.1f );
 		var banner = GameHud.BossArrives( d.BossKind );
 		GD.Print( $"[autotest] kingray: wave {d.Wave} banner \"{banner}\", MC-51s {MC61.All.Count}" );
-		Check( d.BossWave && banner.Contains( "KING RAYMOND" ) && !banner.Contains( "MC-51" ), $"wave 15's banner says \"{banner}\"" );
+		Check( d.BossWave && banner.Contains( "KING RAYMOND" ) && !banner.Contains( "MORRIS" ), $"wave 15's banner says \"{banner}\"" );
 		Check( MC61.All.Count == 0, "MC-51 came on wave 15 as well as the king" );
 		d.SpawningPaused = true;
 		foreach ( var c in Creature.Everyone.Where( c => c is not KingRaymond ).ToList() ) c.QueueFree();

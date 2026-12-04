@@ -6,7 +6,9 @@
 # the blade landing at 0.24 s to match PlayerMelee.WindUp.
 import math
 
-src = open(r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py", encoding="utf-8").read()
+import os
+_SCRIPT = os.path.abspath(globals().get("__file__") or r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py")
+src = open(os.path.join(os.path.dirname(_SCRIPT), "fps_rifle.py"), encoding="utf-8").read()
 src = src.replace("\nmain()\n", "\n")
 exec(src)
 

@@ -6,7 +6,9 @@
 # shows while the left hand is feeding it into the loading port.
 import math
 
-src = open(r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py", encoding="utf-8").read()
+import os
+_SCRIPT = os.path.abspath(globals().get("__file__") or r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py")
+src = open(os.path.join(os.path.dirname(_SCRIPT), "fps_rifle.py"), encoding="utf-8").read()
 src = src.replace("\nmain()\n", "\n")
 src = src.replace("relative_origin = [ 0.0, 36.2, 3.0 ]", "relative_origin = [ 0.0, 40.0, 5.2 ]")
 exec(src)
@@ -180,7 +182,7 @@ def main():
             b.matrix_basis = Matrix.Identity(4)
     write_vmdl(f"{OUT}/{NAME}.vmdl")
     arm.animation_data.action = None
-    bpy.ops.wm.save_as_mainfile(filepath=r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_shotgun.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(_HERE, "fps_shotgun.blend"))
     print("built", len(mesh.data.polygons), "polys")
 
 

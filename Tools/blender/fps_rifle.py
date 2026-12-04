@@ -99,6 +99,10 @@ def x_cyl(center, r, length, bone, material, verts=24):
     c = Vector(center)
     return tube(c - Vector((length / 2, 0, 0)), c + Vector((length / 2, 0, 0)), r, r, bone, material, verts)
 
+# The shared robot modelling kit (lofted shells, superellipsoids, pivot-centred joints, blended weights).
+_HERE = os.path.dirname(os.path.abspath(globals().get("__file__") or r"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_rifle.py"))
+exec(open(os.path.join(_HERE, "robot_kit.py"), encoding="utf-8").read())
+
 # ---------------------------------------------------------------- rig layout (camera space, rest pose = hip hold)
 GUN = Vector((25.0, -9.0, -9.5))            # where the grip sits
 GUN_YAW = 8.0                                 # gun points a touch toward the middle of the screen
@@ -139,35 +143,50 @@ def basis(y, up_hint):
 
 # ---------------------------------------------------------------- the robot's arms and hands
 def robot_arm(s, sh, el, wr):
-    """Shoulder to wrist: an orange shoulder ball, a plated upper arm, a dark elbow joint, a forearm that flares
-    into a gauntlet with an orange cuff, and a dark wrist joint. Points are in camera space."""
-    ball(sh, (4.4, 4.4, 4.4), f"upper_{s}", "trim")
-    tube(sh, el, 3.2, 2.8, f"upper_{s}", "plate")
-    ball(el, (3.2, 3.2, 3.2), f"lower_{s}", "joint")
-    mid = el.lerp(wr, 0.22)
-    tube(mid, wr.lerp(el, 0.12), 2.5, 3.2, f"lower_{s}", "plate")
-    tube(el, mid, 2.2, 2.2, f"lower_{s}", "joint")                        # the bare strut below the elbow
-    tube(wr.lerp(el, 0.2), wr.lerp(el, 0.11), 3.45, 3.45, f"lower_{s}", "trim")   # cuff
-    ball(wr, (2.5, 2.5, 2.5), f"hand_{s}", "joint")
+    """Shoulder to wrist, in camera space. Smooth lofted armour: an orange shoulder cap over a dark ball, a plated
+    upper arm, a dark elbow ball that both shells dome round (so the bend never shows a seam), a slim forearm shell
+    lapped by a wider gauntlet with an orange cuff, and a dark wrist ball."""
+    up = Vector((0, 0, 1))
+    d1 = (el - sh).normalized()
+    d2 = (wr - el).normalized()
+    joint_ball(sh, 3.4, f"upper_{s}", "joint")
+    blob(sh + Vector((0, 0, 0.9)), (4.5, 4.5, 4.0), f"upper_{s}", "trim", p=2.3, pz=2.2, cut=-0.35, segs=28, rings=14)
+    shell(sh + d1 * 2.2, el - d1 * 1.6, [(0, 3.15, 3.25), (0.35, 3.3, 3.35), (1, 2.75, 2.8)], f"upper_{s}", "plate", up=up, p=2.3, segs=28, dome=(0.5, 0.7))
+    band(sh + d1 * 2.2, el - d1 * 1.6, 0.62, 0.55, 3.2, f"upper_{s}", "joint", up=up, p=2.3, segs=28)
+    joint_ball(el, 2.75, f"lower_{s}", "joint")
+    a, b = el + d2 * 1.5, wr - d2 * 1.0
+    # Two overlapping armour pieces: a slim forearm shell, then a wider gauntlet that laps over it toward the wrist.
+    shell(a, a.lerp(b, 0.56), [(0, 2.45, 2.5), (0.6, 2.8, 2.85), (1, 2.85, 2.9)], f"lower_{s}", "plate", up=up, p=2.4, segs=28, dome=(0.7, 0.3))
+    band(a, b, 0.52, 0.5, (2.75, 2.8), f"lower_{s}", "joint", up=up, p=2.4, segs=28)
+    shell(a.lerp(b, 0.5), b, [(0, 3.05, 3.1), (0.55, 3.35, 3.4), (1, 3.15, 3.2)], f"lower_{s}", "plate", up=up, p=2.7, segs=28, dome=(0.25, 0.45))
+    band(a, b, 0.9, 1.1, (3.42, 3.47), f"lower_{s}", "trim", up=up, p=2.7, segs=28)
+    joint_ball(wr, 2.2, f"hand_{s}", "joint")
 
 
 def robot_finger(s, pts, r=0.62):
-    """One finger: rigid links between the given gun-space points, a dark knuckle at each joint, a rounded tip."""
+    """One finger: smooth links between the given gun-space points that dome round each joint, a slim dark joint
+    ball at each knuckle, tapering to a rounded tip."""
     p = [gl(v) for v in pts]
-    for a, b in zip(p, p[1:]):
-        tube(a, b, r, r * 0.92, f"hand_{s}", "plate", 10)
-    for q in p[:-1]:
-        ball(q, (r * 1.18,) * 3, f"hand_{s}", "joint", 10)
-    ball(p[-1], (r * 0.95,) * 3, f"hand_{s}", "plate", 10)
+    n = len(p) - 1
+    for i, (a, b) in enumerate(zip(p, p[1:])):
+        r0 = r * (1.0 - 0.07 * i)
+        capsule(a, b, r0, f"hand_{s}", "plate", r_end=r0 * (0.95 if i < n - 1 else 0.86), segs=16)
+    for q in p[1:-1]:
+        joint_ball(q, r * 1.1, f"hand_{s}", "joint", segs=18)
 
 
 def robot_hand(s, palm, palm_r, fingers, thumb):
-    """A hand closed round something: a rounded palm block, fingers and a thumb (each a list of gun-space points
-    from knuckle to tip)."""
-    ball(gl(palm), palm_r, f"hand_{s}", "plate", 16)
+    """A hand closed round something: a rounded palm block, a dark knuckle bar across the finger roots, fingers and
+    a thumb (each a list of gun-space points from knuckle to tip)."""
+    blob(gl(palm), palm_r, f"hand_{s}", "plate", p=2.6, pz=2.4, segs=20, rings=12)
+    roots = [gl(f[0]) for f in fingers]
+    if len(roots) > 1:
+        ends = max(((a, b) for a in roots for b in roots), key=lambda ab: (ab[0] - ab[1]).length)
+        capsule(ends[0], ends[1], 0.8, f"hand_{s}", "joint", segs=12)
     for f in fingers:
         robot_finger(s, f)
-    robot_finger(s, thumb, 0.72)
+    robot_finger(s, thumb, 0.74)
+    joint_ball(gl(thumb[0]), 0.95, f"hand_{s}", "joint", segs=12)
 
 
 def grip_hand_right():
@@ -474,9 +493,7 @@ def build_armature():
 
 def join_and_skin(arm):
     # one vertex group per bone, every part fully weighted to its own bone
-    for o, bone, _ in PARTS:
-        vg = o.vertex_groups.new(name=bone)
-        vg.add([v.index for v in o.data.vertices], 1.0, 'REPLACE')
+    skin_parts()
     bpy.ops.object.select_all(action='DESELECT')
     for o, _, _ in PARTS:
         o.select_set(True)
@@ -810,7 +827,7 @@ def main():
     write_vmdl(f"{OUT}/{NAME}.vmdl")
     # keep a .blend for previews
     arm.animation_data.action = None
-    bpy.ops.wm.save_as_mainfile(filepath=rf"C:/Users/smitt/Documents/zombie_survival/Tools/blender/fps_{NAME}.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(_HERE, f"fps_{NAME}.blend"))
     print("built", len(mesh.data.polygons), "polys")
 
 main()

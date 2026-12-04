@@ -25,6 +25,20 @@ line here with every change.
 - Art direction: simple, lightly cartoonish cel-shaded shapes in flat colours, not overly cartoonish, nothing
   photoreal. The player is a robot: first person arms and hands are robot parts (`robot_arm` and `robot_hand` in
   `Tools/blender/fps_rifle.py`, shared by the shotgun and axe scripts), never gloves.
+- The robot model pass (#27): the third person robot (`Tools/blender/player_char.py`, writes
+  `godot/assets/models/characters/survivor/survivor.fbx`; same 16 bones, joint positions and slots frame, body,
+  accent, metal, glow) and the first person arms are built from `Tools/blender/robot_kit.py` (exec'd by
+  `fps_rifle.py`): lofted superellipse armour shells (`shell`, `loft`), superellipsoids (`blob`), rounded discs
+  (`puck`), panel lines (`band`), finger links (`capsule`). Every joint is a ball centred on its pivot that the
+  shells either side dome round, so bends never open a gap; the shells are rigid on their bone, and only the ribbed
+  waist and neck bellows blend between two bones (`BLEND`, `skin_parts`). Hands are loose fists (palm, armoured
+  back, knuckle bar, two-link fingers, thumb) where the old mitten was; POV forearms are a slim shell lapped by a
+  wider gauntlet. First person arms keep to the plate, joint and trim slots (the third person gun hides those).
+  Rebuild everything: `blender -b --factory-startup --python Tools/blender/player_char.py`, then `fps_rifle.py`
+  for each `RIFLE_VARIANT` (classic, blaster, carbine, marksman, with `RIFLE_OUT`), `fps_shotgun.py`
+  (`SHOTGUN_OUT`) and `fps_axe.py` (`AXE_OUT`) into `godot/assets/models/weapons/<name>`; delete the .vmdl files
+  they also write. Test: `--robotshots` (a window: the robot from four sides in four paints, close-ups, two
+  emote poses, and each gun of Ram-Bot and Hook-Bot in first person).
 - The rifle has four designs (Blaster, the default; Carbine; Marksman; Classic): `RIFLE_VARIANT=<name>
   RIFLE_OUT=godot/assets/models/weapons/rifle_<name>` with `fps_rifle.py`, listed in
   `godot/Code/Weapons/RifleModels.cs`, picked in the dev menu (Player, Appearance, Rifle) and saved with the

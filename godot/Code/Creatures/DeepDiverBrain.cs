@@ -11,7 +11,7 @@ using Godot;
 ///   suit vents, it panics (rests shorter) and then suffocates (<see cref="SuffocateMultiplier"/> damage while it chokes),
 ///   before the line comes back. Adds Trawl (the net dragged along the sand: jump it), Short Circuit (arcs run out along the
 ///   sand: jump them) and Specimen Release (a jar of crabs smashed; only when the players are doing well).
-/// - Break: it rips off its lead weights and tears the line away, the porthole shatters (the eye is bare).
+/// - Break: it rips off its lead weights and tears the line away, the porthole shatters (open, dark inside).
 /// - 3, Drowning Man (to 0): drowning for good (it suffocates every so often), leap slams in chains, grabs a player up to
 ///   its eye to squeeze (mash jump, or teammates shoot the hand), quicker combos; at <see cref="LastBreathAt"/> one last grab.
 /// Nothing is scripted in order: each attack is scored (range to its target, the phase, what limbs it still has, what the
@@ -41,13 +41,13 @@ public partial class DeepDiver
 		Act.Dead => "",
 		_ => Phase switch
 		{
-			1 when GlassGone => "His eye is bare: shoot the eye!",
+			1 when GlassGone => "His porthole is open: shoot inside!",
 			1 when PanelCracked => "Shoot his air hoses to flood his helmet",
 			1 => "Shoot his air hoses and the gauge on his chest",
 			2 when LineOn => "Shoot the green coupling on his back to cut his air",
 			2 when lineState == 1 => "His air line is coming back down: get ready",
 			2 => "His air is cut: keep shooting, he will choke soon",
-			_ => "He's drowning: shoot the bare eye. Grabbed? Mash jump",
+			_ => "He's drowning: shoot into the porthole. Grabbed? Mash jump",
 		},
 	};
 

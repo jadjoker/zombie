@@ -104,13 +104,18 @@ line here with every change.
 - The Deep Diver (wave 20 boss in Davey's place, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
   `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
   canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
-  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
-  corselet, a helmet with one great porthole of smoked glass that hides the face (the alien eye shows only once the glass shatters), two air hoses to a tank on its back, a specimen net on a pole,
+  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain; model pass 12/4 (user's ask: polished,
+  professional, same design; `DiverKit.cs` shapes, `DeepDiverModel.cs`): one baggy lofted sleeve per limb that bunches into soft folds,
+  bevelled bands for every ring and cuff (no faceted cylinders), lofted lead boots (sole with bolts, brass toe cap, strap, buckle), a
+  sloped corselet yoke with a bevelled rim, collar gasket and rivets, stitched knee pads, the pre-cut plates as stitched canvas patches, a
+  domed tank with a valve wheel, hoses swept in one ribbed piece, two-jointed glove fingers; before and after: `--diver --portrait`
+  (needs a window). a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
+  corselet, a helmet with one great porthole of smoked glass that hides the face; no face is ever shown (user's ask 12/4: a human is in there), shattered it shows only a featureless glow far inside (`Port Glow`), two air hoses to a tank on its back, a specimen net on a pole,
   a belt of glowing jars), `DeepDiverFx.cs` (`SpecimenJar`). It wades in and rests `BossPace` between Boot Stomp (hurts under the boot, sand
   `ShockRing`s), Net Sweep (the hoop scoops a player, `Scripted`, and slams them), Specimen Jar (lobbed at a ring on the sand; a player
   caught is held in a jar until they mash jump `JarMashes`, a teammate shoots it open (`JarIndex`, `JarHealth`) or `JarTime` runs out; the
-  air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; no words on the HUD). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the eye
-  (part 0) takes `EyeMultiplier` (2.2x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 32000 on wave 15
+  air runs out at `JarDps`) and Porthole Flash (charges, then whites out the view of anyone looking within `FlashCone`, `BlindedAt`; no words on the HUD). `HoseShare` of its health into an air hose (parts 3, 4) cuts it (staggered); both cut shatter the glass and the open porthole (eye part
+  0) takes `EyeMultiplier` (2.2x) from then. Enraged at half: quicker, two jars, a third ring. Health `DiverHealth` 32000 on wave 15
   (raised for the phased fight: the `--diver --fight` bot, a rifle at 55%, takes about 3.7 min, phases about 82/54/86 s).
   Phased fight (`DeepDiverBrain.cs`, user's ask 12/3: the best boss so far, intelligent, interactive, adaptive to lost limbs, never on
   rails): phase 1 The Collector to `Phase2At` 70%; a break (`Act.Break`, `BreakTime`, hits x`BreakMultiplier`): the tank splits, bubble
@@ -646,7 +651,9 @@ line here with every change.
   every enemy in it; the cone is drawn, `ChefSpray`'s faint additive shimmer sized to the reach and angle) cooks them (`ChefCook`: Rare 30, Medium 65, Well Done 100, popups) and cooked enemies take +10/20/35%
   from the chef's own blows (`ChefCook.Scale`); the Meat Tenderiser (slot 2; `PlayerMelee.StrikeWith`, `MalletHit`): left
   click smashes (100, stuns), right click flips them up (45). The mallet is 6x longer (12/4: head 90 in out, `MalletHeadAt`,
-  `ChefModels.MalletHead` with a spiked steel head), swung one-handed (`OneHandGrip` shrinks the left arm): `MalletAngle`
+  `ChefModels.MalletHead` with a spiked steel head; built on a "Mallet Axis" node whose handle, `MalletHandle` 1.05 in thick,
+  runs up through the fist like a gun grip, `MalletGrip`, raked `MalletRake` 16; rest `MalletRest` 0.5 keeps the fist where
+  guns are held, third person turns it down by `MalletTilt`), swung one-handed (`OneHandGrip` shrinks the left arm): `MalletAngle`
   (rest raised over the shoulder, wound back, slammed onto the crosshair, held, lifted) poses first person (`PoseMallet`
   turns the whole holder, arm and all) and third person (`PlayerRig` turns the gun about the chest). The hitbox follows
   the head: 3.2 m reach, 0.5 m radius, a 16 degree yaw fan and a pitch fan (`StrikeWith` pitchUp 36, pitchDown 10); one
@@ -658,7 +665,7 @@ line here with every change.
   `ChefModels`); icons `overload`, `thunderhead`, `stormtrail`, `flambe`, `chefskiss`, `greasetrail`
   (`make_skill_icons.py`). Sounds of their own (user's ask): `eel_*` and the chef's `fry_*`, `cook_ding` (throttled, pitch
   per stage; never under the fryer, 12/4: only the mallet's Tenderise rings it, `Heat( ding: false )`;
-  `fry_sizzle`/`fry_start` remade as water thrown into hot oil, `spatter`, played quieter), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
+  `fry_sizzle`/`fry_start` remade as water thrown into hot oil, `spatter`; later 12/4 soft clipped (`dense`) and played at 0.6/0.7 so it carries over the music), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
   `--eelbot`, `--chefbot` (each prints its damage a second on paper); `--netrobots` runs the beam, ride, fryer and mallet
   from the joiner.
 - Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,

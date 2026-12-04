@@ -3,16 +3,16 @@ using Godot;
 /// <summary>
 /// The Deep Diver (user's design, after a giant diving suit; our own look): a boss from the pool on the shore and the wreck site
 /// (<see cref="WaveDirector.DrawBosses"/>), about 17 m tall, bigger than the Lighthouse Hermit. A barnacled brass diving suit
-/// on lead boots with one great round porthole in its helmet, an alien eye peering out of it, air hoses from the helmet to the
+/// on lead boots with one great round porthole in its helmet (smoked glass, no face ever shown: a human is in there), air hoses from the helmet to the
 /// tank on its back, a long specimen net in one hand and a belt of glowing specimen jars. It wades toward the nearest player
 /// and rests <see cref="BossPace"/> between four moves:
 /// - Boot Stomp: a lead boot up high, then down: it hurts under the boot and rings of sand roll out (jump them);
 /// - Net Sweep: the net swung back over its shoulder, then across in front; a player in the hoop is scooped up and slammed;
 /// - Specimen Jar: a jar off the belt lobbed at a player (a ring marks where it lands); caught, they are stuck in the glass
 ///   until they mash jump (<see cref="JarMashes"/>), a teammate shoots it open, or the air runs out (<see cref="JarTime"/>);
-/// - Porthole Flash: the eye charges and the porthole flares; a player looking at it is blinded and burned (look away).
+/// - Porthole Flash: the porthole glows and flares; a player looking at it is blinded and burned (look away).
 /// Its air hoses are the way in: <see cref="HoseShare"/> of its health shot into one cuts it (it gasps, staggered), and with
-/// both cut the porthole glass shatters and the eye takes <see cref="EyeMultiplier"/> for the rest of the fight. At half
+/// both cut the porthole glass shatters and the open porthole takes <see cref="EyeMultiplier"/> for the rest of the fight. At half
 /// health it is enraged: quicker, two jars, a third ring. Metres, facing -Z, the root on the ground between its boots.
 /// The build and motion are in DeepDiverLook.cs, the jar in DeepDiverFx.cs. The phases, the air and how it chooses are in
 /// DeepDiverBrain.cs, the later moves in DeepDiverMoves.cs, the air line and geysers in DeepDiverAirLine.cs.

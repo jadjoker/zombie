@@ -279,11 +279,22 @@ public partial class DeepDiver
 			var hit = SurfaceHit( on, at + outward * 5f, -outward );
 			if ( hit is { } h ) { at = h.Position; outward = h.Normal; }
 			var chunk = Pin( on, at, outward, "Precut Chunk" );
-			SmoothKit.Ball( chunk, Vector3.Down * size * 0.06f, new Vector3( size * 1.7f, size * 0.3f, size * 1.25f ), canvasMat, null, "Plate" );
-			var seam = new MeshInstance3D { Name = "Seam", Mesh = new TorusMesh { InnerRadius = size * 0.8f, OuterRadius = size * 0.86f, Rings = 24, RingSegments = 4 }, MaterialOverride = seamMat };
-			chunk.AddChild( seam );
-			seam.Position = Vector3.Down * size * 0.02f;
-			seam.Scale = new Vector3( 1f, 0.2f, 0.74f );
+			// A sewn-on canvas patch: a thin cushion with rounded corners, stitched all round its edge.
+			var patch = DiverKit.Cached( "patch", () => DiverKit.Loft( new List<DiverKit.Ring>
+			{
+				new( -0.12f, 0.8f, 0.58f, 0f, 3.4f ), new( 0.02f, 0.85f, 0.62f, 0f, 3.4f ), new( 0.08f, 0.8f, 0.57f, 0f, 3.4f ), new( 0.11f, 0.66f, 0.45f, 0f, 3.4f ),
+			}, 36 ) );
+			var plate = SmoothKit.Put( chunk, patch, canvasMat, "Plate" );
+			plate.Scale = Vector3.One * size;
+			for ( var k = 0; k < 18; k++ )
+			{
+				var a = k / 18f * MathF.Tau;
+				float S( float v ) => MathF.Sign( v ) * MathF.Pow( MathF.Abs( v ), 2f / 3.4f );
+				var p = new Vector3( S( MathF.Sin( a ) ) * 0.74f, 0.085f, -S( MathF.Cos( a ) ) * 0.52f ) * size;
+				var q = new Vector3( S( MathF.Sin( a + 0.05f ) ) * 0.74f, 0.085f, -S( MathF.Cos( a + 0.05f ) ) * 0.52f ) * size;
+				var along = (q - p).Normalized();
+				SmoothKit.Ball( chunk, p, new Vector3( 0.06f, 0.22f, 0.06f ) * MathF.Max( size, 0.8f ), seamMat, new Basis( along.Cross( Vector3.Up ).Normalized(), along, Vector3.Up ), "Stitch" );
+			}
 			precut.Add( new Precut { Chunk = chunk, On = on, Local = on.ToLocal( at ), Normal = on.GlobalBasis.Orthonormalized().Inverse() * outward, Size = size, Shape = hit?.Shape } );
 		}
 		Add( chest, new Vector3( -1.3f, -1f, -2.55f ), new Vector3( -0.3f, 0f, -1f ), 1.3f );

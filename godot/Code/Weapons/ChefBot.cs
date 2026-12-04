@@ -14,7 +14,15 @@ public static class ChefFx
 	// 12/4 (user's ask): a giant mallet 6 times the old one, held one-handed at the end of its handle, coming down onto the
 	// crosshair; the hit box is what is seen: out to the head (`MalletReach`), as wide as the head (`MalletRadius`,
 	// `MalletArc`) and fanned up the way it comes down (`MalletPitchUp`, `MalletPitchDown`).
-	public const float MalletHeadAt = 90f, MalletPitchUp = 36f, MalletPitchDown = 10f, MalletRest = 0.9f, MalletWound = 1.45f, MalletHit = -0.04f;
+	public const float MalletHeadAt = 90f, MalletPitchUp = 36f, MalletPitchDown = 10f, MalletRest = 0.5f, MalletWound = 1.2f, MalletHit = -0.04f;
+	// The handle runs through the fist like a gun grip (12/4: it was a fat rod over the hand): from the grip's middle, raked
+	// `MalletRake` degrees forward off straight up in gun space, `MalletHandle` inches thick (about a gun grip).
+	public const float MalletRake = 16f, MalletHandle = 1.05f;
+	public static readonly Vector3 MalletGrip = new( -0.6f, 0f, -3.8f );
+	/// <summary> Gun space: the handle's line (local +X, up through the fist) and the face's back (local +Z). </summary>
+	public static Basis MalletAxes => new( new Vector3( 0f, 1f, 0f ), MathX.Rad( MalletRake ) - MathF.PI * 0.5f );
+	/// <summary> How far the handle points above the gun's forward (radians); third person turns it down by this. </summary>
+	public static float MalletTilt => MathF.PI * 0.5f - MathX.Rad( MalletRake );
 	public const float MalletDamage = 100f, MalletReach = 3.2f, MalletRadius = 0.5f, MalletArc = 16f, MalletCooldown = 0.85f, MalletWindUp = 0.18f, MalletStun = 0.5f;
 	public const float FlipDamage = 45f, FlipCooldown = 1.4f, FlipStun = 1.2f, FlipLift = 2.4f;
 	public const float HeavyMalletPer = 0.1f, QuickHandsPer = 0.05f, PancakePer = 0.1f, WideSwingPer = 0.04f, TenderisePer = 10f, ShortOrderPer = 2f;
@@ -195,7 +203,7 @@ public partial class PlayerWeapon
 		if ( controller.In.JustPressed( "reload" ) ) StartReload();
 		var held = free && (controller.In.Pressed( "attack1" ) || TestFry) && !IsReloading;
 		if ( held && Ammo <= 0 && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); held = false; }
-		if ( held && !Frying ) Sfx.Play2D( "fry_start", 0.45f, Rng.Float( 0.95f, 1.05f ), Sfx.GunBus );   // the oil hits the pan
+		if ( held && !Frying ) Sfx.Play2D( "fry_start", 0.7f, Rng.Float( 0.95f, 1.05f ), Sfx.GunBus );   // the oil hits the pan
 		Frying = held;
 		spray ??= ChefSpray.Make( controller );
 		spray.Run( held, SprayFrom(), Aim, FryReachNow, dt );
@@ -207,7 +215,7 @@ public partial class PlayerWeapon
 		if ( !InfiniteAmmo ) Ammo--;
 		TimeSinceShot = 0f;
 		ChefFx.Ticks++;
-		if ( ChefFx.Ticks % 5 == 0 ) Sfx.Play2D( "fry_sizzle", 0.4f, Rng.Float( 0.92f, 1.08f ), Sfx.GunBus );
+		if ( ChefFx.Ticks % 5 == 0 ) Sfx.Play2D( "fry_sizzle", 0.6f, Rng.Float( 0.92f, 1.08f ), Sfx.GunBus );
 		juice?.Shake( ShakePerShot );
 		var eye = Eye;
 		var aim = Aim;
@@ -339,7 +347,7 @@ public partial class PlayerWeapon
 		if ( ViewModel is null || ViewModel.GetChildCount() == 0 || ViewModel.GetChild( 0 ) is not Node3D holder ) return;
 		if ( malletBody is null || !IsInstanceValid( malletBody ) )
 		{
-			malletBody = ViewModel.FindChild( "Meat Tenderiser", true, false ) as Node3D;
+			malletBody = ViewModel.FindChild( "Mallet Axis", true, false ) as Node3D;
 			if ( malletBody is null ) return;
 		}
 		// The mallet in the holder's own space: its grip, the way the handle points and the way its back faces.
@@ -347,15 +355,17 @@ public partial class PlayerWeapon
 		var grip = inHolder.Origin;
 		var dirNow = (inHolder.Basis * Vector3.Right).Normalized();
 		var backNow = (inHolder.Basis * Vector3.Back).Normalized();   // gun +Z: the spatula side, away from the face
-		// Where it should be (view space): the blow's line runs from the fist to the crosshair.
+		// Where it should be (view space): at rest the fist stays where the guns are held (where the rig's animation puts
+		// the grip; 12/4: it sat up and off to the right), raised a little; on the blow it reaches in and forward and the
+		// head comes down onto the crosshair.
 		var a = MalletAngle;
-		var shoulder = new Vector3( 0.26f, -0.42f, 0.02f );
-		var fistAtHit = new Vector3( 0.2f, -0.3f, -0.62f );
-		var headAtHit = new Vector3( 0f, -0.06f, -(0.62f + ChefFx.MalletHeadAt * 0.0254f) );
+		var gunFist = grip;
+		var fistAtHit = gunFist + new Vector3( -0.06f, 0.04f, -0.22f );
+		var headAtHit = new Vector3( 0f, -0.08f, -(0.6f + ChefFx.MalletHeadAt * 0.0254f) );
 		var dHit = (headAtHit - fistAtHit).Normalized();
 		var axis = dHit.Cross( Vector3.Up ).Normalized();   // turning about it by + lifts the head
 		var turn = new Basis( axis, a );
-		var fist = shoulder + turn * (fistAtHit - shoulder) + Vector3.Right * 0.1f * MathX.Clamp( a / ChefFx.MalletRest, 0f, 1.5f );
+		var fist = fistAtHit + (gunFist - fistAtHit) * MathX.Clamp( a / ChefFx.MalletRest, 0f, 1.8f );
 		var dir = (turn * dHit).Normalized();
 		var back = (turn * axis.Cross( dHit )).Normalized();   // the face leads the blow down
 		var want = Frame( dir, back );
@@ -495,7 +505,7 @@ public partial class ChefMeal : Node3D
 /// <summary> The Chef-Bot's models: the fryer, the mallet (on the Blaster's rig), a meal and the food truck cart. </summary>
 public static class ChefModels
 {
-	public static readonly Vector3 FryerMuzzle = new( 24f, 0f, 3.6f ), MalletMuzzle = new( 90f, 0f, 0f );
+	public static readonly Vector3 FryerMuzzle = new( 24f, 0f, 3.6f ), MalletMuzzle = ChefFx.MalletGrip + ChefFx.MalletAxes * new Vector3( ChefFx.MalletHeadAt, 0f, 0f );
 
 	/// <summary>
 	/// The Fish Fryer (weapon redesign, user's ask "go bolder"): a deep-fryer cannon. A square steel vat with a red and
@@ -569,15 +579,19 @@ public static class ChefModels
 		var wood = GunKit.Paint( ChefFx.Wood, 0.7f );
 		var red = GunKit.Paint( ChefFx.Check, 0.5f );
 		var h = ChefFx.MalletHeadAt;
-		GunKit.AlongX( gun, new Vector3( h * 0.5f - 2f, 0f, 0f ), 1.6f, h + 2f, wood, 2.1f, 14 );
-		GunKit.Ball( gun, new Vector3( -3f, 0f, 0f ), 2.4f, red );   // the pommel under the fist
-		foreach ( var x in new[] { 8f, 40f, 70f } ) GunKit.AlongX( gun, new Vector3( x, 0f, 0f ), 1.9f + x * 0.006f, 2f, red, -1f, 14 );
-		GunKit.Box( gun, new Vector3( h, 0f, 0f ), new Vector3( 24f, 25f, 34f ), steel );
+		// Everything along the handle's own line, which runs up through the fist (`MalletAxes`).
+		var m = new Node3D { Name = "Mallet Axis", Transform = new Transform3D( ChefFx.MalletAxes, ChefFx.MalletGrip ) };
+		gun.AddChild( m );
+		var r = ChefFx.MalletHandle;
+		GunKit.AlongX( m, new Vector3( (h - 5f) * 0.5f, 0f, 0f ), r, h + 5f, wood, r * 1.25f, 12 );
+		GunKit.Ball( m, new Vector3( -5.4f, 0f, 0f ), r * 1.5f, red );   // the pommel just under the fist
+		foreach ( var x in new[] { 14f, 42f, 70f } ) GunKit.AlongX( m, new Vector3( x, 0f, 0f ), r * 1.2f + x * 0.003f, 2f, red, -1f, 12 );
+		GunKit.Box( m, new Vector3( h, 0f, 0f ), new Vector3( 24f, 25f, 34f ), steel );
 		for ( var y = -1; y <= 1; y++ )
 			for ( var x = -2; x <= 2; x++ )
-				GunKit.Spike( gun, new Vector3( h + x * 4.4f, y * 7.5f, -17f ), new Vector3( h + x * 4.4f, y * 7.5f, -23f ), 2.1f, steel, 4 );
-		GunKit.Box( gun, new Vector3( h, 0f, 20f ), new Vector3( 10f, 10f, 6f ), steel );
-		GunKit.Box( gun, new Vector3( h, 0f, 24f ), new Vector3( 30f, 26f, 1.6f ), steel );
+				GunKit.Spike( m, new Vector3( h + x * 4.4f, y * 7.5f, -17f ), new Vector3( h + x * 4.4f, y * 7.5f, -23f ), 2.1f, steel, 4 );
+		GunKit.Box( m, new Vector3( h, 0f, 20f ), new Vector3( 10f, 10f, 6f ), steel );
+		GunKit.Box( m, new Vector3( h, 0f, 24f ), new Vector3( 30f, 26f, 1.6f ), steel );
 	}
 
 	/// <summary> A white plate with a golden fried fish on it, steam over it. </summary>

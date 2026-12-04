@@ -715,10 +715,13 @@ def build():
             x[i:i + k] += rng.uniform(-1, 1, len(x[i:i + k])) * rng.uniform(0.15, 1.0) ** 2 * np.exp(-np.arange(len(x[i:i + k])) / max(k / 3, 1))
         return spectral(x, lo=500, hi=12000)
     n = int(SR * 0.62)
-    s["fry_sizzle"] = mix((spatter(0.62) * (0.35 + 0.65 * bell(n, 0.35)), 0, 0.8), (sizzle(0.62, 1400) * bell(n, 0.4), 0, 0.5),
-                          (spectral(noise(0.62), lo=250, hi=1200) * bell(n, 0.4) * 0.1, 0, 1.0))
-    s["fry_start"] = reverb(mix((spatter(0.12, 9000) * env(int(SR * 0.12), 0.002, 0.06), 0, 1.0), (spatter(0.6, 3200) * env(int(SR * 0.6), 0.01, 0.4), 0.03, 0.9),
-                                (whoosh(0.35, 400, 3000, 0.15, 0.6), 0, 0.5)), room=0.25, wet=0.2)
+    def dense(x, drive=3.0):
+        """Soft clipped so the crackle carries over music (12/4: only heard with the music off)."""
+        return np.tanh(x / max(np.abs(x).max(), 1e-6) * drive)
+    s["fry_sizzle"] = dense(mix((spatter(0.62) * (0.35 + 0.65 * bell(n, 0.35)), 0, 0.8), (sizzle(0.62, 1400) * bell(n, 0.4), 0, 0.5),
+                          (spectral(noise(0.62), lo=250, hi=1200) * bell(n, 0.4) * 0.1, 0, 1.0)))
+    s["fry_start"] = dense(reverb(mix((spatter(0.12, 9000) * env(int(SR * 0.12), 0.002, 0.06), 0, 1.0), (spatter(0.6, 3200) * env(int(SR * 0.6), 0.01, 0.4), 0.03, 0.9),
+                                (whoosh(0.35, 400, 3000, 0.15, 0.6), 0, 0.5)), room=0.25, wet=0.2), 2.5)
     def ding(f, ring=0.9):
         s_ = ring + 0.05
         partial = tone(s_, f) + 0.45 * tone(s_, f * 2.76) + 0.2 * tone(s_, f * 5.4) + 0.08 * tone(s_, f * 8.9)

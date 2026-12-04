@@ -27,7 +27,7 @@ public partial class AutoTest
 		// Stand in its face: kept right by its body until it blasts.
 		var began = Clock.Now;
 		double blastAt = -1;
-		while ( Clock.Now - began < 8f && IsInstanceValid( boss ) )
+		while ( Clock.Now - began < BossShove.CloseFor + BossShove.WindUp + 3f && IsInstanceValid( boss ) )
 		{
 			var body = SkillFx.NearestPart( boss, player.GlobalPosition + Vector3.Up );
 			var spot = body - (body - player.GlobalPosition).Flat().SafeNormal() * 2f;

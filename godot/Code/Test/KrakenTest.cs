@@ -204,9 +204,10 @@ public partial class AutoTest
 		for ( var t = 0f; t < 2f && KrakenFx.Sinks == 0; t += 0.05f ) await Wait( 0.05f );
 		await Wait( 0.1f );
 		GD.Print( $"[autotest] krakenbot: sinks {KrakenFx.Sinks}, cooldown {anchor.SinkCooldownLeft:0.0} s; the crab lost {hp - Hp( sunk ):0}" );
-		Check( KrakenFx.Sinks == 1 && anchor.CastLeg == 0 && hp - Hp( sunk ) >= KrakenFx.SinkDamage( 1 ) * 0.9f, "Sunken Ship did not land on the crab" );
+		Check( KrakenFx.Sinks == 1 && KrakenFx.Casts == 1 && hp - Hp( sunk ) >= KrakenFx.SinkDamage( 1 ) * 0.9f, "Sunken Ship did not land on the crab" );
 		Check( anchor.SinkCooldownLeft > KrakenFx.SinkCooldown - 3f, "Sunken Ship has no cooldown" );
 		for ( var t = 0f; t < 3f && anchor.CastLeg != 0; t += 0.05f ) await Wait( 0.05f );
+		Check( anchor.CastLeg == 0, "the anchor was not hauled back after Sunken Ship" );
 		Clear( a );
 
 		// ---- Tentacle Vault: forward and up, then down ----

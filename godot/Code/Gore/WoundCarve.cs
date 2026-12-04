@@ -335,12 +335,19 @@ float wnd_n( vec3 p )
 			if ( material is not null && material.Transparency == BaseMaterial3D.TransparencyEnum.Disabled && !material.EmissionEnabled ) carveable[material] = (PaintWounded, style);
 		}
 
+		/// <summary> Rivets, stitches, bolts: too small to carve (each would take its own material copy for nothing). </summary>
+		static bool Tiny( MeshInstance3D m )
+		{
+			var size = m.Mesh.GetAabb().Size * m.GlobalBasis.Scale;
+			return MathF.Max( size.X, MathF.Max( size.Y, size.Z ) ) < 0.5f;
+		}
+
 		/// <summary> Collects the shapes under the creature that can be wounded (once it is built). </summary>
 		public void Gather()
 		{
 			candidates.Clear();
 			foreach ( var n in owner.FindChildren( "*", "MeshInstance3D", true, false ) )
-				if ( n is MeshInstance3D m && m.MaterialOverride is { } mat && carveable.ContainsKey( mat ) && m.Mesh is not null ) candidates.Add( m );
+				if ( n is MeshInstance3D m && m.MaterialOverride is { } mat && carveable.ContainsKey( mat ) && m.Mesh is not null && !Tiny( m ) ) candidates.Add( m );
 		}
 
 		/// <summary>

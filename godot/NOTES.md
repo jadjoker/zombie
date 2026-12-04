@@ -67,7 +67,12 @@ line here with every change.
 - The Deep Diver (wave 20 boss in Davey's place, user's design after a giant diving suit; our own look): `Creatures/DeepDiver.cs` (brain, moves, hits, net),
   `DeepDiverLook.cs` (built in code at a man's proportions, about 17 m tall; smoothed pass (user's ask: less cluttered): calm
   canvas and brass shaders, two soft folds per sleeve; attachments cut (user's ask): no lead weights, harness, patches, knife,
-  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain: a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
+  brails, weeds, wing nuts or sea growths, only the jars, hoses, tank, lamp and net remain; model pass 12/4 (user's ask: polished,
+  professional, same design; `DiverKit.cs` shapes, `DeepDiverModel.cs`): one baggy lofted sleeve per limb that bunches into soft folds,
+  bevelled bands for every ring and cuff (no faceted cylinders), lofted lead boots (sole with bolts, brass toe cap, strap, buckle), a
+  sloped corselet yoke with a bevelled rim, collar gasket and rivets, stitched knee pads, the pre-cut plates as stitched canvas patches, a
+  domed tank with a valve wheel, hoses swept in one ribbed piece, two-jointed glove fingers; before and after: `--diver --portrait`
+  (needs a window). a baggy canvas suit (`CanvasCode` shader), tarnished brass (`BrassCode`), lead boots that step by two-bone reach, a brass
   corselet, a helmet with one great porthole of smoked glass that hides the face; no face is ever shown (user's ask 12/4: a human is in there), shattered it shows only a featureless glow far inside (`Port Glow`), two air hoses to a tank on its back, a specimen net on a pole,
   a belt of glowing jars), `DeepDiverFx.cs` (`SpecimenJar`). It wades in and rests `BossPace` between Boot Stomp (hurts under the boot, sand
   `ShockRing`s), Net Sweep (the hoop scoops a player, `Scripted`, and slams them), Specimen Jar (lobbed at a ring on the sand; a player

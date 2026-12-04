@@ -706,7 +706,7 @@ line here with every change.
   the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
   12/4: it was hard to land in first person, then grown again to match the swing; grown 6% a rank by Long Chain (12/4, was 12%); it keeps hitting
   through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth
-  (`KrakenModels.GunMuzzle`) is the brass ring's middle so the tentacle grows out of the gun; the loaded stake model is
+  (`KrakenModels.GunMuzzle`) is the kraken cannon's bore (16.9, 0, 2.4) so the tentacle grows out of the gun; the loaded stake model is
   hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
   (`PoseidonVortex`), not a Kraken move.

@@ -9,9 +9,9 @@ using Godot;
 /// </summary>
 public static class KrakenModels
 {
-	// The gun's mouth is the brass ring's middle, so the live tentacle grows straight out of it (12/4: it started out at
+	// The gun's mouth is the kraken cannon's bore, so the live tentacle grows straight out of it (12/4: it started out at
 	// the loaded stake's glowing tip, which showed as a blue line between the gun and the arm).
-	public static readonly Vector3 GunMuzzle = new( 11.5f, 0f, 2.4f ), AnchorMuzzle = new( 8f, 0f, 2.4f );
+	public static readonly Vector3 GunMuzzle = new( 16.9f, 0f, 2.4f ), AnchorMuzzle = new( 8f, 0f, 2.4f );
 
 	public static StandardMaterial3D Hide => GunKit.Paint( KrakenFx.Maroon, 0.55f );
 	public static StandardMaterial3D Pale => GunKit.Paint( KrakenFx.Sucker, 0.5f );

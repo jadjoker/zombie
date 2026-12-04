@@ -224,9 +224,16 @@ public partial class PlayerWeapon : Node
 	{
 		if ( Vacuum ) return;   // the Gore Vac fills only with what it sucks up
 		Ammo = MagazineSize;
-		Reserve = Math.Max( Reserve, StartingReserve );
+		Reserve = Math.Max( Reserve, MaxReserve );
 		IsReloading = false;
 	}
+
+	/// <summary>
+	/// The most spare ammo this gun can carry: what it starts the run with (user's ask: pickups could fill twice that).
+	/// An upgrade that adds ammo raises <see cref="ExtraReserve"/>.
+	/// </summary>
+	public int MaxReserve => StartingReserve + ExtraReserve;
+	public int ExtraReserve;
 
 	public void AddAmmo( int amount ) => Reserve += amount;
 

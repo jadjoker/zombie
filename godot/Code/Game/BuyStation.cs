@@ -226,7 +226,7 @@ public partial class BuyStation : Node
 	/// <summary> Stops you paying for something that would do nothing, like ammo when you're full. </summary>
 	bool CanUse( PlayerSurvivor buyer ) => Kind switch
 	{
-		BuyStationKind.Ammo => Weapons( buyer ).Any( w => !w.Vacuum && (w.Ammo < w.MagazineSize || w.Reserve < w.StartingReserve) ),
+		BuyStationKind.Ammo => Weapons( buyer ).Any( w => !w.Vacuum && (w.Ammo < w.MagazineSize || w.Reserve < w.MaxReserve) ),
 		BuyStationKind.Trident => Inventory( buyer ) is { } inventory && !inventory.Has( "Trident" ),
 		BuyStationKind.GoreVac => Inventory( buyer ) is { } vacs && !vacs.Has( "GoreVac" ),
 		_ => true,

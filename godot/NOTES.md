@@ -499,7 +499,7 @@ line here with every change.
 - Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
   "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the 4 Barrel Harpoon and cutlass (user's design; four barrels since playtest 12/2, `HarpoonModel.Barrels`, `BarrelAt`; replaced
   the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
-  (`HarpoonModel`, built in code on the Blaster's rig; the action behind the barrels is sized to the 2x2 block, user's ask 12/3: a brass breech face with four firing pins, four hammers (two on top, two on the sides), a longer hinge pin, the reel moved out, a wider fore-end), 4 in the barrels and 44 spare (+8, 12/3), 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
+  (`HarpoonModel`, built in code on the Blaster's rig; the action behind the barrels is sized to the 2x2 block, user's ask 12/3: a brass breech face with four firing pins, four hammers (two on top, two on the sides), a longer hinge pin, the reel moved out, a wider fore-end), 4 in the barrels and 48 spare (+8 on 12/3, +4 on 12/4), 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
   line (`HarpoonLine`, one out at a time): a `Pullable` enemy it hits is reeled in (`GrabbedBody` on the line toward the
   chest at `ReelSpeed` 19.4 (playtest 12/1; enemies are caught by a fatter head, `CatchRadius` 0.35 m, so crabs low on the sand latch), slides over the sand, bowls other enemies over) and dropped dazed (`ReelStun`) at `ReelStop`; a
   heavy one, a puppet or the world it lodges in a moment, then it comes back; in a boss (`HookFx.IsBoss`) or any enemy too heavy to reel (not `Pullable`: the Charioteer, anglers, playtest 12/2) it pulls the robot to it (`Jetpack.HarpoonZip`, the grapple's zip at `BossPullSpeed`, 1.6x, free; to a boss `BossPullScale` 0.7, 30% slower, user's ask 12/3; test in `--hookbot`). A harpoon far from the gun (the robot spat out of the Leviathan, a teleporter) is home at once (it used to be stuck). Empty, it breaks open and reloads by itself
@@ -724,7 +724,8 @@ line here with every change.
 - Robot oil and dismemberment (`Player/RobotOil.cs`, `RobotRagdoll.BreakApart`): hits spray black oil and sparks, hard
   hits splatter oil on the visor, a badly hurt robot leaks oil and sparks; on death the ragdoll loses 2 to 4 limbs (the
   head now and then) as robot pieces with chrome joints, oil gushing from both ends.
-- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo, then the 0.5% pirate chest, 2500
+- Pickups: a dead creature drops one thing at most (`PerkPickup.MaybeDrop`: 30% ammo (a magazine a gun, never past
+  `PlayerWeapon.MaxReserve`, the spare ammo it starts the run with plus `ExtraReserve` for any ammo upgrade; user's ask: it was twice the start), then the 0.5% pirate chest, 2500
   points; `PlayerPerks.Drops`). The other old pickups are skills now (above), at per-point numbers in `PlayerPerks`:
   rifle reload -10% and fire rate +8% a point, explosive round `ThrownClip` (heat seeking; blast `ClipRadius` 7.5 m, +1.5 m a point after the first), electric bullets
   `LightningArc` (25%, +5% a point), the shield through `Health.Absorb` (25, +10), movement +0.3 m/s and +10% stamina,

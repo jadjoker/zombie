@@ -87,7 +87,7 @@ public partial class AmmoPickup : Node3D
 			var took = false;
 			foreach ( var weapon in inventory.Weapons )
 			{
-				var room = weapon.StartingReserve * 2 - weapon.Reserve;
+				var room = weapon.MaxReserve - weapon.Reserve;   // never past what the gun starts with (user's ask)
 				if ( room <= 0 ) continue;
 				weapon.AddAmmo( Math.Min( room, weapon.MagazineSize ) );
 				took = true;

@@ -607,7 +607,7 @@ line here with every change.
   where it landed and pressed onto the part's skin (`Surface`, inside the hit shape, which is drawn bigger than the body) and flattened along it; the
   heart is never bigger than its part (`heartCap`). `--gooall` sprays every enemy kind and reports where the goo sat. The splat jump's third person pose:
   a cannonball tuck going up that tips into a forward flip (`Jetpack.RiseFraction`), a head-first dive with both fists out coming down (`Slamming`),
-  eased between (`splatRot`); `--moveposes` checks no frame turns the body over 25 degrees (scaled to a 60 fps frame, so a slow CI frame is not a snap). The slam's catch is swept along the path it came that frame.
+  eased between (`splatRot`); `--moveposes` checks no frame turns the body over 25 degrees (frames over 50 ms, lag spikes, are left out and counted). The slam's catch is swept along the path it came that frame.
   Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (they stir the sea).
   `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
   (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).

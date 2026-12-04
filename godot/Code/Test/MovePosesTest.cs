@@ -90,17 +90,23 @@ public partial class AutoTest
 		var frame = 0;
 		var worstAt = "";
 		var began = Time.GetTicksMsec();
+		var hitches = 0;
+		var tick = Time.GetTicksUsec();
 		for ( var i = 0; GooFx.Splats == splats && Time.GetTicksMsec() - began < 20000; i++ )
 		{
 			await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame );
 			var turn = Rig.BoneAt( "head" ) - Rig.BoneAt( "hips" );
-			// Per frame at 60 fps: a long frame on a slow runner turns the body further without the pose snapping.
-			var perFrame = MathX.Deg( turn.AngleTo( lastTurn ) ) / MathF.Max( 1f, (float)GetProcessDeltaTime() * 60f );
-			if ( i >= 3 && (shots is null || i % 8 > 2) && turn.LengthSquared() > 0.01f && lastTurn.LengthSquared() > 0.01f && perFrame > worst ) { worst = perFrame; worstAt = $"frame {i}, slamming {jet.Slamming}, rise {jet.RiseFraction:0.00}, v {player.Velocity.Y:0.0}, ground {player.IsOnGround}"; }
+			// A frame that took over 50 ms (a lag spike, e.g. the spider egg looking for a hiding spot) moves the pose
+			// that much further; that is lag, not the pose snapping.
+			var now = Time.GetTicksUsec();
+			var hitch = now - tick > 50000;
+			tick = now;
+			if ( hitch ) hitches++;
+			if ( i >= 3 && !hitch && (shots is null || i % 8 > 2) && turn.LengthSquared() > 0.01f && lastTurn.LengthSquared() > 0.01f && MathX.Deg( turn.AngleTo( lastTurn ) ) > worst ) { worst = MathX.Deg( turn.AngleTo( lastTurn ) ); worstAt = $"frame {i}, slamming {jet.Slamming}, rise {jet.RiseFraction:0.00}, v {player.Velocity.Y:0.0}, ground {player.IsOnGround}"; }
 			lastTurn = turn;
 			if ( shots is not null && i % 8 == 0 && frame < 12 ) await SideShot( $"pose_splat_{frame++:00}" );
 		}
-		GD.Print( $"[autotest] moveposes: the splat jump turned the body at most {worst:0} degrees in a 60 fps frame ({worstAt})" );
+		GD.Print( $"[autotest] moveposes: the splat jump turned the body at most {worst:0} degrees in a frame ({worstAt}; {hitches} frames over 50 ms left out)" );
 		Check( worst < 25f, $"the splat jump's pose snapped ({worst:0} degrees in one frame)" );
 		await Wait( 0.12f );
 		var spread = Rig.BoneAt( "hand_L" ).DistanceTo( Rig.BoneAt( "hand_R" ) );

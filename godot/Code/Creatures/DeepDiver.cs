@@ -100,6 +100,7 @@ public partial class DeepDiver : Creature
 		Build();
 		BuildPanelPart();
 		BuildPrecut();
+		SetupWounds();
 		Begin( Act.Arrive );
 		if ( Nearest is { } first ) { var to = (first.RealPosition - GlobalPosition).Flat(); if ( to.LengthSquared() > 1f ) LookAt( GlobalPosition + to, Vector3.Up ); }
 		Sfx.Play2D( "boss_spawn", 0.9f, 0.85f );

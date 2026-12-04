@@ -403,6 +403,18 @@ public partial class AutoTest
 			await Wait( 1.5f );
 			if ( IsInstanceValid( swarm ) ) GD.Print( $"[autotest] net: host swarm {swarm.Alive} of {swarm.Count} fish, health {swarm.Health.Current:0} of {swarm.Health.MaxHealth:0}" );
 			if ( IsInstanceValid( swarm ) ) swarm.QueueFree();
+			// The Deep Diver shot by the host: its wounds (holes carved into the suit) must show on the joiner's copy too.
+			var diver = DeepDiver.Spawn( scene, Nav.Closest( player, other.GlobalPosition + new Vector3( 0f, 0f, 30f ) ), 30000f );
+			diver.OnlyWhenTold = true;
+			await Wait( 4f );
+			for ( var i = 0; i < 10 && IsInstanceValid( diver ); i++ )
+			{
+				var front = diver.ChestAt + diver.Forward * 12f + Vector3.Up * Rng.Float( -2f, 1f ) + diver.Forward.Cross( Vector3.Up ) * Rng.Float( -1.5f, 1.5f );
+				diver.ReceiveShot( DeepDiver.TorsoIndex, 5f, (diver.ChestAt - front).Normalized(), diver.ChestAt, front, null, false );
+				await Wait( 0.25f );
+			}
+			await Wait( 1.5f );
+			if ( IsInstanceValid( diver ) ) { GD.Print( $"[autotest] net: host Deep Diver wounds {diver.CarvedHoles} in {diver.WoundedShapes} shapes" ); diver.QueueFree(); }
 			// The Leviathan swallows the joiner and spits it out: the joiner must come back out of the stomach.
 			player.GlobalPosition = other.GlobalPosition + new Vector3( -40f, 0f, -40f );
 			var leviathan = Leviathan.Spawn( scene, other.GlobalPosition + new Vector3( 8f, 2.4f, 0f ), 24000f );
@@ -436,10 +448,10 @@ public partial class AutoTest
 			bool HermitShown() => LighthouseHermit.PuppetSlams > hermitSlams && LighthouseHermit.PuppetFogs > hermitFogs && fogged > 0.3f;
 			bool gulped = false, spat = false, venom = false, glow = false;
 			float spatAt = -1f, flung = 0f, swarmMax = 0f;
-			int swarmAlive = -1, swarmCount = 0;
+			int swarmAlive = -1, swarmCount = 0, diverHoles = 0;
 			var mine = player.GetNodeOrNull<PlayerAfflictions>( "PlayerAfflictions" );
 			var surface = player.GlobalPosition.Y;
-			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat && venom && glow); t += 0.05f )
+			for ( var t = 0f; t < 150f && !(hook && beam && slam && cannons && rings && Poseidon.PuppetTridents > tridents && QueenShown() && HermitShown() && spat && venom && glow && diverHoles > 0); t += 0.05f )
 			{
 				await Wait( 0.05f );
 				gulped |= Leviathan.SwallowedLocal;
@@ -455,6 +467,7 @@ public partial class AutoTest
 					swarmCount = fish.Count;
 					if ( fish.Health.Current < swarmMax - 1f ) swarmAlive = fish.Alive;
 				}
+				foreach ( var dd in DeepDiver.All ) if ( dd.Puppet && IsInstanceValid( dd ) ) diverHoles = Math.Max( diverHoles, dd.CarvedHoles );
 				hook |= Angler.All.Any( a => a.Puppet && a.HookShown );
 				beam |= MC61.All.Any( m => m.Puppet && m.BeamShown );
 				slam |= Kraken.All.Any( k => k.Puppet && k.Attacking is Kraken.Attack.Raise or Kraken.Attack.Slam );
@@ -469,6 +482,8 @@ public partial class AutoTest
 				}
 			}
 			GD.Print( $"[autotest] net: shown here: angler hook {hook}, MC-51 beam {beam}, Kraken slam {slam}, Poseidon tridents {Poseidon.PuppetTridents - tridents}, Davey cannons {cannons}, King Raymond rings {rings}" );
+			GD.Print( $"[autotest] net: the host's Deep Diver shows {diverHoles} wounds here" );
+			Check( diverHoles > 0, "the host's shots never carved wounds into the joiner's copy of the Deep Diver" );
 			Check( hook, "the host's angler hook never showed on the joiner" );
 			Check( beam, "the host's MC-51 beam never showed on the joiner" );
 			Check( slam, "the host's Kraken slam never showed on the joiner" );

@@ -114,8 +114,12 @@ line here with every change.
   upper arm, boot or shin tear that piece off (`ForearmShare` etc.); it loses the net or the jar hand, limps or kneels; stumps keep spurting.
   Blood is red (`BloodRed`, it is a man inside): finer drops (`GooJet.Size` 0.4, bursts halved), no shell chips.
   Damage (`DeepDiverGore.cs`, user's ask): the suit wears as it is hurt (`wear` uniform: soot on brass, blood soaking the canvas); each
-  canvas hit leaves a small crater hole (only where the shot meets the suit, `SurfaceHit`) that spurts in beats and streaks down, brass hits
-  spark and dent, the glass cracks; at `Stages` (80/60/40/20% health) a pre-cut canvas plate (`BuildPrecut`, seam drawn on) falls off
+  hit carves a real wound into the suit's own mesh (`Gore/WoundCarve.cs`, user's ask: no flat discs): a ragged hole you can see into, with
+  flesh walls, a blood pool filling it, rivulets running down the body and drips from their tips, a red cloud in the water, a goo jet.
+  Shots into one spot grow one crater (up to `HoleMost`, brass `BrassMost`) instead of stacking; brass hits also spark and dent, the
+  glass cracks. Joiners see them too (a puppet's `ReceiveShot` replays the host's shot). Test: `--diver` (checks wounds, merging, legs,
+  arm, brass, a miss carves nothing), `--diver --wounds` films them fresh, bled and riddled (needs a window); `--nettest` checks a
+  joiner's puppet is wounded; at `Stages` (80/60/40/20% health) a pre-cut canvas plate (`BuildPrecut`, seam drawn on) falls off
   and leaves a simple dented hole that bleeds (chest, shoulder, thigh, elbow); bolts pop off; the
   helmet lamp shorts and keeps arcing, a shoulder tears; a side port bursts and the tank splits (underwater versions, user's ask, no
   fire: `DeepDiverVents.cs`, `DiverVent` Short arcs, Air jet, Hot red-hot split; `DiverAirBurst` for blasts; `DiverSlag` hot slag
@@ -242,14 +246,16 @@ line here with every change.
   `Pull` skip the navmesh snap), so the Gore Vac can reel a bubble in.
   Test: `--classes` (with `--shots`: the picker, a bubbled crab, a Mega Bubble, a pop, the gun).
 - Robot picker (user's ask 12/3, "a turntable ... in the charging tanks ... robots dancing"): `Game/PickerStage.cs`, a
-  SubViewport world of its own drawn full screen (the level's 3D is off while it's up, `Root.Disable3D`). Ten glass
-  charging tanks on a turntable (`Radius` 3.6 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
+  SubViewport world of its own drawn full screen (the level's 3D is off while it's up, `Root.Disable3D`). A wooden
+  room like the dock house inside (plank floor and walls, beams, three warm lamps; user's ask 12/4: wood, calmer). Ten
+  glass charging tanks (`GlassRadius` 0.95 m) on a dark wood turntable (`Radius` 4.4 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
   front one wakes (eyes up, readout full) and dances, the rest hang asleep, bubbles and charge rings sweeping up.
   Dances are bone turns from rest (`PickerTank.Pose`, legs by two-bone IK so the feet stay down), one per robot at
   116 bpm: Ram groove, Vac the robot, Trident disco point, Hook sprinkler, Coral arm wave, Goo jelly, Eel body wave,
   Chef stir, Pinball flippers, Kraken tentacles. Few words (user's ask): name, tagline, chips (weapons, move), a dot
   per robot (`Pick1`..`Pick10`), arrows, Play, Back. Left/right, stick, wheel and arrows turn it; 1 to 0 turn to a
-  robot, the same key again picks. Test: `--pickershots` (CI headless; in a window with `--shots` every robot and
+  robot, the same key again picks. Test: `--pickershots` (every dance sampled for 16 s stays 3 cm inside the glass and
+  under the lid, `PickerTank.Clearance`; CI headless; in a window with `--shots` every robot and
   dance strips, `--dances id,id`).
 - The Gore Vac (slot 4, slot 1 for Vac-Bot, `Weapons/GoreVac.cs` as a `PlayerWeapon` partial with `Vacuum` set, model `GoreVacModel.cs` on
   the Blaster's rig like the trident) is all pushes and pulls. Controls (user's choice): right click sucks, left click
@@ -771,6 +777,13 @@ line here with every change.
   (`fx_light_shaft.gdshader`) out past the basin and leviathan silhouettes (`fx_silhouette.gdshader`, no fog) circling
   high over the rim. Marine snow is round and fades near the camera. Mood goes far away or high up, never between the
   player and the enemies. Tests: `--bulbs`, `--clarity` (shots need a window: before and after views of each area).
+- Wounds (`Gore/WoundCarve.cs`, made for the Deep Diver, any PartCreature can use it): real holes carved in the shader, no mesh
+  edits. `WoundCarve.Variant(code)` turns any spatial shader into a wounded one (front faces inside a ragged sphere are discarded, back
+  faces draw the cavity at the sphere's exit depth, blood runs down from each wound in model space); up to `Max` 12 wounds per mesh in
+  uniform arrays. `Wounds.Allow` a material (ShaderMaterial or StandardMaterial3D), `Gather` the meshes, `Hit` finds the exact skin point
+  (`TriangleMesh`), `Carve` adds or grows a wound; a wounded mesh gets its own material copy, uploads only when changed and ticks
+  `wound_now` at 10 Hz. Blood and flesh carry emission so they stay red under the Flat stylize pass. Keep the variant shaders in static
+  fields and rerun the warmup record (`--spawnlag --warmup --record` shoots the diver for them).
 - Gibs (the chunking pass): `Gore/GibKit.cs` builds detailed pieces in code (curved shell shards with a pale underside,
   faceted rocks with fresh broken faces, flesh chunks with skin, fat and meat, smooth jelly lumps, torn ends with a skin
   rim, meat, bone and sinew) and throws them with a hull collider. `Gore/GibRecipes.cs` says what each creature is made

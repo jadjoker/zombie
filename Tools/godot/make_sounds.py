@@ -943,6 +943,16 @@ def build():
     s["anchor_thud"] = presence(reverb(mix((thump(0.4, 100, 35, 0.25), 0, 1.3), (steel(380, 0.25) * 0.35, 0, 1.0),
                                            (spectral(noise(0.3), lo=200, hi=1500) * env(int(SR * 0.3), 0.002, 0.15), 0, 0.6)), room=0.4, wet=0.25), 0.7)
     s["kraken_vault"] = reverb(mix((squelch(0.25, 200, 900, 1.0), 0, 1.0), (thump(0.2, 180, 70, 0.08), 0, 0.9), (whoosh(0.45, 400, 1800, 0.5, 0.4), 0.04, 0.9)), room=0.3, wet=0.2)
+    # The ally spider's egg (user's ask: find a hidden egg, watch it hatch). After the rest so no other recipe's seed moves.
+    beat = lambda f: mix((thump(0.22, f, f * 0.45, 0.12), 0, 1.0), (squelch(0.12, 160, 600, 0.4) * 0.35, 0, 1.0))
+    s["egg_heartbeat"] = reverb(mix((beat(95), 0, 1.0), (beat(80), 0.2, 0.7), length=0.7), room=0.5, wet=0.35)
+    s["egg_crack"] = reverb(mix((crackle(0.18, 520, 1500, 7000) * env(int(SR * 0.18), 0.0005, 0.1), 0, 1.0), (click(2900, 0.04, 0.015), 0, 0.9),
+                                (thump(0.1, 340, 160, 0.04), 0, 0.4)), room=0.35, wet=0.25)
+    s["egg_hatch"] = presence(reverb(drive(mix((crackle(0.35, 600, 900, 6500) * env(int(SR * 0.35), 0.0005, 0.2), 0, 1.0), (thump(0.3, 180, 60, 0.15), 0, 1.0),
+                                                (squelch(0.45, 220, 1500, 1.0), 0.03, 0.9), *[(blub(rng.uniform(260, 420), rng.uniform(800, 1300), 0.06), 0.1 + i * 0.07, 0.4) for i in range(6)]), 1.5),
+                                     room=0.45, wet=0.3), 0.6)
+    trill = tone(0.4, 1500, 2300) * (0.55 + 0.45 * np.sin(2 * np.pi * 26 * t(0.4))) * bell(int(SR * 0.4), 0.3)
+    s["spider_chirp"] = reverb(mix((trill * 0.6, 0, 1.0), (tone(0.18, 2600, 1900) * env(int(SR * 0.18), 0.005, 0.12) * 0.4, 0.34, 1.0)), room=0.3, wet=0.25)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

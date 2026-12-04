@@ -43,6 +43,7 @@ public partial class SeaSpider
 		var owner = mine is not null && (mine.IsAlive || guarding) ? mine : PlayerSurvivor.FindNearestAlive( GlobalPosition );
 		var ownerPos = owner?.WorldPosition ?? GlobalPosition;
 		TrackOwner( ownerPos, dt );
+		if ( HatchThink( owner, dt ) ) return;
 		var facing = owner?.Controller.EyeAngles.WithPitch( 0f ).Forward.Flat().SafeNormal() ?? -GlobalBasis.Z;
 		if ( facing.LengthSquared() < 0.5f ) facing = Vector3.Forward;
 
@@ -62,7 +63,7 @@ public partial class SeaSpider
 			var high = LowestRise( currentEnemy ) > ReachHeight * S;
 			var reach = AttackRange * S * 0.9f;
 			// Out of reach (or over its head): the laser, whenever it is ready.
-			if ( (high || distance > LaserMin) && timeSinceHarpoon >= HarpoonCooldown ) Harpoon( currentEnemy, owner );
+			if ( (high || distance > LaserMin) && timeSinceHarpoon >= LaserCooldown ) Harpoon( currentEnemy, owner );
 			if ( Lasering ) { NetVelocity = Vector3.Zero; agent.Stop(); return; }
 			faceTo = toEnemy;
 			if ( high )

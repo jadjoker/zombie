@@ -135,7 +135,7 @@ public partial class AutoTest
 		var lone = JunkCrab.Spawn( GetTree().CurrentScene, Nav.Closest( player, still + ahead * 10f ), 5000f );
 		var firedAt = -1f;
 		var before = ally.LaserTime;
-		for ( var t = 0f; t < 4f && firedAt < 0f; t += 1f / 60f )
+		for ( var t = 0f; t < SeaSpider.AllyLaserCooldown + 1.5f && firedAt < 0f; t += 1f / 60f )   // the ally waits 6.5 s between lasers (12/4)
 		{
 			lone.StunnedUntil = Clock.Now + 1.0;
 			await ToSignal( GetTree(), SceneTree.SignalName.PhysicsFrame );

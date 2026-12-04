@@ -102,6 +102,15 @@ public partial class AutoTest
 			var laser = SpiderLaser.Create( player, new Color( 0.3f, 1f, 0.9f ) );
 			laser.Pose( from, from + eye.Basis.X * 3f, SpiderLaser.Charge * 0.5f, 0.016f );
 			laser.Pose( from, from + eye.Basis.X * 3f, SpiderLaser.Charge + 0.05f, 0.016f );
+			// The spider egg, whole and cracked, and a hatched cup with shards.
+			var eggs = new[] { new EggNest(), new EggNest() };
+			for ( var i = 0; i < eggs.Length; i++ )
+			{
+				GetTree().CurrentScene.AddChild( eggs[i] );
+				eggs[i].GlobalPosition = from + eye.Basis.X * (i - 0.5f) * 1.5f - eye.Basis.Y * 0.5f;
+			}
+			eggs[0].PoseCracked();
+			eggs[1].PoseHatched();
 			await Wait( 0.1f );
 			ShaderPrep.RecordFrom( GetTree().Root );
 			// The robot picker's tanks and painted robots.

@@ -251,6 +251,7 @@ line here with every change.
   `trident_flesh`, `trident_charge`, `bubble_pop`) come from `Tools/godot/make_sounds.py`; trail bubbles pop (`TridentBolt.Pop`). `ShipWreck.Kudzu` grows alien
   vines over the hull, deck and deckhouse.
 - Robot classes (`Player/RobotClass.cs`): each robot has its own weapons and mouse 4 move; both swing the axe.
+  Every robot walks and sprints `PlayerMovement.SlowerBy` (0.2 m/s) slower than the old 320/470 units (12/4, user's ask).
   Ram-Bot and Vac-Bot have 175 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
   (slot 2), and the reverse-thrust blink (`Jetpack.TryBlink`, `RobotClass.Blink`: a tap bursts you the way you move
   for `BlinkCost` power, burning `BlinkGunk` from the tank for `BlinkGunkBoost` more distance and a goo trail; it
@@ -283,14 +284,16 @@ line here with every change.
   `Pull` skip the navmesh snap), so the Gore Vac can reel a bubble in.
   Test: `--classes` (with `--shots`: the picker, a bubbled crab, a Mega Bubble, a pop, the gun).
 - Robot picker (user's ask 12/3, "a turntable ... in the charging tanks ... robots dancing"): `Game/PickerStage.cs`, a
-  SubViewport world of its own drawn full screen (the level's 3D is off while it's up, `Root.Disable3D`). Ten glass
-  charging tanks on a turntable (`Radius` 3.6 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
+  SubViewport world of its own drawn full screen (the level's 3D is off while it's up, `Root.Disable3D`). A wooden
+  room like the dock house inside (plank floor and walls, beams, three warm lamps; user's ask 12/4: wood, calmer). Ten
+  glass charging tanks (`GlassRadius` 0.95 m) on a dark wood turntable (`Radius` 4.4 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
   front one wakes (eyes up, readout full) and dances, the rest hang asleep, bubbles and charge rings sweeping up.
   Dances are bone turns from rest (`PickerTank.Pose`, legs by two-bone IK so the feet stay down), one per robot at
   116 bpm: Ram groove, Vac the robot, Trident disco point, Hook sprinkler, Coral arm wave, Goo jelly, Eel body wave,
   Chef stir, Pinball flippers, Kraken tentacles. Few words (user's ask): name, tagline, chips (weapons, move), a dot
   per robot (`Pick1`..`Pick10`), arrows, Play, Back. Left/right, stick, wheel and arrows turn it; 1 to 0 turn to a
-  robot, the same key again picks. Test: `--pickershots` (CI headless; in a window with `--shots` every robot and
+  robot, the same key again picks. Test: `--pickershots` (every dance sampled for 16 s stays 3 cm inside the glass and
+  under the lid, `PickerTank.Clearance`; CI headless; in a window with `--shots` every robot and
   dance strips, `--dances id,id`).
 - The Gore Vac (slot 4, slot 1 for Vac-Bot, `Weapons/GoreVac.cs` as a `PlayerWeapon` partial with `Vacuum` set, model `GoreVacModel.cs` on
   the Blaster's rig like the trident) is all pushes and pulls. Controls (user's choice): right click sucks, left click
@@ -661,13 +664,25 @@ line here with every change.
   bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
   Squeezin' (Brawler capstone, replaced Kraken's Wrath; nothing is squeezed before it; row 3 is Heavy Stakes, +8%
-  eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3): tap still fires a stake, hold 0.2 s on a mob the Whiplash can
-  throw within 5 m coils it, and one that lives is flung out on letting go (`Fling`) (`KrakenSqueeze`: five coils,
-  its meshes swell and squash like a watermelon in rubber bands, since a mob's rig copies only its rotation), crush
-  10 to 40 a second; a crush kill pops (`Pop`, 40 splash in 3 m). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (70, 100 degrees, 1.1 s) with the anchor drawn in the world where the sweep is; right click
-  Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back in), or Sunken Ship when ready
-  (capstone: arcs onto the aimed spot, 150+ in 4 m, 15 s). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
+  eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3). 12/4 (user's ask): no
+  more holding right click (right click always fires a stake on the press); with Squeezin' the eruption's tentacles
+  wrap every mob in the circle the Whiplash can throw instead of launching it (`KrakenEruption.Strike` ->
+  `KrakenSqueeze.Grab`), hold it still (pinned where it was grabbed, `pin`, and dazed) and crush it 10 to 40 a second
+  (ramping over the hold) for `SqueezeHold` 1.5 s (+0.5 s a rank; 12/4, was 3 s), then the arm lets go and erupts
+  straight up like an eruption tentacle, throwing what lives up and a little out (`Erupt`, `Erupting`, `SqueezeOut`);
+  an aftershock leaves wrapped mobs wrapped; a crush kill pops (`Pop`, 40 splash in 3 m).
+  The wrap (`KrakenSqueeze.Measure`/`Coil`): one eruption-style tentacle (`KrakenTentacle`, now with any number of
+  pieces) rises out of the sand on the circle's side and coils round the middle of the body turn against turn (the
+  coils overlap, no gaps), suckers against the body. Each mob is measured from its mesh bounds in its own frame: a
+  long, low body (shark, fish, ray, crab) is wrapped round its length, over the back and under the belly; a tall one
+  round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
+  again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
+  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
+  left click a slow swing (70, 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
+  where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
+  in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
+  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +10 degrees and +5%
+  knockback, Quick Haul -5% swing and cast time (5 ranks each: 50%, 50 degrees and 25%, 25%). Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
   capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
   tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
@@ -676,11 +691,14 @@ line here with every change.
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
   Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
   Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
-  (`IdleArm`, first and third person). The squeeze wraps the waist with a strap over the back; meshes squash toward the
-  wrap from head and toe and bulge out beside it (`Deform`, after the mob poses); a pop knocks the rest out of the
-  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the outer half of
-  the chain, both grown by Long Chain), not in front of the robot. Right click fires Sunken Ship whenever it's ready,
-  else casts. Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
+  (`IdleArm`, first and third person). It no longer shakes as the robot walks (12/4): `KrakenTentacle` and `KrakenFlail`
+  are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
+  person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
+  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
+  the hand, `SwingChainRadius` 0.6 m, both reaching `SwingBelow` 1.6 m down for mobs on the floor under a level swing,
+  12/4: it was hard to land in first person; grown by Long Chain), not in front of the robot. The Octopus Gun's mouth
+  (`KrakenModels.GunMuzzle`) is the brass ring's middle so the tentacle grows out of the gun; the loaded stake model is
+  hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
   (`PoseidonVortex`), not a Kraken move.
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
@@ -937,7 +955,8 @@ line here with every change.
   `SpiderLaser.Charge` 0.55 s (it stops, rears up on its hind legs trembling, the lure pulls straight at the target, an orb
   swells on the bulb, a ring spins in, motes stream in, a faint aim line), `Fire` 0.32 s (a thick beam with a white core and
   running energy, muzzle flash, light, recoil kick on body and lure, `ray_zap`/`eel_discharge`, a small shake near the hit),
-  `Recover` 0.3 s; `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
+  `Recover` 0.3 s; the ally lasers 2/5 as often as an enemy spider would (12/4, user's ask: `AllyLaserCooldown`
+  6.5 s between shots, `LaserCooldown`); `SpiderLaserImpact` is the flash, shockwave ring, sparks and bubbles. The host hits once at fire
   (`UpdateLaser`, traced: a wall stops the beam and the damage); `HarpoonCooldown` 2.2 s, `HarpoonDamage` 1.36 (same damage
   over time as the old strand). Joiners get `timeSinceLaser` and the aim in the snapshot and play the same effect. The
   glow shader is `SpiderLaser.GlowShader`; `--spawnlag --record` spawns one so it's in the warmup. Test `--spiderlaser`
@@ -955,6 +974,22 @@ line here with every change.
   (follow walk/run, idle, a pack of crabs, a lone crab at 10 m; `--maze` adds a walk through the Abyss; `--shots` films).
   Before/after: 5.3 to 3.5 m behind at a walk, 2 s to 0 s standing still while left behind, 13 to 0 target flips, 123 to
   303 damage on the crab pack in 12 s; in the Abyss 5.8 m behind on average (16.7 m at worst round corners).
+  The spider is earned (12/4, user's ask: find a hidden egg, watch it hatch; `Game/SpiderEgg.cs`, `Creatures/SeaSpiderHatch.cs`):
+  a robot starts without one (`AllyCommander.Unlocked`; `StartWithAlly` keeps the old start under `--autotest` unless
+  `--egg`; the dev menu's spawn unlocks it). `SpiderEgg.Tick` (host) hides an egg 4 s into each area while any robot has no
+  spider: `FindSpot` tries 160 navmesh spots past `MinFromMiddle` 30 m, joined to the area's middle, off keys, chests and
+  the teleporter, and keeps the most shut in (`Hidden`: 16 short rays out and one up hitting rock, plants or wreckage).
+  `EggNest`: a pale speckled egg (glowing teal speckles) in a ring of pebbles held by silk; a heartbeat (`egg_heartbeat`,
+  heard within `HeartbeatRange` 22 m) swells its glow, and a bubble rises now and then. A robot without a spider within
+  `Reach` 1.7 m wakes it: it rocks harder and harder, cracks three times (`egg_crack`, glowing seams, chips), and at
+  `BurstAt` 2.4 s the top bursts (`egg_hatch`, shards, flash, bubbles, sand); the bottom stays as a cup. The spider comes
+  out at `HatchStartSize` 0.3, curled up, unfolds and stands, chirps (`spider_chirp`), shakes, and grows to full size over
+  `HatchTime` 4.2 s (`SeaSpider.StartHatch`; `Size` drives the rig). From then on that robot keeps its spider. In co-op each
+  robot finds its own egg (a new one is hidden after a hatch while anyone has none). Online: the host places and hatches;
+  `SpiderEgg.Pack` rides the wave state from index 12, joiners build it and ask with `Net.RequestEgg`; the spider's
+  snapshot carries its hatch age (puppets grow too) and its owner's peer id in two halves (it was one float). Test `--egg`
+  (no spider at start, egg reachable and hidden, hatch, grows, follows, comes back, no second egg, new eggs in the
+  wreck site and the Abyss; `--quick` stops after the shore, `--shots` pictures the hatch, needs a window).
 - The mimic octopus (`Creatures/MimicOctopus.cs`, `MimicLook.cs`, user's pick): scenery like the garden eels (never in the
   round). Each sea mine (`SeaMine.PlaceRandom`, respawns too) and glow bulb (`AlienFloaters.AddBulb`) laid is a mimic
   `MimicOctopus.Chance` (0.2%) of the time, host and offline only, disguised with the mine's own ball and chain

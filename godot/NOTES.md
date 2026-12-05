@@ -666,7 +666,7 @@ line here with every change.
   `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
   down onto the floor (`Slam`, `KrakenFlight.Launch` down) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
   Arm +9% a rank; "SLAM!" past `GripRed` 0.85). A tap grabs and slams at once, low. Each grab spends a round from the
-  same 1/36 as the stakes (user's ask 12/5: shared ammo; reload 1.8 s). Mobs on the Whiplash's list (`KrakenFx.Launchable` =
+  same 3/36 as the stakes (user's ask 12/5: shared ammo; 1.8 s reload when the drum is empty). Mobs on the Whiplash's list (`KrakenFx.Launchable` =
   `HookFx.WhipThrowable`, whatever their health, user's ask; dazed with `KrakenFx.Daze`, since `Creature.Stun` skips
   mobs over 1000 health) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
   bowl over what they hit and land dazed; Bowling Alley makes a slammed mob skid farther (`SlamSkid` +15% a rank) and

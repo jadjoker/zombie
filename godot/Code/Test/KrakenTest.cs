@@ -88,7 +88,7 @@ public partial class AutoTest
 		var tapLost = tapHp - Hp( tapped );
 		GD.Print( $"[autotest] krakenbot: tap let go at {gun.LastGripPower:0.00}, the crab lost {tapLost:0}; ammo {gun.Ammo}/{gun.Reserve} (was 1/{reserve}), reloading {gun.IsReloading}" );
 		Check( tapLost > 0f && tapLost < KrakenFx.GripMax * 0.6f * (gun.CurrentDamage / KrakenFx.GripMax), "a tap did not slam the crab for low damage" );
-		Check( gun.Ammo == 0 || gun.IsReloading || gun.Reserve < reserve, "a grab did not cost a round from the shared 1/36" );
+		Check( gun.Ammo == 0 || gun.IsReloading || gun.Reserve < reserve, "a grab did not cost a round from the shared 3/36" );
 		gun.InfiniteAmmo = true;
 		gun.SetNetAmmo( gun.MagazineSize );
 		await Wait( 1f );

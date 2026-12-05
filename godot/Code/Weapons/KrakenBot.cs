@@ -33,7 +33,7 @@ public partial class PlayerWeapon
 	{
 		Name = "OctopusGun", DisplayName = "Octopus Gun", Slot = slot, ModelName = "octogun", OctoGun = true,
 		Damage = KrakenFx.GripMax, FireRate = 1f, Range = KrakenFx.GripRange,
-		MagazineSize = 1, StartingReserve = 36 /* the grip and the stakes share 1/36 (user's ask 12/5; 3/36 stakes before) */, ReloadTime = KrakenFx.StakeReload, Automatic = true,
+		MagazineSize = 3, StartingReserve = 36 /* the grip and the stakes share 3/36 (user's ask 12/5) */, ReloadTime = KrakenFx.StakeReload, Automatic = true,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.1f, FovKickPerShot = 0f,
 	};
 
@@ -164,7 +164,7 @@ public partial class PlayerWeapon
 	/// </summary>
 	void TryGrip( bool pressed )
 	{
-		// One round a grab, from the same 1/36 as the stakes (user's ask 12/5).
+		// One round a grab, from the same 3/36 as the stakes (user's ask 12/5).
 		if ( IsReloading ) return;
 		if ( Ammo <= 0 && !InfiniteAmmo )
 		{

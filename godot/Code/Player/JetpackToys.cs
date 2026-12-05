@@ -37,7 +37,7 @@ public partial class Jetpack
 	/// reach, the ball curving onto an enemy just off its line, enemies near its path pulled into it.
 	/// </summary>
 	public enum RollAssists { None, BigReach, Homing, Magnet }
-	public static RollAssists RollAssist = RollAssists.None;
+	public static RollAssists RollAssist = RollAssists.Magnet;   // the user picked the magnet (12/5)
 	float RollReach => PinballFx.RollReach * (RollAssist == RollAssists.BigReach ? 1.5f : 1f);
 
 	/// <summary> Homing: the enemy the ball curves onto (near, within ~40 degrees of its heading, not just hit). </summary>

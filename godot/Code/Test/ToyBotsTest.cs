@@ -253,6 +253,9 @@ public partial class AutoTest
 		// ---- Tilt Slam: a hop, jump again in the air, and the landing throws the crabs round it ----
 		jet.TestRefill();
 		Stand( a );
+		// The magnet would drag the side crabs into the roll and bowl them away before the slam: test the slam alone.
+		var assist = Jetpack.RollAssist;
+		Jetpack.RollAssist = Jetpack.RollAssists.None;
 		var ring = new[] { 2.2f, -2.2f }.Select( x => Crab( a, a.Spot + a.Ahead * 3f + a.Side * x, 600f ) ).Append( Crab( a, a.Spot + a.Ahead * 5.5f, 600f ) ).ToList();
 		await Wait( 0.8f );
 		Stand( a );
@@ -272,6 +275,7 @@ public partial class AutoTest
 		if ( jet.Rolling ) jet.TestRoll();
 		GD.Print( $"[autotest] pinballbot: Tilt Slam {PinballFx.Slams - slamsBefore} (airborne {slammed}), crabs hit {PinballFx.SlamHits - slamHitsBefore}, they lost {ringHp - ring.Sum( Hp ):0}" );
 		Check( PinballFx.Slams - slamsBefore == 1 && PinballFx.SlamHits - slamHitsBefore >= 2, "the Tilt Slam did not hit the crabs round its landing" );
+		Jetpack.RollAssist = assist;
 		Clear( a );
 		await Wait( 0.3f );
 		BalanceLine( launcher );

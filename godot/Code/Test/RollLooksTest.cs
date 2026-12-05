@@ -109,7 +109,7 @@ public partial class AutoTest
 			Clear( a );
 			await Wait( 0.5f );
 		}
-		Jetpack.RollAssist = Jetpack.RollAssists.None;
+		Jetpack.RollAssist = Jetpack.RollAssists.Magnet;
 		Done();
 	}
 

@@ -560,7 +560,7 @@ line here with every change.
   its numbers, shown now -> next; "[blast]" in a line becomes the button. The page calls capstones ULTIMATE and a shut row says
   "N MORE POINTS TO UNLOCK" (user's ask 12/4: no jargon). Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
 - Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
-  (180/s), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5), Chef mallet 93.5 (110/s), fryer 8.5 a tick
+  (180/s), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5; the swat was replaced by the Grip the same day), Chef mallet 93.5 (110/s), fryer 8.5 a tick
   (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
@@ -658,11 +658,19 @@ line here with every change.
   from the joiner.
 - Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,
   brass trim; picked with 0). Numbers in `KrakenFx` (`Weapons/KrakenFx.cs`), models `KrakenModels` (`KrakenTentacle`,
-  `KrakenFlail`). Octopus Gun (slot 1, `Weapons/KrakenBot.cs`): left click Swat, a tentacle lash over a 70 degree arc
-  (40, 4 m); `ArcSweep` hits each mob at the moment the tip reaches it, in order. Mobs on the Whiplash's list (`KrakenFx.Launchable` =
+  `KrakenFlail`). Octopus Gun (slot 1, `Weapons/KrakenBot.cs`): left click Grip (12/5, user's ask; replaced the Swat): hold left
+  click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
+  nearest the crosshair in a 22 degree cone out to `GripRange` 12 m, in sight; Long Reach +1.5 m a rank), wraps it with
+  the squeeze's coil (`KrakenSqueeze.Hold`, `Gripping`: no crush, no stretch) and holds it 1.3 m off the floor
+  (`GripLift`). While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
+  `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
+  down onto the floor (`Slam`, `KrakenFlight.Launch` down) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
+  Arm +9% a rank; "SLAM!" past `GripRed` 0.85). A tap grabs and slams at once, low. Each grab spends a round from the
+  same 1/36 as the stakes (user's ask 12/5: shared ammo; reload 1.8 s). Mobs on the Whiplash's list (`KrakenFx.Launchable` =
   `HookFx.WhipThrowable`, whatever their health, user's ask; dazed with `KrakenFx.Daze`, since `Creature.Stun` skips
   mobs over 1000 health) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
-  bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
+  bowl over what they hit and land dazed; Bowling Alley makes a slammed mob skid farther (`SlamSkid` +15% a rank) and
+  bowl harder. Online the grip runs on every machine (the weapon code), the puppet is only drawn wrapped. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
   Squeezin' (Brawler capstone, replaced Kraken's Wrath; nothing is squeezed before it; row 3 is Heavy Stakes, +8%
   eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3). 12/4 (user's ask): no
@@ -689,11 +697,10 @@ line here with every change.
   (12/4, `KrakenSqueeze.Grab`) but an eruption still throws it. Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
   capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
-  tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
-  Swat is meant; one boss stagger cooldown shared by every move
+  tap/hold split; an eruption breaks a squeeze and throws harder, nothing airborne is squeezed or gripped; one boss stagger cooldown shared by every move
   (`KrakenFx.Stagger`, 6 s); stacked bonuses capped at 2.5x (`Bonus`); pops splash only. Hit stop
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
-  Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
+  Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot` (grip, bar bounce, slam damage, tap, shared ammo, no Warden); `--netrobots` grips, erupts and swings from the joiner.
   Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
   (`IdleArm`, first and third person). It no longer shakes as the robot walks (12/4): `KrakenTentacle` and `KrakenFlail`
   are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first

@@ -2,7 +2,8 @@ using System.Linq;
 using Godot;
 
 /// <summary>
-/// --krakenbot (issue #52): the swat knocks a crab flying and spikes one in the air; an eruption launches a crab and only
+/// --krakenbot (issue #52): a left hold grips the crab in front (lifted, not hurt), the power bar runs to red and back, letting
+/// go slams it for more the fuller the bar, a tap slams for little and costs a shared round, a Cave Warden is never gripped; an eruption launches a crab and only
 /// staggers a heavy one (the shared boss stagger refuses a second inside its gap); a right click tap fires a stake and a
 /// hold squeezes (a crush kill pops and splashes the crab beside it, an airborne crab can't be squeezed); the anchor's
 /// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; nothing is squeezed before Squeezin', and a squeezed mob is held still, then thrown by an eruption.
@@ -32,36 +33,84 @@ public partial class AutoTest
 		GD.Print( $"[autotest] krakenbot: paint pinned on {bodies.Count} meshes, {sliding} surfaces still triplanar" );
 		Check( bodies.Count > 0 && sliding == 0, "the robot's paint is not pinned to its skin" );
 
-		// ---- Swat: a crab in front is hit and knocked flying ----
-		var swatted = Crab( a, a.Spot + a.Ahead * 2.5f, 800f );
+		// ---- Grip: a left hold grabs the crab in front (auto aim), lifts it, and the bar runs up and back down ----
+		var gripped = Crab( a, a.Spot + a.Ahead * 6f, 800f );
 		await Wait( 0.8f );
-		await Face( a, CrabBody( swatted ) );
+		await Face( a, CrabBody( gripped ) );
 		var launched = KrakenFx.Launched;
-		gun.StartSwat();
-		await Wait( 0.25f );
-		var flew = KrakenFlight.Airborne( swatted );
+		var floorY = gripped.GlobalPosition.Y;
+		gun.TestLeft = true;
+		for ( var i = 0; i < 60 && !gun.GripHolding; i++ ) await Wait( 0.02f );
+		Check( gun.GripHolding && gun.GripVictim == gripped && KrakenSqueeze.Of( gripped )?.Gripping == true, "a left hold did not grab the crab in front" );
 		await Wait( 0.4f );
-		if ( shots is not null ) await Shot( "kraken_swat" );
-		GD.Print( $"[autotest] krakenbot: swats {KrakenFx.Swats}, hits {KrakenFx.SwatHits}, launched {KrakenFx.Launched - launched}, flew {flew}; the crab lost {800f - Hp( swatted ):0}" );
-		Check( KrakenFx.SwatHits >= 1 && 800f - Hp( swatted ) >= KrakenFx.SwatDamage * 0.9f, "the swat did not hit the crab in front" );
-		Check( KrakenFx.Launched > launched, "the swat did not knock the crab flying" );
+		var lifted = gripped.GlobalPosition.Y - floorY;
+		Check( lifted > 0.5f, $"the gripped crab was not lifted ({lifted:0.00} m)" );
+		Check( Hp( gripped ) >= 799f, "the grip squeezed the crab (it should only hold)" );
+		// The bar bounces: it rises to red, then falls back toward green.
+		var hp = 0f;
+		var barPeak = 0f;
+		var fell = false;
+		for ( var t = 0f; t < KrakenFx.GripCycle * 1.6f; t += 0.03f )
+		{
+			var p = gun.GripPower;
+			if ( p > barPeak ) barPeak = p;
+			else if ( barPeak > 0.9f && p < barPeak - 0.15f ) fell = true;
+			await Wait( 0.03f );
+		}
+		if ( shots is not null ) await Shot( "kraken_grip" );
+		Check( barPeak > 0.9f && fell, $"the grip bar did not run up to red and bounce back (peak {barPeak:0.00})" );
+		// Let go near the top: thrown to the floor for close to full damage.
+		for ( var i = 0; i < 120 && gun.GripHolding && gun.GripPower < 0.92f; i++ ) await Wait( 0.01f );
+		var before = Hp( gripped );
+		gun.TestLeft = false;
+		await Wait( 0.1f );
+		var lost = before - Hp( gripped );
+		var want = MathX.Lerp( KrakenFx.GripMin, KrakenFx.GripMax, gun.LastGripPower ) * (gun.CurrentDamage / KrakenFx.GripMax);
+		GD.Print( $"[autotest] krakenbot: grips {KrakenFx.Grips}, grabs {KrakenFx.Grabs}, slams {KrakenFx.Slams}, lifted {lifted:0.00} m, bar peak {barPeak:0.00}, let go at {gun.LastGripPower:0.00}, the crab lost {lost:0} (want {want:0})" );
+		Check( lost >= want * 0.9f && gun.LastGripPower > 0.85f, "letting go near red did not slam the crab for near full damage" );
+		Check( KrakenFx.Launched > launched, "the slam did not throw the crab" );
 		await Wait( 1.5f );
 		Clear( a );
 
-		// ---- Spike: a crab in the air is swatted down for half again ----
-		var spiked = Crab( a, a.Spot + a.Ahead * 2.5f, 800f );
+		// ---- Tap: grabs and slams at once, at the bar's bottom (low damage); it costs one shared round ----
+		var tapped = Crab( a, a.Spot + a.Ahead * 4f, 800f );
 		await Wait( 0.8f );
-		await Face( a, CrabBody( spiked ) );
-		KrakenFlight.Launch( player, gun, spiked, Vector3.Up * 4f );
-		Check( KrakenFlight.Airborne( spiked ), "the test crab did not go up" );
-		Check( KrakenSqueeze.Grab( gun, player, spiked, spiked.GlobalPosition, 1 ) is null, "a crab in the air could be squeezed (rule 2)" );
-		var spikes = KrakenFx.Spikes;
-		var hp = Hp( spiked );
-		for ( var i = 0; i < 3; i++ ) { AimAt( CrabBody( spiked ) ); await Wait( 0.03f ); }
-		gun.StartSwat();
-		for ( var t = 0f; t < 0.4f; t += 0.03f ) { AimAt( CrabBody( spiked ) ); await Wait( 0.03f ); }
-		GD.Print( $"[autotest] krakenbot: spikes {KrakenFx.Spikes - spikes}; the spiked crab lost {hp - Hp( spiked ):0}" );
-		Check( KrakenFx.Spikes > spikes && hp - Hp( spiked ) >= KrakenFx.SwatDamage * KrakenFx.SpikeScale * 0.9f, "a swat on a crab in the air did not spike it for half again" );
+		await Face( a, CrabBody( tapped ) );
+		gun.InfiniteAmmo = false;
+		gun.SetNetAmmo( 1 );
+		var reserve = gun.Reserve;
+		var tapHp = Hp( tapped );
+		gun.TestLeft = true;
+		await Wait( 0.05f );
+		gun.TestLeft = false;
+		for ( var i = 0; i < 60 && gun.LastGripPower > 0.3f; i++ ) await Wait( 0.02f );
+		await Wait( 0.6f );
+		var tapLost = tapHp - Hp( tapped );
+		GD.Print( $"[autotest] krakenbot: tap let go at {gun.LastGripPower:0.00}, the crab lost {tapLost:0}; ammo {gun.Ammo}/{gun.Reserve} (was 1/{reserve}), reloading {gun.IsReloading}" );
+		Check( tapLost > 0f && tapLost < KrakenFx.GripMax * 0.6f * (gun.CurrentDamage / KrakenFx.GripMax), "a tap did not slam the crab for low damage" );
+		Check( gun.Ammo == 0 || gun.IsReloading || gun.Reserve < reserve, "a grab did not cost a round from the shared 1/36" );
+		gun.InfiniteAmmo = true;
+		gun.SetNetAmmo( gun.MagazineSize );
+		await Wait( 1f );
+		Clear( a );
+
+		// ---- A Cave Warden (not on the throw list) is never grabbed ----
+		var warden = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Warden, Nav.Closest( player, a.Spot + a.Ahead * 5f ), a.Spot ) as Creature;
+		warden?.Health.ResetTo( 5000f );
+		await Wait( 0.8f );
+		if ( warden is not null ) await Face( a, warden.GlobalPosition + Vector3.Up * 0.8f );
+		gun.TestLeft = true;
+		await Wait( 0.6f );
+		Check( !gun.GripHolding, "the grip grabbed a Cave Warden" );
+		gun.TestLeft = false;
+		await Wait( 0.5f );
+		Clear( a );
+		// A crab in the air can't be squeezed or gripped (rule 2).
+		var air = Crab( a, a.Spot + a.Ahead * 3f, 800f );
+		await Wait( 0.8f );
+		KrakenFlight.Launch( player, gun, air, Vector3.Up * 4f );
+		Check( KrakenFlight.Airborne( air ), "the test crab did not go up" );
+		Check( KrakenSqueeze.Grab( gun, player, air, air.GlobalPosition, 1 ) is null && KrakenSqueeze.Hold( gun, player, air ) is null, "a crab in the air could be squeezed or gripped (rule 2)" );
 		await Wait( 1.5f );
 		Clear( a );
 

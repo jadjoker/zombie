@@ -1,9 +1,10 @@
 using Godot;
 
 /// <summary>
-/// The Kraken-Bot's Octopus Gun (slot 1, issue #52). Left click: Swat, a tentacle lashing across a short arc in front;
-/// each mob is hit as the tentacle reaches it (not before, not through thin air), knocked flying (small and mid ones),
-/// bowling over what it lands on; a mob in the air is spiked down into the crowd for half again. Right click: Eruption,
+/// The Kraken-Bot's Octopus Gun (slot 1, issue #52). Left hold: Grip (user's ask 12/5, replaced the Swat): the tentacle
+/// shoots out to the mob nearest the crosshair (auto aim), wraps it like the squeeze (no crush) and holds it up while a
+/// power bar under the crosshair runs green to red and back; letting go slams it into the floor, harder the fuller the
+/// bar. One mob at a time; bosses and heavy mobs can't be held. Right click: Eruption,
 /// a stake lobbed onto the sea bed that bursts into tentacles a beat later and launches the mobs round it. With Squeezin'
 /// (the Brawler capstone; nothing is squeezed before it) the tentacles wrap and crush those mobs instead, then fling
 /// them out (`KrakenSqueeze`; user's ask 12/4: no more holding right click). The Anchor Flail is in KrakenAnchor.cs.
@@ -12,9 +13,7 @@ public partial class PlayerWeapon
 {
 	public bool OctoGun, Anchor;
 	float swatClock = 99f;
-	int swatSide = 1;
-	bool swatHitting, rightWasDown;
-	readonly HashSet<Creature> swatHit = new();
+	bool rightWasDown;
 	KrakenTentacle swatArm;
 	readonly List<(Creature C, float A, Vector3 Part)> sweepHits = new();
 	Godot.Collections.Array<Rid> krakenExclude;
@@ -26,20 +25,18 @@ public partial class PlayerWeapon
 	public float SwatLash { get; private set; }
 	public float SwatWind { get; private set; }
 	/// <summary> Swinging (a swat or the anchor), for Anchored and the third person twist. </summary>
-	public bool KrakenSwinging => OctoGun ? swatClock < KrakenFx.SwatCooldown * 0.8f : Anchor && anchorClock < AnchorCooldownNow * 0.8f;
+	public bool KrakenSwinging => OctoGun ? gripStage != GripStage.None : Anchor && anchorClock < AnchorCooldownNow * 0.8f;
 	/// <summary> The third person body's twist into the swing (degrees). </summary>
 	public float KrakenTwist { get; private set; }
 
 	public static PlayerWeapon OctopusGun( int slot = 1 ) => new()
 	{
 		Name = "OctopusGun", DisplayName = "Octopus Gun", Slot = slot, ModelName = "octogun", OctoGun = true,
-		Damage = KrakenFx.SwatDamage, FireRate = 1f / KrakenFx.SwatCooldown, Range = KrakenFx.SwatReach,
-		MagazineSize = KrakenFx.Stakes, StartingReserve = 36, ReloadTime = KrakenFx.StakeReload, Automatic = true,
+		Damage = KrakenFx.GripMax, FireRate = 1f, Range = KrakenFx.GripRange,
+		MagazineSize = 1, StartingReserve = 36 /* the grip and the stakes share 1/36 (user's ask 12/5; 3/36 stakes before) */, ReloadTime = KrakenFx.StakeReload, Automatic = true,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.1f, FovKickPerShot = 0f,
 	};
 
-	float SwatReachNow => KrakenFx.SwatReach + KrakenFx.LongReachPer * Skill( SkillId.LongReach );
-	float SwatArcNow => KrakenFx.SwatArc + KrakenFx.LongReachArcPer * Skill( SkillId.LongReach );
 	float EruptRadiusNow => KrakenFx.EruptRadius + KrakenFx.DeepRootsPer * Skill( SkillId.DeepRoots );
 
 	/// <summary> The robot's eye (in third person too: the camera sits well behind it) and the crosshair's line. </summary>
@@ -68,7 +65,8 @@ public partial class PlayerWeapon
 		anchorHeld = -1f;
 		rightWasDown = false;
 		swatClock = anchorClock = 99f;
-		swatHitting = anchorHitting = false;
+		GripOff();
+		anchorHitting = false;
 		if ( castLeg != 0 ) { castLeg = 0; castCooldown = KrakenFx.CastCooldown; }
 		KrakenTwist = 0f;
 		SwatLash = SwatWind = 0f;
@@ -79,6 +77,7 @@ public partial class PlayerWeapon
 	/// <summary> Dropped (another robot was picked): the tentacle and anchor go too (they hang off the robot, not the gun). </summary>
 	void KrakenFree()
 	{
+		GripOff();
 		if ( swatArm is not null && IsInstanceValid( swatArm ) ) swatArm.QueueFree();
 		if ( flail is not null && IsInstanceValid( flail ) ) flail.QueueFree();
 		swatArm = null;
@@ -97,63 +96,245 @@ public partial class PlayerWeapon
 	void UpdateOctoGun( float dt, bool free )
 	{
 		if ( controller.In.JustPressed( "reload" ) && Ammo < MagazineSize ) StartReload();
-		swatClock += dt;
 		DrumTurn = MathX.Lerp( DrumTurn, MathF.Round( DrumTurn / (MathF.Tau / 3f) ) * (MathF.Tau / 3f), 1f - MathF.Exp( -10f * dt ) );
-		if ( free && controller.In.Pressed( "attack1" ) && swatClock >= KrakenFx.SwatCooldown ) StartSwat();
-		UpdateSwat( dt );
+		UpdateGrip( dt, free );
 		UpdateRight( free );
 	}
 
-	// ---- Swat ----
+	// ---- Grip (left hold, user's ask 12/5; replaced the Swat) ----
 
-	/// <summary> A swat as if clicked (and the testing hook). </summary>
-	public void StartSwat()
+	enum GripStage { None, Reach, Hold, Back }
+	GripStage gripStage;
+	Creature gripTarget;
+	KrakenSqueeze grip;
+	float gripClock, gripReach, gripHeld, gripCooldown, gripRetry;
+	bool gripLetGo, leftWasDown;
+	Vector3 gripTip, gripFloor, gripHoldAt;
+	/// <summary> Tests: left click held (true) or let go (false); null leaves the real button. </summary>
+	public bool? TestLeft;
+	bool LeftDown => TestLeft ?? controller.In.Pressed( "attack1" );
+	/// <summary> A mob is held now (the HUD's power bar shows). </summary>
+	public bool GripHolding => gripStage == GripStage.Hold && grip is not null && IsInstanceValid( grip );
+	/// <summary> The power bar, 0 (green) to 1 (red): up and back down again while held (`GripCycle` each way). </summary>
+	public float GripPower => GripHolding ? PowerAt( gripHeld ) : 0f;
+	/// <summary> Tests: the power the last slam was let go at, and the mob held now. </summary>
+	public float LastGripPower { get; private set; }
+	public Creature GripVictim => GripHolding ? gripTarget : null;
+	float GripRangeNow => KrakenFx.GripRange + KrakenFx.LongReachPer * Skill( SkillId.LongReach );
+
+	static float PowerAt( float held )
 	{
-		swatClock = 0f;
-		swatSide = -swatSide;
-		swatHit.Clear();
-		swatHitting = true;
-		TimeSinceShot = 0f;
-		KrakenFx.Swats++;
-		Sfx.Play2D( "kraken_swing", 0.75f, Rng.Float( 0.92f, 1.08f ), Sfx.GunBus );
+		var p = held / KrakenFx.GripCycle % 2f;
+		return p <= 1f ? p : 2f - p;
+	}
+
+	void UpdateGrip( float dt, bool free )
+	{
+		swatArm ??= KrakenTentacle.Make( controller, "Swat Arm" );
+		gripCooldown -= dt;
+		gripRetry -= dt;
+		var down = free && LeftDown;
+		var pressed = down && !leftWasDown;
+		leftWasDown = down;
+		swatClock = gripStage == GripStage.None ? swatClock + dt : 0f;
+		switch ( gripStage )
+		{
+			case GripStage.None:
+				if ( down && gripCooldown <= 0f && gripRetry <= 0f ) TryGrip( pressed );
+				break;
+			case GripStage.Reach:
+				if ( !down ) gripLetGo = true;
+				Reaching( dt );
+				break;
+			case GripStage.Hold:
+				Holding( dt, down );
+				break;
+			case GripStage.Back:
+				Retracting( dt );
+				break;
+		}
+		KrakenTwist = MathX.Lerp( KrakenTwist, gripStage == GripStage.Hold ? -10f + 14f * GripPower : 0f, 1f - MathF.Exp( -10f * dt ) );
+		if ( DevFlags.HideWeapon ) { swatArm.Hide(); return; }
+		if ( gripStage == GripStage.None ) IdleArm();
 	}
 
 	/// <summary>
-	/// The lash: coiled back on one side through the wind-up, then the tip sweeps the arc in `SwatStrike`; every mob the
-	/// sweep passes this frame is hit, in the order the tip reaches them. The tentacle is drawn out to where the tip is.
+	/// The auto aim: the mob nearest the crosshair inside `GripCone` and range that can be thrown (the Whiplash's list,
+	/// not a school, not one in the air or on another line), in sight. A press with nothing there lashes at thin air.
 	/// </summary>
-	void UpdateSwat( float dt )
+	void TryGrip( bool pressed )
 	{
-		swatArm ??= KrakenTentacle.Make( controller, "Swat Arm" );
-		var half = SwatArcNow * 0.5f;
-		var t = swatClock;
-		var wind = KrakenFx.SwatWindUp;
-		var strike = KrakenFx.SwatStrike;
-		var end = wind + strike;
-		SwatWind = t < wind ? t / wind : 0f;
-		SwatLash = t < wind ? swatSide * SwatWind : t < end ? swatSide * (1f - 2f * (t - wind) / strike) : t < KrakenFx.SwatCooldown ? -swatSide * (1f - (t - end) / (KrakenFx.SwatCooldown - end)) : 0f;
-		KrakenTwist = SwatLash * -22f;
-		if ( DevFlags.HideWeapon ) { swatArm.Hide(); return; }
-		if ( t >= KrakenFx.SwatCooldown ) { IdleArm(); return; }
+		// One round a grab, from the same 1/36 as the stakes (user's ask 12/5).
+		if ( IsReloading ) return;
+		if ( Ammo <= 0 && !InfiniteAmmo )
+		{
+			if ( Reserve > 0 ) StartReload();
+			else if ( pressed ) Sfx.Play2D( "dry_fire", 0.5f );
+			return;
+		}
 		var eye = KEye;
 		var aim = KAim;
-		var reach = SwatReachNow;
-		var hand = KMuzzle();
-		// The sweep's angle now (degrees round the aim, + to the left), and where it was last frame.
-		float AngleAt( float time ) => time < wind ? swatSide * half * (1.15f) : time < end ? swatSide * half * (1f - 2f * (time - wind) / strike) : -swatSide * half;
-		var angle = AngleAt( t );
-		var dir = Sweep( aim, angle );
-		var tipReach = t < wind ? reach * 0.35f : t < end ? reach : MathX.Lerp( reach, 0.3f, (t - end) / (KrakenFx.SwatCooldown - end) );
-		var tip = eye + dir * tipReach + Vector3.Down * 0.2f;
-		var behind = Sweep( aim, angle + swatSide * 35f );
-		swatArm.Curve( hand, hand.Lerp( tip, 0.5f ) + behind * tipReach * 0.25f, tip, 0.11f, 0.035f, 0.06f );
-		if ( swatHitting && t >= wind )
+		var range = GripRangeNow;
+		krakenExclude ??= new Godot.Collections.Array<Rid> { controller.GetRid() };
+		Creature best = null;
+		var bestScore = float.MaxValue;
+		var bestPart = Vector3.Zero;
+		foreach ( var c in Creature.Everyone )
 		{
-			var before = AngleAt( MathF.Max( wind, t - dt ) );
-			var now = AngleAt( MathF.Min( t, end ) );
-			ArcSweep( eye, aim, reach, before, now, swatSide, SwatArcNow, swatHit, SwatHit );
-			if ( t >= end ) swatHitting = false;
+			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || c is FishSwarm || !KrakenFx.Launchable( c ) ) continue;
+			if ( c.Grabbed || KrakenFlight.Airborne( c ) || KrakenSqueeze.Of( c ) is not null ) continue;
+			var part = SkillFx.NearestPart( c, eye + aim * MathF.Min( range, eye.DistanceTo( c.GlobalPosition ) ) );
+			var to = part - eye;
+			var d = to.Length();
+			if ( d > range || d < 0.01f ) continue;
+			var angle = MathX.Deg( MathF.Acos( MathX.Clamp( to.Normalized().Dot( aim ), -1f, 1f ) ) );
+			if ( angle > KrakenFx.GripCone && d > 1.5f ) continue;
+			var score = angle + d * 0.4f;
+			if ( score >= bestScore ) continue;
+			var wall = Trace.Ray( controller, eye, part, Layers.World, krakenExclude );
+			if ( wall.Hit && wall.Distance < d - 0.4f ) continue;
+			best = c;
+			bestScore = score;
+			bestPart = part;
 		}
+		if ( best is null )
+		{
+			gripRetry = KrakenFx.GripRetry;
+			if ( !pressed ) return;
+			// Nothing to grab: the tentacle lashes out at the crosshair and comes back.
+			var tr = Trace.Ray( controller, eye, eye + aim * range * 0.6f, Layers.World, krakenExclude );
+			gripTip = tr.Hit ? tr.HitPosition : eye + aim * range * 0.6f;
+			gripTarget = null;
+			gripStage = GripStage.Back;
+			gripClock = 0f;
+			gripCooldown = KrakenFx.GripCooldown;
+			Sfx.Play2D( "kraken_swing", 0.6f, Rng.Float( 1f, 1.15f ), Sfx.GunBus );
+			return;
+		}
+		if ( !InfiniteAmmo ) Ammo--;
+		gripTarget = best;
+		gripStage = GripStage.Reach;
+		gripClock = 0f;
+		gripLetGo = false;
+		gripReach = MathF.Max( 0.08f, KEye.DistanceTo( bestPart ) / KrakenFx.GripReachSpeed );
+		gripTip = KMuzzle();
+		TimeSinceShot = 0f;
+		KrakenFx.Grips++;
+		Sfx.Play2D( "kraken_swing", 0.75f, Rng.Float( 0.92f, 1.08f ), Sfx.GunBus );
+	}
+
+	bool GripTargetGood => gripTarget is not null && IsInstanceValid( gripTarget ) && !gripTarget.IsDead;
+
+	/// <summary> The tentacle shoots out to the mob (`GripReachSpeed`), then wraps it (the squeeze's coil, no crush). </summary>
+	void Reaching( float dt )
+	{
+		gripClock += dt;
+		if ( !GripTargetGood || KrakenFlight.Airborne( gripTarget ) || KrakenSqueeze.Of( gripTarget ) is not null ) { Retract(); return; }
+		var hand = KMuzzle();
+		var at = SkillFx.NearestPart( gripTarget, gripTarget.GlobalPosition + Vector3.Up * 0.5f );
+		var s = MathX.Clamp( gripClock / gripReach, 0f, 1f );
+		gripTip = hand.Lerp( at, s * s * (3f - 2f * s) );
+		var bow = hand.Lerp( gripTip, 0.5f ) + Vector3.Up * 0.25f * hand.DistanceTo( gripTip ) * 0.2f;
+		swatArm.Curve( hand, bow, gripTip, 0.11f, 0.035f, 0.08f );
+		if ( s < 1f ) return;
+		grip = KrakenSqueeze.Hold( this, controller, gripTarget );
+		if ( grip is null ) { Retract(); return; }
+		swatArm.Hide();
+		gripStage = GripStage.Hold;
+		gripHeld = 0f;
+		gripFloor = KrakenFx.Ground( controller, gripTarget.GlobalPosition );
+		gripHoldAt = gripTarget.GlobalPosition;
+		KrakenFx.Grabs++;
+		Sfx.Play( "kraken_squeeze", at, 0.7f, Rng.Float( 1.05f, 1.15f ) );
+		juice?.Shake( 0.12f );
+		Controls.Rumble( 0.2f );
+		MarkHit();
+	}
+
+	/// <summary>
+	/// Held up off the floor (`GripLift`) where it was caught, dragged along if the robot walks off, while the power bar
+	/// runs; letting go (or `GripMaxHold`) slams it. A quick click grabs and slams at once, at the bar's bottom.
+	/// </summary>
+	void Holding( float dt, bool down )
+	{
+		if ( grip is null || !IsInstanceValid( grip ) || grip.IsQueuedForDeletion() || !GripTargetGood ) { grip = null; Retract(); return; }
+		gripHeld += dt;
+		grip.From = KMuzzle();
+		// Up off the floor, and kept within reach of the robot.
+		var lift = gripFloor + Vector3.Up * KrakenFx.GripLift;
+		var flat = (lift - KEye).Flat();
+		var most = GripRangeNow;
+		if ( flat.Length() > most ) lift -= flat.SafeNormal() * (flat.Length() - most);
+		gripHoldAt = gripHoldAt.Lerp( lift, 1f - MathF.Exp( -8f * dt ) );
+		gripFloor = gripFloor with { X = gripHoldAt.X, Z = gripHoldAt.Z };
+		grip.HoldAt( gripHoldAt );
+		if ( !gripTarget.Puppet ) KrakenFx.Daze( gripTarget, 0.3f );
+		if ( !down || gripLetGo || gripHeld >= KrakenFx.GripMaxHold ) Slam();
+	}
+
+	/// <summary> Let go: thrown down onto the floor, hurt by how full the bar was (`GripMin` at green to the full damage at red). </summary>
+	void Slam()
+	{
+		var c = gripTarget;
+		var power = GripPower;
+		LastGripPower = power;
+		grip?.Let();
+		grip = null;
+		gripStage = GripStage.Back;
+		gripClock = 0f;
+		gripCooldown = KrakenFx.GripCooldown;
+		TimeSinceShot = 0f;
+		ReloadIfEmpty();
+		if ( !GripTargetGood ) return;
+		var part = SkillFx.NearestPart( c, c.GlobalPosition + Vector3.Up * 0.4f );
+		gripTip = part;
+		var share = MathX.Lerp( KrakenFx.GripMin / KrakenFx.GripMax, 1f, power );
+		var bonus = KrakenFx.Bonus( 1f + KrakenFx.HeavyArmPer * Skill( SkillId.HeavyArm ) );
+		SkillFx.HitPart( c, CurrentDamage * share * bonus, part + Vector3.Up * 0.3f, controller );
+		Fx.ImpactFlesh( part, Vector3.Up, new Color( 0.9f, 0.3f, 0.2f ) );
+		Sfx.Play( "kraken_swat", part, 0.7f + 0.4f * power, Rng.Float( 0.95f, 1.05f ) - 0.15f * power );
+		juice?.Shake( 0.15f + 0.3f * power );
+		juice?.KickFov( 1.5f + 2f * power );
+		Controls.Rumble( 0.25f + 0.35f * power );
+		KrakenFx.HitStop( controller, 0.02f + 0.04f * power );
+		if ( power >= KrakenFx.GripRed ) PinballPopup.Show( part + Vector3.Up * 0.7f, "SLAM!", new Color( 1f, 0.3f, 0.2f ), 1f );
+		if ( c.IsDead ) { MarkKill(); return; }
+		MarkHit();
+		KrakenFx.Slams++;
+		// Bowling Alley: it skids on farther along the floor, bowling over what it hits (harder, in KrakenFlight.Bowl).
+		var ahead = KAim.Flat().SafeNormal() * KrakenFx.SlamSkid * (1f + KrakenFx.BowlingKnockPer * Skill( SkillId.BowlingAlley ));
+		KrakenFlight.Launch( controller, this, c, Vector3.Down * KrakenFx.GripSlamSpeed * (0.7f + 0.3f * power) + ahead );
+	}
+
+	void Retract()
+	{
+		ReloadIfEmpty();
+		gripStage = GripStage.Back;
+		gripClock = 0f;
+		gripCooldown = KrakenFx.GripCooldown * 0.5f;
+	}
+
+	void ReloadIfEmpty() { if ( Ammo <= 0 && Reserve > 0 && !InfiniteAmmo && !IsReloading ) StartReload(); }
+
+	/// <summary> The tentacle springs back into the gun from where it last was. </summary>
+	void Retracting( float dt )
+	{
+		gripClock += dt;
+		var s = MathX.Clamp( gripClock / KrakenFx.GripBack, 0f, 1f );
+		if ( s >= 1f ) { gripStage = GripStage.None; gripTarget = null; return; }
+		var hand = KMuzzle();
+		var tip = gripTip.Lerp( hand, s * s );
+		swatArm.Curve( hand, hand.Lerp( tip, 0.5f ) + Vector3.Down * 0.2f * (1f - s), tip, 0.11f, 0.035f, 0.1f );
+	}
+
+	/// <summary> Put away or dropped: what is held is let go where it is. </summary>
+	void GripOff()
+	{
+		grip?.Let();
+		grip = null;
+		gripTarget = null;
+		gripStage = GripStage.None;
+		leftWasDown = false;
 	}
 
 	/// <summary>
@@ -180,77 +361,6 @@ public partial class PlayerWeapon
 	{
 		var up = Vector3.Up;
 		return aim.Rotated( up, MathX.Rad( degrees ) ).Normalized();
-	}
-
-	/// <summary> The mobs a sweep's tip passed between two angles (the swat's, the anchor's), in the order it reached them. </summary>
-	void ArcSweep( Vector3 eye, Vector3 aim, float reach, float fromAngle, float toAngle, int side, float arc, HashSet<Creature> done, Action<Creature, Vector3, Vector3, float> onHit )
-	{
-		var lo = MathF.Min( fromAngle, toAngle ) - 4f;
-		var hi = MathF.Max( fromAngle, toAngle ) + 4f;
-		var flatAim = aim.Flat().SafeNormal();
-		if ( flatAim == Vector3.Zero ) flatAim = Vector3.Forward;
-		krakenExclude ??= new Godot.Collections.Array<Rid> { controller.GetRid() };
-		var exclude = krakenExclude;
-		var hits = sweepHits;
-		hits.Clear();
-		foreach ( var c in Creature.Everyone )
-		{
-			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || done.Contains( c ) ) continue;
-			var part = SkillFx.NearestPart( c, eye + aim * reach * 0.6f );
-			var to = part - eye;
-			var d = to.Length();
-			if ( d > reach + 0.5f || d < 0.01f ) continue;
-			// Round the aim (left +) and how far above or below it.
-			var flat = to.Flat().SafeNormal();
-			var a = MathX.Deg( MathF.Atan2( flatAim.Cross( flat ).Y, flatAim.Dot( flat ) ) );
-			var pitch = MathX.Deg( MathF.Asin( MathX.Clamp( to.Y / d, -1f, 1f ) ) ) - MathX.Deg( MathF.Asin( MathX.Clamp( aim.Y, -1f, 1f ) ) );
-			if ( d > 1.2f && (a < lo || a > hi || MathF.Abs( pitch ) > 40f) ) continue;
-			if ( d <= 1.2f && MathF.Abs( a ) > arc * 0.5f + 25f ) continue;   // right on top of you: the whole arc reaches it
-			var wall = Trace.Ray( controller, eye, part, Layers.World, exclude );
-			if ( wall.Hit && wall.Distance < d - 0.5f ) continue;
-			hits.Add( (c, a, part) );
-		}
-		hits.Sort( ( x, y ) => (side > 0 ? y.A.CompareTo( x.A ) : x.A.CompareTo( y.A )) );
-		foreach ( var (c, a, part) in hits ) { done.Add( c ); onHit( c, part, Sweep( aim, a ), a ); }
-	}
-
-	void SwatHit( Creature c, Vector3 part, Vector3 dir, float angle )
-	{
-		swatHit.Add( c );
-		KrakenFx.SwatHits++;
-		var airborne = KrakenFlight.Airborne( c );
-		var squeezed = KrakenSqueeze.Of( c ) is not null;
-		var bonus = KrakenFx.Bonus( 1f + KrakenFx.HeavyArmPer * Skill( SkillId.HeavyArm ), airborne ? KrakenFx.SpikeScale : 1f );
-		SkillFx.HitPart( c, CurrentDamage * bonus, part - dir, controller );
-		// The swing's travel at that point: across, from the side it started (the tentacle knocks it the way it moves).
-		var across = Vector3.Up.Cross( dir ).SafeNormal() * -swatSide;
-		var alley = Skill( SkillId.BowlingAlley );
-		Fx.ImpactFlesh( part, -dir, new Color( 0.9f, 0.3f, 0.2f ) );
-		Sfx.Play( "kraken_swat", part, 0.85f, Rng.Float( 0.9f, 1.1f ) );
-		juice?.Shake( 0.22f );
-		juice?.KickFov( 2f );
-		Controls.Rumble( 0.3f );
-		KrakenFx.HitStop( controller, 0.035f );
-		if ( c.IsDead ) { MarkKill(); return; }
-		MarkHit();
-		if ( airborne )
-		{
-			// Spiked: down and on into the crowd, like a volleyball.
-			KrakenFx.Spikes++;
-			KrakenFlight.Launch( controller, this, c, (dir + across * 0.3f + Vector3.Down * 0.35f).SafeNormal() * KrakenFx.SpikeSpeed * (1f + KrakenFx.BowlingKnockPer * alley) );
-			PinballPopup.Show( part + Vector3.Up * 0.6f, "SPIKE!", KrakenFx.Teal, 0.9f );
-			return;
-		}
-		if ( KrakenFx.Launchable( c ) )
-		{
-			KrakenFx.Knocked++;
-			var knock = KrakenFx.SwatKnock * (1f + KrakenFx.BowlingKnockPer * alley) * (squeezed ? KrakenFx.SwatBreakKnock : 1f);
-			KrakenFlight.Launch( controller, this, c, (across * 0.75f + dir * 0.65f).SafeNormal() * knock + Vector3.Up * KrakenFx.SwatLift );
-			return;
-		}
-		KrakenSqueeze.Release( c );
-		SkillFx.Shove( c, dir * 0.4f );
-		KrakenFx.Stagger( c, KrakenFx.Flinch );
 	}
 
 	// ---- Right click: Eruption (with Squeezin' its tentacles wrap what's in the circle, KrakenSqueeze) ----

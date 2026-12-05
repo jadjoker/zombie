@@ -314,9 +314,9 @@ public static class Skills
 			S( SkillId.TipJar, chef, 2, 2, "Tip Jar", "jackpot", Gold, "Truck hits refund power.", n => $"{ChefFx.TipJarPer * n:0} each" ),
 			S( SkillId.GreaseTrail, chef, 2, 3, "Grease Trail", "greasetrail", Orange, "The truck leaves burning oil.", n => $"{ChefFx.GreaseTrailDps( n ):0}/s for {ChefFx.GreaseTrailTime( n ):0} s", max: 3 ),
 			// ---- Kraken-Bot: Octopus Gun (Brawler) ----
-			S( SkillId.HeavyArm, kraken, 0, 0, "Heavy Arm", "smash", Red, "Swats hit harder.", n => $"+{Pct( KrakenFx.HeavyArmPer * n )}" ),
-			S( SkillId.LongReach, kraken, 0, 0, "Long Reach", "reach", Teal, "Longer, wider swats.", n => $"+{KrakenFx.LongReachPer * n:0.0} m, +{KrakenFx.LongReachArcPer * n:0}°" ),
-			S( SkillId.BowlingAlley, kraken, 0, 1, "Bowling Alley", "wreckingball", Gold, "Swatted enemies fly farther and hit harder.", n => $"+{Pct( KrakenFx.BowlingAlleyPer * n )}, {Pct( KrakenFx.BowlingKnockPer * n )} farther" ),
+			S( SkillId.HeavyArm, kraken, 0, 0, "Heavy Arm", "smash", Red, "Grip slams hit harder.", n => $"+{Pct( KrakenFx.HeavyArmPer * n )}" ),
+			S( SkillId.LongReach, kraken, 0, 0, "Long Reach", "reach", Teal, "The grip reaches farther.", n => $"+{KrakenFx.LongReachPer * n:0.#} m (from {KrakenFx.GripRange:0} m)" ),
+			S( SkillId.BowlingAlley, kraken, 0, 1, "Bowling Alley", "wreckingball", Gold, "Slammed enemies skid farther and bowl over others harder.", n => $"+{Pct( KrakenFx.BowlingAlleyPer * n )}, {Pct( KrakenFx.BowlingKnockPer * n )} farther" ),
 			S( SkillId.DeepRoots, kraken, 0, 1, "Deep Roots", "geyser", Sky, "Bigger eruptions.", n => $"+{KrakenFx.DeepRootsPer * n:0.0} m" ),
 			S( SkillId.HeavyStakes, kraken, 0, 2, "Heavy Stakes", "heavyhitter", Pink, "Stronger eruptions.", n => $"+{Pct( KrakenFx.HeavyStakesPer * n )}" ),
 			S( SkillId.Aftershock, kraken, 0, 2, "Aftershock", "upheaval", Orange, $"Eruptions burst again {KrakenFx.AftershockDelay:0.0} s later.", n => $"{Pct( KrakenFx.AftershockShare + KrakenFx.AftershockPer * n )} damage" ),

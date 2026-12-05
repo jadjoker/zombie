@@ -187,10 +187,14 @@ public partial class Jetpack
 	/// The roll ball's look (mock-ups for the user, `--rolllooks`): the glass ball, the glass with the robot centred in
 	/// it, a solid chrome ball like the launched pinball (the robot hidden), and that with the pinball's neon glow and streak.
 	/// </summary>
-	public enum RollLooks { Glass, GlassCentred, Chrome, ChromeNeon }
-	public static RollLooks RollLook = RollLooks.Glass;
+	public enum RollLooks { Spread, Glass, GlassCentred, Chrome, ChromeNeon }
+	/// <summary> The user's pick: the glass ball with the robot strapped in spread out in an X, turning with the ball. </summary>
+	public static RollLooks RollLook = RollLooks.Spread;
+	public static bool RollSpreads => RollLook == RollLooks.Spread;
+	/// <summary> The glass ball's turn, for the robot strapped inside it. </summary>
+	public Basis? RollShellBasis => rollShell is not null && rollShell.Visible ? rollShell.GlobalBasis : null;
 	public static bool RollHidesRobot => RollLook is RollLooks.Chrome or RollLooks.ChromeNeon;
-	public static bool RollCentresRobot => RollLook == RollLooks.GlassCentred;
+	public static bool RollCentresRobot => RollLook is RollLooks.GlassCentred or RollLooks.Spread;
 
 	void Shell( bool on )
 	{

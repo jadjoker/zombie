@@ -556,7 +556,8 @@ line here with every change.
   Skill trees. Test: `--skills` (with `--shots` in a window: the tree page and the black hole).
   `--treeshots`: every robot's tree page (all 21 skills on screen, captions fit, the d-pad reaches every skill from
   Resume, every rank's text filled in); with `--shots` in a window, `tree_<id>.png` each. The pad's focus is a white
-  ring round the badge. Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
+  ring round the badge. Skill text is short and punchy (user's ask 12/4): `SkillDef.What` is one line, `SkillDef.Num(n)`
+  its numbers, shown now -> next; "[blast]" in a line becomes the button. Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump

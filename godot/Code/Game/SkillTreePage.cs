@@ -72,7 +72,7 @@ public partial class SkillTreePage : Control
 		detailRank = UiStyle.Tag( top, 16, UiStyle.Teal, HorizontalAlignment.Left );
 		detailRank.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		detailNow = UiStyle.Text( lines, 19, UiStyle.Readout, HorizontalAlignment.Left );
-		detailNext = UiStyle.Text( lines, 19, UiStyle.Teal, HorizontalAlignment.Left );
+		detailNext = UiStyle.Text( lines, 23, UiStyle.Teal, HorizontalAlignment.Left );
 		detailNeed = UiStyle.Text( lines, 17, UiStyle.Gold, HorizontalAlignment.Left );
 		foreach ( var l in new[] { detailNow, detailNext, detailNeed } ) l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
@@ -186,7 +186,7 @@ public partial class SkillTreePage : Control
 	void Refresh()
 	{
 		if ( !IsInsideTree() ) return;
-		if ( footerHint is not null ) footerHint.Text = $"Clear a wave: +1 token (up to {Skills.MaxTokens} a run)   ·   {Skills.UnlockPoints} points in a row open the next   ·   {(Controls.IsController ? $"{(Controls.IsPlayStation ? "Cross" : "A")} on" : "click")} a skill to buy a point   ·   {(Controls.IsController ? (Controls.IsPlayStation ? "L1 R1" : "LB RB") : "the arrow")}: menu";
+		if ( footerHint is not null ) footerHint.Text = $"+1 token a wave   ·   {Skills.UnlockPoints} points open the next row   ·   {(Controls.IsController ? (Controls.IsPlayStation ? "Cross" : "A") : "Click")}: upgrade   ·   {(Controls.IsController ? (Controls.IsPlayStation ? "L1 R1" : "LB RB") : "Arrow")}: menu";
 		var robot = RobotClass.Current.Id;
 		if ( builtFor != robot ) Build( robot );
 		robotName.Text = $"{RobotClass.Current.Name}  ·  {RobotClass.Current.Weapons}";
@@ -199,7 +199,7 @@ public partial class SkillTreePage : Control
 		{
 			var got = skills?.RowPoints( r, t, row - 1 ) ?? 0;
 			var open = got >= Skills.UnlockPoints;
-			label.Text = open ? (row == Skills.Rows ? "▼  CAPSTONE  ▼" : "▼") : $"{got} / {Skills.UnlockPoints} points to open{(row == Skills.Rows ? " the capstone" : "")}";
+			label.Text = open ? (row == Skills.Rows ? "▼  CAPSTONE  ▼" : "▼") : $"{(row == Skills.Rows ? "CAPSTONE" : "LOCKED")}  {got}/{Skills.UnlockPoints}";
 			label.Modulate = open ? Colors.White : new Color( 1f, 1f, 1f, 0.8f );
 		}
 		foreach ( var (label, r, t) in treePoints ) label.Text = $"{skills?.TreePoints( r, t ) ?? 0} points";
@@ -214,14 +214,15 @@ public partial class SkillTreePage : Control
 		var rank = skills?.Held( d.Id ) ?? 0;
 		detailName.Text = d.Name.ToUpperInvariant();
 		UiStyle.StyleBig( detailName, 28, d.Colour.Lightened( 0.2f ) );
-		detailRank.Text = $"{rank} / {d.Max}   ·   {(d.Capstone ? "capstone" : $"row {d.Row + 1}")}   ·   {Skills.TreeName( d.Robot, d.Tree )}";
-		detailNow.Text = Controls.Prompts( rank > 0 ? $"Now: {d.Says( rank )}" : $"First point: {d.Says( 1 )}" );
-		detailNext.Text = Controls.Prompts( rank > 0 && rank < d.Max ? $"Next point: {d.Says( rank + 1 )}" : rank >= d.Max ? "Full" : "" );
+		// Short and punchy (user's ask 12/4): what it does in a line, then its numbers now -> next.
+		detailRank.Text = $"{rank}/{d.Max}{(d.Capstone ? "   ·   CAPSTONE" : "")}";
+		detailNow.Text = Controls.Prompts( d.What.Replace( "[blast]", Controls.Label( "blast" ) ) );
+		detailNext.Text = rank <= 0 ? $"→  {d.Num( 1 )}" : rank < d.Max ? $"{d.Num( rank )}   →   {d.Num( rank + 1 )}" : $"{d.Num( rank )}   ·   MAXED";
 		detailNeed.Text = skills is null ? ""
-			: !skills.Unlocked( d ) ? $"Locked: put {Skills.UnlockPoints} points in {(d.Row == Skills.Rows ? "the last row" : $"row {d.Row}")} of this tree"
+			: !skills.Unlocked( d ) ? $"LOCKED   ·   {skills.RowPoints( d.Robot, d.Tree, d.Row - 1 )}/{Skills.UnlockPoints} in the row above"
 			: rank >= d.Max ? ""
-			: skills.Tokens <= 0 ? "No tokens: clear waves to earn them"
-			: Controls.IsController ? $"{(Controls.IsPlayStation ? "Cross" : "A")} to put a token in it" : "Click to put a token in it";
+			: skills.Tokens <= 0 ? "No tokens   ·   clear a wave"
+			: Controls.IsController ? $"{(Controls.IsPlayStation ? "Cross" : "A")}: upgrade" : "Click: upgrade";
 	}
 
 	public override void _Process( double delta )

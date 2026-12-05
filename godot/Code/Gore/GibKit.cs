@@ -538,7 +538,7 @@ public static class GibKit
 	public static void Chips( GibRecipe r, Vector3 at, Vector3 normal, Vector3 direction, float size, int count = 2, float speed = 1f )
 	{
 		using var perfSpan = Perf.Time( "gib chips" );
-		if ( r is null ) return;
+		if ( r is null || CreatureGore.Quiet > 0 ) return;
 		var reflect = direction - 2f * direction.Dot( normal ) * normal;
 		for ( var i = 0; i < count; i++ )
 		{

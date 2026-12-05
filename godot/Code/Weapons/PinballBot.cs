@@ -40,6 +40,8 @@ public static class PinballFx
 	public static readonly Color Chrome = new( 0.88f, 0.9f, 0.95f ), Neon = new( 1f, 0.3f, 0.85f ), Yellow = new( 1f, 0.86f, 0.15f ), Purple = new( 0.36f, 0.14f, 0.72f ), Cyan = new( 0.3f, 0.95f, 1f );
 
 	/// <summary> Tests: how often each thing happened. </summary>
+	/// <summary> Testing (--pinballperf --split): one look switched off. </summary>
+	public static string PerfOff;
 	public static int Assisted, Balls, BallHits, Chains, LongestChain, Splits, Flips, FlipHits, Perfects, BallsFlipped, Cradles, SkillShots, Launched, HumanHitsDone, Ramps, Rolls, Bowled, HighScores;
 	public static float FastestBall;
 
@@ -370,7 +372,6 @@ public partial class Pinball : BotBall
 	float damage, bonus = 1f;
 	bool split;
 	MeshInstance3D streak;
-	StandardMaterial3D streakPaint;
 	OmniLight3D glow;
 	/// <summary> Which flipper holds it (0 none, 1 left, 2 right), and whether it is rolling off after the button was let go. </summary>
 	public int OnFlipper { get; private set; }
@@ -398,28 +399,51 @@ public partial class Pinball : BotBall
 		return b;
 	}
 
+	static readonly Dictionary<float, SphereMesh> ballMeshes = new();
+	static StandardMaterial3D glint, streakPaint;
+	static CylinderMesh streakMesh;
+	/// <summary> Balls with a glow light now (lights cost on draw; past `LitMax` balls go unlit). </summary>
+	static int lit;
+	const int LitMax = 6;
+
+	/// <summary> A chrome ball with a glint (the meshes and paints are shared: dozens can be out at once). </summary>
 	public static void Look( Node3D parent, float r )
 	{
 		var chrome = GunKit.Paint( PinballFx.Chrome, 0.05f, 1f );
-		GunKit.Ball( parent, Vector3.Zero, r, chrome );
-		var glint = Sculpt.Glow( Colors.White, 2f );
+		if ( !ballMeshes.TryGetValue( r, out var mesh ) ) ballMeshes[r] = mesh = new SphereMesh { Radius = r, Height = r * 2f, RadialSegments = 20, Rings = 10 };
+		GunKit.Part( parent, mesh, chrome, Vector3.Zero );
+		glint ??= Sculpt.Glow( Colors.White, 2f );
 		Sculpt.Blob( parent, new Vector3( -0.35f, 0.45f, 0.4f ) * r, Vector3.One * r * 0.35f, glint, null, "Glint" );
 	}
 
 	protected override void Build()
 	{
 		Look( look, Radius );
-		glow = new OmniLight3D { LightColor = PinballFx.Neon, LightEnergy = 0.8f, OmniRange = 1.5f, ShadowEnabled = false };
-		AddChild( glow );
-		// A neon streak behind it, longer the faster it goes.
-		streakPaint = new StandardMaterial3D
+		if ( lit < LitMax && PinballFx.PerfOff != "lights" )
 		{
-			AlbedoColor = PinballFx.Neon with { A = 0.45f }, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-		};
-		streakPaint.SetMeta( "no_caustics", true );
-		streak = new MeshInstance3D { Name = "Streak", Mesh = new CylinderMesh { TopRadius = Radius * 0.85f, BottomRadius = 0.01f, Height = 1f, RadialSegments = 10, Rings = 1 }, MaterialOverride = streakPaint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+			lit++;
+			glow = new OmniLight3D { LightColor = PinballFx.Neon, LightEnergy = 0.8f, OmniRange = 1.5f, ShadowEnabled = false };
+			AddChild( glow );
+		}
+		// A neon streak behind it, longer the faster it goes.
+		if ( streakPaint is null )
+		{
+			streakPaint = new StandardMaterial3D
+			{
+				AlbedoColor = PinballFx.Neon with { A = 0.45f }, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+			};
+			streakPaint.SetMeta( "no_caustics", true );
+			streakMesh = new CylinderMesh { TopRadius = PinballFx.Radius * 0.85f, BottomRadius = 0.01f, Height = 1f, RadialSegments = 10, Rings = 1 };
+		}
+		streak = new MeshInstance3D { Name = "Streak", Mesh = streakMesh, MaterialOverride = streakPaint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		AddChild( streak );
+	}
+
+	public override void _ExitTree()
+	{
+		base._ExitTree();
+		if ( glow is not null ) { lit--; glow = null; }
 	}
 
 	protected override void Step( float dt )
@@ -429,13 +453,13 @@ public partial class Pinball : BotBall
 		// The streak: from the ball back along where it came from.
 		var speed = Cradled || holdFor > 0f ? 0f : Velocity.Length();
 		var length = MathX.Clamp( speed * 0.035f, 0f, 1.6f );
-		streak.Visible = length > 0.08f;
+		streak.Visible = length > 0.08f && PinballFx.PerfOff != "streak";
 		if ( streak.Visible )
 		{
 			var back = -Velocity.SafeNormal();
 			streak.GlobalTransform = new Transform3D( GunKit.Along( -back ) * Basis.FromScale( new Vector3( 1f, length, 1f ) ), GlobalPosition + back * length * 0.5f );
 		}
-		glow.LightEnergy = MathX.Approach( glow.LightEnergy, 0.8f, dt * 12f );
+		if ( glow is not null ) glow.LightEnergy = MathX.Approach( glow.LightEnergy, 0.8f, dt * 12f );
 		if ( Rolling )
 		{
 			// Rolling down a lowered flipper toward its hinge: a flip now is a skill shot; too late and it drops.
@@ -578,7 +602,7 @@ public partial class Pinball : BotBall
 		BumperFlash.Spawn( at, -Velocity.SafeNormal(), enemyHits >= 3 ? PinballFx.Yellow : PinballFx.Neon, 0.8f + 0.15f * enemyHits );
 		if ( enemyHits >= 2 ) PinballPopup.Show( at + Vector3.Up * 0.35f, enemyHits % 5 == 0 ? "JACKPOT!" : $"x{enemyHits}", enemyHits >= 3 ? PinballFx.Yellow : PinballFx.Neon, 0.8f + 0.1f * enemyHits );
 		CreatureGore.Jiggle( part, 1.2f );
-		glow.LightEnergy = 5f;
+		if ( glow is not null ) glow.LightEnergy = 5f;
 		if ( owner.GlobalPosition.DistanceTo( at ) < 8f ) owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.08f );
 		if ( c.IsDead ) weapon?.MarkKill();
 		else
@@ -627,7 +651,7 @@ public partial class Pinball : BotBall
 		bounces = 0;
 		Life = age + 4f;
 		sinceFlipped = 0f;
-		glow.LightEnergy = 4f;
+		if ( glow is not null ) glow.LightEnergy = 4f;
 		Sfx.Play( "pinball_ding", GlobalPosition, 0.8f, 1.6f );
 	}
 
@@ -777,35 +801,56 @@ public partial class HumanPinball : Node3D
 	}
 }
 
-/// <summary> A pop bumper's flash where a ball (or a flipper) hits: a neon ring springing out, and a blink of light. </summary>
+/// <summary>
+/// A pop bumper's flash where a ball (or a flipper) hits: a neon ring springing out, and a blink of light. Chaining
+/// balls make dozens a second, so the rings share one material a colour (faded by the instance's own transparency),
+/// only `LightMax` blink a light at once, and past `LiveMax` alive no new one is made.
+/// </summary>
 public partial class BumperFlash : Node3D
 {
 	float age, size;
 	MeshInstance3D ring;
-	StandardMaterial3D paint;
 	OmniLight3D light;
 	static TorusMesh torus;
+	static readonly Dictionary<Color, StandardMaterial3D> paints = new();
+	static int live, lights;
+	const int LiveMax = 16, LightMax = 4;
 
 	public static void Spawn( Vector3 at, Vector3 facing, Color colour, float size = 1f )
 	{
+		if ( PinballFx.PerfOff == "flash" || live >= LiveMax ) return;
 		var root = (Engine.GetMainLoop() as SceneTree)?.CurrentScene;
 		if ( root is null ) return;
 		var f = new BumperFlash { Name = "Bumper Flash", size = size };
+		live++;
 		root.AddChild( f );
 		f.GlobalPosition = at;
-		f.paint = new StandardMaterial3D
+		if ( !paints.TryGetValue( colour, out var paint ) )
 		{
-			AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-			EmissionEnabled = true, Emission = colour, EmissionEnergyMultiplier = 3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-		};
-		f.paint.SetMeta( "no_caustics", true );
+			paints[colour] = paint = new StandardMaterial3D
+			{
+				AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+				EmissionEnabled = true, Emission = colour, EmissionEnergyMultiplier = 3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+			};
+			paint.SetMeta( "no_caustics", true );
+		}
 		torus ??= new TorusMesh { InnerRadius = 0.8f, OuterRadius = 1f, Rings = 24, RingSegments = 6 };
-		f.ring = new MeshInstance3D { Mesh = torus, MaterialOverride = f.paint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		f.ring = new MeshInstance3D { Mesh = torus, MaterialOverride = paint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		f.AddChild( f.ring );
 		f.ring.GlobalBasis = GunKit.Along( facing == Vector3.Zero ? Vector3.Up : facing.Normalized() );
-		f.light = new OmniLight3D { LightColor = colour, LightEnergy = 4f * size, OmniRange = 2.5f * size, ShadowEnabled = false };
-		f.AddChild( f.light );
+		if ( lights < LightMax )
+		{
+			lights++;
+			f.light = new OmniLight3D { LightColor = colour, LightEnergy = 4f * size, OmniRange = 2.5f * size, ShadowEnabled = false };
+			f.AddChild( f.light );
+		}
 		f.Tick( 0f );
+	}
+
+	public override void _ExitTree()
+	{
+		live--;
+		if ( light is not null ) { lights--; light = null; }
 	}
 
 	void Tick( float dt )
@@ -814,8 +859,8 @@ public partial class BumperFlash : Node3D
 		var t = MathF.Min( 1f, age / 0.22f );
 		var grow = 1f - (1f - t) * (1f - t);
 		ring.Scale = Vector3.One * size * MathX.Lerp( 0.08f, 0.45f, grow );
-		paint.AlbedoColor = paint.AlbedoColor with { A = 1f - t };
-		light.LightEnergy = 4f * size * (1f - t);
+		ring.Transparency = t;
+		if ( light is not null ) light.LightEnergy = 4f * size * (1f - t);
 		if ( t >= 1f ) QueueFree();
 	}
 
@@ -826,11 +871,18 @@ public partial class BumperFlash : Node3D
 public partial class PinballPopup : Label3D
 {
 	float age, size;
+	/// <summary> Words alive now: each is a text mesh, so past `LiveMax` (a flood of chain hits) no more are made. </summary>
+	static int live;
+	const int LiveMax = 8;
+
+	public override void _ExitTree() => live--;
 
 	public static void Show( Vector3 at, string text, Color colour, float size = 1f )
 	{
 		var root = (Engine.GetMainLoop() as SceneTree)?.CurrentScene;
 		if ( root is null ) return;
+		if ( PinballFx.PerfOff == "popup" || live >= LiveMax ) return;
+		live++;
 		var p = new PinballPopup
 		{
 			Name = "Pinball Popup", Text = text, Font = UiStyle.Display, FontSize = 64, OutlineSize = 18, Modulate = colour,

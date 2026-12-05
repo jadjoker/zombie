@@ -13,10 +13,12 @@ public static class CreatureGore
 	public const int MaxWoundsPerPart = 6;
 	/// <summary> Kills from closer than this (inches) are overkills. </summary>
 	public const float OverkillRange = 220f;
+	/// <summary> Above 0, hits leave no wound or chips (a flood of small hits, like pinballs chaining, over their gore budget). </summary>
+	public static int Quiet;
 
 	public static void AddWound( Node3D part, Vector3 hitPosition, Vector3 direction, Color skin, Color goo, float size )
 	{
-		if ( part is null || !GodotObject.IsInstanceValid( part ) ) return;
+		if ( part is null || !GodotObject.IsInstanceValid( part ) || Quiet > 0 ) return;
 		direction = direction.SafeNormal();
 		// Where the shot really met the skin (the blob it hit, and the surface normal there).
 		if ( SkinHit( part, hitPosition - direction * 60f * U.In, direction ) is not { } hit ) return;
@@ -147,9 +149,11 @@ public static class CreatureGore
 	/// <summary> A torn-off joint: a goo-filled stump left on the part it came off, jetting then dripping. </summary>
 	public static Node3D AddStump( Node3D attachTo, Vector3 worldPosition, Vector3 outward, float radius, Color skin, Color goo, float dripSeconds = 6f, GibRecipe recipe = null )
 	{
+		using var perfSpan = Perf.Time( "stump" );
 		if ( attachTo is null || !GodotObject.IsInstanceValid( attachTo ) ) return null;
-		// The chunking pass: a creature with a recipe gets a real torn end (ragged rim, meat, bone, sinew).
-		if ( recipe is not null ) return GibKit.Stump( recipe, attachTo, worldPosition, outward, radius * U.In, dripSeconds );
+		// The chunking pass: a creature with a recipe gets a real torn end (ragged rim, meat, bone, sinew), ~4 ms; in a
+		// flood of hits (`Quiet`) the plain one.
+		if ( recipe is not null && Quiet == 0 ) return GibKit.Stump( recipe, attachTo, worldPosition, outward, radius * U.In, dripSeconds );
 		var stump = new Node3D { Name = "Stump" };
 		attachTo.AddChild( stump );
 		stump.GlobalTransform = new Transform3D( Shapes.LookAt( outward == Vector3.Zero ? Vector3.Up : outward ), worldPosition );

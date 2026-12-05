@@ -615,6 +615,12 @@ line here with every change.
   ones fly off as `HumanPinball`s, heavy ones bounce it off. Suit `PlayfieldTexture`. Balance as for Hook: skill
   effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave.
   Sounds `boing`, `pinball_ding`, `flipper`. Test: `--pinballbot`.
+  Lag with many balls out (Dec 2026, `--pinballperf`, a window; `--split` switches each look off in turn): a ball hit
+  ran a full shot wound (dented mesh, flesh chunks, chips, a chunked stump on a cut), ~6 ms, dozens a second. Now only
+  `BotBall.GorePerSecond` (8) ball hits a second (all balls together, `GoreBurst` 4 at once) leave one; the rest set
+  `CreatureGore.Quiet` (no wound or chips, the plain stump). Balls share their meshes and paints; only 6 have a glow
+  light (`LitMax`). `BumperFlash` rings share a paint a colour (faded by the instance's transparency), at most 16 alive
+  and 4 with a light; at most 8 `PinballPopup`s alive.
 - Eel-Bot and Chef-Bot (robots 8 and 9, user's picks to replace Plunger-Bot; three trees each, numbers set between the
   strongest and weakest builds on paper; the old "plungerbot" id loads Eel-Bot). Eel-Bot (200 health, `Paint` "Eel": navy
   moray hide with yellow spots and electric streaks, `EelTexture`; `Weapons/EelBot.cs`, `EelFx`): the Arc Lance (hold left

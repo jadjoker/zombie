@@ -331,6 +331,8 @@ public partial class HarpoonLine : Node3D
 	{
 		var shootable = Shootables.Find( tr.Node );
 		var damage = weapon.HarpoonDamage;
+		// A junk pile wears down, and the harpoon hits it like the sea floor.
+		if ( shootable is JunkPile pile ) { pile.ReceiveShot( damage, tr.Node, dir, tr.HitPosition, eye, owner, true ); shootable = null; }
 		if ( shootable is GlowBulb bulb ) { bulb.ReceiveShot( damage, tr.Node, dir, tr.HitPosition, eye, owner, true ); Return(); return; }
 		if ( shootable is not null && shootable.ShotOwner is not null )
 		{

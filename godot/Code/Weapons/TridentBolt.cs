@@ -234,6 +234,8 @@ public partial class TridentBolt : Node3D
 	{
 		var direction = velocity.SafeNormal();
 		var shootable = Shootables.Find( tr.Node );
+		// A junk pile wears down, and the trident stops in it like the sea floor.
+		if ( shootable is JunkPile pile ) { if ( IsInstanceValid( shooter ) ) pile.ReceiveShot( damage, tr.Node, direction, tr.HitPosition, cameraStart, shooter, true ); shootable = null; }
 		// A glow bulb pops and the trident flies on through it.
 		if ( shootable is GlowBulb bulb )
 		{

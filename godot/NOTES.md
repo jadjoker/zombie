@@ -560,7 +560,7 @@ line here with every change.
   its numbers, shown now -> next; "[blast]" in a line becomes the button. The page calls capstones ULTIMATE and a shut row says
   "N MORE POINTS TO UNLOCK" (user's ask 12/4: no jargon). Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
 - Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
-  (180/s), launcher 33.3 (80/s), Kraken anchor 75 a swing, swat 53 (80/s, raised again 12/5), Chef mallet 93.5 (110/s), fryer 8.5 a tick
+  (180/s), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5), Chef mallet 93.5 (110/s), fryer 8.5 a tick
   (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
@@ -681,7 +681,7 @@ line here with every change.
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
   mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (75, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
+  left click a slow swing (83, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
   onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +4 degrees and +2%

@@ -1141,6 +1141,8 @@ line here with every change.
   `.github/workflows/itch.yml` (the job may run 210 minutes, user's ask) builds, exports, runs the headless tests and `butler push`es the Windows build (channel
   `windows`) and the tested Linux build (channel `linux`, for the Steam Machine) (needs the `BUTLER_API_KEY` repo secret; the
   page is `Tools/godot/itch_target.txt` unless the `ITCH_TARGET` repo variable is set).
+  Every game run is `timeout -k 15 N`: a hung game ignores the plain stop (the .NET runtime catches it), so it is killed
+  15 s later; without it one hang (`--gibs`, 12/5) ate the whole 210 minutes. `--gibs` prints each mob before spawning it.
 - Blender scripts for Godot assets write to `godot/assets` (`buy_station.py`, `dock_house.py`, `fps_rifle.py` with
   `RIFLE_OUT` set, and so on).
 - Commits reference the migration (#26) or playtest (#27) issue. Chat-only tasks need no issue.

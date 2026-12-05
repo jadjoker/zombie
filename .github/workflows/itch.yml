@@ -85,13 +85,13 @@ jobs:
           for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--bossshove" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--mainmenu" "--pickershots" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--stingray" "--kingray" "--warden" "--wardenplace" "--lanternmother" "--shrimp" "--mantis" "--charioteer" "--philosopher" "--turtle" "--flank" "--leviathan" "--queen" "--lighthouse" "--diver" "--eels" "--lootrooms" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--tridentseek" "--playtest44" "--skills" "--treeshots" "--hookbot" "--emotes" "--eelbot" "--chefbot" "--krakenbot" "--pinballbot" "--rocketbot" "--moveposes"; do
             name=$(echo "$flags" | tr -d '-' | tr ' ' '_')
             log="$PWD/build/test_$name.log"
-            timeout 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
+            timeout -k 15 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
             # A crash or a failed check gets one more try, after showing what went wrong, so a flaky test or an
             # intermittent engine crash doesn't block a release. A real bug fails both times.
             if ! grep -q "\[autotest\] done" "$log" || grep -qE "ERROR|\[autotest\] FAIL" "$log"; then
               echo "::warning::test $flags failed or crashed once; what went wrong, then one more try:"
               grep -E "ERROR|FAIL" "$log" | head -10; tail -15 "$log"; tail -15 "$log.out"
-              timeout 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
+              timeout -k 15 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
             fi
             if ! grep -q "\[autotest\] done" "$log" || grep -qE "ERROR|\[autotest\] FAIL" "$log"; then
               echo "::error::test $flags failed"; grep -E "ERROR|FAIL" "$log" | head -20; failed=1
@@ -109,9 +109,9 @@ jobs:
         run: |
           host="$PWD/build/test_net_host.log"; join="$PWD/build/test_net_join.log"
           for attempt in 1 2; do
-            timeout 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --nettest --host > "$host.out" 2>&1 &
+            timeout -k 15 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --nettest --host > "$host.out" 2>&1 &
             sleep 8
-            timeout 290 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --nettest --join 127.0.0.1 --class vacbot > "$join.out" 2>&1 || true
+            timeout -k 15 290 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --nettest --join 127.0.0.1 --class vacbot > "$join.out" 2>&1 || true
             wait || true
             if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "online test passed"; grep "net:" "$host" "$join"; exit 0; fi
             echo "::warning::online test attempt $attempt failed"; grep -E "net:|FAIL|ERROR" "$host" "$join" | head -30
@@ -122,9 +122,9 @@ jobs:
         run: |
           host="$PWD/build/test_bots_host.log"; join="$PWD/build/test_bots_join.log"
           for attempt in 1 2; do
-            timeout 420 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --netrobots --host > "$host.out" 2>&1 &
+            timeout -k 15 420 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --netrobots --host > "$host.out" 2>&1 &
             sleep 8
-            timeout 410 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --netrobots --join 127.0.0.1 --class hookbot > "$join.out" 2>&1 || true
+            timeout -k 15 410 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --netrobots --join 127.0.0.1 --class hookbot > "$join.out" 2>&1 || true
             wait || true
             if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "robots test passed"; grep "netrobots:" "$host" "$join"; exit 0; fi
             echo "::warning::robots test attempt $attempt failed"; grep -E "netrobots:|FAIL|ERROR" "$host" "$join" | head -40
@@ -135,9 +135,9 @@ jobs:
         run: |
           host="$PWD/build/test_revive_host.log"; join="$PWD/build/test_revive_join.log"
           for attempt in 1 2; do
-            timeout 200 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --revive --host > "$host.out" 2>&1 &
+            timeout -k 15 200 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --revive --host > "$host.out" 2>&1 &
             sleep 8
-            timeout 190 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --revive --join 127.0.0.1 > "$join.out" 2>&1 || true
+            timeout -k 15 190 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --revive --join 127.0.0.1 > "$join.out" 2>&1 || true
             wait || true
             if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "revive test passed"; grep "revive:" "$host" "$join"; exit 0; fi
             echo "::warning::revive test attempt $attempt failed"; grep -E "revive:|down:|FAIL|ERROR" "$host" "$join" | head -40
@@ -179,11 +179,11 @@ jobs:
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p build/shots
           for test in teleport lootrooms abyss poseidon atlantis mermaids missiles pickups crab mc51 tridentbot davey jelly angler stingray kingray warden lanternmother shrimp leviathan queen lighthouse eels puffer hermit mimic cleaner; do
-            timeout 300 xvfb-run -a -s "-screen 0 1600x900x24" build/linux/RiskOfCopyright.x86_64 --rendering-method gl_compatibility \
+            timeout -k 15 300 xvfb-run -a -s "-screen 0 1600x900x24" build/linux/RiskOfCopyright.x86_64 --rendering-method gl_compatibility \
               --log-file "$PWD/build/shots_$test.log" -- --autotest --$test --shots "$PWD/build/shots" > /dev/null 2>&1 || true
             # A run that crashed before its pictures gets one more go.
             if ! grep -q "\[autotest\] done" "build/shots_$test.log"; then
-              timeout 300 xvfb-run -a -s "-screen 0 1600x900x24" build/linux/RiskOfCopyright.x86_64 --rendering-method gl_compatibility \
+              timeout -k 15 300 xvfb-run -a -s "-screen 0 1600x900x24" build/linux/RiskOfCopyright.x86_64 --rendering-method gl_compatibility \
                 --log-file "$PWD/build/shots_$test.log" -- --autotest --$test --shots "$PWD/build/shots" > /dev/null 2>&1 || true
             fi
             grep "\[autotest\] shot" "build/shots_$test.log" || { echo "no pictures from $test:"; tail -8 "build/shots_$test.log"; }

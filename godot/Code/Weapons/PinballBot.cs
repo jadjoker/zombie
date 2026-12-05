@@ -71,10 +71,12 @@ public static class PinballFx
 		return n > 0 ? sum / n : c.GlobalPosition + Vector3.Up * 0.4f;
 	}
 
-	/// <summary> The pinball hit sounds (cut from the user's recordings), a little higher up a chain. </summary>
+	/// <summary> The pinball hit sounds (cut from the user's recordings), a little higher up a chain. Played well over
+	/// full volume (user's ask 12/4: "way louder"), so a hit across the arena still cracks. </summary>
+	public const float HitLoudness = 3f;
 	public static void HitSound( Vector3 at, int chain, float volume = 0.9f, bool heavy = false )
 	{
-		Sfx.Play( heavy ? $"pinball_hit_{Rng.Int( 5, 6 )}" : $"pinball_hit_{Rng.Int( 1, 4 )}", at, volume, MathF.Min( 1.6f, 0.95f + 0.07f * (chain - 1) ) * Rng.Float( 0.97f, 1.03f ) );
+		Sfx.Play( heavy ? $"pinball_hit_{Rng.Int( 5, 6 )}" : $"pinball_hit_{Rng.Int( 1, 4 )}", at, volume * HitLoudness, MathF.Min( 1.6f, 0.95f + 0.07f * (chain - 1) ) * Rng.Float( 0.97f, 1.03f ) );
 		if ( chain >= 3 ) Sfx.Play( "pinball_ding", at, 0.5f + 0.05f * chain, 1f + 0.06f * chain );
 	}
 }
@@ -607,7 +609,7 @@ public partial class Pinball : BotBall
 
 	protected override void HitWorld( Vector3 at, Vector3 normal, float speed )
 	{
-		if ( speed > 3f ) Sfx.Play( "mine_tink", at, MathX.Clamp( speed / 30f, 0.15f, 0.6f ), Rng.Float( 1.2f, 1.5f ) );
+		if ( speed > 3f ) Sfx.Play( "mine_tink", at, MathX.Clamp( speed / 30f, 0.15f, 0.6f ) * 0.3f, Rng.Float( 1.2f, 1.5f ) );   // quiet: the user's pinball hits are the sound
 	}
 
 	/// <summary> A flipper slapped it: out at the crosshair, faster and harder (`harder` multiplies its damage). </summary>

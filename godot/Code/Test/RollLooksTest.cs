@@ -36,7 +36,7 @@ public partial class AutoTest
 				var centre = player.GlobalPosition + Vector3.Up * (Jetpack.ShellRadius - 0.16f);
 				foreach ( var bone in new[] { "hand_L", "hand_R", "foot_L", "foot_R", "head" } )
 				{
-					var d = Rig.BoneAt( bone ).DistanceTo( centre ) + (bone == "head" ? 0.2f : Tip);
+					var d = Rig.BoneAt( bone ).DistanceTo( centre ) + (bone == "head" ? 0.2f : Tip) * PlayerRig.SpreadScale;
 					each[bone] = MathF.Max( each.GetValueOrDefault( bone ), d );
 					if ( d > widest ) { widest = d; widestBone = bone; }
 				}

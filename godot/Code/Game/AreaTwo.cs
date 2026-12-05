@@ -79,6 +79,7 @@ public static class AreaTwo
 			[BuyStationKind.Health] = new( -2.2f, 0f, -25f ),
 			[BuyStationKind.Damage] = new( 2.2f, 0f, -25f ),
 		}, ArrivalFlat, p => SeaTerrain.HeightAt( p ) );
+		JunkPile.Lay( level );   // this area's junk piles (none past the wreck site), before the navmesh
 		Nav.Bake( level );
 		LootRoom.Build( level );   // after the bake: a shut door would cut its cabin off the navmesh
 		SeaMine.Lay( level );

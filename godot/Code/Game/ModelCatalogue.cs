@@ -71,7 +71,7 @@ public static class ModelCatalogue
 				} ) ).ToArray(),
 				new[] { M<HermitCrab>( "shell_off", "Shell shot apart", h => { for ( var i = 0; i < 4; i++ ) h.ReceiveShot( 1, 400f, -h.GlobalBasis.Z, h.GlobalPosition + Vector3.Up * 0.5f, h.GlobalPosition + h.GlobalBasis.Z * 3f, null, false ); }, 3.5f ) } ),
 			Mob( "spider", "Sea Spider", "Wave enemy; also the ally spider", "Long-legged spider that stabs and harpoons.", WaveDirector.EnemyKind.Spider ),
-			Mob( "bloober", "Bloober", "Shore on, from wave 1", "Jelly serpent with lidless eyes.", WaveDirector.EnemyKind.Bloober, up: 1.2f ),
+			Mob( "bloober", "Six-pack eels", "Shore on, from wave 1", "Six small spotted eels stuck through a six-pack ring. Shoot the ring and they swarm.", WaveDirector.EnemyKind.Bloober, up: 1.2f ),
 			Mob( "squilien", "Squilien", "Shore on", "Jellyfish swimmer that spits ink.", WaveDirector.EnemyKind.Squilien, up: 1.5f ),
 			Mob( "rockyshark", "Rocky Shark", "From wave 2", "Stone-plated serpent with green radiation holes.", WaveDirector.EnemyKind.RockyShark, 10f, 1.2f ),
 			new( "fish", "Fish swarm", Group.Enemy, "From wave 2", "40 to 60 fish circling the robot. Three looks: plain, undead, alien.",

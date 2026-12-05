@@ -939,6 +939,17 @@ line here with every change.
   bombs, rings, fire and drops from the synced state (`KingWrite`/`PhaseWrite`); only the host hurts. Moves rest `BossPace`
   (`Rest()`). Dev menu: Enemies, Spawn an enemy, King R. Rockefeller IV; to phase 2 (`ForceBreak`). A new look: rerun
   `--spawnlag --warmup --record` in a window. Test: `--kingray` (every attack, phase 2, caps, cleanup; shots need a window).
+- Six-pack eels (`Creatures/SixPack.cs`, issue #63, "No Dumping"; user's ask: the floating spotted eel, the Bloober, becomes
+  six small ones in a six-pack ring): the wave's `EnemyKind.Bloober` spawner makes a `SixPack` (one wave enemy, Bloober
+  health), which makes six `Bloober`s with `Small` (`MakeSmall`: 7 segments, head 5.5, bite 4) each with a sixth of the health,
+  stuck through its loops (`Pack`, `Slot`, `Packed`; `Hold` places them, heads `HeadOut` ahead). The pack swims and lunges like a
+  Bloober and bites `BiteDamage` 2 per eel still held. The pack is not a target (`IsEnemy` false: skills, bars and aim assist
+  go to the eels); only bullets on its ring (part 0, a box) hurt it: `RingHealth` (`RingShare` 12%, at least `RingMin` 14),
+  then `Snap`: `sixpack_snap`, the loops fly off (`RingBit`) and each eel is let go (`Bloober.Release`) to hunt on its own.
+  The pack's health is its eels' total (`SyncHealth`, host); it dies with its last eel (one wave kill), and a kill on the pack
+  itself takes its eels. Online: the host runs the pack and eels; a joiner's pack is a ring only (`withEels: false`), the eels
+  are Bloober puppets (look flag `Small`), the ring's state is `NetWrite`. The dive's column of Bloobers is unchanged.
+  Dev menu: Enemies, Spawn an enemy, Six-pack eels. Test: `--sixpack` (shots need a window).
 - Garden eels (`Creatures/GardenEel.cs`, `GardenEelLook.cs`, user's design after spotted garden eels): scenery, not the round
   (never in the wave's `alive` list, no pickups). `EelBed.Lay` (from `AreaTwo.Go`, `AbyssArea.Go` and `AtlantisArea.Go`, host and offline only)
   puts 4 to 6 beds of 2 to 4 eels packed 0.45 to 0.75 m apart on open sand (Atlantis: the dry canals); a bed grows a new eel

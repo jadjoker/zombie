@@ -1,0 +1,139 @@
+using Godot;
+
+/// <summary>
+/// The six-pack eels (--sixpack, issue #63): the wave's Bloober spawn is a six-pack of six small eels sharing the
+/// Bloober's health, held in their loops as the pack swims and bites; a hit on an eel shows in the pack's health; shooting
+/// the ring snaps it and the six pop out and hunt on their own; the pack dies (one wave kill) with its last eel, and a
+/// kill on the pack itself takes its eels too. With --shots (a window), pictures of the pack and of the snap.
+/// </summary>
+public partial class AutoTest
+{
+	async Task SixPackTest()
+	{
+		DockHouse.Current?.SkipDive();
+		await Wait( 0.5f );
+		var d = WaveDirector.Current;
+		d.SpawningPaused = true;
+		AllyCommander.KeepAlly = false;
+		foreach ( var ally in SeaSpider.All.Where( s => !s.IsEnemy ).ToList() ) ally.QueueFree();
+		var survivor = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
+		survivor.Health.Invulnerable = true;
+		await WaitForNav();
+		var (open, yaw) = OpenLane( 14f );
+		player.GlobalPosition = open + Vector3.Up * 0.1f;
+		player.Velocity = Vector3.Zero;
+		player.EyeAngles = new Angles( 0f, yaw, 0f );
+		var ahead = new Angles( 0f, yaw, 0f ).Forward;
+		void Hold() => player.GlobalPosition = player.GlobalPosition with { X = open.X, Z = open.Z };
+
+		// The wave's Bloober is a six-pack now.
+		var kills = d.Kills;
+		var node = d.SpawnAt( WaveDirector.EnemyKind.Bloober, open + ahead * 9f, open );
+		var pack = node as SixPack;
+		await Wait( 0.4f );
+		var total = pack?.Health?.MaxHealth ?? 0f;
+		GD.Print( $"[autotest] sixpack: spawned {node?.GetType().Name}, eels {pack?.Eels.Count ?? 0}, packed {pack?.Held ?? 0}, health {total:0}" );
+		Check( pack is not null, $"the wave's Bloober spawn made a {node?.GetType().Name ?? "nothing"}, not a six-pack" );
+		if ( pack is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
+		Check( pack.Eels.Count == SixPack.Count && pack.Held == SixPack.Count, $"the six-pack holds {pack.Held} of {pack.Eels.Count} eels" );
+		Check( pack.Eels.All( e => e.Small && MathF.Abs( e.Health.MaxHealth - total / SixPack.Count ) < 0.5f ), "the eels are not small or don't share the pack's health six ways" );
+		Check( !pack.IsEnemy && pack.Eels.All( e => e.IsEnemy ), "the pack itself is a target (skills would hit twice)" );
+
+		// It swims in holding its eels in their loops, and bites.
+		var bites = SixPack.Bites;
+		var spread = 0f;
+		for ( var t = 0f; t < 10f && SixPack.Bites == bites; t += 0.05f )
+		{
+			Hold();
+			foreach ( var e in pack.Eels ) spread = MathF.Max( spread, e.GlobalPosition.DistanceTo( pack.GlobalPosition ) );
+			await Wait( 0.05f );
+		}
+		GD.Print( $"[autotest] sixpack: bites {SixPack.Bites - bites}, eels at most {spread:0.00} m from the ring" );
+		Check( SixPack.Bites > bites, "the six-pack never bit the player" );
+		Check( spread < SixPack.Gap * 1.6f + SixPack.HeadOut, $"an eel left its loop while packed ({spread:0.00} m)" );
+		if ( shots is not null )
+		{
+			DevFlags.FreezeEnemies = true;
+			var eye = pack.GlobalPosition + pack.GlobalBasis * new Vector3( 1.2f, 0.6f, -2.2f );
+			Transform3D? view = new Transform3D( Shapes.LookAt( pack.GlobalPosition - eye ), eye );
+			player.CameraOverride = _ => view;
+			player.ThirdPerson = true;
+			await Wait( 0.2f );
+			await Shot( "sixpack" );
+			player.CameraOverride = null;
+			player.ThirdPerson = false;
+			DevFlags.FreezeEnemies = false;
+		}
+
+		// A hit on an eel shows in the pack's health.
+		var first = pack.Eels[0];
+		var before = pack.Health.Current;
+		var head = CreaturePart.All.FirstOrDefault( p => p.Creature == first && p.Index == 0 );
+		head?.ReceiveShot( 6f, head, Vector3.Forward, head.GlobalPosition, player.GlobalPosition, player, false );
+		await Wait( 0.1f );
+		GD.Print( $"[autotest] sixpack: an eel shot, the pack went {before:0} to {pack.Health.Current:0}" );
+		Check( pack.Health.Current < before - 1f, "a hit on a packed eel did not show in the pack's health" );
+
+		// Shoot the ring: it snaps and the six hunt on their own.
+		var ring = CreaturePart.All.FirstOrDefault( p => p.Creature == pack && p.Index == 0 );
+		Check( ring is not null, "the six-pack has no ring to shoot" );
+		var freed = SixPack.Freed;
+		for ( var i = 0; i < 20 && ring is not null && IsInstanceValid( ring ) && !pack.Broken; i++ )
+		{
+			ring.ReceiveShot( 10f, ring, Vector3.Forward, ring.GlobalPosition, player.GlobalPosition, player, true );
+			await Wait( 0.05f );
+		}
+		var living = pack.Eels.Count( e => IsInstanceValid( e ) && !e.IsDead );
+		GD.Print( $"[autotest] sixpack: ring broken {pack.Broken}, freed {SixPack.Freed - freed} of {living}, still packed {pack.Held}" );
+		Check( pack.Broken && SixPack.Freed - freed == living && pack.Held == 0, "shooting the ring did not free the eels" );
+		Check( !pack.IsDead && living == SixPack.Count, "snapping the ring killed the pack or its eels" );
+		if ( shots is not null )
+		{
+			await Wait( 0.25f );
+			var eye = pack.GlobalPosition + Vector3.Up * 1.5f - ahead * 2.5f + new Vector3( -ahead.Z, 0f, ahead.X ) * 2f;
+			Transform3D? view = new Transform3D( Shapes.LookAt( pack.GlobalPosition - eye ), eye );
+			player.CameraOverride = _ => view;
+			player.ThirdPerson = true;
+			await Shot( "sixpack_snap" );
+			player.CameraOverride = null;
+			player.ThirdPerson = false;
+		}
+		var biting = false;
+		var apart = 0f;
+		for ( var t = 0f; t < 8f && !biting; t += 0.05f )
+		{
+			Hold();
+			foreach ( var e in pack.Eels )
+			{
+				if ( !IsInstanceValid( e ) || e.IsDead ) continue;
+				biting |= e.Biting;
+				foreach ( var o in pack.Eels ) if ( IsInstanceValid( o ) && o != e ) apart = MathF.Max( apart, e.GlobalPosition.DistanceTo( o.GlobalPosition ) );
+			}
+			await Wait( 0.05f );
+		}
+		GD.Print( $"[autotest] sixpack: freed eels spread {apart:0.0} m apart, one biting {biting}" );
+		Check( apart > SixPack.Gap * 4f, "the freed eels did not go their own ways" );
+		Check( biting, "no freed eel went for the player" );
+
+		// The last eel's death is the pack's (one kill for the wave).
+		foreach ( var e in pack.Eels.ToList() ) if ( IsInstanceValid( e ) && !e.IsDead ) e.Health.OnDamage( new DamageInfo { Damage = 1_000_000f, Attacker = player } );
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] sixpack: eels dead, pack dead {pack.IsDead}, wave kills +{d.Kills - kills}" );
+		Check( pack.IsDead && d.Kills - kills == 1, $"the pack did not die as one wave kill with its eels (+{d.Kills - kills})" );
+
+		// A kill on the pack itself takes its eels.
+		var second = d.SpawnAt( WaveDirector.EnemyKind.Bloober, open + ahead * 10f, open ) as SixPack;
+		await Wait( 0.4f );
+		var eels = second?.Eels.ToList() ?? new List<Bloober>();
+		second?.Health.OnDamage( new DamageInfo { Damage = 1_000_000f, Attacker = player } );
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] sixpack: the pack killed outright: {eels.Count( e => IsInstanceValid( e ) && !e.IsDead )} of {eels.Count} eels left" );
+		Check( eels.Count == SixPack.Count && eels.All( e => !IsInstanceValid( e ) || e.IsDead ), "killing the pack left eels alive" );
+		await Wait( 2f );
+		GD.Print( $"[autotest] sixpack: left {SixPack.All.Count} packs, {Bloober.All.Count} eels, {GetTree().CurrentScene.FindChildren( "Ring Bit", "", true, false ).Count} ring bits" );
+		Check( SixPack.All.Count == 0 && Bloober.All.Count == 0, "packs or eels were left after they died" );
+
+		GD.Print( "[autotest] done" );
+		GetTree().Quit();
+	}
+}

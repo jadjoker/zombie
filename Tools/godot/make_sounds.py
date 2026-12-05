@@ -1009,6 +1009,11 @@ def build():
     lid_ring = mix((steel(640, 0.35), 0, 1.0), (steel(1013, 0.25), 0, 0.7), (steel(1585, 0.18), 0, 0.4))
     s["can_clang"] = reverb(mix((click(4800, 0.03, 0.01), 0, 0.9), (thump(0.12, 260, 130, 0.04), 0, 0.6), (lid_ring, 0.002, 0.8),
                                 (steel(760, 0.08), 0.13, 0.35), (steel(890, 0.06), 0.19, 0.2), (click(3600, 0.03, 0.01), 0.13, 0.35)), room=0.35, wet=0.3)
+    # The six-pack ring snapping (issue #63): a sharp plastic pop, a stretchy creak just before, a light rattle after.
+    n = int(SR * 0.35)
+    s["sixpack_snap"] = reverb(mix((tone(0.12, 500, 1400) * env(int(SR * 0.12), 0.03, 0.05) * 0.35, 0, 1.0), (click(3800, 0.025, 0.006), 0.1, 1.3),
+                                   (spectral(noise(0.35), lo=1800, hi=8000) * env(n, 0.0005, 0.08), 0.1, 0.7),
+                                   (click(2600, 0.02, 0.008), 0.2, 0.4), (click(3100, 0.02, 0.008), 0.26, 0.3)), room=0.25, wet=0.2)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

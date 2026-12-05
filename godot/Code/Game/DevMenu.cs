@@ -773,7 +773,7 @@ public partial class DevMenu : CanvasLayer
 	static readonly EnemyEntry[] EnemyKinds =
 	{
 		new( "Zombie", WaveDirector.EnemyKind.Zombie ),
-		new( "Bloober", WaveDirector.EnemyKind.Bloober ),
+		new( "Six-pack eels", WaveDirector.EnemyKind.Bloober ),
 		new( "Squilien", WaveDirector.EnemyKind.Squilien ),
 		new( "Junk Crab", WaveDirector.EnemyKind.Crab ),
 		new( "Sea Spider", WaveDirector.EnemyKind.Spider ),

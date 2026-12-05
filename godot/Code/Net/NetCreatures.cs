@@ -65,7 +65,7 @@ public static class NetCreatures
 		OlympianTurtle => ("OlympianTurtle", Array.Empty<float>()),
 		CleanerWrasse => ("CleanerWrasse", Array.Empty<float>()),
 		MimicOctopus x => ("MimicOctopus", new[] { (float)x.Look, x.DisguiseHeight }),
-		Bloober x => ("Bloober", new[] { x.Hue, 0f }),
+		Bloober x => ("Bloober", new[] { x.Hue, x.Small ? 1f : 0f }),
 		Squilien x => ("Squilien", new[] { x.Hue, 0f }),
 		RockyShark x => ("RockyShark", new[] { x.Hue, x.Size }),
 		// The owner's peer id in two 16 bit halves (a float rounds ids past 2^24).
@@ -108,7 +108,8 @@ public static class NetCreatures
 			"CleanerWrasse" => CleanerWrasse.Spawn( scene, position, maxHealth ),
 			"MimicOctopus" => Set( MimicOctopus.Spawn( scene, position, maxHealth ), x => { x.Look = (MimicOctopus.Disguise)(int)L( 0 ); x.DisguiseHeight = L( 1, 1.8f ); } ),
 			"JunkCrab" => Set( JunkCrab.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); } ),
-			"Bloober" => Set( Bloober.Spawn( scene, position, maxHealth ), x => x.Hue = L( 0, -1f ) ),
+			"Bloober" => Set( Bloober.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Small = L( 1 ) > 0.5f; } ),
+			"SixPack" => SixPack.Spawn( scene, position, maxHealth, withEels: false ),
 			"Squilien" => Set( Squilien.Spawn( scene, position, maxHealth ), x => x.Hue = L( 0, -1f ) ),
 			"RockyShark" => Set( RockyShark.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); } ),
 			"SeaSpider" => Set( SeaSpider.Spawn( scene, position, maxHealth, L( 2 ) > 0.5f, PlayerOf( ((long)L( 3 ) << 16) | (long)L( 4 ) ) ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); if ( L( 5, -1f ) >= 0f ) x.StartHatch( L( 5, -1f ) ); } ),

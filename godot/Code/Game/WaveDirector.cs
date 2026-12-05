@@ -360,8 +360,8 @@ public partial class WaveDirector : Node3D
 	{
 		[EnemyKind.Bloober] = ( d, at, health ) =>
 		{
-			var b = Bloober.Spawn( d.GetTree().CurrentScene, at + Vector3.Up * d.BlooberSpawnHeight * U.In, health );
-			b.Hue = Rng.Float();
+			// A six-pack of small spotted eels (issue #63), sharing the Bloober's health; one wave enemy.
+			var b = SixPack.Spawn( d.GetTree().CurrentScene, at + Vector3.Up * d.BlooberSpawnHeight * U.In, health );
 			b.RotationDegrees = new Vector3( 0f, Rng.Float( 0f, 360f ), 0f );
 			b.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return b;

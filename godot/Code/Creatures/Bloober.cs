@@ -93,6 +93,12 @@ public partial class Bloober : Creature
 	public float PuffWhenHurtChance = 0.2f;
 
 	public float Hue = -1f;
+	/// <summary> One of a six-pack's eels (issue #63): smaller, weaker bite (set before it is built). </summary>
+	public bool Small;
+	/// <summary> The six-pack ring it is stuck through (and its loop), until the ring is shot off. </summary>
+	public SixPack Pack;
+	public int Slot;
+	public bool Packed => Pack is not null && IsInstanceValid( Pack ) && !Pack.Broken;
 	public bool Puffed;
 	public bool Biting;
 	public int GoneMask;
@@ -183,6 +189,7 @@ public partial class Bloober : Creature
 	{
 		BeginSetup( 160f );
 		if ( Hue < 0f ) Hue = Rng.Float();
+		if ( Small ) MakeSmall();
 		var hue = Hue;
 		// Bright enough to pick out at a distance (it was near black: a dark smudge in the murk, hard to find).
 		BodyColor = Shapes.Hsv( hue, 0.62f, 0.8f );
@@ -405,8 +412,9 @@ public partial class Bloober : Creature
 		if ( !Frozen ) { using var perfThink = Perf.Time( "Bloober think" ); Think( (float)delta ); }
 		if ( diedLocally ) return;
 
-		var leaking = segments.Where( s => !s.Gone ).ToList();
-		if ( leaking.Count > 0 ) CreatureGore.BleedTrail( leaking[Rng.Int( 0, leaking.Count - 1 )].Position, GooColor, health.Fraction, ref bleedTimer );
+		var whole = 0;
+		while ( whole < segments.Count && !segments[whole].Gone ) whole++;   // a cut drops everything behind it
+		if ( whole > 0 ) CreatureGore.BleedTrail( segments[Rng.Int( 0, whole - 1 )].Position, GooColor, health.Fraction, ref bleedTimer );
 
 		puff = MathX.Approach( puff, Puffed ? 1f : 0f, (float)delta * (Puffed ? 6f : 2.5f) );
 		mouthOpen = MathX.Approach( mouthOpen, Biting ? 1f : 0f, (float)delta * (Biting ? 14f : 5f) );
@@ -535,6 +543,7 @@ public partial class Bloober : Creature
 
 	void Think( float dt )
 	{
+		if ( Packed ) { Pack.Hold( this, dt ); return; }
 		if ( nextPuff <= 0f && !Puffed ) StartPuff();
 		if ( Puffed && timeSincePuff > PuffDuration ) Puffed = false;
 
@@ -625,8 +634,9 @@ public partial class Bloober : Creature
 			if ( other == this || other.IsDead ) continue;
 			var away = position - other.GlobalPosition;
 			var distance = away.Length() / U.In;
-			if ( distance < 50f && distance > 0.01f )
-				velocity += away.Normalized() * (50f - distance) * 6f * U.In;
+			var room = Small && other.Small ? 22f : 50f;
+			if ( distance < room && distance > 0.01f )
+				velocity += away.Normalized() * (room - distance) * 6f * U.In;
 		}
 		GlobalPosition = position + velocity * dt;
 	}
@@ -783,8 +793,8 @@ public partial class Bloober : Creature
 			if ( segment.Gone ) continue;
 			segment.Gone = true;
 			if ( quiet ) { segment.Go.QueueFree(); continue; }
-			if ( segment.Index == 0 ) Burst( segment, direction, 22, 3 );
-			else if ( Rng.Float() < (overkill ? 0.7f : 0.25f) ) Burst( segment, direction, 8, 1 );
+			if ( segment.Index == 0 ) Burst( segment, direction, Small ? 9 : 22, Small ? 1 : 3 );
+			else if ( Rng.Float() < (overkill ? 0.7f : Small ? 0.12f : 0.25f) ) Burst( segment, direction, Small ? 4 : 8, 1 );
 			else Detach( segment, (direction + Rng.InSphere( 0.8f )).SafeNormal() * Rng.Float( 60f, 180f ) );
 		}
 	}

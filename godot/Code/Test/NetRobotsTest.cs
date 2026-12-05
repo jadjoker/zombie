@@ -88,6 +88,8 @@ public partial class AutoTest
 					Check( PinballFx.Launched > launched, "the joiner's bumper didn't launch the host's crab" );
 					Check( farthest - startGap > 1.5f, "the joiner's bumper didn't send the host's crab flying" );
 					Check( lost > 1f, "the joiner's bumper didn't hurt the host's crab" );
+					// The host runs its own copy of the joiner's bumper: clear it so it can't pop the roll's crab.
+					foreach ( var b in PopBumper.Of( other ) ) b.Break();
 					break;
 				case "swat" or "erupt":
 					Check( lost > 1f, $"the joiner's {step} didn't hurt the host's crab" );
@@ -218,7 +220,12 @@ public partial class AutoTest
 			var lost = hp - (IsInstanceValid( crab ) && !crab.IsDead ? crab.Health.Current : 0f);
 			GD.Print( $"[autotest] netrobots: joiner {step}: puppet {lastId} lost {lost:0}, gap {gap:0.0} m, nearest {nearest:0.0}, farthest {farthest:0.0}" );
 			if ( step == "harpoon" ) Check( gap - nearest > 2.5f, "the host's crab never came in on the joiner's line here" );
-			if ( step == "bumper" ) Check( farthest - gap > 1.5f, "the popped crab didn't fly on the joiner" );
+			if ( step == "bumper" )
+			{
+				Check( farthest - gap > 1.5f, "the popped crab didn't fly on the joiner" );
+				// Left standing, the bumper would lure and pop the next crab before the roll gets to it.
+				foreach ( var b in PopBumper.Of( player ) ) b.Break();
+			}
 			if ( step != "harpoon" && step != "grapple" ) Check( lost > 1f, $"the joiner's {step} hit never showed on its puppet" );
 			// The host frees the crab after its look; wait for that.
 			for ( var t = 0f; t < 12f && IsInstanceValid( crab ) && !crab.IsDead; t += 0.1f ) await Wait( 0.1f );

@@ -556,7 +556,7 @@ line here with every change.
   in (`Reach` 5.5 m +1.5 m a point; it hurts `DamageCut` 30% less, playtest 12/1) for `Life` s (bent light via a screen-texture lens, accretion disc, horizon rim, negative light), then bursts; the gore it swallows goes into the Gore Vac's tank, 2 a piece, `PlayerWeapon.HoleGunkPer`; recycled lumps stay at 0.1).
   Weak spots for Headhunter are `Creature.WeakSpot`. Icons: `python Tools/godot/make_skill_icons.py`. Dev menu: Player,
   Skill trees. Test: `--skills` (with `--shots` in a window: the tree page and the black hole).
-- Ram-Bot, the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
+- Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump
   climbs about 9.5 m against a plain jump's 1.4. The rifle got a tracer, a brass casing and a varied pitch per shot

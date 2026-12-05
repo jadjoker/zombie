@@ -12,8 +12,8 @@ public partial class AutoTest
 		var a = await ToyArena( RobotClass.RamBot, "rocketbot_portrait" );
 		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
 		var rocket = inventory.Weapons.FirstOrDefault( w => w.Rocket );
-		Check( inventory.Weapons.Count == 3 && inventory.Weapons.Any( w => w.DisplayName == "Shotgun" ), $"Ram-Bot carries {inventory.Weapons.Count} guns, not the rifle, shotgun and launcher" );
-		Check( rocket is { Slot: 3 }, "Ram-Bot has no Rocket Launcher in slot 3" );
+		Check( inventory.Weapons.Count == 3 && inventory.Weapons.Any( w => w.DisplayName == "Shotgun" ), $"Rocket-Bot carries {inventory.Weapons.Count} guns, not the rifle, shotgun and launcher" );
+		Check( rocket is { Slot: 3 }, "Rocket-Bot has no Rocket Launcher in slot 3" );
 		if ( rocket is null ) { Done(); return; }
 		// The rifle's shot: a tracer and a casing flipping out.
 		var rifle = inventory.Weapons.First( w => w.Slot == 1 );

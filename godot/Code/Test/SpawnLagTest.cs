@@ -63,6 +63,8 @@ public partial class AutoTest
 				if ( record && round == 1 )
 				{
 					ShaderPrep.RecordFrom( GetTree().Root );
+					// Its mutant glow (alien goo, Mutation), over every mesh of its look.
+					if ( node is Creature mob && Mutation.Apply( mob ) ) { await Wait( 1.7f ); ShaderPrep.RecordFrom( GetTree().Root ); }
 					// The Deep Diver's wounded variants (WoundCarve): a shot into every one of its parts.
 					if ( node is DeepDiver diver )
 					{

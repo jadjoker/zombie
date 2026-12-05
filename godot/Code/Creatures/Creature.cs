@@ -87,6 +87,8 @@ public abstract partial class Creature : Node3D, ICreature
 	public virtual void Pull( Vector3 delta ) { if ( !Puppet ) GlobalPosition += delta; }   // a puppet goes where the host's copy goes
 	/// <summary> Caught in a Bubble Cannon bubble (BubbleTrap): it stops thinking while the bubble carries it. </summary>
 	public bool Bubbled;
+	/// <summary> Swam through alien goo (<see cref="Mutation"/>): bigger, glowing, tougher and faster. </summary>
+	public bool Mutated;
 	/// <summary> On Hook-Bot's Grab Reel (held or flung): its brain is off and it is moved freely, like a bubbled one. </summary>
 	public bool Grabbed;
 	/// <summary> Carried by something (a bubble or the Grab Reel): moved directly, not snapped back to the navmesh. </summary>

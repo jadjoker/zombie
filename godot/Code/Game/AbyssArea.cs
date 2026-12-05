@@ -109,6 +109,7 @@ public static class AbyssArea
 		GD.Print( $"[area3] navmesh: {dropped} polygons not joined to the cave floor dropped" );
 		Abyss.AddRoofCollider();
 		AbyssKeys.Place( Abyss.Root );
+		AlienBarrel.Lay( level );   // before the mines: they keep off the barrels
 		SeaMine.Lay( level );
 		EelBed.Lay( level );
 

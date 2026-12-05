@@ -111,6 +111,7 @@ public static class AtlantisArea
 		JunkPile.Lay( level );   // this area's junk piles (none past the wreck site), before the navmesh
 		Nav.Bake( level );
 		Atlantis.AddGlobeCollider();
+		AlienBarrel.Lay( level );   // before the mines: they keep off the barrels
 		SeaMine.Lay( level );
 		EelBed.Lay( level );
 

@@ -8,7 +8,7 @@ using Godot;
 public static class KrakenFx
 {
 	// ---- Octopus Gun: Swat (left click) ----
-	public const float SwatDamage = 43f, SwatReach = 4f, SwatArc = 70f, SwatCooldown = 0.66f, SwatWindUp = 0.12f, SwatStrike = 0.16f;
+	public const float SwatDamage = 53f /* 80 a second (12/5; 43, 40 before) */, SwatReach = 4f, SwatArc = 70f, SwatCooldown = 0.66f, SwatWindUp = 0.12f, SwatStrike = 0.16f;
 	public const float SwatKnock = 8.5f, SwatLift = 3.2f, SpikeScale = 1.5f, SpikeSpeed = 15f, Flinch = 0.3f;
 	public const float HeavyArmPer = 0.09f, LongReachPer = 0.4f, LongReachArcPer = 8f;
 	// Knocked or spiked mobs bowl over what they hit.

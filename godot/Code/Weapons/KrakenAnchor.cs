@@ -334,7 +334,7 @@ public partial class PlayerWeapon
 			// Dragged behind the anchor, never past the robot (it stops a couple of metres short).
 			var to = (hand - c.GlobalPosition).Flat();
 			if ( to.Length() < 2f ) continue;
-			var pull = step.Flat().Length() * MathX.Clamp( 0.35f + 0.2f * n * KrakenFx.UndertowPer / 1.5f, 0f, 1f );
+			var pull = step.Flat().Length() * KrakenFx.UndertowPull( n );
 			c.Pull( to.SafeNormal() * MathF.Min( pull, to.Length() - 2f ) );
 			KrakenFx.Daze( c, 0.2f );
 		}

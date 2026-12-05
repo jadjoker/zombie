@@ -100,6 +100,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--philosopher" ) ) { await PhilosopherTest(); return; }
 		if ( args.Contains( "--philoshots" ) ) { await PhilosopherShots(); return; }
 		if ( args.Contains( "--pickershots" ) ) { await PickerShots(); return; }
+		if ( args.Contains( "--treeshots" ) ) { await TreeShots(); return; }
 		if ( args.Contains( "--turtle" ) ) { await TurtleTest(); return; }
 		if ( args.Contains( "--flank" ) ) { await FlankTest(); return; }
 		if ( args.Contains( "--wardenplace" ) ) { await WardenPlaceTest(); return; }

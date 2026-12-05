@@ -32,7 +32,9 @@ public static class KrakenFx
 	public const float SwingDamage = 73f, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
 	public const float CastDamage = 50f, CastBackDamage = 30f, CastRange = 12f, CastOut = 30f, CastBack = 22f, CastThud = 0.15f, CastCooldown = 1.6f, CastRadius = 1f;
 	public const float IronWeightPer = 0.1f, LongChainPer = 1f, BroadsidePer = 4f, BroadsideKnockPer = 0.02f, QuickHaulPer = 0.05f;   // 12/4: smaller ranks
-	public const float BarnaclePer = 6f, BarnacleTime = 3f, UndertowPer = 1.5f;
+	public const float BarnaclePer = 6f, BarnacleTime = 3f;
+	/// <summary> Undertow: the share of the cast's pull a hit enemy is dragged back with, full at 5 points (it used to cap at 3, so points 4 and 5 did nothing). </summary>
+	public static float UndertowPull( int n ) => MathF.Min( 1f, 0.35f + 0.13f * n );
 	public const float SinkRadius = 4f, SinkCooldown = 15f, SinkFlight = 0.9f, SinkRange = 22f, SinkStagger = 1.2f;
 	public static float SinkDamage( int n ) => 150f + 50f * (n - 1);
 	// ---- Tentacle Vault (mouse 4) and the Abyss tree ----

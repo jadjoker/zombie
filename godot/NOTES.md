@@ -543,7 +543,7 @@ line here with every change.
 - Skill trees (user's design, replacing the pickup drops): `Player/Skills.cs` (`SkillId`, `SkillDef`, `Skills.All`, the
   per-player `PlayerSkills` node: ranks, `Tokens`, `Earned`). Each robot has three trees (primary, secondary, core), each
   three rows of two skills and a capstone; a skill takes 5 points (3 for the capstones, Biden Blast, Trident Swarm,
-  Clusterfunk, Big Ball Energy, Mother Gloop, Gooquake), and `Skills.UnlockPoints` (3) in a row open the next. Clearing a wave gives a token
+  Clusterfunk and Double Jump), and `Skills.UnlockPoints` (3) in a row open the next. Clearing a wave gives a token
   (`WaveDirector`, up to `Skills.MaxTokens` 50 a run); a new run clears them; no refunds (user's choice). Pausing opens
   the trees (`Game/SkillTreePage.cs`; click or A buys a point); the arrow on the right (or a bumper) goes to the menu
   page. Skills that were pickups (`SkillDef.Perk`) feed `PlayerPerks.Count`, so their code stays in PlayerPerks; the
@@ -554,6 +554,9 @@ line here with every change.
   in (`Reach` 5.5 m +1.5 m a point; it hurts `DamageCut` 30% less, playtest 12/1) for `Life` s (bent light via a screen-texture lens, accretion disc, horizon rim, negative light), then bursts; the gore it swallows goes into the Gore Vac's tank, 2 a piece, `PlayerWeapon.HoleGunkPer`; recycled lumps stay at 0.1).
   Weak spots for Headhunter are `Creature.WeakSpot`. Icons: `python Tools/godot/make_skill_icons.py`. Dev menu: Player,
   Skill trees. Test: `--skills` (with `--shots` in a window: the tree page and the black hole).
+  `--treeshots`: every robot's tree page (all 21 skills on screen, captions fit, the d-pad reaches every skill from
+  Resume, every rank's text filled in); with `--shots` in a window, `tree_<id>.png` each. The pad's focus is a white
+  ring round the badge. Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump

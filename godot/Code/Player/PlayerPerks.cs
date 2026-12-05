@@ -90,7 +90,7 @@ public partial class PlayerPerks : Node
 	public const float BulwarkPerStack = 0.05f;
 	/// <summary> The most of a kind one player can hold (most have no limit). </summary>
 	public static int Cap( PerkKind kind ) => kind switch { PerkKind.Swarm => MaxSwarm, PerkKind.Bulwark => MaxBulwark, PerkKind.Blast => MaxBlastsPerWave, _ => int.MaxValue };
-	/// <summary> The share of a hit the raised energy shield takes: `PlayerWeapon.BlockShare` plus 1% per Shield Bulwark. </summary>
+	/// <summary> The share of a hit the raised energy shield takes: `PlayerWeapon.BlockShare` plus 5% per Shield Bulwark point. </summary>
 	public float BlockShare => PlayerWeapon.BlockShare + BulwarkPerStack * Math.Min( Count( PerkKind.Bulwark ), MaxBulwark );
 	/// <summary> Metres more a trident looks for the next enemy to seek, per Trident Reach. </summary>
 	public const float ReachPerStack = 2f;

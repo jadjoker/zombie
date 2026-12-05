@@ -3,11 +3,11 @@ using Godot;
 /// <summary> Every skill in the robots' skill trees. </summary>
 public enum SkillId
 {
-	// Ram-Bot: rifle
+	// Rocket-Bot: rifle
 	FireRate, FasterReload, ElectricBullets, DeepMag, ExplosiveRound, Headhunter, Overclock,
-	// Ram-Bot: shotgun
+	// Rocket-Bot: shotgun
 	WideLoad, PointBlank, ShellShuffle, Kickback, DragonsBreath, LimbRipper, FullChoke,
-	// Ram-Bot: core
+	// Rocket-Bot: core
 	MovementBuff, ThickPlating, HeavyHitter, QuickCharge, BidenBlast, Lumberjack, Unstoppable,
 	// Trident-Bot: trident shooter
 	QuickDraw, TridentPierce, TridentReach, Riptide, TridentSwarm, TidalBurst, PoseidonsFork,
@@ -141,15 +141,15 @@ public static class Skills
 		var Magenta = new Color( 1f, 0.3f, 0.85f );
 		return new[]
 		{
-			// ---- Ram-Bot: rifle ----
+			// ---- Rocket-Bot: rifle ----
 			S( SkillId.FireRate, ram, 0, 0, "Fire Rate", "firerate", Orange, n => $"+{Pct( PlayerPerks.FireRatePerStack * n )} rifle fire rate", perk: PerkKind.FireRate ),
 			S( SkillId.FasterReload, ram, 0, 0, "Faster Reload", "reload", Blue, n => $"-{Pct( PlayerPerks.ReloadPerStack * n )} rifle reload time", perk: PerkKind.Reload ),
-			S( SkillId.ElectricBullets, ram, 0, 1, "Electric Bullets", "electric", Violet, n => $"{Pct( PlayerPerks.ShockChance + PlayerPerks.ShockChancePerStack * (n - 1) )} chance a rifle hit shocks for {PlayerPerks.ShockDamage + PlayerPerks.ShockDamagePerStack * (n - 1):0}, jumping to enemies near by", perk: PerkKind.Electric ),
+			S( SkillId.ElectricBullets, ram, 0, 1, "Electric Bullets", "electric", Violet, n => $"{Pct( PlayerPerks.ShockChance + PlayerPerks.ShockChancePerStack * (n - 1) )} chance a rifle hit shocks for {PlayerPerks.ShockDamage + PlayerPerks.ShockDamagePerStack * (n - 1):0}, jumping to enemies nearby", perk: PerkKind.Electric ),
 			S( SkillId.DeepMag, ram, 0, 1, "Deep Mag", "deepmag", Steel, n => $"+{Pct( SkillFx.DeepMagPer * n )} rifle magazine" ),
 			S( SkillId.ExplosiveRound, ram, 0, 2, "Explosive Round", "explosive", Red, n => $"An emptied magazine is thrown, seeks an enemy and blows for {PlayerPerks.ClipDamage + PlayerPerks.ClipDamagePerStack * (n - 1):0} within {PlayerPerks.ClipRadius + PlayerPerks.ClipRadiusPerStack * (n - 1):0.#} m", perk: PerkKind.Explosive ),
 			S( SkillId.Headhunter, ram, 0, 2, "Headhunter", "headhunter", Gold, n => $"+{Pct( SkillFx.HeadhunterPer * n )} rifle damage to weak spots" ),
 			S( SkillId.Overclock, ram, 0, 3, "Overclock", "overclock", Orange, n => $"After a reload the next {SkillFx.OverclockShots( n )} rifle shots fire {Pct( SkillFx.OverclockRate )} faster and always shock", max: 3 ),
-			// ---- Ram-Bot: shotgun ----
+			// ---- Rocket-Bot: shotgun ----
 			S( SkillId.WideLoad, ram, 1, 0, "Wide Load", "wideload", Orange, n => $"+{n} shotgun pellet{(n == 1 ? "" : "s")}" ),
 			S( SkillId.PointBlank, ram, 1, 0, "Point Blank", "pointblank", Red, n => $"+{Pct( SkillFx.PointBlankPer * n )} shotgun damage within {SkillFx.PointBlankRange:0} m" ),
 			S( SkillId.ShellShuffle, ram, 1, 1, "Shell Shuffle", "shellshuffle", Blue, n => $"-{Pct( SkillFx.ShellShufflePer * n )} shotgun reload time" ),
@@ -157,7 +157,7 @@ public static class Skills
 			S( SkillId.DragonsBreath, ram, 1, 2, "Dragon's Breath", "dragon", Orange, n => $"Shotgun hits set enemies alight: {SkillFx.BurnPer * n:0} damage a second for {SkillFx.BurnTime:0} s" ),
 			S( SkillId.LimbRipper, ram, 1, 2, "Limb Ripper", "limbripper", Pink, n => $"+{Pct( SkillFx.LimbPer * n )} shotgun damage to limbs" ),
 			S( SkillId.FullChoke, ram, 1, 3, "Full Choke", "fullchoke", Gold, n => $"Every {SkillFx.ChokeEvery}th shot is a slug through every enemy in a line, {SkillFx.ChokeScale( n ):0}x a pellet's damage", max: 3 ),
-			// ---- Ram-Bot: core ----
+			// ---- Rocket-Bot: core ----
 			S( SkillId.MovementBuff, ram, 2, 0, "Movement Buff", "move", Green, n => $"+{PlayerPerks.MoveSpeedPerStack * n:0.0} m/s and +{Pct( PlayerPerks.StaminaPerStack * n )} stamina", perk: PerkKind.Move ),
 			S( SkillId.ThickPlating, ram, 2, 0, "Thick Plating", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
 			S( SkillId.HeavyHitter, ram, 2, 1, "Heavy Hitter", "heavyhitter", Red, n => $"+{Pct( SkillFx.RamDamagePer * n )} surge damage" ),
@@ -212,13 +212,14 @@ public static class Skills
 			S( SkillId.Afterburner, vac, 2, 1, "Afterburner", "afterburner", Orange, n => $"Burning gunk carries a blink {Pct( SkillFx.AfterburnerPer * n )} farther" ),
 			S( SkillId.ToxicTrail, vac, 2, 2, "Toxic Trail", "toxic", Lime, n => $"A blink leaves goo that hurts enemies {SkillFx.ToxicDps( n ):0} a second (double with gunk)" ),
 			S( SkillId.Slipstream, vac, 2, 2, "Slipstream", "slipstream", Teal, n => $"+{Pct( SkillFx.SlipPer * n )} speed for {SkillFx.SlipTime:0} s after a blink" ),
+			S( SkillId.PhaseShift, vac, 2, 3, "Phase Shift", "phase", Violet, n => $"A blink makes you untouchable for {SkillFx.PhaseTime( n ):0.0} s and leaves a decoy enemies chase for {SkillFx.DecoyTime( n ):0.0} s", max: 3 ),
 			// ---- Hook-Bot: 4 Barrel Harpoon & Cutlass ----
 			S( SkillId.HeavyHands, hook, 0, 0, "Heavy Hands", "heavyhitter", Red, n => $"+{Pct( HookFx.HeavyHandsPer * n )} harpoon and cutlass damage" ),
 			S( SkillId.LongArm, hook, 0, 0, "Long Line", "reel", Sky, n => $"+{HookFx.LongArmPer * n:0} m harpoon range" ),
 			S( SkillId.StrongArm, hook, 0, 1, "Strong Arm", "trawler", Orange, n => $"+{Pct( HookFx.StrongArm( n ) )} reel speed (Whiplash whips that much faster)" ),
 			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, n => $"A hooked enemy takes {HookFx.CrusherPer * n:0} a second on the line, and +{Pct( HookFx.TenderPer * n )} cutlass damage on it and for {HookFx.TenderTime:0} s after (Whiplash's hooks too)" ),
 			S( SkillId.Bowling, hook, 0, 2, "Bowling", "towline", Gold, n => $"+{Pct( HookFx.BowlingPer * n )} damage to enemies a reeled one hits (Whiplash flings them {Pct( HookFx.WhipBowlPer * n )} further)" ),
-			S( SkillId.DeepQuiver, hook, 0, 2, "Quick Break", "deepmag", Steel, n => $"-{Pct( HookFx.QuickBreakPer * n )} reload time" ),
+			S( SkillId.DeepQuiver, hook, 0, 2, "Quick Break", "deepmag", Steel, n => $"-{Pct( HookFx.QuickBreakPer * n )} harpoon reload time" ),
 			S( SkillId.Whiplash, hook, 0, 3, "Whiplash", "cluster", Lime, n => $"With all 4 loaded, right click fires every harpoon: they seek up to 4 enemies in front and whip them into each other, a shockwave of {HookFx.WhipDamage( n ):0} within {HookFx.WhipRadius:0} m that flings them back out (one alone is slammed into the floor)", max: 3 ),
 			// ---- Hook-Bot: Lantern Lure ----
 			S( SkillId.BrighterBulb, hook, 1, 0, "Brighter Bulb", "bulb", Gold, n => $"+{Pct( HookFx.BrighterPer * n )} lure zap and burst radius" ),
@@ -311,28 +312,27 @@ public static class Skills
 			// ---- Kraken-Bot: Octopus Gun (Brawler) ----
 			S( SkillId.HeavyArm, kraken, 0, 0, "Heavy Arm", "smash", Red, n => $"+{Pct( KrakenFx.HeavyArmPer * n )} swat damage" ),
 			S( SkillId.LongReach, kraken, 0, 0, "Long Reach", "reach", Teal, n => $"+{KrakenFx.LongReachPer * n:0.0} m swat reach and +{KrakenFx.LongReachArcPer * n:0} degrees of arc" ),
-			S( SkillId.BowlingAlley, kraken, 0, 1, "Bowling Alley", "wreckingball", Gold, n => $"Swatted mobs hit what they land on {Pct( KrakenFx.BowlingAlleyPer * n )} harder and fly {Pct( KrakenFx.BowlingKnockPer * n )} further" ),
+			S( SkillId.BowlingAlley, kraken, 0, 1, "Bowling Alley", "wreckingball", Gold, n => $"Swatted enemies hit what they land on {Pct( KrakenFx.BowlingAlleyPer * n )} harder and fly {Pct( KrakenFx.BowlingKnockPer * n )} further" ),
 			S( SkillId.DeepRoots, kraken, 0, 1, "Deep Roots", "geyser", Sky, n => $"+{KrakenFx.DeepRootsPer * n:0.0} m eruption radius (from {KrakenFx.EruptRadius:0} m)" ),
 			S( SkillId.HeavyStakes, kraken, 0, 2, "Heavy Stakes", "heavyhitter", Pink, n => $"+{Pct( KrakenFx.HeavyStakesPer * n )} eruption damage" ),
 			S( SkillId.Aftershock, kraken, 0, 2, "Aftershock", "upheaval", Orange, n => $"Each eruption bursts again {KrakenFx.AftershockDelay:0.0} s later for {Pct( KrakenFx.AftershockShare + KrakenFx.AftershockPer * n )} damage" ),
-			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Eruption tentacles wrap every mob in the circle that can be thrown, hold it still and crush it for {KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (n - 1):0.#} s ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second), then erupt; a crush kill pops it, one that lives is thrown", max: 3 ),
+			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, n => $"Eruption tentacles wrap every enemy in the circle that can be thrown, hold it still and crush it for {KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (n - 1):0.#} s ({KrakenFx.CrushMin:0} to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0} a second), then erupt; a crush kill pops it, one that lives is thrown", max: 3 ),
 			// ---- Kraken-Bot: Anchor Flail ----
 			S( SkillId.IronWeight, kraken, 1, 0, "Iron Weight", "cannonball", Steel, n => $"+{Pct( KrakenFx.IronWeightPer * n )} anchor damage" ),
-			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, n => $"+{KrakenFx.LongChainPer * n:0} m cast range (from {KrakenFx.CastRange:0} m), a longer swing and a {Pct( KrakenFx.SwingBoxBase - 1f + KrakenFx.LongChainSwingPer * n )} bigger anchor hit box (from {Pct( KrakenFx.SwingBoxBase - 1f )})" ),
+			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, n => $"+{KrakenFx.LongChainPer * n:0} m cast range (from {KrakenFx.CastRange:0} m), a longer swing and an anchor hit box {Pct( KrakenFx.SwingBoxBase - 1f + KrakenFx.LongChainSwingPer * n )} bigger (from {Pct( KrakenFx.SwingBoxBase - 1f )})" ),
 			S( SkillId.Broadside, kraken, 1, 1, "Broadside", "heavyhitter", Orange, n => $"+{KrakenFx.BroadsidePer * n:0} degrees of swing and {Pct( KrakenFx.BroadsideKnockPer * n )} more knockback" ),
 			S( SkillId.QuickHaul, kraken, 1, 1, "Quick Haul", "quickcharge", Blue, n => $"-{Pct( KrakenFx.QuickHaulPer * n )} swing and cast time, the anchor hauls back faster" ),
 			S( SkillId.BarnacleCrust, kraken, 1, 2, "Barnacle Crust", "barbed", Lime, n => $"Anchor hits bleed {KrakenFx.BarnaclePer * n:0} a second for {KrakenFx.BarnacleTime:0} s" ),
-			S( SkillId.AnchorUndertow, kraken, 1, 2, "Undertow", "undertow", Sky, n => $"Mobs the cast hits on the way out are dragged back in with it ({Pct( 0.35f + 0.2f * n )} of its pull)" ),
+			S( SkillId.AnchorUndertow, kraken, 1, 2, "Undertow", "undertow", Sky, n => $"Enemies the cast hits on the way out are dragged back in with it ({Pct( KrakenFx.UndertowPull( n ) )} of its pull)" ),
 			S( SkillId.SunkenShip, kraken, 1, 3, "Sunken Ship", "leviathan", Gold, n => $"Replaces Cast Anchor on right click: the anchor arcs onto where you aim, {KrakenFx.SinkDamage( n ):0} to everything within {KrakenFx.SinkRadius:0} m ({KrakenFx.SinkCooldown:0} s cooldown)", max: 3 ),
 			// ---- Kraken-Bot: core (Abyss) ----
 			S( SkillId.LongLeap, kraken, 2, 0, "Long Leap", "spring", Green, n => $"+{Pct( KrakenFx.LongLeapPer * n )} vault distance" ),
 			S( SkillId.QuickRecoil, kraken, 2, 0, "Quick Recoil", "jets", Sky, n => $"-{Pct( KrakenFx.QuickRecoilPer * n )} vault cost" ),
-			S( SkillId.CrashLanding, kraken, 2, 1, "Crash Landing", "softlanding", Orange, n => $"Landing a vault slams for {KrakenFx.CrashDamage( n ):0} within {KrakenFx.CrashRadius:0.0} m and throws small mobs" ),
+			S( SkillId.CrashLanding, kraken, 2, 1, "Crash Landing", "softlanding", Orange, n => $"Landing a vault slams for {KrakenFx.CrashDamage( n ):0} within {KrakenFx.CrashRadius:0.0} m and throws small enemies" ),
 			S( SkillId.ThickHide, kraken, 2, 1, "Thick Hide", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
 			S( SkillId.DoubleJump, kraken, 2, 2, "Double Jump", "sealegs", Teal, n => $"Vault again in the air {n} time{(n == 1 ? "" : "s")}, {Pct( KrakenFx.AirVaultDiscount )} cheaper", max: 3 ),
 			S( SkillId.Anchored, kraken, 2, 2, "Anchored", "shield", Blue, n => $"While swinging, {Pct( KrakenFx.AnchoredPer * n )} of each hit is turned away" ),
 			S( SkillId.CallOfTheDeep, kraken, 2, 3, "Call of the Deep", "kraken", Violet, n => $"A vault calls a giant tentacle that rises behind you and crashes down where you land for {KrakenFx.CallDamage( n ):0} within {KrakenFx.CallRadius:0.0} m ({KrakenFx.CallCooldown:0} s cooldown)", max: 3 ),
-			S( SkillId.PhaseShift, vac, 2, 3, "Phase Shift", "phase", Violet, n => $"A blink makes you untouchable for {SkillFx.PhaseTime( n ):0.0} s and leaves a decoy enemies chase for {SkillFx.DecoyTime( n ):0.0} s", max: 3 ),
 		};
 	}
 

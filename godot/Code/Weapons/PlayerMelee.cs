@@ -129,6 +129,8 @@ public partial class PlayerMelee : Node
 	{
 		if ( tr.Node is null ) return false;
 		var shootable = Shootables.Find( tr.Node );
+		// A junk pile wears down, and the blow lands like one on the sea floor.
+		if ( shootable is JunkPile pile ) { if ( hitThisSwing.Add( pile ) ) pile.ReceiveShot( Damage, tr.Node, direction, tr.HitPosition, start, controller, true ); shootable = null; }
 		if ( shootable is not null && shootable.ShotOwner is not null )
 		{
 			if ( shootable.IsDead || !hitThisSwing.Add( tr.Node ) ) return false;

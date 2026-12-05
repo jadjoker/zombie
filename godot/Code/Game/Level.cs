@@ -67,6 +67,8 @@ public partial class Level : Node3D
 		if ( water ) DumpingSigns.Place( this, taken );   // the sunken NO DUMPING signs (issue #60)
 		// Plants and rocks made solid once they are all in place (so the navmesh goes round them too).
 		if ( water ) VegetationColliders.Add( this );
+		// Junk piles (issue #61): solid, so before the navmesh.
+		if ( water ) JunkPile.Lay( this );
 		Nav.Bake( this );
 		if ( water ) Caustics.AddTo( this );
 		if ( water && SeaTerrain.Active ) SeaMine.Lay( this );

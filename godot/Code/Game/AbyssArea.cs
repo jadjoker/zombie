@@ -102,6 +102,7 @@ public static class AbyssArea
 
 		AbyssMood.Enter( level );
 		DumpingSigns.Place( level );
+		JunkPile.Lay( level );   // this area's junk piles (none past the wreck site), before the navmesh
 		Nav.Bake( level );
 		// Only the cave floor everyone can walk to (not patches on the wall tops or in pockets in the rock).
 		var dropped = Nav.KeepConnected( arrival );

@@ -2,7 +2,7 @@ using Godot;
 
 /// <summary>
 /// --pinballbot (Eel-Bot and Chef-Bot are in EelChefTest.cs): a ball bounces
-/// off a crab (Multiball splits it), the flippers whack a crab and slap a ball back out (Ramp), the roll bowls a line
+/// off a crab (Multiball splits it), a Pop Bumper pops a crab, lures one and rallies balls (Bumper Lane), the roll bowls a line
 /// of crabs over (High Score). Each prints its guns against crabs by wave. With --shots (a window) pictures.
 /// </summary>
 public partial class AutoTest
@@ -59,9 +59,9 @@ public partial class AutoTest
 		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
 		var a = await ToyArena( RobotClass.PinballBot, "pinballbot_portrait" );
 		var launcher = inventory.Weapons.FirstOrDefault( w => w.Pinball );
-		var flippers = inventory.Weapons.FirstOrDefault( w => w.Flippers );
-		Check( launcher is not null && flippers is not null, "Pinball-Bot has no launcher or flippers" );
-		if ( launcher is null || flippers is null ) { Done(); return; }
+		var bumpers = inventory.Weapons.FirstOrDefault( w => w.Bumpers );
+		Check( launcher is not null && bumpers is not null, "Pinball-Bot has no launcher or Pop Bumper" );
+		if ( launcher is null || bumpers is null ) { Done(); return; }
 		inventory.Select( launcher, force: true );
 		launcher.InfiniteAmmo = true;
 		await Wait( 0.4f );
@@ -141,65 +141,7 @@ public partial class AutoTest
 		Clear( a );
 		foreach ( var b in BotBall.All.ToList() ) b.End();
 
-		// ---- The flippers: a tip hit is PERFECT and launches a human pinball into the crab behind ----
-		inventory.Select( flippers, force: true );
-		await Wait( 0.5f );
-		var close = Crab( a, a.Spot + a.Ahead * 2.6f, 600f );
-		var behind = Crab( a, a.Spot + a.Ahead * 6.5f, 600f );
-		await Wait( 0.8f );
-		await Face( a, close.GlobalPosition + Vector3.Up * 0.3f );
-		var closeAt = (close.GlobalPosition - player.GlobalPosition).Flat().Length();
-		hp = Hp( close );
-		var hpBehind = Hp( behind );
-		flippers.Flip( true );
-		if ( shots is not null ) { await Wait( 0.03f ); await Shot( "pinball_flip" ); }
-		var thrown = 0f;
-		for ( var i = 0; i < 12; i++ ) { await Wait( 0.05f ); if ( IsInstanceValid( close ) ) thrown = MathF.Max( thrown, (close.GlobalPosition - player.GlobalPosition).Flat().Length() ); }
-		GD.Print( $"[autotest] pinballbot: flips {PinballFx.Flips}, hits {PinballFx.FlipHits}, perfects {PinballFx.Perfects}, launched {PinballFx.Launched}, human pinball hits {PinballFx.HumanHitsDone}; the crab flew from {closeAt:0.0} m out to {thrown:0.0} m and lost {hp - Hp( close ):0}, the one behind lost {hpBehind - Hp( behind ):0}" );
-		Check( PinballFx.FlipHits == 1 && PinballFx.Perfects == 1 && PinballFx.Launched == 1 && thrown > closeAt + 1.5f && hp - Hp( close ) > 50f, "the flipper did not send the crab flying with a PERFECT tip hit" );
-		Check( PinballFx.HumanHitsDone >= 1 && hpBehind - Hp( behind ) > 20f, "the human pinball did not hit the crab behind" );
-		Clear( a );
-		await Wait( 0.3f );
-
-		// ---- A loose ball slapped out; a ball cradled on a held flipper, then a skill shot as it rolls off ----
-		var eye = player.Camera.GlobalPosition;
-		var slow = Pinball.Fire( launcher, player, eye + (-player.Camera.GlobalBasis.Z) * 1.2f, Vector3.Up * 0.5f, 40f );
-		flippers.Flip( false );
-		await Wait( 0.05f );
-		GD.Print( $"[autotest] pinballbot: balls flipped {PinballFx.BallsFlipped}, its speed {(IsInstanceValid( slow ) ? slow.Velocity.Length() : 0f):0.0} m/s" );
-		Check( PinballFx.BallsFlipped == 1, "the flipper did not slap the ball" );
-		await Wait( 0.4f );
-		flippers.TestHoldLeft = true;
-		flippers.Raise( true );
-		await Wait( 0.35f );
-		eye = player.Camera.GlobalPosition;
-		var caught = Pinball.Fire( launcher, player, eye + (-player.Camera.GlobalBasis.Z) * 2.5f + Vector3.Up * 0.3f, player.Camera.GlobalBasis.Z * 3f, 40f );
-		await Wait( 0.4f );
-		if ( shots is not null ) await Shot( "pinball_cradle" );
-		var cradled = IsInstanceValid( caught ) && caught.OnFlipper == 1;
-		flippers.TestHoldLeft = false;
-		flippers.Lower( true );
-		await Wait( 0.12f );
-		flippers.Raise( false );
-		flippers.Lower( false );
-		await Wait( 0.05f );
-		GD.Print( $"[autotest] pinballbot: cradles {PinballFx.Cradles} (held: {cradled}), skill shots {PinballFx.SkillShots}, its speed {(IsInstanceValid( caught ) ? caught.Velocity.Length() : 0f):0.0} m/s" );
-		Check( cradled && PinballFx.SkillShots == 1, "the held flipper did not cradle the ball for a skill shot" );
-		foreach ( var b in BotBall.All.ToList() ) b.End();
-
-		// ---- Ramp: the human pinball comes down in a crash ----
-		skills.Set( SkillId.Ramp, 2 );
-		await Wait( 0.5f );
-		var ramped = Crab( a, a.Spot + a.Ahead * 2.6f, 600f );
-		await Wait( 0.8f );
-		await Face( a, ramped.GlobalPosition + Vector3.Up * 0.3f );
-		hp = Hp( ramped );
-		await Wait( 0.35f );
-		flippers.Flip( true );
-		await Wait( 2f );
-		GD.Print( $"[autotest] pinballbot: ramps {PinballFx.Ramps}; the crab lost {hp - Hp( ramped ):0}" );
-		Check( PinballFx.Ramps == 1 && hp - Hp( ramped ) > PinballFx.RampDamage( 2 ), "Ramp did not crash the human pinball down" );
-		Clear( a );
+		await PopBumperTest( a, launcher, bumpers, skills );
 
 		// ---- The roll: third person, a ball with its own momentum that bowls a line of crabs over (and kills a weak
 		// one at the end); High Score ----
@@ -279,8 +221,117 @@ public partial class AutoTest
 		Clear( a );
 		await Wait( 0.3f );
 		BalanceLine( launcher );
-		BalanceLine( flippers );
+		BalanceLine( bumpers );
 		SoundsPlayed( "pinballbot", "plunger_pull", "plunger_launch" );
 		Done();
+	}
+
+	/// <summary>
+	/// The Pop Bumper: thrown onto a crab it pops it away at once; a crab near one is lured in; a ball with no other crab
+	/// to chain to goes to the bumper and comes back to the lone crab, again and again; with no crab at all two bumpers
+	/// rally a ball between them; Bumper Lane zaps a crab between two; right click pops what is round them.
+	/// </summary>
+	async Task PopBumperTest( Arena a, PlayerWeapon launcher, PlayerWeapon bumpers, PlayerSkills skills )
+	{
+		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
+		inventory.Select( bumpers, force: true );
+		await Wait( 0.5f );
+		if ( shots is not null ) await Shot( "bumper_gun" );
+
+		// Thrown onto a crab: it pops it away the moment it lands.
+		var target = Crab( a, a.Spot + a.Ahead * 5f, 600f );
+		await Wait( 0.8f );
+		await Face( a, CrabBody( target ) );
+		var hp = Hp( target );
+		var (landPops, launched) = (PinballFx.LandPops, PinballFx.Launched);
+		var thrown = bumpers.TestThrow();
+		for ( var i = 0; i < 40 && IsInstanceValid( thrown ) && !thrown.Landed; i++ ) await Wait( 0.05f );
+		if ( shots is not null ) { await Wait( 0.05f ); await Shot( "bumper_land" ); }
+		await Wait( 0.6f );
+		GD.Print( $"[autotest] pinballbot: bumper landed {IsInstanceValid( thrown ) && thrown.Landed}, land pops {PinballFx.LandPops - landPops}, launched {PinballFx.Launched - launched}; the crab lost {hp - Hp( target ):0}" );
+		Check( PinballFx.LandPops > landPops && PinballFx.Launched > launched && hp - Hp( target ) > 30f, "a bumper thrown onto a crab did not pop it away" );
+		Clear( a );
+		foreach ( var b in PopBumper.Of( player ) ) b.Break();
+		await Wait( 0.3f );
+
+		// The lure: a crab 5 m off drifts in and gets popped.
+		var spot = a.Spot + a.Ahead * 4f + a.Side * 3f;
+		var post = PopBumper.Throw( bumpers, player, spot + Vector3.Up * 0.6f, Vector3.Down );
+		await Wait( 0.4f );
+		var lured = Crab( a, spot + a.Ahead * 5f, 600f );
+		await Wait( 0.3f );
+		var startGap = (lured.GlobalPosition - post.GlobalPosition).Flat().Length();
+		var nearest = startGap;
+		var pops = PinballFx.Pops;
+		for ( var i = 0; i < 60 && PinballFx.Pops == pops; i++ ) { await Wait( 0.05f ); if ( IsInstanceValid( lured ) ) nearest = MathF.Min( nearest, (lured.GlobalPosition - post.GlobalPosition).Flat().Length() ); }
+		if ( shots is not null ) await Shot( "bumper_lure" );
+		GD.Print( $"[autotest] pinballbot: lure: the crab came from {startGap:0.0} m to {nearest:0.0} m, pops {PinballFx.Pops - pops}" );
+		Check( nearest < startGap - 2f && PinballFx.Pops > pops, "the bumper did not lure the crab in and pop it" );
+		Clear( a );
+		foreach ( var b in PopBumper.Of( player ) ) b.Break();
+		await Wait( 0.3f );
+
+		// A lone crab (a boss stand-in): the ball goes to the bumper and back, again and again.
+		PopBumper.TestNoLure = true;
+		inventory.Select( launcher, force: true );
+		await Wait( 0.4f );
+		var side = PopBumper.Throw( bumpers, player, a.Spot + a.Ahead * 5f + a.Side * 4f + Vector3.Up * 0.6f, Vector3.Down );
+		var lone = Crab( a, a.Spot + a.Ahead * 9f, 3000f );
+		await Wait( 0.8f );
+		await Face( a, CrabBody( lone ) );
+		hp = Hp( lone );
+		var (kicks, hits) = (PinballFx.BumperKicks, PinballFx.BallHits);
+		launcher.TestLaunch( 1f );
+		if ( shots is not null ) { await Wait( 0.6f ); await Shot( "bumper_rally_boss" ); }
+		await Wait( 3f );
+		GD.Print( $"[autotest] pinballbot: lone crab: bumper kicks {PinballFx.BumperKicks - kicks}, ball hits {PinballFx.BallHits - hits}, it lost {hp - Hp( lone ):0}" );
+		Check( PinballFx.BumperKicks - kicks >= 2 && PinballFx.BallHits - hits >= 3, "the ball did not go bumper to lone crab and back" );
+		foreach ( var b in BotBall.All.ToList() ) b.End();
+		Clear( a );
+		await Wait( 0.3f );
+
+		// No crab at all: a second bumper, and a ball shot at the first rallies between them.
+		var far = PopBumper.Throw( bumpers, player, a.Spot + a.Ahead * 12f + a.Side * 4f + Vector3.Up * 0.6f, Vector3.Down );
+		await Wait( 0.5f );
+		await Face( a, side.Top );
+		var rallies = PinballFx.Rallies;
+		launcher.TestLaunch( 1f );
+		await Wait( 2.5f );
+		GD.Print( $"[autotest] pinballbot: two bumpers, no crabs: rallies {PinballFx.Rallies - rallies}" );
+		Check( PinballFx.Rallies - rallies >= 3, "two bumpers did not rally a ball between them" );
+		foreach ( var b in BotBall.All.ToList() ) b.End();
+		// Kicks wear bumpers out (BumperHits), so the rest gets a fresh pair.
+		foreach ( var b in PopBumper.Of( player ) ) b.Break();
+		await Wait( 0.3f );
+		side = PopBumper.Throw( bumpers, player, a.Spot + a.Ahead * 5f + a.Side * 4f + Vector3.Up * 0.6f, Vector3.Down );
+		far = PopBumper.Throw( bumpers, player, a.Spot + a.Ahead * 12f + a.Side * 4f + Vector3.Up * 0.6f, Vector3.Down );
+		await Wait( 0.5f );
+
+		// Bumper Lane: a crab between the two is zapped.
+		skills.Set( SkillId.BumperLane, 2 );
+		var between = Crab( a, (side.GlobalPosition + far.GlobalPosition) * 0.5f, 600f );
+		await Wait( 0.8f );
+		hp = Hp( between );
+		var zaps = PinballFx.LaneZaps;
+		await Wait( 1.5f );
+		if ( shots is not null ) { await Face( a, between.GlobalPosition ); await Shot( "bumper_lane" ); }
+		GD.Print( $"[autotest] pinballbot: Bumper Lane zaps {PinballFx.LaneZaps - zaps}; the crab lost {hp - Hp( between ):0}" );
+		Check( PinballFx.LaneZaps > zaps && hp - Hp( between ) > 10f, "Bumper Lane did not zap the crab between the bumpers" );
+		skills.Set( SkillId.BumperLane, 0 );
+		Clear( a );
+
+		// Right click: every bumper pops what is round it.
+		var near = Crab( a, side.GlobalPosition + a.Ahead * 2.1f, 600f );
+		await Wait( 0.8f );
+		hp = Hp( near );
+		var manual = PinballFx.ManualPops;
+		bumpers.TestPopAll();
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] pinballbot: manual pops {PinballFx.ManualPops - manual}; the crab lost {hp - Hp( near ):0}" );
+		Check( PinballFx.ManualPops > manual && hp - Hp( near ) > 30f, "right click did not pop the crab by the bumper" );
+		Clear( a );
+		PopBumper.TestNoLure = false;
+		foreach ( var b in PopBumper.Of( player ) ) b.Break();
+		await Wait( 0.3f );
 	}
 }

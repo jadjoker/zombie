@@ -4,12 +4,12 @@ using Godot;
 /// --netrobots: online co-op with the joiner on Hook-Bot, then Pinball-Bot, Eel-Bot, Chef-Bot and Kraken-Bot. Run one copy with `--host` and one with
 /// `--join 127.0.0.1 --class hookbot`. The host puts a crab in front of the joiner's robot for each step; the joiner
 /// presses the real buttons (so they go over the wire), and both check what came of it: the harpoon reels the host's
-/// crab in, the cutlass, lure, grapple kick, pinball, flipper and roll hurt it on the host, and the joiner's puppet
+/// crab in, the cutlass, lure, grapple kick, pinball, bumper and roll hurt it on the host, and the joiner's puppet
 /// shows it. Then the bosses go for the joiner (the Cave Warden hears its shots, Davey sinks it).
 /// </summary>
 public partial class AutoTest
 {
-	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "flipper", "roll", "arc", "ride", "fryer", "mallet", "swat", "erupt", "anchor" };
+	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "bumper", "roll", "arc", "ride", "fryer", "mallet", "swat", "erupt", "anchor" };
 
 	async Task NetRobotsTest()
 	{
@@ -51,7 +51,7 @@ public partial class AutoTest
 			if ( step == "swat" )
 				for ( var t = 0f; t < 15f && other.Robot != RobotClass.KrakenBot; t += 0.25f ) await Wait( 0.25f );
 			var forward = new Angles( 0f, other.EyeAngles.Yaw, 0f ).Forward.Flat().SafeNormal();
-			var gap = step switch { "cutlass" or "flipper" or "mallet" or "swat" or "anchor" => 1.9f, "erupt" => 6f, "fryer" => 3.5f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
+			var gap = step switch { "cutlass" or "mallet" or "swat" or "anchor" => 1.9f, "erupt" => 6f, "bumper" => 4.5f, "fryer" => 3.5f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
 			var at = Nav.Closest( player, other.GlobalPosition + forward * gap ) + Vector3.Up * 0.3f;
 			var crab = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Crab, at, other.GlobalPosition ) as Creature;
 			if ( crab is null ) { Check( false, $"{step}: no crab" ); continue; }
@@ -73,7 +73,7 @@ public partial class AutoTest
 				farthest = MathF.Max( farthest, d );
 			}
 			var lost = hp - (IsInstanceValid( crab ) && !crab.IsDead ? crab.Health.Current : 0f);
-			GD.Print( $"[autotest] netrobots: host {step}: crab {crab.NetId} lost {lost:0}, gap {startGap:0.0} m, nearest {nearest:0.0}, farthest {farthest:0.0}, grabbed {grabbed}, reels {HookFx.Reels - reels}, launched {PinballFx.Launched - launched}, decoy {decoy}; harpoons {HookFx.Harpoons} hits {HookFx.HarpoonHits} lodged {HookFx.Lodged}, flips {PinballFx.Flips} flip hits {PinballFx.FlipHits}" );
+			GD.Print( $"[autotest] netrobots: host {step}: crab {crab.NetId} lost {lost:0}, gap {startGap:0.0} m, nearest {nearest:0.0}, farthest {farthest:0.0}, grabbed {grabbed}, reels {HookFx.Reels - reels}, launched {PinballFx.Launched - launched}, decoy {decoy}; harpoons {HookFx.Harpoons} hits {HookFx.HarpoonHits} lodged {HookFx.Lodged}, bumper pops {PinballFx.Pops}" );
 			switch ( step )
 			{
 				case "harpoon":
@@ -84,10 +84,10 @@ public partial class AutoTest
 					Check( decoy, "the joiner's lantern lure was never the decoy on the host" );
 					Check( lost > 1f, "the joiner's lure burst didn't hurt the host's crab" );
 					break;
-				case "flipper":
-					Check( PinballFx.Launched > launched, "the joiner's flipper didn't launch the host's crab" );
-					Check( farthest - startGap > 1.5f, "the joiner's flipper didn't send the host's crab flying" );
-					Check( lost > 1f, "the joiner's flipper didn't hurt the host's crab" );
+				case "bumper":
+					Check( PinballFx.Launched > launched, "the joiner's bumper didn't launch the host's crab" );
+					Check( farthest - startGap > 1.5f, "the joiner's bumper didn't send the host's crab flying" );
+					Check( lost > 1f, "the joiner's bumper didn't hurt the host's crab" );
 					break;
 				case "swat" or "erupt":
 					Check( lost > 1f, $"the joiner's {step} didn't hurt the host's crab" );
@@ -136,7 +136,7 @@ public partial class AutoTest
 				"harpoon" or "cutlass" => inventory.Weapons.FirstOrDefault( w => w.HarpoonGun ),
 				"lure" => inventory.Weapons.FirstOrDefault( w => w.Lure ),
 				"pinball" => inventory.Weapons.FirstOrDefault( w => w.Pinball ),
-				"flipper" => inventory.Weapons.FirstOrDefault( w => w.Flippers ),
+				"bumper" => inventory.Weapons.FirstOrDefault( w => w.Bumpers ),
 				"arc" or "ride" => inventory.Weapons.FirstOrDefault( w => w.Lance ),
 				"fryer" => inventory.Weapons.FirstOrDefault( w => w.Fryer ),
 				"mallet" => inventory.Weapons.FirstOrDefault( w => w.Mallet ),
@@ -176,7 +176,7 @@ public partial class AutoTest
 					break;
 				case "grapple": await Press( "surge" ); break;
 				case "pinball": await Press( "attack1", 0.7f ); break;
-				case "flipper": await Press( "attack1", 0.3f ); break;
+				case "bumper": await Press( "attack1", 0.3f ); break;
 				case "arc":
 					Input.ActionPress( "attack1" );
 					for ( var t = 0f; t < 1.5f; t += 0.1f ) { Aim( crab ); await Wait( 0.1f ); }
@@ -218,7 +218,7 @@ public partial class AutoTest
 			var lost = hp - (IsInstanceValid( crab ) && !crab.IsDead ? crab.Health.Current : 0f);
 			GD.Print( $"[autotest] netrobots: joiner {step}: puppet {lastId} lost {lost:0}, gap {gap:0.0} m, nearest {nearest:0.0}, farthest {farthest:0.0}" );
 			if ( step == "harpoon" ) Check( gap - nearest > 2.5f, "the host's crab never came in on the joiner's line here" );
-			if ( step == "flipper" ) Check( farthest - gap > 1.5f, "the flipped crab didn't fly on the joiner" );
+			if ( step == "bumper" ) Check( farthest - gap > 1.5f, "the popped crab didn't fly on the joiner" );
 			if ( step != "harpoon" && step != "grapple" ) Check( lost > 1f, $"the joiner's {step} hit never showed on its puppet" );
 			// The host frees the crab after its look; wait for that.
 			for ( var t = 0f; t < 12f && IsInstanceValid( crab ) && !crab.IsDead; t += 0.1f ) await Wait( 0.1f );

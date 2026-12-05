@@ -353,12 +353,12 @@ public partial class PlayerWeapon : Node
 			return;
 		}
 
-		if ( Pinball || Flippers )
+		if ( Pinball || Bumpers )
 		{
 			// The Pinball-Bot's guns work their own triggers (PinballBot.cs).
 			var free = !(DevFlags.Placing || melee || LocalBlocked);
 			if ( Pinball ) UpdatePinball( dt, free );
-			else UpdateFlippers( dt, free );
+			else UpdateBumpers( free );
 			ShowLoaded();
 			return;
 		}

@@ -171,10 +171,10 @@ public partial class PlayerRig
 		ankleRef = ankle; poleRef = pole;
 	}
 
-	/// <summary> The third person Pinball-Bot guns move like the ones in view: the flippers flick up, the plunger pulls. </summary>
+	/// <summary> The third person Pinball-Bot guns move like the ones in view: the plunger pulls, the next bumper pops in. </summary>
 	void PinballParts( PlayerWeapon weapon, Node3D root )
 	{
-		if ( weapon.Flippers ) PinballModels.PoseFlippers( root, weapon.FlipSwing( true ), weapon.FlipSwing( false ) );
+		if ( weapon.Bumpers ) PinballModels.PoseBumper( root, weapon.TimeSinceShot );
 		if ( weapon.Pinball ) PinballModels.PoseLauncher( root, weapon.SpringPull, weapon.Ammo, weapon.MagazineSize, weapon.TimeSinceShot );
 	}
 }

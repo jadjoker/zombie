@@ -39,7 +39,16 @@ public partial class GardenEel : Creature
 	public static GardenEel Spawn( Node parent, Vector3 hole, float maxHealth ) =>
 		Place( new GardenEel { Name = "Garden Eel" }, parent, hole, maxHealth );
 
-	protected override void Track( bool add ) { if ( add ) All.Add( this ); else All.Remove( this ); }
+	protected override void Track( bool add )
+	{
+		if ( add ) { All.Add( this ); return; }
+		All.Remove( this );
+		// Taken away with its area (not killed): its can goes too. Killed, the can waits for the bed's next eel.
+		if ( !IsDead && Can is not null && IsInstanceValid( Can ) ) Can.QueueFree();
+	}
+
+	/// <summary> The half buried trash can it lives in (issue #58): the lid pops open as it digs out. </summary>
+	public TrashCan Can { get; private set; }
 
 	public override GibRecipe Gibs => GibRecipes.GardenEel( Blood, Skins[Tint], SpotBlack );
 	/// <summary> It stays in its hole: no dragging it out with the Gore Vac or a bubble. </summary>
@@ -62,6 +71,8 @@ public partial class GardenEel : Creature
 		sinceBite = Rng.Float( 0f, BiteCooldown );
 		tint = Rng.Int( 0, Skins.Length - 1 );
 		Build();
+		Can = TrashCan.For( this );
+		ShowHole();   // the churned sand round the can's foot
 		Pose( 0f );
 	}
 
@@ -152,13 +163,13 @@ public partial class GardenEel : Creature
 
 	void DigFx()
 	{
-		var at = GlobalPosition + Vector3.Up * 0.05f;
+		// Up out of its can: the silt it stirred puffs out of the top (the lid's clang is the can's).
+		var at = GlobalPosition + Vector3.Up * (TrashCan.Showing + 0.05f);
 		for ( var i = 0; i < 6; i++ )
 		{
 			var dir = (Rng.OnSphere().Flat() * 0.6f + Vector3.Up).SafeNormal();
 			GpuFx.SandPuff( at, dir * Rng.Float( 0.4f, 1.1f ), new Color( 0.62f, 0.58f, 0.5f, 0.7f ), Rng.Float( 2.5f, 5f ), Rng.Float( 0.5f, 0.9f ) );
 		}
-		Sfx.Play( "land", at, 0.25f, 1.8f );
 		ShowHole();
 	}
 
@@ -270,6 +281,7 @@ public partial class EelBed : Node3D
 	{
 		foreach ( var bed in All.ToList() ) if ( IsInstanceValid( bed ) ) { bed.GetParent()?.RemoveChild( bed ); bed.QueueFree(); }
 		foreach ( var eel in GardenEel.All.ToList() ) if ( IsInstanceValid( eel ) && !eel.Puppet ) { eel.GetParent()?.RemoveChild( eel ); eel.QueueFree(); }
+		TrashCan.Clear();
 	}
 
 	/// <summary> A bed of `count` eels round `centre` (also the dev menu's). Null if no hole fits. </summary>

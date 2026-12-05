@@ -319,12 +319,12 @@ public partial class WaveDirector : Node3D
 	/// <summary> The boss wave the Lighthouse Hermit (user's pick) takes from MC-51: the last on the shore. </summary>
 	public int LighthouseWave = 10;
 	/// <summary> Between MC-51 (2500 on wave 5) and King Raymond (10000 on wave 15). </summary>
-	public float LighthouseHealth = 6400f;
+	public float LighthouseHealth = 7000f;
 
 	/// <summary> The boss wave King Raymond IV (the sting ray king, user's design) takes from MC61: the middle of the wreck site. </summary>
 	public int KingRaymondWave = 15;
 	/// <summary> 10000 (user's choice), a little under Davey (11000). </summary>
-	public float KingRaymondHealth = 14000f;
+	public float KingRaymondHealth = 20000f;
 
 	/// <summary> The boss wave Davey (the alien ghost pirate) takes from MC61: the last on the wreck site. </summary>
 	public int DaveyWave = 20;
@@ -338,19 +338,19 @@ public partial class WaveDirector : Node3D
 	// Every boss has 10% more health than before (user's ask, Nov 2026): MC-51, the Kraken and each named boss below.
 	// Then about 25% more, rounded to the nearest 1000 (playtest 11/30, issue #46; MC-51 to 3500, since 3000 would be +9%).
 	public int LanternWave = 25;
-	public float LanternHealth = 21000f;
+	public float LanternHealth = 40000f;
 	public int LeviathanWave = 30;
-	public float LeviathanHealth = 33000f;
+	public float LeviathanHealth = 52000f;
 
 	/// <summary> The Mermaid Queen (user's pick): the middle of Atlantis, the wave MC-51 had between the Leviathan and Poseidon. </summary>
 	public int QueenWave = 35;
 	/// <summary> Between the Leviathan (24000 on wave 30) and Poseidon (37500 on wave 40). </summary>
-	public float QueenHealth = 39000f;
+	public float QueenHealth = 62000f;
 
 	/// <summary> The boss wave Poseidon takes from MC61: the last in Atlantis (Atlantis is waves 31 to 40 since the Abyss came in at 21 to 30). </summary>
 	public int PoseidonWave = 40;
 	/// <summary> 25% more than his first 30000 (user's ask, with the move to wave 40). </summary>
-	public float PoseidonHealth = 52000f;
+	public float PoseidonHealth = 75000f;
 	/// <summary> Seahorses (Poseidon's summons): weak, so a hit or two kills one. </summary>
 	public float SeahorseBaseHealth = 20f;
 	public float SeahorseHealthPerWave = 0.5f;

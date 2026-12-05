@@ -353,7 +353,7 @@ line here with every change.
   `Net.RequestKey`. Sea mines keep 6 m off the keys. Test: `--abysskeys` (with `--shots`, the key, its beam, the lamps,
   the slide and the hole); `--atlantis` takes every key first.
 - The Abyss's bosses (user's picks): the Lantern Mother on wave 25 (in place of the Blind Warden, user's ask) and the Leviathan on wave 30
-  (`WaveDirector.LanternWave`, `LeviathanWave`, `BossKind`; health `LanternHealth` 21000, `LeviathanHealth` 33000; every boss got +10%, then about +25% rounded to the nearest 1000, user's asks).
+  (`WaveDirector.LanternWave`, `LeviathanWave`, `BossKind`; health `LanternHealth` 40000, `LeviathanHealth` 52000 (boss health pass, #64); every boss got +10%, then about +25% rounded to the nearest 1000, user's asks).
   The Lantern Mother (`Creatures/LanternMother.cs` brain and moves, `LanternMotherLook.cs` build and motion, `LanternMotherFx.cs` the
   `MotherHook`): a giant angler queen built like the angler at `Size` (3.6) times its units (the angler's `SkinShader` recoloured, with
   `wake` lighting her veins), pale veil fins, glowing needle teeth, the classic alien eyes, and her lure on a long stalk, the weak spot all
@@ -427,7 +427,7 @@ line here with every change.
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
   (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).
-- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 52000 (+25% with
+- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 75000 (boss health pass, #64) (+25% with
   the move from wave 30, then +10%, then about +25% rounded to 1000s, user's asks), takes MC61's place that wave) and the seahorse: built in code
   with `Sculpt` helpers (`Code/Creatures/Poseidon.cs`, `Seahorse.cs`). Poseidon floats and swims (tail wave), vanishes
   and reappears through whirlpools near the player inside the map (`Sculpt.InBounds`), throws tridents with the
@@ -447,7 +447,7 @@ line here with every change.
   Test: `--poseidongallery` (body, face, three-quarter, side; `--motion` adds throw, summon and swim frames; needs a window).
   `SmoothKit` lofts and skinned tubes wind clockwise from outside (Godot's front faces); before this fix they were
   inside out and the far wall showed through. The sea glows purple, blue and green (`water.gdshader` `alien_mix`, `veins`).
-- The Mermaid Queen (wave 35 boss, user's pick; `WaveDirector.QueenWave`, `QueenHealth` 39000, `EnemyKind.Queen`, takes MC-51's
+- The Mermaid Queen (wave 35 boss, user's pick; `WaveDirector.QueenWave`, `QueenHealth` 62000 (boss health pass, #64), `EnemyKind.Queen`, takes MC-51's
   place in the middle of Atlantis): `Creatures/MermaidQueen.cs` (brain, attacks, hits, burst), `MermaidQueenLook.cs` (the build on
   `SmoothKit` at `Scale` 1.35 m a model unit, near 10 m long), `MermaidQueenMotion.cs` (springs, a pose per attack),
   `MermaidQueenFx.cs` (`QueenPearl`, `QueenWave`, `SirenRing`, the gaze beam, `ScorchMark`), `MermaidQueenNet.cs`. Alien look:
@@ -464,7 +464,7 @@ line here with every change.
   more pearls and crescents). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
   Test: `--queen` (`--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
   show on the joiner.
-- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 6400 (8000 until playtest 11/30, then 5000; the tower kept at 3600), `EnemyKind.Lighthouse`, takes
+- The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 7000 (8000 until playtest 11/30, then 5000, then 6400; 7000 in the boss health pass, #64; the tower kept at 3600), `EnemyKind.Lighthouse`, takes
   MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 3500 (playtest 11/30: 3000 would be +9%), set in `levels/*.json` too, which override the code):
   `Creatures/LighthouseHermit.cs` (brain, attacks, hits, burst), `LighthouseHermitLook.cs` (built in code: a red and purple crab at
   `CrabScale`, alien eyes on stalks, one huge warty claw, legs that step on their own,
@@ -915,7 +915,7 @@ line here with every change.
   it tilts to the slope and is never let under `MinClear`; walls are felt with a sphere. Sounds `ray_zap`, `ray_charge`. Dev menu:
   Enemies, Spawn an enemy, Sting ray. Test: `--stingray` (checks the lowest clearance over the hills; shots need a window).
 - King Raymond IV (`Creatures/StingrayKing.cs`, `KingRaymond : Stingray`, `EnemyKind.KingRaymond`, user's design): the wave 15 boss
-  (`WaveDirector.KingRaymondWave`, takes MC-51's place; `BossKind` picks each boss wave's boss; health `KingRaymondHealth` 14000; the Kraken's base `KrakenBaseHealth` 11000), the
+  (`WaveDirector.KingRaymondWave`, takes MC-51's place; `BossKind` picks each boss wave's boss; health `KingRaymondHealth` 20000 (14000 before #64); the Kraken's base `KrakenBaseHealth` 11000), the
   sting ray at `KingSize` (3) times with a jewelled gold crown like Poseidon's (part 7, rings when shot, comes off on death). The
   sting ray's code takes `Size` (heights, reaches, walls) and `King`; the king's acts follow the ray's in `Act`. Five attacks, his
   move names on the HUD in gold (`Line`) and "KING RAYMOND" with a carved "IV" on the boss bar (`HudOverlays.RomanNumeral`): the zap

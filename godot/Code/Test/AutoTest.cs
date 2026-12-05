@@ -4201,7 +4201,7 @@ public partial class AutoTest : Node
 		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive at Atlantis's arrival pad" );
 		await Wait( 6f );
 		Check( director.Wave == 31 && director.State == WaveState.Fighting, $"wave 31 did not begin in Atlantis (wave {director.Wave}, {director.State})" );
-		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 52000f, "Poseidon is not wave 40's boss with 52000 health" );
+		Check( director.PoseidonWave == 40 && director.PoseidonHealth == 75000f, "Poseidon is not wave 40's boss with 75000 health" );
 		director.SkipWave();
 		director.SpawningPaused = true;
 

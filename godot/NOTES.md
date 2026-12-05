@@ -1008,23 +1008,47 @@ line here with every change.
   strike by the held player cuts the arm off (`PlayerMelee.Swung`, raised for the axe, the spear and anything striking through
   `PlayerMelee`), frees them and takes `CutShare` of its health; shooting the arm (part 2, `LashHealth`) does too. Health `MimicOctopus.HealthAt(wave)`: 360 + 25 a wave, 1.3x from the Abyss on (user's ask), set again when it gives itself away (most wait in disguise for waves). Eight arms
   (skinned chains with suckers). Dev menu: Enemies, Mimic octopus. Test: `--mimic` (shots need a window).
-- The pistol shrimp (`Creatures/PistolShrimp.cs`, `PistolShrimpLook.cs`, `EnemyKind.Shrimp`, user's ask: a cowboy, the fastest
-  shot in the sea): waves `ShrimpFromWave` 11 to `ShrimpToWave` 30, `ShrimpChance` of each wave, at most `MaxShrimp` (3), health
-  `ShrimpBaseHealth` + `ShrimpHealthPerWave`. A banded shrimp drawn `Size` (1.6, playtest 12/2) in a cowboy hat (part 6, shot off as `ShrimpHat`) and spurred boots,
-  one huge snapping claw (part 5). It walks the navmesh keeping 7 to 14 m off. Quick Draw: cocks for `DrawTime`
-  (aim locks `LockBefore`), snaps a `ShrimpBubble` (18); a hit during the draw staggers it and wastes the shot (shoot first).
-  Fan the Hammer: `FanShots` quick snaps. Snap Blast: a player within `BlastRange` is thrown back. Eyes take double; `ClawShare`
-  of its health into the claw shoots it off and it can only come in and pinch. Sounds `shrimp_*`, `spur_jingle`. Dev menu:
-  Enemies, Spawn an enemy, Pistol shrimp; its moves. Test: `--shrimp` (shots need a window).
-- The Champ, the mantis shrimp boxer (`Creatures/MantisShrimp.cs`, `MantisShrimpLook.cs`, `EnemyKind.Mantis`, user's pick): a wave
-  mob from `WaveDirector.MantisFromWave` (11) on, `MantisChance` of each wave, at most `MaxMantis` (2), health `MantisBaseHealth` +
-  `MantisHealthPerWave`. A peacock mantis shrimp drawn `Size` (1.15, playtest 12/2) standing on its curled tail: red boxing gloves (parts 5, 6), purple satin shorts, a
-  gold title belt, a gum shield, alien eyes on stalks that swivel on their own (2, 3, double damage). It bounces like a boxer and
-  fights close: the one-two (a dash, jab and cross at `JabAt` and `CrossAt`, quicker since playtest 12/2; each punch a `MantisFlash` cavitation pop), the haymaker (a wind-up, the old-timey "why I oughta" fist roll in front of its face for `RollShare` of it, then a
-  punch that launches; `HaymakerBreakShare` shot into a glove during the wind-up staggers it), Rope-a-Dope (under fire it may cover
-  up: shots from in front take `GuardScale`, then it counters), the taunt after a landed punch (a crowd cheers, it
-  takes `TauntMultiplier` 0.6, 40% resist, user's ask). `GloveShare` into a glove knocks it off; that arm only slaps. Sounds `mantis_*` (no bell on death, playtest 12/2). Dev menu: Enemies,
-  Spawn an enemy, The Champ; its moves. Test: `--mantis` (shots need a window).
+- The pistol shrimp (`Creatures/PistolShrimp.cs`, `PistolShrimpLook.cs`, `EnemyKind.Shrimp`; reworked 12/5, issue #56, user's ask:
+  the game's story is that the aliens' trash makes the sea's mobs evolve, so no more cowboy kit: a real snapping shrimp, evolved):
+  waves `ShrimpFromWave` 11 to `ShrimpToWave` 30, `ShrimpChance` of each wave, at most `MaxShrimp` (3), health `ShrimpBaseHealth` +
+  `ShrimpHealthPerWave`. A salmon pink banded shrimp drawn `Size` (1.6) with the alien eyes under its head shield and one huge
+  snapping claw (part 5) grown round a swallowed battery (part 6): the black and copper cell shows through cracks with neon green
+  fluid glowing in them (brighter with heat and charge), a brass terminal, two copper prongs at the tip that spark as it cocks.
+  It walks the navmesh keeping 7 to 14 m off. Snap shot: cocks for `DrawTime` with a rising whine (`shrimp_whine`), aim locks
+  `LockBefore`, snaps a `ShrimpBubble` (18); a hit during the draw staggers it and wastes the shot. Rapid snaps (`Act.Fan`):
+  `FanShots` quick snaps. Flash bubble (`Act.Charge`, every `FlashEvery` 3 draws): a 1.3 s charge, then a big slow (13 m/s)
+  glowing bubble (12) that can be shot out of the air (`ShrimpBubbleBody`, 25 points) and pops with a flash (`shrimp_flash`):
+  each machine flashes its own robot by distance (full inside 3 m, none past 10) and how square on it looks (looking away is a
+  flicker), `PlayerAfflictions.Flashed`, up to `FlashMax` 1.5 s, never stacking: `FlashBlind` (`Game/FlashBlind.cs`, a canvas
+  shader over the world under the HUD) whites out then fades through a glowing blur, with `shrimp_ring`. Online a joiner's copy
+  (no damage) still pops on whoever it reaches so the flash lands for them; shooting it down on a joiner only pops their copy.
+  Overheat: each snap is one `Heat` (cools one every `HeatCool` 5 s); at `HeatMax` 3 it steams (`diver_hiss`) and backs off
+  for `OverheatTime` 3 s with the battery a weak spot (`HotBatteryMultiplier` 3x, 0.8x when cool); a hit there shorts it out
+  (`Act.Shorted`, `ShortTime` 2.2 s, sparks, `shrimp_short`). Snap Blast: a player within `BlastRange` is thrown back. Eyes
+  take double; `ClawShare` of its health into the claw or battery shoots the claw off (the battery spills) and it can only come
+  in and pinch. Its gore spills trash (`TrashBits`: a battery, bottle caps, a crushed can). The old hat class lives on as
+  `ShrimpHat.cs` (the Charioteer, turtle and philosopher use it). Dev menu: Enemies, Spawn an enemy, Pistol shrimp; its moves
+  (Draw, Fan, Charge, Overheat, Blast). Test: `--shrimp` (shots need a window). A new look: rerun `--spawnlag --warmup --record`
+  in a window for the flash shader.
+- The Glass Knuckle, the mantis shrimp (`Creatures/MantisShrimp.cs`, `MantisShrimpLook.cs`, `EnemyKind.Mantis`; was the Champ,
+  the boxer; reworked 12/5, issue #57, trash evolved, no boxing kit): a wave mob from `WaveDirector.MantisFromWave` (11) on,
+  `MantisChance` of each wave, at most `MaxMantis` (2), health `MantisBaseHealth` + `MantisHealthPerWave`. A peacock mantis
+  drawn `Size` (1.15) standing on its curled tail: green with violet trim and dark leopard spots, blue head, orange legs and
+  paddles, purple ringed meral spots on its forearms, and raptorial clubs (parts 5, 6) grown over with glowing sea glass and
+  bottle caps like brass knuckles. Two big stalked alien eyes (2, 3, double damage): one on you, one wandering, until both snap
+  onto you and flash (`EyesLocked`, `LockOn`, `mantis_lock`): the tell, `LockLead` 0.25 s before the one-two and at the
+  haymaker's cock-back. Every punch hits twice: the club, then the cavitation bubble pops where the club was `PopDelay` 0.15 s
+  later (`MantisFlash`, `mantis_pop`, `PopRadius` 1.5 m): backing off dodges the pop. The shell cracker: club and pop go through
+  shields and armour (`DamageInfo.Pierce`: no perk shield, Guard (Kraken-Bot's Anchored), spear block or Hermit's
+  Shell; sent over the net with the hit). One-two (jab 7, cross 10, pops 4.5), Haymaker (clubs rolled round each other, then
+  18 + pop 10 that launches; `HaymakerBreakShare` shot into a club in the wind-up cancels it), Tail Coil (`Act.Guard`: curls
+  its armoured tail fan up over its front, shots from in front take `GuardScale`), Meral Spread (`Act.Taunt`: rears up, arms
+  spread, spots out, 40% resist, user's ask). Burrow ambush: a wave's mantis arrives dug in `BurrowChance` 60% of the time
+  (`MaybeArriveDug`, only the wave's own, not placed ones) and may dig in again far from everyone (`BurrowAgain` 14 s): it sinks
+  until only the eye stalks are out of a sand hole lined with trash, and lunges out (`Act.Lunge`, `mantis_burst`, 14 + pop 8)
+  at a player within `AmbushRange` 5 m it can see, or when shot, or after `BurrowWait` 9 s. `ClubShare` into a club shatters it
+  (glass spills); that arm only slaps. Gore spills trash (`TrashBits`: sea glass, caps). Voice `mantis_lock`. Dev menu: Enemies,
+  Spawn an enemy, Glass Knuckle; its moves. Test: `--mantis` (shots need a window).
 - Atlantis's own mobs (user's design, waves 31 to 40 only, scaled for the late game like the mermaids; `WaveDirector.SpawnAtlanteans`,
   rolled after the mermaids, each with its chance, cap and health base + per wave). Dev menu: Enemies, Spawn an enemy (each); their moves.
   Sounds `chariot_*`, `squid_*`, `turtle_grunt`, `discus_spin`, `shotput_land`, `torch_roar`. Tests: `--charioteer`, `--philosopher`, `--turtle`

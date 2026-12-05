@@ -853,8 +853,8 @@ def build():
     tear = spectral(noise(1.2), lo=300, hi=4000) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 17 * t(1.2)))) * env(int(SR * 1.2), 0.02, 0.8)
     s["mother_unveil"] = reverb(drive(mix((tear, 0, 0.9), (crackle(1.0, 180, 900, 5000) * env(int(SR * 1.0), 0.01, 0.6), 0.1, 0.6),
                                           (groan[:n] * env(n, 0.2, 1.3) * 0.6, 0.2, 1.0)), 2.0), room=0.85, wet=0.5)
-    # The pistol shrimp (the cowboy mob): the snap (a hard crack and a cavitation pop), the hammer cocking, a ricochet
-    # whine, the ear ring after a point blank blast, spurs jingling, and a little cowboy whistle when it spots you.
+    # The pistol shrimp: the snap (a hard crack and a cavitation pop), the claw cocking, a ricochet whine, the ear ring
+    # after a point blank blast or a flash, spurs jingling (the old cowboy, kept for the file), and a whistle when it spots you.
     s["shrimp_snap"] = reverb(drive(mix((click(5200, 0.02, 0.004), 0, 1.4), (spectral(noise(0.05), lo=1500, hi=9000) * env(int(SR * 0.05), 0.0002, 0.015), 0, 1.0),
                                         (blub(500, 1800, 0.05), 0.012, 0.6), (thump(0.12, 300, 120, 0.04), 0, 0.7)), 3.0), room=0.3, wet=0.2)
     s["shrimp_cock"] = mix((click(2600, 0.04, 0.012), 0, 1.0), (click(3400, 0.03, 0.008), 0.11, 0.9), (steel(1800, 0.08) * 0.3, 0.11, 1.0))
@@ -970,6 +970,26 @@ def build():
                                      room=0.45, wet=0.3), 0.6)
     trill = tone(0.4, 1500, 2300) * (0.55 + 0.45 * np.sin(2 * np.pi * 26 * t(0.4))) * bell(int(SR * 0.4), 0.3)
     s["spider_chirp"] = reverb(mix((trill * 0.6, 0, 1.0), (tone(0.18, 2600, 1900) * env(int(SR * 0.18), 0.005, 0.12) * 0.4, 0.34, 1.0)), room=0.3, wet=0.25)
+    # The shrimp reworks (issues #56, #57: trash evolved, no costumes). After the rest so no other recipe's seed moves.
+    # The pistol shrimp's battery: a rising electric whine as the claw charges, the flash bubble's bang (a hard crack,
+    # a bright fizz and a boom), and the battery shorting out (crackling sparks and a buzzing fizzle).
+    n = int(SR * 1.3)
+    s["shrimp_whine"] = zap(1.3, 300, 2400, 0.25) * np.linspace(0.2, 1.0, n) * 0.6 + tone(1.3, 900, 4200) * bell(n, 0.95) * 0.25
+    s["shrimp_flash"] = presence(reverb(drive(mix((click(6000, 0.02, 0.003), 0, 1.5), (thump(0.4, 180, 50, 0.2), 0, 1.2),
+                                                   (spectral(noise(0.5), lo=2500, hi=11000) * env(int(SR * 0.5), 0.0005, 0.25), 0, 0.8),
+                                                   (crackle(0.4, 400, 3000, 10000) * env(int(SR * 0.4), 0.001, 0.3), 0.02, 0.7)), 2.5), room=0.55, wet=0.35), 0.7)
+    s["shrimp_short"] = reverb(mix((crackle(0.6, 700, 1500, 9000) * env(int(SR * 0.6), 0.001, 0.4), 0, 1.0),
+                                   (zap(0.5, 220, 70, 0.9) * env(int(SR * 0.5), 0.005, 0.35), 0, 0.7), (click(3800, 0.03, 0.01), 0.15, 0.6),
+                                   (click(4400, 0.03, 0.01), 0.31, 0.5)), room=0.3, wet=0.2)
+    # The mantis shrimp: the eyes locking on (two quick wet clicks and a rising chirp), the bubble's second pop a beat
+    # after the punch, and the sand bursting as it lunges out of its burrow.
+    s["mantis_lock"] = reverb(mix((click(3000, 0.03, 0.01), 0, 0.9), (click(3600, 0.03, 0.01), 0.06, 0.9),
+                                  (tone(0.18, 900, 2400) * env(int(SR * 0.18), 0.005, 0.1) * 0.5, 0.08, 1.0)), room=0.3, wet=0.2)
+    s["mantis_pop"] = reverb(drive(mix((click(5600, 0.02, 0.004), 0, 1.3), (blub(700, 2600, 0.06), 0.005, 0.9),
+                                       (spectral(noise(0.15), lo=2500, hi=9000) * env(int(SR * 0.15), 0.0005, 0.06), 0, 0.6)), 2.2), room=0.35, wet=0.25)
+    n = int(SR * 0.7)
+    s["mantis_burst"] = presence(reverb(mix((spectral(noise(0.7), lo=150, hi=2500) * env(n, 0.003, 0.4), 0, 1.0), (thump(0.3, 140, 50, 0.15), 0, 1.0),
+                                            (whoosh(0.5, 300, 1400, 0.3, 0.5), 0.02, 0.6)), room=0.4, wet=0.25), 0.6)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

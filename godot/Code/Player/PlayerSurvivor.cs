@@ -347,6 +347,41 @@ public partial class PlayerAfflictions : Node
 		if ( on ) glowLight.LightEnergy = (1.4f + MathF.Sin( (float)Clock.Now * 6f ) * 0.5f) * MathX.Clamp( RadiationLeft / 0.8f, 0f, 1f );
 	}
 
+	/// <summary> The flash bubble (issue #56): seconds of white-out and blur left, out of how long, and how strong. </summary>
+	public float FlashLeft { get; private set; }
+	float flashTotal = 1f, flashPeak;
+	public const float FlashMax = 1.5f;
+
+	/// <summary>
+	/// A flash went off at `strength` (0..1, from how close and how square on): up to `FlashMax` s. It never stacks: a
+	/// second flash while flashed only tops it up to the stronger of the two.
+	/// </summary>
+	public void Flashed( float strength )
+	{
+		if ( Health is null || Health.IsDead || strength < 0.05f ) return;
+		var seconds = FlashMax * MathX.Clamp( strength, 0f, 1f );
+		if ( seconds <= FlashLeft ) return;
+		FlashLeft = flashTotal = seconds;
+		flashPeak = MathX.Clamp( 0.35f + strength * 0.65f, 0f, 1f );
+		Sfx.Play2D( "shrimp_ring", 0.25f + 0.45f * strength, 1.1f );
+		Juice?.Shake( 0.2f + 0.3f * strength );
+	}
+
+	/// <summary> How the flash looks now: white (0..0.85, the first third) and blur (fading out over the rest). </summary>
+	public (float White, float Blur) FlashLook
+	{
+		get
+		{
+			if ( FlashLeft <= 0f ) return (0f, 0f);
+			var t = FlashLeft / flashTotal;
+			var gone = 1f - t;
+			var w = MathX.Clamp( gone / 0.35f, 0f, 1f );
+			var white = flashPeak * 0.85f * (1f - w * w * (3f - 2f * w));
+			var blur = flashPeak * MathF.Min( 1f, t * 1.4f );
+			return (white, blur);
+		}
+	}
+
 	public enum Curse { Burn, Poison, Slow, Ink }
 
 	public void Cursed( Curse kind )
@@ -366,7 +401,7 @@ public partial class PlayerAfflictions : Node
 
 	public void Clear()
 	{
-		BurnLeft = SlowLeft = VenomLeft = InkLeft = RadiationLeft = RadiationPoisonLeft = 0f;
+		BurnLeft = SlowLeft = VenomLeft = InkLeft = RadiationLeft = RadiationPoisonLeft = FlashLeft = 0f;
 		blots.Clear();
 		recentInk.Clear();
 		recentBites.Clear();
@@ -381,11 +416,12 @@ public partial class PlayerAfflictions : Node
 		var health = Health;
 		if ( health is null || health.IsDead )
 		{
-			if ( VenomLeft > 0f || BurnLeft > 0f || SlowLeft > 0f || InkLeft > 0f || RadiationLeft > 0f || Venomed ) Clear();
+			if ( VenomLeft > 0f || BurnLeft > 0f || SlowLeft > 0f || InkLeft > 0f || RadiationLeft > 0f || FlashLeft > 0f || Venomed ) Clear();
 			UpdateGlow();
 			return;
 		}
 		if ( InkLeft > 0f ) InkLeft = MathF.Max( 0f, InkLeft - dt );
+		if ( FlashLeft > 0f ) FlashLeft = MathF.Max( 0f, FlashLeft - dt );
 		if ( SlowLeft > 0f ) SlowLeft = MathF.Max( 0f, SlowLeft - dt );
 		if ( BurnLeft > 0f ) BurnLeft = MathF.Max( 0f, BurnLeft - dt );
 		if ( RadiationLeft > 0f ) RadiationLeft = MathF.Max( 0f, RadiationLeft - dt );

@@ -1,10 +1,12 @@
 using Godot;
 
 /// <summary>
-/// The pistol shrimp (--shrimp): it comes in the wave mix on waves 11 to 30 only; its Quick Draw shows DRAW!, cocks and
-/// snaps a bubble that hits the player; a shot during the draw staggers it and wastes the shot; Fan the Hammer snaps
-/// several; the Snap Blast throws a close player back; its eyes take double; the hat is knocked off; the big claw shot
-/// off leaves it only a pinch. With --shots (a window): close ups (front, side, the hat and boots, the draw).
+/// The pistol shrimp (--shrimp, issue #56): it comes in the wave mix on waves 11 to 30 only; its snap shot cocks and
+/// snaps a bubble that hits the player; a shot during the draw staggers it and wastes the shot; rapid snaps snap
+/// several; snaps heat the battery and it overheats at 3, steaming; a hit on the bare battery shorts it out; the flash
+/// bubble flashes a player it reaches (white-out and blur) and can be shot out of the air; the Snap Blast throws a close
+/// player back; its eyes take double; the big claw shot off leaves it only a pinch; it spills trash when it dies.
+/// With --shots (a window): close ups (front, side, the battery claw, the draw, the overheat, the flash).
 /// </summary>
 public partial class AutoTest
 {
@@ -51,14 +53,18 @@ public partial class AutoTest
 			}
 			await From( "shrimp_front", new Vector3( 0.35f, 0.25f, -1.6f ) );
 			await From( "shrimp_side", new Vector3( 1.6f, 0.3f, 0.1f ) );
-			await From( "shrimp_hat", new Vector3( 0.3f, 0.6f, -0.9f ), 0.7f );
-			await From( "shrimp_boots", new Vector3( 0.6f, 0.05f, -0.8f ), 0.15f );
+			await From( "shrimp_claw", new Vector3( 0.9f, 0.5f, -0.7f ), 0.6f );
 			await From( "shrimp_back", new Vector3( -0.8f, 0.5f, 1.3f ) );
 			DevFlags.FreezeEnemies = false;
 			shrimp.Force( PistolShrimp.Act.Draw );
 			await Wait( shrimp.DrawTime * 0.7f );
 			DevFlags.FreezeEnemies = true;
 			await From( "shrimp_draw", new Vector3( 0.9f, 0.4f, -1.5f ), 0.6f );
+			DevFlags.FreezeEnemies = false;
+			shrimp.Force( PistolShrimp.Act.Overheat );
+			await Wait( 0.6f );
+			DevFlags.FreezeEnemies = true;
+			await From( "shrimp_overheat", new Vector3( 0.9f, 0.5f, -1.2f ), 0.6f );
 			DevFlags.FreezeEnemies = false;
 			player.CameraOverride = null;
 			player.ThirdPerson = false;
@@ -68,7 +74,7 @@ public partial class AutoTest
 			await Wait( 0.3f );
 		}
 
-		// Quick Draw: DRAW!, then a snap whose bubble hits the player.
+		// Snap shot: the claw cocks, then a snap whose bubble hits the player.
 		shrimp.GlobalPosition = Nav.Closest( player, open + ahead * 10f );
 		Stand();
 		var hits = PistolShrimp.ShotHits;
@@ -93,12 +99,73 @@ public partial class AutoTest
 		Check( PistolShrimp.Staggers > staggers && PistolShrimp.Snaps == snaps, "shooting first did not stagger the shrimp's draw" );
 		await Wait( 1.5f );
 
-		// Fan the Hammer: several snaps.
+		// Rapid snaps: several snaps, and that heats the battery up to an overheat.
+		shrimp.Cool();
 		snaps = PistolShrimp.Snaps;
+		var overheats = PistolShrimp.Overheats;
 		shrimp.Force( PistolShrimp.Act.Fan );
 		await Wait( shrimp.FanDrawTime + 0.9f );
-		GD.Print( $"[autotest] shrimp: fan the hammer, snaps {PistolShrimp.Snaps - snaps}" );
-		Check( PistolShrimp.Snaps - snaps >= shrimp.FanShots, "fan the hammer did not snap several times" );
+		GD.Print( $"[autotest] shrimp: rapid snaps, snaps {PistolShrimp.Snaps - snaps}, heat {shrimp.Heat}, overheats {PistolShrimp.Overheats - overheats}, doing {shrimp.Doing}" );
+		Check( PistolShrimp.Snaps - snaps >= shrimp.FanShots, "rapid snaps did not snap several times" );
+		Check( PistolShrimp.Overheats > overheats && shrimp.Doing == PistolShrimp.Act.Overheat, "three snaps did not overheat the battery" );
+		// Overheated: the bare battery takes triple, and a hit there shorts it out.
+		var shorts = PistolShrimp.Shorts;
+		var hp0 = shrimp.Health.Current;
+		shrimp.ReceiveShot( 6, 10f, ahead, shrimp.BatteryAt, player.GlobalPosition, null, false );
+		var batteryTook = hp0 - shrimp.Health.Current;
+		GD.Print( $"[autotest] shrimp: 10 on the hot battery took {batteryTook:0}, shorts {PistolShrimp.Shorts - shorts}, doing {shrimp.Doing}, heat {shrimp.Heat}" );
+		Check( batteryTook >= 25f && PistolShrimp.Shorts > shorts && shrimp.Doing == PistolShrimp.Act.Shorted && shrimp.Heat == 0, "a hit on the overheated battery did not short the shrimp out" );
+		snaps = PistolShrimp.Snaps;
+		await Wait( shrimp.ShortTime * 0.8f );
+		Check( PistolShrimp.Snaps == snaps, "a shorted shrimp snapped" );
+		await Wait( 1.5f );
+		// Cool: the battery is armoured (less than the shell) and a hit there shorts nothing.
+		shrimp.Cool();
+		shrimp.Force( PistolShrimp.Act.Strafe );
+		hp0 = shrimp.Health.Current;
+		shrimp.ReceiveShot( 6, 10f, ahead, shrimp.BatteryAt, player.GlobalPosition, null, false );
+		Check( hp0 - shrimp.Health.Current < 10f && shrimp.Doing != PistolShrimp.Act.Shorted, "the cool battery is a weak spot or shorted it" );
+		await Wait( 1f );
+
+		// The flash bubble: big and slow; it pops on the player it reaches and flashes them.
+		shrimp.Cool();
+		shrimp.GlobalPosition = Nav.Closest( player, open + ahead * 8f );
+		Stand();
+		var me = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
+		var pops = ShrimpBubble.FlashPops;
+		ShrimpBubble.LastFlash = 0f;
+		shrimp.Force( PistolShrimp.Act.Charge );
+		for ( var t = 0f; t < 4f && ShrimpBubble.FlashPops == pops; t += 0.05f )
+		{
+			Stand();
+			player.EyeAngles = new Angles( -8f, yaw, 0f );
+			await Wait( 0.05f );
+		}
+		var look = me.Afflictions.FlashLook;
+		GD.Print( $"[autotest] shrimp: flash bubble, pops {ShrimpBubble.FlashPops - pops}, flashed {ShrimpBubble.LastFlash:0.00}, {me.Afflictions.FlashLeft:0.00} s left, white {look.White:0.00} blur {look.Blur:0.00}" );
+		Check( ShrimpBubble.FlashPops > pops && ShrimpBubble.LastFlash > 0.6f && me.Afflictions.FlashLeft > 0.5f, "the flash bubble did not flash the player it hit square on" );
+		Check( me.Afflictions.FlashLeft <= PlayerAfflictions.FlashMax, "the flash lasted longer than the cap" );
+		if ( shots is not null ) await Shot( "shrimp_flashed" );
+		await Wait( PlayerAfflictions.FlashMax + 0.3f );
+		Check( me.Afflictions.FlashLeft == 0f, "the flash did not wear off" );
+		// Shot out of the air far off: it pops there and barely flashes.
+		await Wait( 1f );
+		shrimp.Cool();
+		shrimp.GlobalPosition = Nav.Closest( player, open + ahead * 14f );
+		Stand();
+		var shot = ShrimpBubble.FlashesShot;
+		ShrimpBubble.LastFlash = 0f;
+		shrimp.Force( PistolShrimp.Act.Charge );
+		ShrimpBubble flying = null;
+		for ( var t = 0f; t < 3f && flying is null; t += 0.05f ) { Stand(); await Wait( 0.05f ); flying = GetTree().CurrentScene.GetChildren().OfType<ShrimpBubble>().FirstOrDefault( b => b.Name.ToString().Contains( "Flash" ) ); }
+		if ( flying is not null )
+		{
+			await Wait( 0.1f );
+			flying.GetNodeOrNull<ShrimpBubbleBody>( "Bubble Body" )?.ReceiveShot( 10f, null, ahead, flying.GlobalPosition, player.GlobalPosition, player, true );
+		}
+		await Wait( 0.1f );
+		GD.Print( $"[autotest] shrimp: flash bubble shot down {ShrimpBubble.FlashesShot - shot}, flashed {ShrimpBubble.LastFlash:0.00}" );
+		Check( flying is not null && ShrimpBubble.FlashesShot > shot && ShrimpBubble.LastFlash < 0.4f, "the flash bubble could not be shot out of the air (or still flashed hard far off)" );
 		await Wait( 1.5f );
 
 		// Snap Blast: a close player is thrown back.
@@ -114,13 +181,11 @@ public partial class AutoTest
 		Check( PistolShrimp.BlastHits > blastHits && thrown > 1f, "the snap blast did not throw a close player back" );
 		await Wait( 1f );
 
-		// Weak spots, the hat and the claw.
+		// Weak spots and the claw.
 		float Took( int part ) { var h0 = shrimp.Health.Current; shrimp.ReceiveShot( part, 20f, ahead, shrimp.GlobalPosition, player.GlobalPosition, null, false ); return h0 - shrimp.Health.Current; }
 		var eyes = Took( 2 ); var shell = Took( 1 );
-		Took( 6 );
-		GD.Print( $"[autotest] shrimp: 20 on the eyes took {eyes:0}, the shell {shell:0}, hat off {shrimp.HatGone}" );
+		GD.Print( $"[autotest] shrimp: 20 on the eyes took {eyes:0}, the shell {shell:0}" );
 		Check( eyes > shell * 1.5f, "the shrimp's eyes are not a weak spot" );
-		Check( shrimp.HatGone && PistolShrimp.HatsOff > 0, "a shot on the hat did not knock it off" );
 		for ( var i = 0; i < 20 && !shrimp.ClawGone; i++ ) shrimp.ReceiveShot( 5, 15f, ahead, shrimp.MuzzleAt, player.GlobalPosition, null, false );
 		Check( shrimp.ClawGone && !shrimp.IsDead, "the big claw did not come off before it died" );
 		snaps = PistolShrimp.Snaps;
@@ -132,10 +197,13 @@ public partial class AutoTest
 		Check( PistolShrimp.Pinches > pinches, "the clawless shrimp never came in to pinch" );
 		if ( shots is not null ) { player.EyeAngles = new Angles( -25f, yaw, 0f ); await Wait( 0.1f ); await Shot( "shrimp_clawless" ); }
 
-		// It dies.
+		// It dies, spilling trash.
+		var spilled = TrashBits.Spilled;
 		shrimp.ReceiveShot( 1, 99999f, ahead, shrimp.GlobalPosition, player.GlobalPosition, null, false );
 		await Wait( 0.3f );
+		GD.Print( $"[autotest] shrimp: died, trash spilled {TrashBits.Spilled - spilled}" );
 		Check( PistolShrimp.All.Count == 0, "the shrimp is still there after it died" );
+		Check( TrashBits.Spilled - spilled >= 3, "the shrimp spilled no trash when it died" );
 		Done();
 	}
 }

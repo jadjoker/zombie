@@ -88,13 +88,13 @@ line here with every change.
   since it last came (0, 5, 15, 25, 45, 75, 100%), never on an MC61 wave, coming up near the map centre clear of
   the buy stations. Dev menu (World, waves): Kraken next wave, Wave 7; (Enemies, Wave spawning): Kraken waves.
 - Boss shove (`Creatures/BossShove.cs`, user's ask 12/4: melee robots stood in a boss hitting it forever): any boss with a player within `CloseRange` 4.5 m of its body for `CloseFor` 6 s (user, 12/4, was 3; time away counts back down) winds up 0.6 s (`boss_shove_warn`, a small ring), then blasts (`boss_shove`, a fast ring): every player within 7 m takes 20 and is thrown 14 m/s out and 5 up; then rests 7 s. Host side, stepped by `WaveDirector`; joiners are thrown through their velocity, and the host sends the wind-up and blast (`Net.SendBossShove`) so their puppet boss plays the same sounds and rings (look only). `--nettest` checks both show on the joiner (`BossShove.Force`). Off under `--autotest` except `--bossshove` (MC-51, robot held 2 m off).
-- Boss pacing (user's ask): every boss rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King Raymond's `kingWait` (the zap too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), the Lantern Mother's `Done` (0.75 of it Unveiled, her design), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
+- Boss pacing (user's ask): every boss rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King R. Rockefeller's `kingWait` (the flick too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), the Lantern Mother's `Done` (0.75 of it Unveiled, her design), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
   the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
   `BossPicks`: fixed up to 20 (user's ask): MC-51 (shown to players as "Morris the Magnificent": banner, boss bar, model viewer,
-  dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King Raymond on 15 and 20
+  dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King R. Rockefeller IV (code: KingRaymond) on 15 and 20
   the Deep Diver (`DiverWave`, user's ask: Davey is out of runs for now, his code, test and dev menu spawn stay; the Diver no longer in the
   pool); the Abyss's (25, 30) the Lantern Mother and the Leviathan in either order. Atlantis keeps the Queen (35) and Poseidon (40). `BossKind` reads the draw, else `FixedBossKind` (the old order); a pool boss
   off its own wave has its health scaled by MC-51's growth between the two waves (`PoolHealth`, `HomeWave`). `RandomBosses` is off under
@@ -901,32 +901,44 @@ line here with every change.
   the lantern is shot off its stalk (no more swings), the jaw is torn off (no bites or hooks), fins rip, and mouth hits
   knock teeth out (every third, plus `ToothChance`); on death it comes apart (`FallApart`: jaw, lantern, fins, eyes,
   tail and the oozing carcass as loose gibs, with a burst).
-- The sting ray (`Creatures/Stingray.cs`, `StingrayLook.cs`, `StingrayGore.cs`, `EnemyKind.Stingray`, user's design): waves 15 to 30
-  (`WaveDirector.StingrayFromWave`, `StingrayToWave`, user's asks: none after the Abyss; `StingrayChance` of each wave, at most `MaxStingrays` (4) alive, the angler's
-  health). One flat disc mesh built in code; its top draws the sea bed's own sand texture at its world position (camouflage), with a
-  slightly darker rim and dim alien spots (sneaky, not invisible); a pale belly with glowing gill slits and a smiling mouth; the
-  classic alien eyes on its head; a whip tail with a glowing barb. The wings move in the vertex shader (`DiscShader`: a wave nose to
-  tail while gliding, strokes to climb, a droop to dive, a bank). It glides low (`CruiseHeight`), comes round behind the player and
-  freezes flat while watched from afar (`Watched`). Zap (`ZapRange`): it rears up charging and zaps, stunning the player
-  `StunTime` (0.6 s) through `Electrocuted` (holds `PlayerController.Scripted`, bolts over the robot and the view; online the host's
-  hold carries over). Dive (`DiveMin`..`DiveMax`): it flaps up `DiveHeight`, aims, then nose dives spinning in a whirlpool cone,
-  taking `DiveDamageScale` (half) damage (also `AreaDamageScale`), and pulls out over the sand. The ground (user's ask): its height
-  keeps clear of the highest ground under its nose, wing tips, tail and the spot ahead (rays plus `Sculpt.GroundAt`, the higher),
-  it tilts to the slope and is never let under `MinClear`; walls are felt with a sphere. Sounds `ray_zap`, `ray_charge`. Dev menu:
-  Enemies, Spawn an enemy, Sting ray. Test: `--stingray` (checks the lowest clearance over the hills; shots need a window).
-- King Raymond IV (`Creatures/StingrayKing.cs`, `KingRaymond : Stingray`, `EnemyKind.KingRaymond`, user's design): the wave 15 boss
-  (`WaveDirector.KingRaymondWave`, takes MC-51's place; `BossKind` picks each boss wave's boss; health `KingRaymondHealth` 20000 (14000 before #64); the Kraken's base `KrakenBaseHealth` 11000), the
-  sting ray at `KingSize` (3) times with a jewelled gold crown like Poseidon's (part 7, rings when shot, comes off on death). The
-  sting ray's code takes `Size` (heights, reaches, walls) and `King`; the king's acts follow the ray's in `Act`. Five attacks, his
-  move names on the HUD in gold (`Line`) and "KING RAYMOND" with a carved "IV" on the boss bar (`HudOverlays.RomanNumeral`): the zap
-  (stuns `StunSeconds` 1 s), the nose dive (half damage, a shockwave where it lands, `DiveShock`), the carpet bomb (climbs
-  `BombHeight`, marks on the sand follow the player then lock `BombLockBefore` before the run, like the Kraken's strike lines; a
-  `RayBomb` per mark; `BombRows` 3 rows side by side `BombRowGap` apart since playtest 12/2, `Marks` in all), the sand ambush (`Burrow`, `Buried`: only the crown and eyes over the sand, a glowing spot `EruptCue` before
-  he bursts up and launches the player with `PlayerController.Jump`), and the shock rings (warning rings, then `RingCount`
-  `ShockRing`s across the ground; a player in the air clears them). Cues and rings follow the ground (`GroundRing`). Every copy
-  draws the cues, bombs and rings from the synced state (`KingFrame`); only the host's do damage. The dive pulls out by the pose's
-  own ground need and `KeepOut` lifts the body after posing, so no part goes into the ground. Dev menu: Enemies, Spawn an enemy,
-  King Raymond IV; Enemies, Kraken (the boss attacks); World, Waves, King Raymond wave. Test: `--kingray` (shots need a window).
+- The oil slick sting ray (`Creatures/Stingray.cs`, `StingrayLook.cs`, `StingrayGore.cs`, `StingrayOil.cs`, `EnemyKind.Stingray`,
+  user's design, made oily in #64): waves 15 to 30 (`WaveDirector.StingrayFromWave`, `StingrayToWave`, user's asks: none after the
+  Abyss; `StingrayChance` of each wave, at most `MaxStingrays` (4) alive, the angler's health). One flat disc mesh built in code;
+  its top is oily black with a rainbow sheen and dim alien spots; a pale belly with glowing gill slits and a smiling mouth; the
+  classic alien eyes; an oily whip tail ending in a flint lump with a green vein (`Flint` material). The wings move in the vertex
+  shader (`DiscShader`). It glides low (`CruiseHeight`), comes round behind the player and, watched from afar (`Watched`), lies
+  still in a slick of its own (`HideRadius`, `Hides`). Flint Flick (`FlickRange` 7, replaces the zap): it rears up scraping the
+  flint (sparks, `flint_scrape`) for `FlickWindup`, then flicks a `FlintFireball` (`FlickDamage` 12, `FlickSpeed`, an arc); a direct
+  hit burns (`PlayerAfflictions.Curse.Burn`); where it bursts, `FlintSparks` light any slick. Oil (`StingrayOil.cs`, `OilFrame`,
+  every copy from the synced act and place): a thin trail gliding (`TrailSpacing`, `TrailRadius`, `TrailLife`), a puddle where a
+  dive pulls out (`SplashRadius`, `Splashes`), fuel dripping. Dive (`DiveMin`..`DiveMax`): flaps up `DiveHeight`, aims, nose dives
+  spinning, taking `DiveDamageScale` (half) damage, pulls out over the sand. The ground (user's ask): its height keeps clear of the
+  highest ground under its nose, wing tips (and where each tip is heading, so turning onto a rock doesn't clip), tail and the spot
+  ahead; never under `MinClear`; walls are felt with a sphere. Dev menu: Enemies, Spawn an enemy, Sting ray. Test: `--stingray`
+  (flick hit and burn, trail, hide slick, slow, sparks light oil, dive splash, lowest clearance over the hills; shots need a window).
+- Oil slicks (`Creatures/OilSlick.cs`, #64): `OilSlick.Spill(owner, at, radius, life, grow)` lays a glossy puddle (shared shader,
+  `ShaderPrep.Shared`). Unlit, a player in it is slowed (`Curse.Oil`: `OilSpeed` 0.7 while in it plus `OilLinger` 0.45 s, no shake);
+  lit (`Ignite`, `IgniteNear`, `IgniteRing`; fire runs to touching slicks after `SpreadDelay`) it burns `BurnTime` 5 s at `BurnDps`
+  14 plus the burn affliction (once per 1.5 s), sound `oil_ignite`, then chars and fades. Hard caps (user's ask): `Max` 48 slicks
+  (the oldest unlit one goes) and `MaxBurning` 16. Only the host hurts; dictionaries are keyed by instance id. `ClearFrom(owner)`
+  on death. Test counters `Spilled`, `Lit`, `PeakCount`, `PeakBurning`, `BurnHits`, `Slows`.
+- King R. Rockefeller IV (`Creatures/StingrayKing.cs`, `StingrayKingPhase.cs`, class still `KingRaymond : Stingray`,
+  `EnemyKind.KingRaymond`, user's design, oil rework #64): the wave 15 boss (`WaveDirector.KingRaymondWave`, takes MC-51's place;
+  health `KingRaymondHealth` 20000 (14000 before #64)), the oil ray at `KingSize` (3) with a gold crown that drips oil (part 7,
+  comes off black, `Blacken`). Name "King R. Rockefeller IV", banner "oozes in", boss bar "KING R. ROCKEFELLER" + "IV" (+ "CRUDE
+  AWAKENING" in phase 2, a mark at `Phase2At`). Phase 1: Flint Flick (`FlickRange` 15, `FlickDamage` 30, `FlickSize` 2.2), the nose
+  dive (half damage, a shockwave and a ring of 7 slicks where it lands), the carpet bomb (marks follow then lock; oil drums
+  (`RayBomb`) that tumble and spill on landing; `BombRows` 3), the oil seep ambush (`Burrow`, `Buried`, a seep slick grows over
+  `EruptCue`, `Seeps`; he bursts up and launches the player; no stun), the shock rings (warning rings, then `RingCount` rings that
+  stun and light any oil they cross, `IgniteRing`) and Spill and Spark (`SpillRun`: a fast run laying a line of slicks, then a
+  flick lights it, `SparkRise`). Phase 2, Crude Awakening, at `Phase2At` (50%, `CheckBreak`, host): `Break` (he crashes, the crown
+  cracks and takes `CrownBonus` x3 damage for `BreakTime`, his belly spills, then the crown comes off), a burning `OilFireRing`
+  (`FireStart` 26, covers every player, creeps in `FireCreep` to `FireMin` 13; outside it burns), faster (`Speed` x1.2), Oil Rain
+  (`RainRise`, `Rain`: `RainDrops` 10 `OilDrop`s), Call the Slicks (`Call`: oil rays from the fire's edge, at most `CallMax` 2),
+  4 bomb rows (`Rows`) and rings in pairs (`PairGap`); burning eyes and a flame tail (`KingLookFrame`). Every copy draws cues,
+  bombs, rings, fire and drops from the synced state (`KingWrite`/`PhaseWrite`); only the host hurts. Moves rest `BossPace`
+  (`Rest()`). Dev menu: Enemies, Spawn an enemy, King R. Rockefeller IV; to phase 2 (`ForceBreak`). A new look: rerun
+  `--spawnlag --warmup --record` in a window. Test: `--kingray` (every attack, phase 2, caps, cleanup; shots need a window).
 - Garden eels (`Creatures/GardenEel.cs`, `GardenEelLook.cs`, user's design after spotted garden eels): scenery, not the round
   (never in the wave's `alive` list, no pickups). `EelBed.Lay` (from `AreaTwo.Go`, `AbyssArea.Go` and `AtlantisArea.Go`, host and offline only)
   puts 4 to 6 beds of 2 to 4 eels packed 0.45 to 0.75 m apart on open sand (Atlantis: the dry canals); a bed grows a new eel

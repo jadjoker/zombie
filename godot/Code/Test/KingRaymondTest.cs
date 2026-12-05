@@ -1,13 +1,16 @@
 using Godot;
 
 /// <summary>
-/// King Raymond IV (--kingray), on the wreck site: he must be wave 15's boss (not MC-51) with his health, wear his crown,
-/// and land all five attacks on a player standing still: the zap (a stun of about a second), the nose dive (half damage
-/// while diving, a shockwave on landing), the carpet bomb (marks that follow and then lock before nine bombs fall), the
-/// sand ambush (under the sand with only his crown and eyes showing, a glowing spot, then he bursts up and launches the
-/// player) and the shock rings (warning rings first; a player on the ground is hit, one in the air jumps them). No part of
-/// him may go into the ground except while buried, and he comes apart, crown and all, when he dies, leaving nothing behind.
-/// With --shots (a window), pictures of him and of each attack.
+/// King R. Rockefeller IV (--kingray, issue #64), on the wreck site: he must be wave 15's boss (not MC-51) with his
+/// health, wear his crown, and land his attacks on a player standing still: the Flint Flick (a fireball that burns), the
+/// nose dive (half damage while diving, a shockwave and a ring of oil on landing), the carpet bomb (marks that follow and
+/// lock, then oil drums that spill), the oil seep ambush (under the sand with only his crown and eyes showing, a seep, then
+/// he bursts up and launches the player), the shock rings (warning rings first; a player on the ground is hit, one in the
+/// air jumps them; the rings light oil) and Spill and Spark (a line of oil, then a flick lights it). At half health he
+/// breaks into phase 2, Crude Awakening: the crown cracks (bonus damage) and comes off, his belly spills, a burning ring
+/// creeps in, he does Oil Rain and Calls the Slicks (2 at most), carpet bombs in 4 rows and sends his rings in pairs.
+/// Burning puddles stay under their caps. No part of him may go into the ground except while buried, and he comes apart
+/// when he dies, leaving nothing behind. With --shots (a window), pictures of him and of each attack.
 /// </summary>
 public partial class AutoTest
 {
@@ -46,7 +49,7 @@ public partial class AutoTest
 		for ( var t = 0f; t < 8f && KingRaymond.All.Count == 0; t += 0.1f ) await Wait( 0.1f );
 		var banner = GameHud.BossArrives( d.BossKind );
 		GD.Print( $"[autotest] kingray: wave {d.Wave} banner \"{banner}\", MC-51s {MC61.All.Count}" );
-		Check( d.BossWave && banner.Contains( "KING RAYMOND" ) && !banner.Contains( "MORRIS" ), $"wave 15's banner says \"{banner}\"" );
+		Check( d.BossWave && banner.Contains( "ROCKEFELLER" ) && !banner.Contains( "MORRIS" ), $"wave 15's banner says \"{banner}\"" );
 		Check( MC61.All.Count == 0, "MC-51 came on wave 15 as well as the king" );
 		d.SpawningPaused = true;
 		foreach ( var c in Creature.Everyone.Where( c => c is not KingRaymond ).ToList() ) c.QueueFree();
@@ -96,21 +99,22 @@ public partial class AutoTest
 		}
 		DevFlags.FreezeEnemies = false;
 
-		// 1. The zap: a stun of about a second.
-		Place( open + ahead * 4.5f, -ahead );
+		// 1. The Flint Flick: a big fireball that hits and sets the player on fire.
+		var burns = survivor.Afflictions;
+		OilSlick.PeakCount = OilSlick.PeakBurning = 0;
+		Place( open + ahead * 8f, -ahead );
 		king.Calm();
-		Stingray.ZapHits = 0;
-		Electrocuted.Stuns = 0;
-		king.ForceAttack( "Zap" );
-		for ( var t = 0f; t < 6f && Stingray.ZapHits == 0; t += 0.02f ) { Hold(); await Wait( 0.02f ); }
-		var stunned = 0f;
-		if ( shots is not null ) await ShotFrom( "kingray_zap", king.GlobalPosition + side * 7f + Vector3.Up * 2f, king.GlobalPosition );
-		while ( player.Scripted && stunned < 3f ) { stunned += 0.02f; await Wait( 0.02f ); }
-		stunned += 0.03f;
-		GD.Print( $"[autotest] kingray: zap hits {Stingray.ZapHits}, held {stunned:0.00} s, line \"{king.Line}\"" );
-		Check( Stingray.ZapHits > 0, "King Raymond's zap never hit" );
-		Check( Electrocuted.Stuns > 0 && stunned > 0.85f && stunned < 1.3f, $"King Raymond's zap did not stun about 1 s ({stunned:0.00} s)" );
-		Check( !player.Scripted, "the player was left stuck after the zap" );
+		burns?.Clear();
+		FlintFireball.Hits = 0;
+		king.ForceAttack( "Flint Flick" );
+		for ( var t = 0f; t < 6f && FlintFireball.Hits == 0; t += 0.02f ) { Hold(); await Wait( 0.02f ); }
+		await Wait( 0.05f );
+		if ( shots is not null ) await ShotFrom( "kingray_flick", king.GlobalPosition + side * 7f + Vector3.Up * 2f, king.GlobalPosition );
+		GD.Print( $"[autotest] kingray: flick hits {FlintFireball.Hits}, burning {burns?.BurnLeft ?? 0f:0.0} s, line \"{king.Line}\"" );
+		Check( FlintFireball.Hits > 0, "the king's Flint Flick never hit" );
+		Check( (burns?.BurnLeft ?? 0f) > 0f, "the king's Flint Flick did not set the player on fire" );
+		Check( !player.Scripted, "the player was left stuck after the flick" );
+		burns?.Clear();
 
 		// 2. The nose dive: half damage while diving, a shockwave where he lands.
 		await Wait( 1f );
@@ -119,6 +123,8 @@ public partial class AutoTest
 		Stingray.DiveHits = 0;
 		var dives = Stingray.Dives;
 		var shocks = Stingray.DiveShocks;
+		var splashes = Stingray.Splashes;
+		var diveOil = OilSlick.Spilled;
 		var body = CreaturePart.All.FirstOrDefault( p => p.Creature == king && p.Index == 1 );
 		var normalLoss = 0f;
 		var diveLoss = 0f;
@@ -152,12 +158,15 @@ public partial class AutoTest
 		Check( peak > 8f, $"King Raymond only climbed {peak:0.0} m to dive" );
 		Check( halfChecked && MathF.Abs( diveLoss - normalLoss * Stingray.DiveDamageScale ) < 0.6f, $"King Raymond does not take half damage while diving ({diveLoss:0.0} vs {normalLoss:0.0})" );
 		Check( Stingray.DiveShocks > shocks, "King Raymond's dive landing threw no shockwave" );
+		GD.Print( $"[autotest] kingray: dive splashes {Stingray.Splashes - splashes}, slicks since the dive {OilSlick.Spilled - diveOil}" );
+		Check( Stingray.Splashes > splashes && OilSlick.Spilled - diveOil >= 7, "the king's dive did not splash a ring of oil" );
 
 		// 3. The carpet bomb: the marks follow, lock, and nine bombs fall along them onto the player.
 		await Wait( 1f );
 		Place( open + ahead * 12f, -ahead );
 		king.Calm();
 		var dropped = Stingray.BombsDropped;
+		var drumOil = OilSlick.Spilled;
 		Stingray.BombHits = 0;
 		king.ForceAttack( "Carpet bomb" );
 		bool sawFollow = false, sawLock = false, lockedBeforeRun = false, shotMarks = false, shotBombs = false;
@@ -176,14 +185,17 @@ public partial class AutoTest
 		Check( Stingray.BombsDropped - dropped == king.Marks, $"King Raymond dropped {Stingray.BombsDropped - dropped} bombs, not {king.Marks}" );
 		Check( Stingray.BombHits > 0, "the carpet bomb never hit the player standing on the line" );
 		Check( RayBomb.All.Count == 0 && !king.CueShowing, "bombs or marks were left after the carpet bomb" );
+		GD.Print( $"[autotest] kingray: oil drums spilled {OilSlick.Spilled - drumOil} slicks" );
+		Check( OilSlick.Spilled - drumOil >= king.Marks / 2, "the carpet bomb's oil drums did not spill" );
 
 		// 4. The sand ambush: under the sand (only the crown and eyes showing), a glowing spot, then he bursts up and launches the player.
 		await Wait( 1f );
 		Place( open + ahead * 14f, -ahead );
 		king.Calm();
 		var eruptions = Stingray.Eruptions;
+		var seeps = Stingray.Seeps;
 		Stingray.EruptHits = 0;
-		king.ForceAttack( "Sand ambush" );
+		king.ForceAttack( "Oil seep ambush" );
 		bool sawBuried = false, hidden = true, crownUp = true, sawCue = false, shotBuried = false, shotCue = false, shotBurst = false;
 		var deepest = 0f;
 		var launched = 0f;
@@ -216,12 +228,16 @@ public partial class AutoTest
 		Check( sawCue, "no glowing spot before King Raymond burst up" );
 		Check( Stingray.Eruptions > eruptions && Stingray.EruptHits > 0 && launched > 1.5f, $"King Raymond's ambush did not launch the player ({launched:0.0} m)" );
 		Check( king.DiscShowing && king.GlobalPosition.Y - king.GroundUnder > 0.2f, "King Raymond stayed in the sand after the ambush" );
+		Check( Stingray.Seeps > seeps, "the ambush left no oil seep" );
 
 		// 5. The shock rings: warning rings, then rings that hit a player on the ground...
 		await Wait( 1f );
 		Place( open + ahead * 6f, -ahead );
 		king.Calm();
 		var sent = Stingray.RingsSent;
+		var ringLit = OilSlick.Lit;
+		var ringSlick = open + ahead * 3f;
+		OilSlick.Spill( king, ringSlick with { Y = Sculpt.GroundAt( ringSlick ) }, 1.2f, 10f, 0f );
 		Stingray.RingHits = 0;
 		Stingray.RingJumps = 0;
 		Electrocuted.Stuns = 0;
@@ -242,6 +258,7 @@ public partial class AutoTest
 		Check( warned, "no warning rings before the shock rings" );
 		Check( Stingray.RingsSent - sent == Stingray.RingCount, $"King Raymond sent {Stingray.RingsSent - sent} rings, not {Stingray.RingCount}" );
 		Check( groundHits > 0 && Electrocuted.Stuns > 0, "the shock rings never hit (and stunned) a player on the ground" );
+		Check( OilSlick.Lit > ringLit, "the shock rings did not light the oil they crossed" );
 		// ...and that a player in the air (a jump) clears.
 		await Wait( 1f );
 		Place( open + ahead * 6f, -ahead );
@@ -260,6 +277,109 @@ public partial class AutoTest
 		Check( Stingray.RingJumps >= Stingray.RingCount && Stingray.RingHits == 0, "a player in the air did not clear the shock rings" );
 		Check( ShockRing.All.Count == 0, "shock rings were left running" );
 		Check( !player.Scripted, "the player is still held after the rings" );
+
+		// 6. Spill and Spark: a fast run laying a line of oil, then a flick lights it.
+		await Wait( 1f );
+		foreach ( var s in OilSlick.All.ToList() ) s.Dry();
+		Place( open + ahead * 12f, -ahead );
+		king.Calm();
+		var runs = Stingray.SpillRuns;
+		var runSlicks = Stingray.SpillSlicks;
+		var sparks = Stingray.SparkFlicks;
+		var runLit = OilSlick.Lit;
+		king.ForceAttack( "Spill and Spark" );
+		var shotSpill = false;
+		for ( var t = 0f; t < 10f && king.ActName != "Prowl"; t += 0.02f )
+		{
+			Hold();
+			if ( shots is not null && !shotSpill && OilSlick.Lit > runLit ) { shotSpill = true; await ShotFrom( "kingray_spill_spark", open - ahead * 6f + side * 8f + Vector3.Up * 5f, open + ahead * 4f ); }
+			await Wait( 0.02f );
+		}
+		await Wait( 1f );
+		GD.Print( $"[autotest] kingray: spill runs {Stingray.SpillRuns - runs}, slicks {Stingray.SpillSlicks - runSlicks}, spark flicks {Stingray.SparkFlicks - sparks}, lit {OilSlick.Lit - runLit}" );
+		Check( Stingray.SpillRuns > runs && Stingray.SpillSlicks - runSlicks >= 4, "Spill and Spark laid no line of oil" );
+		Check( Stingray.SparkFlicks > sparks && OilSlick.Lit > runLit, "Spill and Spark's flick did not light the oil" );
+		Check( king.KingPhase == 1, "the king went to phase 2 before half health" );
+
+		// 7. Phase 2, Crude Awakening: at half health he breaks (the crown cracks for bonus damage, then comes off; his
+		// belly spills), and a burning ring creeps in.
+		await Wait( 1f );
+		Place( open + ahead * 10f, -ahead );
+		king.Calm();
+		burns?.Clear();
+		var breaks = Stingray.KingBreaks;
+		var bellyOil = OilSlick.Spilled;
+		king.Health.OnDamage( new DamageInfo { Damage = king.Health.Current - king.Health.MaxHealth * (Stingray.Phase2At - 0.05f), Attacker = player } );
+		var crownTested = false;
+		float crownLoss = 0f, crownBody = 0f;
+		for ( var t = 0f; t < 8f && (king.KingPhase == 1 || king.ActName == "Break"); t += 0.02f )
+		{
+			Hold();
+			if ( king.CrownLoose && !crownTested )
+			{
+				crownTested = true;
+				var crownPart = CreaturePart.All.FirstOrDefault( p => p.Creature == king && p.Index == 7 );
+				var bodyPart = CreaturePart.All.FirstOrDefault( p => p.Creature == king && p.Index == 1 );
+				if ( crownPart is not null && bodyPart is not null )
+				{
+					var hp = king.Health.Current;
+					bodyPart.ReceiveShot( 10f, bodyPart, Vector3.Forward, bodyPart.GlobalPosition, player.GlobalPosition, player, false );
+					crownBody = hp - king.Health.Current;
+					hp = king.Health.Current;
+					crownPart.ReceiveShot( 10f, crownPart, Vector3.Forward, crownPart.GlobalPosition, player.GlobalPosition, player, false );
+					crownLoss = hp - king.Health.Current;
+				}
+				if ( shots is not null ) await ShotFrom( "kingray_break", king.GlobalPosition + side * 8f + Vector3.Up * 3f - ahead * 3f, king.GlobalPosition );
+			}
+			await Wait( 0.02f );
+		}
+		var ring = king.FireRing;
+		var ringStart = ring?.Radius ?? 0f;
+		GD.Print( $"[autotest] kingray: phase {king.KingPhase} (breaks {Stingray.KingBreaks - breaks}), a 10 shot took {crownLoss:0.0} off the cracked crown and {crownBody:0.0} off the body, belly slicks {OilSlick.Spilled - bellyOil}, crown on {king.HasCrown}, fire ring {ringStart:0.0} m" );
+		Check( king.KingPhase == 2 && Stingray.KingBreaks > breaks, "the king did not break into phase 2 at half health" );
+		Check( crownTested && crownLoss > crownBody * 1.5f, $"the cracked crown took no bonus damage ({crownLoss:0.0} vs {crownBody:0.0})" );
+		Check( OilSlick.Spilled - bellyOil >= 3, "the king's belly did not spill when he crashed" );
+		Check( !king.HasCrown, "the king's crown did not come off in phase 2" );
+		Check( ring is not null && ringStart <= Stingray.FireMax, "no burning ring in phase 2" );
+		Check( king.Rows == 4, $"the phase 2 carpet bomb has {king.Rows} rows, not 4" );
+
+		// Oil Rain: drops fall round the player and spill.
+		Place( open + ahead * 8f, -ahead );
+		king.Calm();
+		var drops = Stingray.RainDropsOut;
+		king.ForceAttack( "Oil rain" );
+		for ( var t = 0f; t < 8f && king.ActName != "Prowl"; t += 0.02f ) { Hold(); await Wait( 0.02f ); }
+		await Wait( 1.5f );
+		GD.Print( $"[autotest] kingray: oil rain drops {Stingray.RainDropsOut - drops}, drops left {OilDrop.All.Count}" );
+		Check( Stingray.RainDropsOut - drops >= Stingray.RainDrops / 2, "the Oil Rain dropped nothing" );
+		Check( OilDrop.All.Count == 0, "oil drops were left falling" );
+
+		// Call the Slicks: rays come, never more than 2 alive.
+		var calledBefore = Stingray.RaysCalled;
+		for ( var i = 0; i < 2; i++ )
+		{
+			Place( open + ahead * 8f, -ahead );
+			king.Calm();
+			king.ForceAttack( "Call the slicks" );
+			for ( var t = 0f; t < 4f && king.ActName != "Prowl"; t += 0.02f ) { Hold(); await Wait( 0.02f ); }
+		}
+		GD.Print( $"[autotest] kingray: called {Stingray.RaysCalled - calledBefore} rays, alive {king.CalledAlive}" );
+		Check( Stingray.RaysCalled > calledBefore, "Call the Slicks brought no rays" );
+		Check( king.CalledAlive <= Stingray.CallMax, $"{king.CalledAlive} called rays alive (most {Stingray.CallMax})" );
+
+		// Paired shock rings.
+		Place( open + ahead * 6f, -ahead );
+		king.Calm();
+		var pairSent = Stingray.RingsSent;
+		king.ForceAttack( "Shock rings" );
+		for ( var t = 0f; t < 6f && king.ActName != "Prowl"; t += 0.02f ) { Hold(); await Wait( 0.02f ); }
+		await Wait( 1f );
+		var ringEnd = king.FireRing?.Radius ?? ringStart;
+		GD.Print( $"[autotest] kingray: phase 2 rings {Stingray.RingsSent - pairSent}, fire ring {ringStart:0.0} m to {ringEnd:0.0} m, slicks peak {OilSlick.PeakCount} (burning {OilSlick.PeakBurning})" );
+		Check( Stingray.RingsSent - pairSent == Stingray.RingCount * 2, $"phase 2 sent {Stingray.RingsSent - pairSent} rings, not {Stingray.RingCount * 2} in pairs" );
+		Check( ringEnd < ringStart - 0.5f && ringEnd >= Stingray.FireMin - 0.01f, $"the burning ring did not creep in ({ringStart:0.0} to {ringEnd:0.0} m)" );
+		Check( OilSlick.PeakCount <= OilSlick.Max && OilSlick.PeakBurning <= OilSlick.MaxBurning, $"too many slicks ({OilSlick.PeakCount}, burning {OilSlick.PeakBurning})" );
+		burns?.Clear();
 
 		// The ground: nothing of him went into it (except while buried).
 		GD.Print( $"[autotest] kingray: lowest clearance over the ground {Stingray.LowestClearance:0.00} m ({Stingray.LowestWhen})" );
@@ -282,8 +402,11 @@ public partial class AutoTest
 		}
 		await Wait( 0.8f + BossBurst.SwellSeconds );
 		GD.Print( $"[autotest] kingray: came apart into {Stingray.DeathPieces - pieces} pieces, kings left {KingRaymond.All.Count}, rings {ShockRing.All.Count}, bombs {RayBomb.All.Count}" );
-		Check( Stingray.DeathPieces - pieces >= 3, "King Raymond did not come apart (crown and all) when he died" );
+		Check( Stingray.DeathPieces - pieces >= 2, "King Raymond did not come apart when he died" );
 		Check( KingRaymond.All.Count == 0 && ShockRing.All.Count == 0 && RayBomb.All.Count == 0, "King Raymond or his attacks were left after he died" );
+		await Wait( OilSlick.FadeTime + 0.5f );
+		GD.Print( $"[autotest] kingray: after death: fire rings {OilFireRing.All.Count}, drops {OilDrop.All.Count}, rays {Stingray.All.Count}, slicks {OilSlick.All.Count}" );
+		Check( OilFireRing.All.Count == 0 && OilDrop.All.Count == 0 && Stingray.All.Count == 0 && OilSlick.All.Count == 0, "the king's fire, oil or called rays were left after he died" );
 		Check( !player.Scripted, "the player is still held" );
 
 		GD.Print( "[autotest] done" );

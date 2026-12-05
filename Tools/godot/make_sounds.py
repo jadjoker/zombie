@@ -996,6 +996,15 @@ def build():
     n = int(SR * 0.7)
     s["mantis_burst"] = presence(reverb(mix((spectral(noise(0.7), lo=150, hi=2500) * env(n, 0.003, 0.4), 0, 1.0), (thump(0.3, 140, 50, 0.15), 0, 1.0),
                                             (whoosh(0.5, 300, 1400, 0.3, 0.5), 0.02, 0.6)), room=0.4, wet=0.25), 0.6)
+    # The oil slick rays (issue #64): a flint struck along the tail (a gritty scrape and a shower of bright ticks), and a
+    # slick catching fire (a soft whoomp and crackle). After the rest so no other recipe's seed moves.
+    n = int(SR * 0.6)
+    s["flint_scrape"] = reverb(mix((spectral(noise(0.6), lo=1500, hi=7000) * bell(n, 0.7) * (0.6 + 0.4 * np.sin(np.arange(n) / SR * 2 * np.pi * 23)), 0, 0.8),
+                                   (crackle(0.5, 180, 3000, 11000) * np.linspace(0.3, 1.0, int(SR * 0.5)), 0.1, 0.9),
+                                   (click(5200, 0.02, 0.004), 0.55, 1.0)), room=0.3, wet=0.2)
+    n = int(SR * 0.9)
+    s["oil_ignite"] = presence(reverb(mix((whoosh(0.6, 120, 700, 0.25, 0.6), 0, 1.0), (spectral(noise(0.9), lo=200, hi=3000) * env(n, 0.04, 0.6), 0, 0.7),
+                                          (crackle(0.9, 220, 1500, 7000) * env(n, 0.05, 0.7), 0.05, 0.6)), room=0.4, wet=0.25), 0.5)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

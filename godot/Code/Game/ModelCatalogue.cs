@@ -83,8 +83,8 @@ public static class ModelCatalogue
 			Mob( "cleaner", "Cleaner wrasse", "From wave 6", "Healer fish: links to a patient with a beam and a teal ward.", WaveDirector.EnemyKind.Cleaner, 7f, 1.2f,
 				new Move( "heal", "Heal a crab (brings one)", ( _, s ) => Kind( s, WaveDirector.EnemyKind.Crab, 9f, 0.4f ), 5f ) ),
 			Mob( "seahorse", "Seahorse", "Poseidon's summons (Atlantis)", "Small mosaic seahorse.", WaveDirector.EnemyKind.Seahorse, up: 1.5f ),
-			Mob( "stingray", "Sting ray", "Waves 15 to 30", "Sand-camouflaged disc that zaps and nose dives.", WaveDirector.EnemyKind.Stingray, 10f, 1f,
-				M<Stingray>( "zap", "Zap", r => r.ForceZap(), 3f ), M<Stingray>( "dive", "Nose dive", r => r.ForceDive(), 5f ) ),
+			Mob( "stingray", "Oil slick sting ray", "Waves 15 to 30", "Oily black disc that leaves a slick, flicks fire off its flint tail and nose dives.", WaveDirector.EnemyKind.Stingray, 10f, 1f,
+				M<Stingray>( "flick", "Flint Flick", r => r.ForceFlick(), 3f ), M<Stingray>( "dive", "Nose dive", r => r.ForceDive(), 5f ) ),
 			Mob( "shrimp", "Pistol shrimp", "Waves 11 to 30", "Trash-evolved snapping shrimp: one huge claw grown round a battery; snaps bubbles, flashes, overheats.", WaveDirector.EnemyKind.Shrimp, 9f, 0.4f,
 				M<PistolShrimp>( "draw", "Snap Shot", p => p.Force( PistolShrimp.Act.Draw ), 3f ), M<PistolShrimp>( "fan", "Rapid Snaps", p => p.Force( PistolShrimp.Act.Fan ), 3f ),
 				M<PistolShrimp>( "flash", "Flash Bubble", p => p.Force( PistolShrimp.Act.Charge ), 3.5f ), M<PistolShrimp>( "overheat", "Overheat", p => p.Force( PistolShrimp.Act.Overheat ), 3.5f ),
@@ -135,7 +135,7 @@ public static class ModelCatalogue
 					.Append( M<DeepDiver>( "hoses", "Hoses cut", g => g.CutBoth(), 4f ) )
 					.Append( M<DeepDiver>( "phase2", "Break: tank splits", g => g.SkipToPhase( 2 ), 7f ) )
 					.Append( M<DeepDiver>( "phase3", "Break: weights off", g => g.SkipToPhase( 3 ), 7f ) ).ToArray() ),
-			Boss( "kingray", "King Raymond IV", "Wave 15, wreck site", "Sting ray at three times size with a jewelled crown.", WaveDirector.EnemyKind.KingRaymond, 18f, 2f, 1.1f,
+			Boss( "kingray", "King R. Rockefeller IV", "Wave 15, wreck site", "Oil slick sting ray at three times size with a jewelled crown dripping oil.", WaveDirector.EnemyKind.KingRaymond, 18f, 2f, 1.1f,
 				Stingray.KingAttacks.Select( a => M<KingRaymond>( Slug( a ), a, k => k.ForceAttack( a ), 5f ) ).ToArray() ),
 			Boss( "davey", "Davey", "Out of runs for now", "Alien ghost pirate with a bicorne, cutlass and hook.", WaveDirector.EnemyKind.Davey, 12f, 2f, 1.1f,
 				new[] { "vanish", "cannons", "sink" }.Select( a => M<DaveyJones>( a, Title( a ), d => d.ForceAttack( a ), 5f ) ).ToArray() ),

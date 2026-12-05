@@ -357,7 +357,7 @@ public partial class HudOverlays : Control
 		else if ( LighthouseHermit.All.FirstOrDefault( h => !h.IsDead ) is { Health: not null } hermit )
 			BossBar( 0f, "THE LIGHTHOUSE HERMIT", hermit.HealthFraction, LampGold, new Color( "fff0c0" ), hermit.TowerStanding ? hermit.TowerFraction : -1f );
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
-			BossBar( 0f, "KING RAYMOND", king.Health.Fraction, KingGold, new Color( "fff1b8" ), numeral: "IV" );
+			BossBar( 0f, king.KingPhase >= 2 ? "KING R. ROCKEFELLER  CRUDE AWAKENING" : "KING R. ROCKEFELLER", king.Health.Fraction, KingGold, new Color( "fff1b8" ), numeral: "IV", marks: KingMarks );
 		else if ( LanternMother.All.FirstOrDefault( m => !m.IsDead ) is { Health: not null } mother )
 			BossBar( 0f, "THE LANTERN MOTHER", mother.Health.Fraction, MotherGlow, new Color( "f0ffd8" ) );
 		else if ( Leviathan.All.FirstOrDefault( l => !l.IsDead ) is { Health: not null } leviathan )
@@ -554,6 +554,7 @@ public partial class HudOverlays : Control
 	static readonly Color LampGold = new( "ffd36a" );
 	static readonly Color DiverBrass = new( "f0b44c" );
 	static readonly float[] DiverMarks = { DeepDiver.Phase2At, DeepDiver.Phase3At };
+	static readonly float[] KingMarks = { Stingray.Phase2At };
 
 	/// <summary>
 	/// The Deep Diver's bar (playtest: hard to follow the phases and what to do): the phase in the title, marks on the bar

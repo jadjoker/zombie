@@ -18,15 +18,18 @@ public partial class Stingray
 
 	static readonly Color GooColor = new( 0.3f, 0.95f, 0.72f );
 	static readonly Color AlienGreen = new( 0.3f, 1f, 0.45f );
-	static readonly Color SandColour = new( 0.6f, 0.53f, 0.41f );
+	static readonly Color SandColour = new( 0.6f, 0.53f, 0.41f );   // the sand it kicks up
+	static readonly Color OilColour = new( 0.05f, 0.05f, 0.06f );   // its oily back (issue #64)
 	static readonly Color BellyColour = new( 0.86f, 0.88f, 0.85f );
 	static readonly StandardMaterial3D EyeBlack = new()
 	{
 		AlbedoColor = new Color( 0.01f, 0.01f, 0.015f ), Roughness = 0.06f, ClearcoatEnabled = true, Clearcoat = 1f, ClearcoatRoughness = 0.04f, Metallic = 0.2f,
 	};
 	static readonly StandardMaterial3D EyeRimGlow = Sculpt.Glow( new Color( 0.3f, 1f, 0.35f ), 1.3f );
+	static StandardMaterial3D flint;
+	static StandardMaterial3D Flint => flint ??= new StandardMaterial3D { AlbedoColor = new Color( 0.16f, 0.17f, 0.2f ), Roughness = 0.35f, Metallic = 0.1f };
 
-	public override GibRecipe Gibs => GibRecipes.Stingray( GooColor, SandColour, BellyColour );
+	public override GibRecipe Gibs => GibRecipes.Stingray( GooColor, OilColour, BellyColour );
 
 	// ---- The disc's shape (shared by the mesh, the eyes and the tail) ----
 
@@ -134,7 +137,7 @@ uniform sampler2D sand_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 sand_tint : source_color = vec3(1.0, 0.99, 0.96);
 uniform vec3 belly : source_color = vec3(0.86, 0.88, 0.85);
 uniform vec3 glow : source_color = vec3(0.3, 1.0, 0.45);
-uniform vec3 spark : source_color = vec3(0.45, 1.0, 0.95);
+uniform vec3 spark : source_color = vec3(1.0, 0.55, 0.15);
 uniform float underside = 0.0;
 uniform float rigid = 0.0;
 uniform float half_span = 0.95;
@@ -183,10 +186,13 @@ void fragment() {
 	vec3 c;
 	float em = 0.0;
 	if (underside < 0.5) {
-		// The camouflage: the floor's own sand where it is, so from above it blends in.
-		c = texture(sand_tex, wp.xz * 0.12).rgb * sand_tint;
+		// Oil (issue #64): a black glossy back with a thin film rainbow sheen sliding over it.
 		float m = fbm(lp.xz * 7.0 * size + 3.0);
-		c *= mix(0.86, 1.05, smoothstep(0.3, 0.7, m));
+		c = vec3(0.03, 0.03, 0.036) * mix(0.75, 1.25, smoothstep(0.3, 0.7, m));
+		float film = fbm(lp.xz * 3.0 * size + vec2(TIME * 0.05, 0.0)) * 2.4 + dot(VIEW, NORMAL) * 2.2;
+		vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (film + vec3(0.0, 0.33, 0.67)));
+		float sheen = smoothstep(0.35, 0.85, fbm(lp.xz * 4.0 * size - vec2(0.0, TIME * 0.04)));
+		c = mix(c, rainbow * 0.42, sheen * 0.6);
 		// Sneaky, not invisible: the rim of the disc and the head's ridge a little darker.
 		float rim = smoothstep(0.62, 1.0, edge);
 		c *= mix(1.0, 0.8, rim);
@@ -226,8 +232,8 @@ void fragment() {
 	c = mix(c, c * 0.45 + vec3(0.05, 0.22, 0.16), blood * 0.8);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(c, vec3(2.2), flash);
-	ROUGHNESS = underside > 0.5 ? 0.42 : 1.0;
-	SPECULAR = underside > 0.5 ? 0.5 : 0.25;
+	ROUGHNESS = underside > 0.5 ? 0.42 : 0.12;
+	SPECULAR = underside > 0.5 ? 0.5 : 0.85;
 	EMISSION = glow * em + spark * crackle * 3.0 + spark * fres * charge * 0.8 + (underside > 0.5 ? c * 0.4 : vec3(0.0));   // the belly a little self lit (the sand throws light back up), so it reads pale
 }",
 	};
@@ -297,7 +303,7 @@ void fragment() {
 		}
 
 		// The tail: a long whip from the back of the disc in a chain of joints, a glowing barb a third of the way down.
-		var bone = GibKit.Paint( SandColour * 0.75f, 0.8f );
+		var bone = GibKit.Paint( OilColour, 0.2f );
 		var parent = Sculpt.Joint( body, DiscPoint( 0f, 1f, true ) + new Vector3( 0f, -0.01f, -0.04f ), "Tail" );
 		tailRoot = parent;
 		tail.Add( parent );
@@ -310,9 +316,12 @@ void fragment() {
 			SmoothKit.Tube( parent, Vector3.Zero, new Vector3( 0f, 0f, length ), r0, r1, bone, "Tail Piece" );
 			if ( i == 1 )
 			{
-				barb = Sculpt.Cone( parent, new Vector3( 0f, 0.02f, 0.02f ), new Vector3( 0f, 0.07f, 0.2f ), 0.018f, Sculpt.Glow( AlienGreen, 2.2f ), 5, "Barb" );
-				for ( var k = 0; k < 3; k++ )
-					Sculpt.Cone( barb, new Vector3( 0f, 0f, 0f ), new Vector3( 0f, 0.012f, -0.03f ), 0.006f, Sculpt.Glow( AlienGreen, 2.2f ), 4, "Serration" ).Position = new Vector3( 0f, 0.02f + k * 0.015f, 0.05f + k * 0.045f );
+				// The barb has grown into a lump of alien flint (the Flint Flick): a dark knapped stone with green veins,
+				// fuel dripping off it.
+				barb = Sculpt.Cone( parent, new Vector3( 0f, 0.02f, 0.04f ), new Vector3( 0f, 0.06f, 0.16f ), 0.045f, Flint, 5, "Barb" );
+				Sculpt.Blob( barb, new Vector3( 0.012f, 0.03f, 0.02f ), new Vector3( 0.03f, 0.008f, 0.05f ), Sculpt.Glow( AlienGreen, 2.2f ), name: "Flint Vein" );
+				Sculpt.Blob( barb, new Vector3( -0.015f, 0.015f, -0.01f ), new Vector3( 0.035f, 0.03f, 0.035f ), Flint, name: "Flint Knap" );
+				Sculpt.Blob( barb, new Vector3( 0f, -0.03f, 0.02f ), new Vector3( 0.012f, 0.035f, 0.012f ), OilPaint(), name: "Fuel Drip" );
 			}
 			var next = Sculpt.Joint( parent, new Vector3( 0f, 0f, length ), $"Tail {i + 1}" );
 			tail.Add( next );
@@ -322,7 +331,7 @@ void fragment() {
 		tail[1].AddChild( tailPart );
 
 		// Small pelvic fins either side of the tail's root.
-		var fins = SmoothKit.FinMaterial( SandColour, SandColour * 0.7f, 0.9f, 0.15f );
+		var fins = SmoothKit.FinMaterial( OilColour * 1.6f, OilColour, 0.9f, 0.15f );
 		foreach ( var x in new[] { -1f, 1f } )
 			SmoothKit.Fin( body, DiscPoint( x * 0.12f, 0.93f, false ) + Vector3.Up * 0.01f, SmoothKit.Aim( new Vector3( x * 0.5f, -0.05f, 1f ), Vector3.Up ), 0.16f, 0.1f, fins, 0.04f );
 
@@ -338,7 +347,7 @@ void fragment() {
 		Part( 5, "Stingray Wing L", new Vector3( -0.55f, 0f, 0.12f ), 0.3f );
 		Part( 6, "Stingray Wing R", new Vector3( 0.55f, 0f, 0.12f ), 0.3f );
 
-		zapLight = new OmniLight3D { Name = "Zap Light", LightColor = new Color( 0.45f, 1f, 0.9f ), LightEnergy = 0f, OmniRange = 4.5f * Size, ShadowEnabled = false, Visible = false };
+		zapLight = new OmniLight3D { Name = "Flint Light", LightColor = new Color( 1f, 0.6f, 0.2f ), LightEnergy = 0f, OmniRange = 4.5f * Size, ShadowEnabled = false, Visible = false };
 		body.AddChild( zapLight );
 		BuildVortex();
 		if ( King ) BuildCrown();
@@ -415,13 +424,13 @@ void fragment() {
 		switch ( act )
 		{
 			case Act.Prowl:
-				if ( watched ) undulate = 0.35f;   // frozen flat under your gaze
+				if ( watched ) undulate = 0.15f;   // lying still in its slick under your gaze
 				break;
-			case Act.Zap:
-				// It rears up, showing its belly, the disc crackling as it charges; the zap snaps it forward.
-				var rear = a < ZapWindup ? SmoothKit.Ease( a / ZapWindup ) : 1f - SmoothKit.Ease( (a - ZapWindup) / 0.4f );
+			case Act.Flick or Act.Call:
+				// It rears up, showing its belly, and arcs its tail over to scrape the flint; the flick snaps it forward.
+				var rear = a < FlickWindup ? SmoothKit.Ease( a / FlickWindup ) : 1f - SmoothKit.Ease( (a - FlickWindup) / 0.4f );
 				pitchWant = groundPitch * (1f - rear) + 0.85f * rear;
-				chargeWant = a < ZapWindup ? 0.35f + 0.65f * a / ZapWindup : MathX.Clamp( 1f - (a - ZapWindup) / 0.3f, 0f, 1f );
+				chargeWant = a < FlickWindup ? 0.35f + 0.65f * a / FlickWindup : MathX.Clamp( 1f - (a - FlickWindup) / 0.3f, 0f, 1f );
 				strokeAmp = 0.35f * rear;
 				strokeRate = 3.2f;
 				undulate = 1.4f;
@@ -493,8 +502,42 @@ void fragment() {
 				undulate = 0.3f;
 				alert = 1f;
 				break;
+			case Act.SpillRun:
+				pitchWant = -0.1f;
+				undulate = 1.8f;
+				alert = 1f;
+				break;
+			case Act.SparkRise:
+				pitchWant = 0.35f;
+				strokeAmp = 0.8f;
+				strokeRate = 2.4f;
+				chargeWant = MathX.Clamp( a / SparkTime, 0f, 1f );
+				alert = 1f;
+				break;
+			case Act.Break:
+				// Crashed, writhing, the wings slapping the sand.
+				undulate = a < BreakCrash ? 0.3f : 2.6f;
+				strokeAmp = a < BreakCrash ? 0f : 0.25f;
+				strokeRate = 4f;
+				rollWant = groundRoll + 0.25f * MathF.Sin( a * 3f );
+				alert = 1f;
+				break;
+			case Act.RainRise:
+				pitchWant = 0.5f;
+				strokeAmp = 1f;
+				strokeRate = 2f;
+				undulate = 0.4f;
+				alert = 0.8f;
+				break;
+			case Act.Rain:
+				// Shaking the oil off: fast short strokes.
+				strokeAmp = 0.6f;
+				strokeRate = 6f;
+				undulate = 2f;
+				alert = 1f;
+				break;
 		}
-		SmoothKit.Spring( ref pitch, ref pitchVel, MathX.Clamp( pitchWant, -0.6f, 1f ), act == Act.Zap ? 2.2f : 1.2f, 0.8f, dt );
+		SmoothKit.Spring( ref pitch, ref pitchVel, MathX.Clamp( pitchWant, -0.6f, 1f ), act is Act.Flick or Act.Call ? 2.2f : 1.2f, 0.8f, dt );
 		SmoothKit.Spring( ref roll, ref rollVel, MathX.Clamp( rollWant, -0.6f, 0.6f ), 1.1f, 0.8f, dt );
 		SmoothKit.Spring( ref droop, ref droopVel, droopWant, 2f, 0.7f, dt );
 		SmoothKit.Spring( ref diveBlend, ref diveBlendVel, act is Act.Aim or Act.Dive ? 1f : 0f, act is Act.Aim or Act.Dive ? 2.2f : 1.2f, 0.9f, dt );
@@ -541,7 +584,7 @@ void fragment() {
 		{
 			var k = i / (float)tail.Count;
 			var sway = MathF.Sin( t * 1.7f - i * 0.75f ) * 0.16f * (1f - stream) + (float)-yawRate * 0.05f * k;
-			var lift = MathF.Sin( t * 1.1f - i * 0.6f ) * 0.05f + (act == Act.Zap ? 0.25f * charge : 0f) - pitch * 0.18f;
+			var lift = MathF.Sin( t * 1.1f - i * 0.6f ) * 0.05f + (act is Act.Flick or Act.SparkRise ? 0.45f * charge : 0f) - pitch * 0.18f;
 			tail[i].Rotation = new Vector3( lift * (1f - stream), sway, 0f );
 		}
 

@@ -280,7 +280,7 @@ public partial class AutoTest
 			{ ("heal", "Heals a crab behind its ward", n => Spawn( WaveDirector.EnemyKind.Crab, 9f, 0.4f, 2f ), 5f) } );
 		await Mob( "seahorse", WaveDirector.EnemyKind.Seahorse, "Swim and attack", up: 1.5f );
 		await Mob( "stingray", WaveDirector.EnemyKind.Stingray, "Glide", ahead: 10f, up: 1f, moves: new (string, string, Action<Node3D>, float)[]
-			{ ("zap", "Zap", n => (n as Stingray)?.ForceZap(), 3f), ("dive", "Nose dive", n => (n as Stingray)?.ForceDive(), 5f) } );
+			{ ("flick", "Flint Flick", n => (n as Stingray)?.ForceFlick(), 3f), ("dive", "Nose dive", n => (n as Stingray)?.ForceDive(), 5f) } );
 		await Mob( "angler", WaveDirector.EnemyKind.Angler, "Swim", ahead: 9f, up: 1.4f, moves: new (string, string, Action<Node3D>, float)[]
 			{ ("swing", "Lantern swing", n => (n as Angler)?.ForceSwing(), 2.5f), ("chomp", "Chomp", n => (n as Angler)?.ForceChomp(), 2.5f), ("hook", "Hook and reel", n => (n as Angler)?.ForceHook(), 4f) } );
 		await Mob( "shrimp", WaveDirector.EnemyKind.Shrimp, "Walk", ahead: 9f, moves: new (string, string, Action<Node3D>, float)[]

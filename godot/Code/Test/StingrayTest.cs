@@ -2,8 +2,9 @@ using Godot;
 
 /// <summary>
 /// The sting ray (--stingray): pictures (with --shots, a window) from above (the sand camouflage), the front (the alien
-/// eyes), underneath, the zap and the dive; then it must sneak (freezing while watched), zap a player standing still
-/// (stunning them about 0.6 s), climb and nose dive into them, take half damage while diving, glide in over the hills
+/// eyes), underneath, the flick and the dive; then it must sneak (freezing while watched), Flint Flick a player standing
+/// still (the fireball burns them), leave an oil trail, lie in a slick while watched (oil slows, sparks light it, fire
+/// burns), climb and nose dive into them, take half damage while diving, glide in over the hills
 /// without any part going into the ground, have weak eyes, bleed, lose an eye and its tail, and come apart when it dies.
 /// </summary>
 public partial class AutoTest
@@ -30,9 +31,11 @@ public partial class AutoTest
 		var ray = Stingray.Spawn( GetTree().CurrentScene, open + ahead * 5f + Vector3.Up * 2f, 2000f );
 		ray.GlobalBasis = Shapes.LookAt( -ahead );
 		await Wait( 0.1f );
-		ray.Calm();   // gliding, not part way into an attack (a zap rears it up)
+		ray.Calm();   // gliding, not part way into an attack (a flick rears it up)
+		player.EyeAngles = new Angles( 0f, yaw + 180f, 0f );   // looked at, it lies lower in a slick
 		await Wait( 2.1f );
 		DevFlags.FreezeEnemies = true;
+		player.EyeAngles = new Angles( 0f, yaw, 0f );
 		await Wait( 0.3f );
 		var settled = ray.GlobalPosition.Y - ray.GroundUnder;
 		GD.Print( $"[autotest] stingray: settled {settled:0.00} m over the ground ({ray.ActName}, clearance {ray.Clearance:0.00} m)" );
@@ -71,6 +74,7 @@ public partial class AutoTest
 
 		// Sneaky: from afar, watched, it freezes flat; looked away from, it comes on.
 		DevFlags.FreezeEnemies = false;
+		var hides = Stingray.Hides;
 		ray.GlobalPosition = open + ahead * 9f + Vector3.Up * 0.5f;
 		ray.Calm();
 		player.EyeAngles = new Angles( 0f, yaw, 0f );
@@ -81,39 +85,84 @@ public partial class AutoTest
 		GD.Print( $"[autotest] stingray: watched {watchedNow}, then looked away {ray.Watched}" );
 		Check( watchedNow && !ray.Watched, "the sting ray does not freeze while watched" );
 
-		// The zap: it rears up, zaps a player standing still and stuns them about 0.6 s.
+		// The Flint Flick: it rears up scraping the flint in its tail and flicks a fireball that hits and burns the player.
+		var burns = survivor.Afflictions;
 		player.EyeAngles = new Angles( 0f, yaw, 0f );
-		ray.GlobalPosition = open + ahead * 2.2f + Vector3.Up * 0.5f;
-		Stingray.ZapHits = 0;
-		Electrocuted.Stuns = 0;
-		var stunnedFor = 0f;
+		ray.GlobalPosition = open + ahead * 3.5f + Vector3.Up * 0.5f;
+		ray.Calm();
+		burns?.Clear();
+		FlintFireball.Hits = 0;
+		var flicks = Stingray.Flicks;
 		var sawCharge = 0f;
-		for ( var waited = 0f; waited < 8f && Stingray.ZapHits == 0; waited += 0.02f )
+		var burnSeen = 0f;
+		for ( var waited = 0f; waited < 9f && FlintFireball.Hits == 0; waited += 0.02f )
 		{
 			player.GlobalPosition = player.GlobalPosition with { X = open.X, Z = open.Z };
 			sawCharge = MathF.Max( sawCharge, ray.Charge );
+			if ( ray.ActName == "Flick" && ray.Charge > 0.2f && shots is not null && sawCharge < 0.9f )
+			{
+				Transform3D? view = new Transform3D( Shapes.LookAt( ray.GlobalPosition - (player.GlobalPosition + Vector3.Up * 1.4f + player.GlobalBasis.X * 2.2f) ), player.GlobalPosition + Vector3.Up * 1.4f + player.GlobalBasis.X * 2.2f );
+				player.CameraOverride = _ => view;
+				await Shot( "stingray_flick" );
+				player.CameraOverride = null;
+				sawCharge = 1f;
+			}
 			await Wait( 0.02f );
 		}
-		if ( shots is not null )
+		await Wait( 0.05f );
+		burnSeen = burns?.BurnLeft ?? 0f;
+		GD.Print( $"[autotest] stingray: flicks {Stingray.Flicks - flicks}, fireball hits {FlintFireball.Hits}, charge seen {sawCharge:0.00}, burning {burnSeen:0.0} s" );
+		Check( Stingray.Flicks > flicks, "the sting ray never did a Flint Flick" );
+		Check( FlintFireball.Hits > 0, "the Flint Flick's fireball never hit the player" );
+		Check( sawCharge > 0.5f, "the sting ray did not scrape its flint before the flick" );
+		Check( burnSeen > 0f, "a Flint Flick hit did not set the player on fire" );
+		Check( !player.Scripted, "the player was left stuck after the flick" );
+		burns?.Clear();
+
+		// The oil: it leaves a trail gliding, lies in a slick while watched, and a slick slows a player in it; sparks
+		// from a fireball light it.
+		var spilled = OilSlick.Spilled;
+		ray.GlobalPosition = open + ahead * 12f + Vector3.Up * 0.5f;
+		ray.Calm();
+		player.EyeAngles = new Angles( 0f, yaw + 180f, 0f );
+		for ( var waited = 0f; waited < 3f; waited += 0.1f )
 		{
-			Transform3D? view = new Transform3D( Shapes.LookAt( ray.GlobalPosition - (player.GlobalPosition + Vector3.Up * 1.4f + player.GlobalBasis.X * 2.2f) ), player.GlobalPosition + Vector3.Up * 1.4f + player.GlobalBasis.X * 2.2f );
-			player.CameraOverride = _ => view;
-			await Shot( "stingray_zap" );
-			player.CameraOverride = null;
+			player.GlobalPosition = player.GlobalPosition with { X = open.X, Z = open.Z };
+			await Wait( 0.1f );
 		}
-		while ( player.Scripted && stunnedFor < 3f ) { stunnedFor += 0.02f; await Wait( 0.02f ); }
-		stunnedFor += 0.03f;
-		GD.Print( $"[autotest] stingray: zaps {Stingray.ZapHits}, stuns {Electrocuted.Stuns}, held {stunnedFor:0.00} s, charge seen {sawCharge:0.00}" );
-		Check( Stingray.ZapHits > 0, "the sting ray never zapped the player" );
-		Check( sawCharge > 0.5f, "the sting ray did not charge up before the zap" );
-		Check( Electrocuted.Stuns > 0 && stunnedFor > 0.45f && stunnedFor < 0.85f, $"the zap did not stun the player about 0.6 s ({stunnedFor:0.00} s)" );
-		Check( !player.Scripted, "the player was left stuck after the zap" );
+		var trail = OilSlick.Spilled - spilled;
+		ray.GlobalPosition = open + ahead * 9f + Vector3.Up * 0.5f;
+		ray.Calm();
+		player.EyeAngles = new Angles( 0f, yaw, 0f );
+		await Wait( 0.8f );
+		GD.Print( $"[autotest] stingray: trail slicks {trail}, hide slicks {Stingray.Hides - hides}" );
+		Check( trail > 0, "the sting ray left no oil trail gliding" );
+		Check( Stingray.Hides > hides, "the watched sting ray did not lie in a slick" );
+		DevFlags.FreezeEnemies = true;
+		var feet = player.GlobalPosition;
+		var slows = OilSlick.Slows;
+		var puddle = OilSlick.Spill( ray, feet with { Y = Sculpt.GroundAt( feet ) }, 1.5f, 6f, 0f );
+		await Wait( 0.5f );
+		var slowed = burns?.SpeedScale ?? 1f;
+		GD.Print( $"[autotest] stingray: in a slick the player moves at {slowed:0.00} ({OilSlick.Slows - slows} slows)" );
+		Check( slowed < 0.95f && OilSlick.Slows > slows, "standing in oil did not slow the player" );
+		var lit = OilSlick.Lit;
+		FlintFireball.Flick( ray, feet + Vector3.Up * 3f + ahead * 0.3f, Vector3.Down * 6f, 0f, 1f );
+		await Wait( 0.8f );
+		GD.Print( $"[autotest] stingray: a fireball's sparks lit {OilSlick.Lit - lit} slicks, burning {(IsInstanceValid( puddle ) && puddle.Burning)}" );
+		Check( OilSlick.Lit > lit, "flint sparks did not light the oil" );
+		await Wait( 0.6f );
+		Check( (burns?.BurnLeft ?? 0f) > 0f && OilSlick.BurnHits > 0, "standing in burning oil did not burn the player" );
+		foreach ( var s in OilSlick.All.ToList() ) s.Dry();
+		burns?.Clear();
+		DevFlags.FreezeEnemies = false;
 
 		// The dive: it climbs above the player, nose dives spinning into them, and pulls out above the sand.
 		await Wait( 1.5f );
 		ray.GlobalPosition = open + ahead * 8f + Vector3.Up * 0.5f;
 		Stingray.DiveHits = 0;
 		var dives = Stingray.Dives;
+		var splashes = Stingray.Splashes;
 		ray.ForceDive();
 		var peak = 0f;
 		var shotDive = false;
@@ -153,6 +202,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] stingray: dives {Stingray.Dives - dives}, dive hits {Stingray.DiveHits}, climbed {peak:0.0} m, a 10 shot took {normalLoss:0.0} normally and {diveLoss:0.0} diving" );
 		Check( Stingray.Dives > dives, "the sting ray never nose dived" );
 		Check( Stingray.DiveHits > 0, "the sting ray's dive never hit the player" );
+		Check( Stingray.Splashes > splashes, "the sting ray's dive splashed no oil where it pulled out" );
 		Check( peak > 4f, $"the sting ray only climbed {peak:0.0} m before diving" );
 		Check( halfChecked && MathF.Abs( diveLoss - normalLoss * Stingray.DiveDamageScale ) < 0.6f, $"the sting ray does not take half damage while diving ({diveLoss:0.0} vs {normalLoss:0.0})" );
 		Check( ray.GlobalPosition.Y - ray.GroundUnder > Stingray.MinClear - 0.02f, "the sting ray ended its dive in the ground" );
@@ -177,7 +227,7 @@ public partial class AutoTest
 			await Wait( 0.1f );
 		}
 		var endDist = ray.GlobalPosition.DistanceTo( open );
-		GD.Print( $"[autotest] stingray: over the hills from {startDist:0} m to {endDist:0} m (ground up to {hills:0.0} m above the basin), lowest clearance {Stingray.LowestClearance:0.00} m" );
+		GD.Print( $"[autotest] stingray: over the hills from {startDist:0} m to {endDist:0} m (ground up to {hills:0.0} m above the basin), lowest clearance {Stingray.LowestClearance:0.00} m ({Stingray.LowestWhen})" );
 		Check( endDist < startDist - 10f, "the sting ray did not glide in over the hills" );
 		Check( Stingray.LowestClearance > 0f, $"part of the sting ray went into the ground ({Stingray.LowestClearance:0.00} m)" );
 

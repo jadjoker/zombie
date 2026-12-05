@@ -207,6 +207,9 @@ public partial class PlayerAfflictions : Node
 	public float BurnDamagePerSecond = 5f;
 	public float SlowDuration = 3.5f;
 	public float SlowSpeed = 0.45f;
+	/// <summary> Standing in an oil slick (issue #64): this much speed while in it (and a moment after). </summary>
+	public float OilSpeed = 0.7f;
+	public const float OilLinger = 0.45f;
 	/// <summary> Irradiated (the Kraken): stamina comes back this much slower, and a poisoned dose also hurts. </summary>
 	public float RadiationStaminaScale = 0.35f;
 	public float RadiationDamagePerSecond = 5f;
@@ -220,6 +223,7 @@ public partial class PlayerAfflictions : Node
 	public float InkLeft { get; private set; }
 	public float BurnLeft { get; private set; }
 	public float SlowLeft { get; private set; }
+	public float OilLeft { get; private set; }
 	public float VenomLeft { get; private set; }
 	/// <summary> Seconds of green glow and slow stamina left, and seconds of that which also do damage. </summary>
 	public float RadiationLeft { get; private set; }
@@ -227,7 +231,7 @@ public partial class PlayerAfflictions : Node
 	/// <summary> How fast stamina comes back just now (1 is normal). </summary>
 	public float StaminaRegenScale => RadiationLeft > 0f ? RadiationStaminaScale : 1f;
 	public bool Venomed { get; private set; }
-	public float SpeedScale => SlowLeft > 0f ? SlowSpeed : 1f;
+	public float SpeedScale => SlowLeft > 0f ? SlowSpeed : OilLeft > 0f ? OilSpeed : 1f;
 	public TimeSince TimeSinceVenomed { get; private set; } = 999f;
 	public TimeSince TimeSinceCursed { get; private set; } = 999f;
 	public IReadOnlyList<Blot> Blots => blots;
@@ -382,12 +386,14 @@ public partial class PlayerAfflictions : Node
 		}
 	}
 
-	public enum Curse { Burn, Poison, Slow, Ink }
+	public enum Curse { Burn, Poison, Slow, Ink, Oil }
 
 	public void Cursed( Curse kind )
 	{
 		if ( Health is null || Health.IsDead ) return;
 		if ( Net.IsHost && Remote is { } other ) { Net.Instance?.SendAffliction( other.PeerId, 10 + (int)kind, 0f, false ); return; }
+		// Oil only slows while you stand in it: no shake, no curse.
+		if ( kind == Curse.Oil ) { OilLeft = OilLinger; return; }
 		TimeSinceCursed = 0f;
 		switch ( kind )
 		{
@@ -401,7 +407,7 @@ public partial class PlayerAfflictions : Node
 
 	public void Clear()
 	{
-		BurnLeft = SlowLeft = VenomLeft = InkLeft = RadiationLeft = RadiationPoisonLeft = FlashLeft = 0f;
+		BurnLeft = SlowLeft = OilLeft = VenomLeft = InkLeft = RadiationLeft = RadiationPoisonLeft = FlashLeft = 0f;
 		blots.Clear();
 		recentInk.Clear();
 		recentBites.Clear();
@@ -416,13 +422,14 @@ public partial class PlayerAfflictions : Node
 		var health = Health;
 		if ( health is null || health.IsDead )
 		{
-			if ( VenomLeft > 0f || BurnLeft > 0f || SlowLeft > 0f || InkLeft > 0f || RadiationLeft > 0f || FlashLeft > 0f || Venomed ) Clear();
+			if ( VenomLeft > 0f || BurnLeft > 0f || SlowLeft > 0f || OilLeft > 0f || InkLeft > 0f || RadiationLeft > 0f || FlashLeft > 0f || Venomed ) Clear();
 			UpdateGlow();
 			return;
 		}
 		if ( InkLeft > 0f ) InkLeft = MathF.Max( 0f, InkLeft - dt );
 		if ( FlashLeft > 0f ) FlashLeft = MathF.Max( 0f, FlashLeft - dt );
 		if ( SlowLeft > 0f ) SlowLeft = MathF.Max( 0f, SlowLeft - dt );
+		if ( OilLeft > 0f ) OilLeft = MathF.Max( 0f, OilLeft - dt );
 		if ( BurnLeft > 0f ) BurnLeft = MathF.Max( 0f, BurnLeft - dt );
 		if ( RadiationLeft > 0f ) RadiationLeft = MathF.Max( 0f, RadiationLeft - dt );
 		UpdateGlow();

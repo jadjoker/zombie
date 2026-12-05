@@ -516,7 +516,8 @@ public partial class DevMenu : CanvasLayer
 			Action( "Deep Diver: cut the air line", () => { foreach ( var g in DeepDiver.All ) g.CutAirLine(); } );
 			Action( "Deep Diver: crack the panel", () => { foreach ( var g in DeepDiver.All ) g.CrackPanel(); } );
 			foreach ( var attack in Stingray.KingAttacks )
-				Action( $"King Raymond: {attack}", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceAttack( attack ); } );
+				Action( $"King R. Rockefeller IV: {attack}", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceAttack( attack ); } );
+			Action( "King R. Rockefeller IV: to phase 2 (Crude Awakening)", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceBreak(); } );
 			foreach ( var move in new[] { CaveWarden.Act.Charge, CaveWarden.Act.Clap, CaveWarden.Act.Flick, CaveWarden.Act.ShellUp } )
 				Action( $"Warden: {move}", () => { foreach ( var w in CaveWarden.All ) if ( !w.IsDead ) w.Force( move, PlayerSurvivor.Local?.RealPosition ); } );
 			foreach ( var move in new[] { PistolShrimp.Act.Draw, PistolShrimp.Act.Fan, PistolShrimp.Act.Charge, PistolShrimp.Act.Overheat, PistolShrimp.Act.Blast } )
@@ -709,7 +710,7 @@ public partial class DevMenu : CanvasLayer
 			if ( d is { OpenWorld: false } ) Action( "Wave 7 (first Kraken roll)", () => d.JumpToWave( 7 ) );
 			if ( d is { OpenWorld: false } && SeaTerrain.Area == SeaTerrain.Shore ) Action( $"Lighthouse Hermit wave ({d.LighthouseWave})", () => { d.SetBoss( d.LighthouseWave, WaveDirector.EnemyKind.Lighthouse ); d.JumpToWave( d.LighthouseWave ); } );
 			if ( d is { OpenWorld: false } && SeaTerrain.Area <= SeaTerrain.Wreck ) Action( $"Deep Diver wave ({d.DiverWave})", () => { d.SetBoss( d.DiverWave, WaveDirector.EnemyKind.Diver ); d.JumpToWave( d.DiverWave ); } );
-			if ( d is { OpenWorld: false } ) Action( $"King Raymond wave ({d.KingRaymondWave})", () => { d.SetBoss( d.KingRaymondWave, WaveDirector.EnemyKind.KingRaymond ); d.JumpToWave( d.KingRaymondWave ); } );
+			if ( d is { OpenWorld: false } ) Action( $"King R. Rockefeller IV wave ({d.KingRaymondWave})", () => { d.SetBoss( d.KingRaymondWave, WaveDirector.EnemyKind.KingRaymond ); d.JumpToWave( d.KingRaymondWave ); } );
 			if ( d is { OpenWorld: false } ) Action( $"Davey wave ({d.DaveyWave})", () => { d.SetBoss( d.DaveyWave, WaveDirector.EnemyKind.Davey ); d.JumpToWave( d.DaveyWave ); } );
 			if ( d is { OpenWorld: false } ) Action( $"Lantern Mother wave ({d.LanternWave})", () => { d.SetBoss( d.LanternWave, WaveDirector.EnemyKind.LanternMother ); d.JumpToWave( d.LanternWave ); } );
 			if ( d is { OpenWorld: false } && SeaTerrain.Area == SeaTerrain.Caves ) Action( $"Leviathan wave ({d.LeviathanWave})", () => { d.SetBoss( d.LeviathanWave, WaveDirector.EnemyKind.Leviathan ); d.JumpToWave( d.LeviathanWave ); } );
@@ -788,7 +789,7 @@ public partial class DevMenu : CanvasLayer
 		new( "Mermaid", WaveDirector.EnemyKind.Mermaid ),
 		new( "Angler (deep sea)", WaveDirector.EnemyKind.Angler ),
 		new( "Sting ray", WaveDirector.EnemyKind.Stingray ),
-		new( "King Raymond IV (sting ray boss)", WaveDirector.EnemyKind.KingRaymond ),
+		new( "King R. Rockefeller IV (oil ray boss)", WaveDirector.EnemyKind.KingRaymond ),
 		new( "Cave Warden (Abyss)", WaveDirector.EnemyKind.Warden ),
 		new( "The Lantern Mother (Abyss boss)", WaveDirector.EnemyKind.LanternMother ),
 		new( "The Leviathan (Abyss boss, in the Abyss)", WaveDirector.EnemyKind.Leviathan ),

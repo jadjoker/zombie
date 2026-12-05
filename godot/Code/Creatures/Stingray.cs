@@ -1,11 +1,14 @@
 using Godot;
 
 /// <summary>
-/// The sting ray (user's design; the wreck site and Atlantis, from the second stage, at most <see cref="WaveDirector.MaxStingrays"/>
-/// alive): an alien ray that glides low over the sea bed, sand camouflaged, sneaking up on the player (it freezes flat
-/// when looked at from afar and comes round behind). Up close it rears up and zaps: a stun of <see cref="StunTime"/> as
-/// the player is electrocuted. From further off it flaps up above the player, then nose dives at them spinning inside a
-/// whirlpool, taking half damage while it dives. Its eyes are the weak spots.
+/// The oil slick sting ray (user's design, reworked for the no dumping theme in issue #64; the wreck site and Atlantis,
+/// from the second stage, at most <see cref="WaveDirector.MaxStingrays"/> alive): an alien ray with a black oily back and a
+/// rainbow sheen that glides low over the sea bed leaking fuel, leaving a thin trail of <see cref="OilSlick"/> that slows
+/// players, sneaking up on them (watched from afar it lies still in its own slick with only its eyes showing, and comes
+/// round behind). The Flint Flick (replaces the zap): it rears up, scrapes the lump of alien flint in its tail in a shower
+/// of sparks and flicks a fireball; a direct hit sets the player on fire, and the sparks light any slick where it bursts.
+/// From further off it flaps up above the player, then nose dives at them spinning inside a whirlpool (taking half damage
+/// while it dives) and splashes a puddle of oil where it pulls out. Its eyes are the weak spots.
 ///
 /// The ground (user's ask: some mobs glitch into it): its height comes from the highest ground under its nose, wing tips,
 /// tail and the spot it is heading to (rays and the worked out terrain height, whichever is higher), it tilts to the
@@ -20,14 +23,15 @@ public partial class Stingray : Creature
 	public float Speed = 3.6f;              // m/s gliding
 	public float CruiseHeight = 0.34f;      // body centre over the highest ground under it
 	public const float MinClear = 0.14f;    // never lower than this over the ground (centre)
-	public float ZapRange = 2.6f;           // flat distance it starts a zap from
-	public float ZapReach = 3.1f;           // the zap lands on a chest this close to it
-	public float ZapDamage = 14f;
-	public float ZapCooldown = 3.6f;
-	public const float ZapWindup = 0.55f;
-	public const float StunTime = 0.6f;     // user's number
-	public float StunSeconds = StunTime;    // the king's is longer
-	public float ZapBolts = 3f;             // bolts to the chest
+	public float FlickRange = 7f;           // flat distance it starts a Flint Flick from
+	public float FlickDamage = 12f;         // a direct hit (and the burn affliction)
+	public float FlickCooldown = 4.2f;
+	public float FlickSpeed = 13f;          // the fireball's speed
+	public float FlickSize = 1f;            // the fireball's size (the king's is bigger)
+	public const float FlickWindup = 0.7f;
+	// The oil it leaks: the trail (a slick every `TrailSpacing` m), the puddle where a dive pulls out, the slick it hides in.
+	public float TrailSpacing = 2.2f, TrailRadius = 0.7f, TrailLife = 8f;
+	public float SplashRadius = 1.6f, SplashLife = 14f, HideRadius = 1.1f;
 	public float DiveMin = 4.5f, DiveMax = 12f;
 	public float DiveHeight = 6.5f;         // how high over the player's floor it climbs
 	public float DiveSpeed = 13f;
@@ -46,16 +50,16 @@ public partial class Stingray : Creature
 	/// <summary> The lowest its middle may go over the ground. </summary>
 	float Clear => MinClear * Size;
 
-	/// <summary> Tests: zaps and dives that landed, lowest clearance over the ground seen, the deepest dive. </summary>
-	public static int ZapHits, DiveHits, Dives;
+	/// <summary> Tests: Flint Flicks, dives that landed, oil splashes and hides, lowest clearance over the ground seen. </summary>
+	public static int Flicks, DiveHits, Dives, Splashes, Hides;
 	public static float LowestClearance = 99f;
 	public static string LowestWhen = "";
 	public static bool TrackClearance;   // tests: measure it every frame (five rays a frame)
 
 	// The king's own acts come after the sting ray's (sent online by number).
-	enum Act { Prowl, Zap, Climb, Aim, Dive, Recover, BombClimb, BombMark, BombRun, Burrow, Buried, Erupt, ShockRise, ShockSlam }
+	enum Act { Prowl, Flick, Climb, Aim, Dive, Recover, BombClimb, BombMark, BombRun, Burrow, Buried, Erupt, ShockRise, ShockSlam, SpillRun, SparkRise, Break, RainRise, Rain, Call }
 	Act act = Act.Prowl;
-	TimeSince sinceAct = 99f, sinceZap = 99f, sinceDive = 99f, sinceHit = 99f, sinceGround = 99f, sincePuff;
+	TimeSince sinceAct = 99f, sinceFlick = 99f, sinceDive = 99f, sinceHit = 99f, sinceGround = 99f, sincePuff;
 	bool struck, watched;
 	float phase;
 	Vector3 velocity, diveDir;
@@ -75,7 +79,7 @@ public partial class Stingray : Creature
 		BeginSetup( 370f );
 		GoreSetup();
 		phase = Rng.Float( 0f, MathF.Tau );
-		sinceZap = Rng.Float( 0f, ZapCooldown );
+		sinceFlick = Rng.Float( 0f, FlickCooldown );
 		sinceDive = Rng.Float( 2f, DiveCooldown );
 		Build();
 		lastPos = GlobalPosition;
@@ -90,7 +94,7 @@ public partial class Stingray : Creature
 	/// <summary> Whether it is nose diving (half damage). </summary>
 	public bool Diving => act is Act.Aim or Act.Dive;
 	public override float AreaDamageScale => Diving ? DiveDamageScale : 1f;
-	public bool Charging => act == Act.Zap && sinceAct < ZapWindup;
+	public bool Charging => act == Act.Flick && sinceAct < FlickWindup;
 	public float Charge => charge;
 	public bool Watched => watched;
 	public float GroundUnder => groundMax;
@@ -140,6 +144,8 @@ public partial class Stingray : Creature
 		{
 			var w = pose * local;
 			var g = Ground( w with { Y = MathF.Max( w.Y, p.Y ) }, rays );
+			// Where this point will be in a moment too (a wing tip swinging onto a rock between rays).
+			if ( rays && velocity.LengthSquared() > 0.25f ) g = MathF.Max( g, Ground( (w + velocity.Flat() * 0.3f) with { Y = MathF.Max( w.Y, p.Y ) }, true ) );
 			// The middle has to be this high for this point to clear its ground.
 			need = MathF.Max( need, g - (w.Y - pose.Origin.Y) + extra );
 			return g;
@@ -168,9 +174,10 @@ public partial class Stingray : Creature
 		if ( !IsDead && !Frozen ) Think( dt );
 		Pose( dt );
 		KeepOut();
+		OilFrame( dt );
 		if ( King ) KingFrame( dt );
 		GoreFrame( dt );
-		if ( TrackClearance && !IsDead && !Puppet && !Underground && Clearance is var clear && clear < LowestClearance ) { LowestClearance = clear; LowestWhen = $"{act} at {(float)sinceAct:0.00} s"; }
+		if ( TrackClearance && !IsDead && !Puppet && !Underground && Clearance is var clear && clear < LowestClearance ) { LowestClearance = clear; LowestWhen = $"{act}{(watched ? " watched" : "")} at {(float)sinceAct:0.00} s"; }
 	}
 
 	/// <summary>
@@ -220,26 +227,29 @@ public partial class Stingray : Creature
 					// Sneaking: from afar it comes round behind the player, and freezes flat while they look at it.
 					watched = !King && dist > 4f && IsWatched( prey, pos );
 					var target = feet;
-					if ( dist > MathF.Max( 6f, ZapRange + 3f ) ) target = feet - ViewForward( prey ).Flat().SafeNormal() * ZapRange * 1.15f;
+					if ( dist > MathF.Max( 6f, FlickRange + 3f ) ) target = feet - ViewForward( prey ).Flat().SafeNormal() * FlickRange * 1.15f;
 					var to = (target - pos).Flat();
 					var way = to.SafeNormal();
-					var speed = watched ? Speed * 0.3f : Speed;
-					wish = dist > ZapRange * 0.75f ? way * speed : -dir * 0.6f;
-					Face( dist > ZapRange * 1.15f ? way : dir, 2.4f / MathF.Sqrt( Size ), dt );
+					// Watched: it lies still in its own slick, only its eyes showing.
+					if ( watched ) wantY = groundMax + Clear + 0.03f * Size;
+					var speed = watched ? 0f : Speed;
+					var keep = King ? FlickRange * 0.75f : 3.2f;
+					wish = dist > keep ? way * speed : -dir * 0.6f;
+					Face( dist > FlickRange * 1.15f ? way : dir, 2.4f / MathF.Sqrt( Size ), dt );
 					var free = prey.Controller is { Scripted: false };
 					if ( King ) { KingChoose( prey, dist, free ); break; }
-					if ( free && dist < ZapRange && sinceZap > ZapCooldown && MathF.Abs( chest.Y - pos.Y ) < 2.6f ) Begin( Act.Zap );
+					if ( free && !watched && dist < FlickRange && sinceFlick > FlickCooldown && MathF.Abs( chest.Y - pos.Y ) < 4f ) Begin( Act.Flick );
 					else if ( dist > DiveMin && dist < DiveMax && sinceDive > DiveCooldown && !watched && SkyClear( pos, DiveHeight + 1f ) ) Begin( Act.Climb );
 					break;
 				}
-				case Act.Zap:
+				case Act.Flick:
 				{
-					// It rises at the player's chest and rears, charging; then the zap.
+					// It rears up and scrapes the flint in its tail (the sparks are in OilFrame); then the flick.
 					Face( dir, 5f, dt );
-					wantY = MathF.Max( wantY, chest.Y - 0.45f * Size );
-					wish = dist > ZapRange * 0.6f ? dir * 2.4f : -dir * 0.8f;
-					if ( !struck && a >= ZapWindup ) { struck = true; Zap( prey, chest ); }
-					if ( a > ZapWindup + 0.6f ) Begin( Act.Recover );
+					wantY = MathF.Max( wantY, groundMax + CruiseHeight + 0.3f * Size );
+					wish = dist < 2.5f * Size ? -dir * 1.2f : Vector3.Zero;
+					if ( !struck && a >= FlickWindup ) { struck = true; Flick( chest, prey.Controller?.Velocity ?? Vector3.Zero ); }
+					if ( a > FlickWindup + 0.6f ) Begin( Act.Recover );
 					break;
 				}
 				case Act.Climb:
@@ -328,7 +338,7 @@ public partial class Stingray : Creature
 		var next = p + velocity * dt;
 		// Up and down: a soft spring to the height it wants.
 		var climbing = act is Act.Climb or Act.BombClimb;
-		var k = climbing ? 2.2f : act is Act.Zap or Act.ShockRise ? 3.4f : 2.4f;
+		var k = climbing ? 2.2f : act is Act.Flick or Act.ShockRise ? 3.4f : 2.4f;
 		var scale = MathF.Sqrt( Size );
 		ySpeed = MathX.Lerp( ySpeed, (wantY - p.Y) * k, 1f - MathF.Exp( -6f * dt ) );
 		ySpeed = MathX.Clamp( ySpeed, -4f * scale, (climbing ? 5.5f : 3f) * scale );
@@ -377,22 +387,20 @@ public partial class Stingray : Creature
 		return ViewForward( prey ).Dot( to ) > 0.82f;
 	}
 
-	/// <summary> The zap: bolts from its head to the player's chest; a hit hurts and stuns them in place. </summary>
-	void Zap( PlayerSurvivor prey, Vector3 chest )
+	/// <summary> Where the flint is (the lump on its tail), or its back if the tail is gone. </summary>
+	public Vector3 FlintAt => barb is not null && IsInstanceValid( barb ) && barb.IsInsideTree() && !tailGone ? barb.GlobalPosition : body.GlobalTransform * new Vector3( 0f, 0.1f, HalfLength * 0.8f );
+
+	/// <summary> The Flint Flick: a fireball off the flint at the player's chest (leading them a little). </summary>
+	void Flick( Vector3 chest, Vector3 lead )
 	{
-		sinceZap = 0f;
-		var head = body.GlobalTransform * new Vector3( 0f, 0.05f, -0.35f );
-		var scene = GetTree().CurrentScene;
-		var near = head.DistanceTo( chest ) < ZapReach && !Trace.Ray( this, head, chest, Layers.World ).Hit;
-		Sfx.Play( "ray_zap", head, 1f, Rng.Float( 0.9f, 1.05f ) );
-		// Crackles off the wing tips either way.
-		foreach ( var x in new[] { -1f, 1f } )
-			RayBolt.Arc( scene, body.GlobalTransform * new Vector3( x * HalfSpan * 0.9f, 0f, 0.15f ), head + Rng.InSphere( 0.3f * Size ), 0.14f, 0.8f * MathF.Sqrt( Size ), light: false );
-		if ( !near ) return;
-		for ( var i = 0; i < ZapBolts; i++ ) RayBolt.Arc( scene, head, chest + Rng.InSphere( 0.25f ), 0.16f, Size > 1f ? 1.6f : 1f, light: i == 0 );
-		ZapHits++;
-		if ( prey.Health is { } h ) h.OnDamage( new DamageInfo { Damage = ZapDamage, Attacker = this, Position = chest, Origin = head } );
-		if ( prey.Controller is { } c ) Electrocuted.Apply( c, StunSeconds, hold: true );
+		sinceFlick = 0f;
+		Flicks++;
+		var from = FlintAt + Vector3.Up * 0.25f * Size;
+		var flight = from.DistanceTo( chest ) / FlickSpeed;
+		var aim = chest + lead.Flat() * flight * 0.5f;
+		var v = (aim - from) / MathF.Max( flight, 0.05f );
+		v.Y += 2.5f * flight * 0.5f;   // the fireball's arc
+		FlintFireball.Flick( this, from, v, Puppet ? 0f : FlickDamage, FlickSize );
 	}
 
 	void DiveHit( PlayerSurvivor prey, Vector3 chest )
@@ -415,7 +423,7 @@ public partial class Stingray : Creature
 		struck = false;
 		switch ( next )
 		{
-			case Act.Zap: sinceZap = 0f; Sfx.Play( "ray_charge", GlobalPosition, 0.9f, Rng.Float( 0.95f, 1.1f ) / MathF.Sqrt( Size ) ); if ( King ) Say( "ROYAL ZAP!" ); break;
+			case Act.Flick: sinceFlick = 0f; Sfx.Play( "flint_scrape", GlobalPosition, 0.9f, Rng.Float( 0.95f, 1.1f ) / MathF.Sqrt( Size ) ); if ( King ) Say( "FLINT FLICK!" ); break;
 			case Act.Climb: sinceDive = 0f; Sfx.Play( "swim", GlobalPosition, 0.8f, 0.7f ); if ( King ) Say( "ROYAL DIVE!" ); break;
 			case Act.Aim: Sfx.Play( "whirlpool", GlobalPosition, 0.7f, 1.4f / MathF.Sqrt( Size ) ); break;
 			case Act.Dive: Dives++; Sfx.Play( "dive_whoosh", GlobalPosition, 1f, 1.2f / MathF.Sqrt( Size ) ); break;
@@ -426,10 +434,10 @@ public partial class Stingray : Creature
 	void End() { act = Act.Prowl; sinceAct = 0f; }
 
 	/// <summary> Tests: start an attack now. </summary>
-	public void ForceZap() { sinceZap = 99f; Begin( Act.Zap ); }
+	public void ForceFlick() { sinceFlick = 99f; Begin( Act.Flick ); }
 	public void ForceDive() { sinceDive = 99f; Begin( Act.Climb ); }
 	/// <summary> Tests: back to gliding, its attacks just used. </summary>
-	public void Calm() { End(); sinceDive = 0f; sinceZap = 0f; KingCalm(); }
+	public void Calm() { End(); sinceDive = 0f; sinceFlick = 0f; KingCalm(); }
 
 	/// <summary> Nothing over it this high (room to climb). </summary>
 	bool SkyClear( Vector3 at, float height ) => !Trace.Ray( this, at + Vector3.Up * 0.3f * Size, at + Vector3.Up * height, Layers.World ).Hit;
@@ -441,36 +449,31 @@ public partial class Stingray : Creature
 	{
 		s.Add( (int)act ); s.Add( (float)sinceAct ); s.Add( struck ? 1f : 0f );
 		s.Add( diveDir.X ); s.Add( diveDir.Y ); s.Add( diveDir.Z );
+		s.Add( watched ? 1f : 0f );
 		if ( King ) KingWrite( s );
 	}
 
 	public override void NetRead( ReadOnlySpan<float> s )
 	{
-		if ( s.Length < 6 ) return;
+		if ( s.Length < 7 ) return;
 		var next = (Act)(int)s[0];
 		var changed = next != act;
-		if ( changed ) { act = next; if ( next is Act.Zap or Act.Climb or Act.Aim or Act.Dive ) Begin( next ); }
+		if ( changed ) { act = next; if ( next is Act.Flick or Act.Climb or Act.Aim or Act.Dive ) Begin( next ); }
 		NetTimer( ref sinceAct, s[1], changed );
 		var nowStruck = s[2] > 0.5f;
-		if ( act == Act.Zap && nowStruck && !struck ) PuppetZap();
+		if ( act == Act.Flick && nowStruck && !struck ) PuppetFlick();
 		struck = nowStruck;
 		diveDir = new Vector3( s[3], s[4], s[5] );
-		if ( King && s.Length > 6 ) KingRead( s[6..] );
+		watched = s[6] > 0.5f;
+		if ( King && s.Length > 7 ) KingRead( s[7..] );
 	}
 
-	/// <summary> A joiner's copy: the host's zap went off. Bolts to whoever is close, and on this player's own robot the crackle (the host holds it). </summary>
-	void PuppetZap()
+	/// <summary> A joiner's copy: the host's Flint Flick went off. A harmless fireball at the nearest robot (the host's lands the hit). </summary>
+	void PuppetFlick()
 	{
-		var head = body.GlobalTransform * new Vector3( 0f, 0.05f, -0.35f );
-		Sfx.Play( "ray_zap", head, 1f, 1f );
-		foreach ( var p in PlayerSurvivor.All )
-		{
-			if ( !p.IsAlive || p.Controller is not { } c ) continue;
-			var chest = c.GlobalPosition + Vector3.Up * 1.1f;
-			if ( head.DistanceTo( chest ) > ZapReach + 0.5f ) continue;
-			RayBolt.Arc( GetTree().CurrentScene, head, chest, 0.16f, Size > 1f ? 1.6f : 1f );
-			if ( !c.IsRemote ) Electrocuted.Apply( c, StunSeconds, hold: false );
-		}
+		var target = PlayerSurvivor.FindNearestAlive( GlobalPosition );
+		if ( target is null ) return;
+		Flick( target.RealPosition + Vector3.Up * 1.1f, Vector3.Zero );
 	}
 
 	// ---- Hits ----
@@ -485,7 +488,7 @@ public partial class Stingray : Creature
 		NoteShot( direction, position, origin );
 		sinceHit = 0f;
 		var weak = index is 2 or 3;
-		var scale = (weak ? EyeMultiplier : 1f) * (Diving ? DiveDamageScale : 1f);
+		var scale = (weak ? EyeMultiplier : 1f) * (Diving ? DiveDamageScale : 1f) * (King && index == 7 && CrownLoose ? CrownBonus : 1f);
 		var wasAlive = !IsDead;
 		if ( !Lethal( damage * scale ) ) HitGore( index, damage * scale, position, direction );
 		health.OnDamage( new DamageInfo { Damage = damage * scale, Position = position, Origin = origin, Attacker = shooter } );
@@ -497,6 +500,7 @@ public partial class Stingray : Creature
 	{
 		RaiseKilled();
 		if ( zapLight is not null ) zapLight.Visible = false;
+		OilSlick.ClearFrom( this );
 		if ( vortex is not null ) vortex.Visible = false;
 		if ( King )
 		{
@@ -507,7 +511,7 @@ public partial class Stingray : Creature
 			{
 				var core = body.GlobalPosition;
 				FallApart( lastShotDirection );
-				BossBurst.Explode( this, core, GlobalPosition, lastShotDirection, look, "King Raymond" );
+				BossBurst.Explode( this, core, GlobalPosition, lastShotDirection, look, "King R. Rockefeller IV" );
 				QueueFree();
 			} );
 			return;

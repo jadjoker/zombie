@@ -1,13 +1,15 @@
 using Godot;
 
 /// <summary>
-/// King Raymond IV (user's design): the wave 15 boss, a sting ray <see cref="Size"/> times as big with a jewelled gold crown
-/// like Poseidon's. He has the sting ray's two attacks made bigger (the zap stuns for a second, the nose dive hits harder
-/// and its landing throws a shockwave) and three of his own: the carpet bomb (he climbs high, a line of blast marks on the
-/// sand follows the player and locks, then he flies the line dropping bombs), the sand ambush (he sinks into the sand with
-/// only his crown and eyes showing, a ripple runs at the player, the sand glows where he will burst up, then he bursts out
-/// and launches them with a zap) and the shock rings (he rises charging, warning rings glow on the sand, he slams down and
-/// three rings of electricity run out across the ground; jump them).
+/// King R. Rockefeller IV (was King Raymond IV; user's design, the oil rework in issue #64): the wave 15 boss, an oil
+/// slick sting ray <see cref="Size"/> times as big with a jewelled gold crown dripping oil. He has the ray's two attacks
+/// made bigger (a big Flint Flick that sets you on fire; the nose dive hits harder and its landing throws a shockwave and a
+/// ring of oil) and his own: the carpet bomb (a line of marks follows the player and locks, then he flies it dropping
+/// leaking oil drums that burst into puddles), the oil seep ambush (he sinks into the sand, a black bubbling patch spreads
+/// where he will burst up, then he bursts out and launches the player), the shock rings (they light any oil they cross;
+/// jump them) and Spill and Spark (he sweeps low laying a wide slick, rises and flicks it alight). Moves feed each other:
+/// one move's puddles are the next one's fuel (<see cref="OilSlick"/>).
+/// Phase 2, "Crude Awakening", at <see cref="Phase2At"/>: see StingrayKingPhase.cs.
 /// </summary>
 public partial class KingRaymond : Stingray
 {
@@ -18,7 +20,7 @@ public partial class KingRaymond : Stingray
 	public const float KingSize = 3f;
 
 	public static new KingRaymond Spawn( Node parent, Vector3 position, float maxHealth ) =>
-		Place( new KingRaymond { Name = "King Raymond IV" }, parent, position, maxHealth );
+		Place( new KingRaymond { Name = "King R. Rockefeller IV" }, parent, position, maxHealth );
 
 	protected override void Track( bool add ) { if ( add ) All.Add( this ); else All.Remove( this ); }
 
@@ -28,12 +30,11 @@ public partial class KingRaymond : Stingray
 		Size = KingSize;
 		Speed = 4.4f;
 		CruiseHeight = 0.34f * KingSize * 0.9f;
-		ZapRange = 6f;
-		ZapReach = 7.5f;
-		ZapDamage = 36f;
-		ZapCooldown = 4f;
-		ZapBolts = 6f;
-		StunSeconds = 1f;   // user's number
+		FlickRange = 15f;
+		FlickDamage = 30f;
+		FlickCooldown = 4f;
+		FlickSpeed = 16f;
+		FlickSize = 2.2f;
 		DiveMin = 8f;
 		DiveMax = 22f;
 		DiveHeight = 12f;
@@ -62,9 +63,11 @@ public partial class Stingray
 	public float BombSpacing = 2.4f;
 	/// <summary> Rows of marks side by side (playtest 12/2: three, to cover more ground), `BombRowGap` apart. </summary>
 	public const int BombRows = 3;
+	/// <summary> Rows now: phase 2 (Crude Awakening) drops 4. </summary>
+	public int Rows => KingPhase >= 2 ? BombRows + 1 : BombRows;
 	public float BombRowGap = 5.2f;
 	/// <summary> Every mark: `BombCount` along the line in each of the `BombRows` rows (mark i is column i / rows, row i % rows). </summary>
-	public int Marks => BombCount * BombRows;
+	public int Marks => BombCount * Rows;
 	public const float BombMarkTime = 2.2f, BombLockBefore = 1f;
 	public float BombRunSpeed = 11f;
 	public float BombDamage = 30f;
@@ -91,7 +94,7 @@ public partial class Stingray
 	public float DiveShockDamage = 20f;
 
 	/// <summary> Tests: how often each of the king's own attacks landed. </summary>
-	public static int BombsDropped, BombHits, Eruptions, EruptHits, RingsSent, RingHits, RingJumps, DiveShockHits, DiveShocks;
+	public static int BombsDropped, BombHits, Eruptions, EruptHits, RingsSent, RingHits, RingJumps, DiveShockHits, DiveShocks, Seeps;
 
 	/// <summary> The boss's move name for the HUD (like Davey's). </summary>
 	public string Line { get; private set; } = "";
@@ -141,10 +144,10 @@ public partial class Stingray
 		lastOpen = GlobalPosition;
 		Sfx.Play2D( "boss_spawn", 0.9f, 0.7f );
 		// His greeting once the wave's banner has gone.
-		GetTree().CreateTimer( 2.6 ).Timeout += () => { if ( IsInstanceValid( this ) && !IsDead && string.IsNullOrEmpty( Line ) ) Say( "ALL HAIL KING RAYMOND IV!" ); };
+		GetTree().CreateTimer( 2.6 ).Timeout += () => { if ( IsInstanceValid( this ) && !IsDead && string.IsNullOrEmpty( Line ) ) Say( "ALL HAIL KING R. ROCKEFELLER IV!" ); };
 	}
 
-	void KingCalm() { sinceSpecial = 0f; sinceBomb = 0f; sinceBurrow = 0f; sinceShock = 0f; }
+	void KingCalm() { sinceSpecial = 0f; sinceBomb = 0f; sinceBurrow = 0f; sinceShock = 0f; sinceSpill = 0f; sinceRain = 0f; sinceCall = 0f; }
 
 	// ---- Choosing an attack ----
 
@@ -156,17 +159,20 @@ public partial class Stingray
 		var chest = feet + Vector3.Up * 1.1f;
 		// A rest after every attack, the zap too (user's ask: 4 to 5.5 s between boss attacks).
 		if ( sinceAct < kingWait ) return;
-		if ( free && dist < ZapRange && sinceZap > ZapCooldown && MathF.Abs( chest.Y - pos.Y ) < 2.6f + Size ) { kingWait = BossPace.Next(); Begin( Act.Zap ); return; }
+		if ( free && dist < FlickRange && sinceFlick > FlickCooldown && MathF.Abs( chest.Y - pos.Y ) < 2.6f + Size ) { kingWait = Rest(); Begin( Act.Flick ); return; }
 		if ( sinceSpecial < KingGap ) return;
 		var options = new List<Act>( 4 );
 		if ( dist > DiveMin && dist < DiveMax && sinceDive > DiveCooldown && SkyClear( pos, DiveHeight + 1f ) ) options.Add( Act.Climb );
 		if ( dist < RingReach * 0.65f && sinceShock > ShockCooldown && SkyClear( pos, 4f ) ) options.Add( Act.ShockRise );
 		if ( dist > 6f && dist < 26f && sinceBomb > BombCooldown && SkyClear( pos, BombHeight + 2f ) && SkyClear( feet, BombHeight + 2f ) ) options.Add( Act.BombClimb );
 		if ( dist > 7f && sinceBurrow > BurrowCooldown && OpenSand( pos ) && OpenSand( feet ) && OnGround( prey ) ) options.Add( Act.Burrow );
+		if ( dist > 5f && dist < 24f && sinceSpill > SpillCooldown ) options.Add( Act.SpillRun );
+		if ( KingPhase >= 2 && sinceRain > RainCooldown && SkyClear( pos, RainHeight + 2f ) ) options.Add( Act.RainRise );
+		if ( KingPhase >= 2 && sinceCall > CallCooldown && CalledAlive < CallMax ) options.Add( Act.Call );
 		if ( options.Count == 0 ) return;
 		var pick = options[Rng.Int( 0, options.Count - 1 )];
 		sinceSpecial = 0f;
-		kingWait = BossPace.Next();
+		kingWait = Rest();
 		Begin( pick );
 	}
 
@@ -203,6 +209,7 @@ public partial class Stingray
 			case Act.Burrow: sinceBurrow = 0f; lastOpen = GlobalPosition; break;
 			case Act.ShockRise: sinceShock = 0f; ringCentre = GlobalPosition; break;
 			case Act.Erupt: break;
+			default: PhaseBegin( next ); break;
 		}
 	}
 
@@ -352,8 +359,9 @@ public partial class Stingray
 				if ( a > ShockSlamTime ) Begin( Act.Recover );
 				return true;
 			}
+			default:
+				return PhaseThink( prey, feet, chest, dist, dir, a, dt, ref wish, ref wantY );
 		}
-		return false;
 	}
 
 	/// <summary> The bomb line: through the player, along the way from him to them. </summary>
@@ -397,7 +405,7 @@ public partial class Stingray
 			EruptHits++;
 			p.Health?.OnDamage( new DamageInfo { Damage = EruptDamage, Attacker = this, Position = feet + Vector3.Up, Origin = eruptAt } );
 			if ( !c.Scripted ) { c.Jump( Vector3.Up * EruptLaunch ); c.Velocity += flat.SafeNormal() * 3f; }   // Jump lifts them off the ground first
-			Electrocuted.Apply( c, 0.45f, hold: false );
+			p.Afflictions?.Cursed( PlayerAfflictions.Curse.Oil );
 			p.Juice?.Shake( 1f );
 		}
 	}
@@ -435,7 +443,7 @@ public partial class Stingray
 					var across = new Vector3( -lineDir.Z, 0f, lineDir.X );
 					for ( var i = 0; i < Marks && i < bombAt.Length; i++ )
 					{
-						var p = lineFrom + lineDir * (i / BombRows * BombSpacing) + across * ((i % BombRows - (BombRows - 1) * 0.5f) * BombRowGap);
+						var p = lineFrom + lineDir * (i / Rows * BombSpacing) + across * ((i % Rows - (Rows - 1) * 0.5f) * BombRowGap);
 						bombAt[i] = p with { Y = CueGround( p with { Y = p.Y + 1f } ) };
 					}
 				}
@@ -443,7 +451,7 @@ public partial class Stingray
 				{
 					// A bomb as he passes over each mark (a little before, so it lands on it).
 					var along = (GlobalPosition - lineFrom).Flat().Dot( lineDir );
-					while ( bombsOut < Marks && along >= bombsOut / BombRows * BombSpacing - 1.2f ) DropBomb( bombsOut );
+					while ( bombsOut < Marks && along >= bombsOut / Rows * BombSpacing - 1.2f ) DropBomb( bombsOut );
 				}
 				DrawBombCue( a );
 				break;
@@ -489,7 +497,9 @@ public partial class Stingray
 			{
 				HideCue();
 				if ( a >= ShockDrop && !slamShown ) { slamShown = true; SlamFx(); }
-				while ( ringsOut < RingCount && a >= ShockDrop + ringsOut * RingGap )
+				// Phase 2: the rings come in pairs, a moment apart.
+				var pair = KingPhase >= 2 ? 2 : 1;
+				while ( ringsOut < RingCount * pair && a >= ShockDrop + ringsOut / pair * RingGap + ringsOut % pair * PairGap )
 				{
 					var ring = ShockRing.Send( GetTree().CurrentScene, ringCentre, RingSpeed, RingReach, Puppet ? 0f : RingDamage, RingStun, this );
 					if ( ring is not null ) spawned.Add( ring );
@@ -500,9 +510,10 @@ public partial class Stingray
 				break;
 			}
 			default:
-				HideCue();
+				if ( !PhaseFrame( a ) ) HideCue();
 				break;
 		}
+		KingLookFrame( dt );
 		// While under the sand only his crown and eyes show (the wings are under it).
 		var under = Underground;
 		if ( disc is not null ) disc.Visible = !under || act == Act.Burrow && a < BurrowTime * 0.7f;
@@ -533,7 +544,7 @@ public partial class Stingray
 				Sfx.Play( "dive_whoosh", GlobalPosition, 1f, 0.7f );
 				break;
 			case Act.Burrow:
-				Say( "SAND AMBUSH!" );
+				Say( "OIL SEEP AMBUSH!" );
 				Sfx.Play( "kraken_rise", GlobalPosition, 0.9f, 1.4f );
 				for ( var i = 0; i < 20; i++ )
 				{
@@ -543,6 +554,9 @@ public partial class Stingray
 				break;
 			case Act.Erupt:
 				burstShown = false;
+				// The seep: a black bubbling patch spreads where he will burst up.
+				Seeps++;
+				OilSlick.Spill( this, eruptAt, EruptRadius, 18f, EruptCue );
 				Sfx.Play( "whirl_warn", eruptAt, 1f, 1.2f );
 				Sfx.Play( "kraken_rise", eruptAt, 1f, 1.1f );
 				break;
@@ -554,6 +568,9 @@ public partial class Stingray
 			case Act.ShockSlam:
 				ringsOut = 0;
 				slamShown = false;
+				break;
+			default:
+				PhaseEnter( from, to );
 				break;
 		}
 	}
@@ -645,13 +662,12 @@ public partial class Stingray
 		cueMesh.ClearSurfaces();
 		cueMesh.SurfaceBegin( Mesh.PrimitiveType.Triangles );
 		var colour = Warn( lineLocked, a );
-		var side = new Vector3( -lineDir.Z, 0f, lineDir.X );
 		for ( var i = 0; i < Marks && i < bombAt.Length; i++ )
 		{
 			if ( bombLanded[i] ) continue;
 			GroundRing.Flat( cueMesh, this, bombAt[i], BombRadius - 0.25f, BombRadius, colour, 28 );
 			GroundRing.Flat( cueMesh, this, bombAt[i], 0f, 0.45f, colour with { A = colour.A * 1.2f }, 12 );
-			var next = i + BombRows;   // the next mark along the same row
+			var next = i + Rows;   // the next mark along the same row
 			if ( next < Marks && !bombLanded[next] )
 				GroundRing.Strip( cueMesh, this, bombAt[i], bombAt[next], 0.22f, colour with { A = colour.A * 0.8f } );
 		}
@@ -735,6 +751,14 @@ public partial class Stingray
 			var jewel = k == 0 ? red : k % 3 == 0 ? yellow : k % 2 == 0 ? green : purple;
 			SmoothKit.Ball( crown, outward * (r * 1.12f) + Vector3.Up * (h * 0.5f), Vector3.One * (k == 0 ? 0.045f : 0.03f), jewel, null, "Jewel" );
 		}
+		// Oil dripping off the band (he rules an oil slick).
+		var oil = OilPaint();
+		for ( var k = 0; k < 4; k++ )
+		{
+			var angle = 0.6f + k * 1.55f;
+			var at = new Vector3( MathF.Cos( angle ), 0f, MathF.Sin( angle ) ) * r * 1.07f;
+			Sculpt.Blob( crown, at + Vector3.Up * h * 0.25f, new Vector3( 0.014f, 0.03f + k % 2 * 0.012f, 0.014f ), oil, name: "Crown Drip" );
+		}
 		// A velvet cap inside the band.
 		SmoothKit.Ball( crown, Vector3.Up * h * 0.7f, new Vector3( r * 1.9f, h * 1.6f, r * 1.9f ), Sculpt.Paint( new Color( 0.45f, 0.08f, 0.35f ), 0.85f ), null, "Crown Velvet" );
 		foreach ( var n in body.GetChildren() ) if ( n is Node3D s && s.Name.ToString().StartsWith( "Spiracle" ) ) spiracles.Add( s );
@@ -747,6 +771,7 @@ public partial class Stingray
 	int CrownOff( Vector3 velocity )
 	{
 		if ( crown is null || !IsInstanceValid( crown ) ) return 0;
+		Blacken( crown );
 		Loose( crown, 6f * Size, 2f, velocity );
 		crown = null;
 		return 1;
@@ -760,6 +785,7 @@ public partial class Stingray
 
 	protected void KingCleanup()
 	{
+		PhaseCleanup();
 		foreach ( var n in spawned ) if ( IsInstanceValid( n ) ) n.QueueFree();
 		spawned.Clear();
 		if ( cue is not null && IsInstanceValid( cue ) ) cue.QueueFree();
@@ -768,7 +794,7 @@ public partial class Stingray
 
 	// ---- Tests and the dev menu ----
 
-	public static readonly string[] KingAttacks = { "Zap", "Dive", "Carpet bomb", "Sand ambush", "Shock rings" };
+	public static readonly string[] KingAttacks = { "Flint Flick", "Dive", "Carpet bomb", "Oil seep ambush", "Shock rings", "Spill and Spark", "Oil rain", "Call the slicks" };
 
 	/// <summary> Starts one of his five attacks now. </summary>
 	public void ForceAttack( string name )
@@ -776,11 +802,14 @@ public partial class Stingray
 		sinceSpecial = 99f;
 		switch ( name )
 		{
-			case "Zap": ForceZap(); break;
+			case "Flint Flick": ForceFlick(); break;
 			case "Dive": ForceDive(); break;
 			case "Carpet bomb": Begin( Act.BombClimb ); break;
-			case "Sand ambush": Begin( Act.Burrow ); break;
+			case "Oil seep ambush": Begin( Act.Burrow ); break;
 			case "Shock rings": Begin( Act.ShockRise ); break;
+			case "Spill and Spark": Begin( Act.SpillRun ); break;
+			case "Oil rain": Begin( Act.RainRise ); break;
+			case "Call the slicks": Begin( Act.Call ); break;
 		}
 	}
 
@@ -792,6 +821,7 @@ public partial class Stingray
 		s.Add( lineDir.X ); s.Add( lineDir.Z ); s.Add( lineLocked ? 1f : 0f );
 		s.Add( eruptAt.X ); s.Add( eruptAt.Y ); s.Add( eruptAt.Z );
 		s.Add( ringCentre.X ); s.Add( ringCentre.Y ); s.Add( ringCentre.Z );
+		PhaseWrite( s );
 	}
 
 	void KingRead( ReadOnlySpan<float> s )
@@ -803,6 +833,7 @@ public partial class Stingray
 		lineLocked = s[5] > 0.5f;
 		eruptAt = new Vector3( s[6], s[7], s[8] );
 		ringCentre = new Vector3( s[9], s[10], s[11] );
+		if ( s.Length > 12 ) PhaseRead( s[12..] );
 	}
 }
 
@@ -951,6 +982,7 @@ void fragment() {
 		started = true;
 		radius += speed * dt;
 		if ( radius > reach ) { QueueFree(); return; }
+		if ( !sand ) OilSlick.IgniteRing( centre, was, radius );
 		var fade = MathX.Clamp( (reach - radius) / (reach * 0.25f), 0f, 1f );
 		paint.SetShaderParameter( "fade", fade );
 		Build( sand ? 0.4f : Height );
@@ -1007,9 +1039,9 @@ void fragment() {
 }
 
 /// <summary>
-/// One of King Raymond's bombs: a dark alien shell banded in glowing green with a blinking light, dropped from his belly. It
-/// falls (faster and faster) onto the mark it was aimed at and goes off as an alien blast, hurting players in its
-/// radius. On a joiner's copy it does no damage.
+/// One of King R. Rockefeller IV's carpet bomb drums (issue #64): a dented black oil drum banded in glowing green with a
+/// blinking light, leaking fuel as it falls from his belly onto the mark it was aimed at. It goes off as an alien blast,
+/// hurting players in its radius, and bursts into a puddle of oil. On a joiner's copy it does no damage.
 /// </summary>
 public partial class RayBomb : Node3D
 {
@@ -1036,19 +1068,20 @@ public partial class RayBomb : Node3D
 	public override void _Ready()
 	{
 		All.Add( this );
-		shell ??= Sculpt.Paint( new Color( 0.12f, 0.1f, 0.16f ), 0.35f, 0.4f );
+		shell ??= Sculpt.Paint( new Color( 0.1f, 0.1f, 0.12f ), 0.3f, 0.5f );
 		band ??= Sculpt.Glow( new Color( 0.35f, 1f, 0.45f ), 2.6f );
 		var look = new Node3D { Name = "Look", Scale = Vector3.One * 1.6f };   // sized to the king
 		AddChild( look );
-		SmoothKit.Ball( look, Vector3.Zero, new Vector3( 0.5f, 0.62f, 0.5f ), shell, null, "Bomb Shell" );
-		var ring = new MeshInstance3D { Name = "Bomb Band", Mesh = new TorusMesh { InnerRadius = 0.24f, OuterRadius = 0.28f, Rings = 24, RingSegments = 6 }, MaterialOverride = band };
-		look.AddChild( ring );
-		for ( var k = 0; k < 4; k++ )
+		// A drum: the body, rolled hoops round it, a rim and a bung on top, glowing green bands, a leak.
+		SmoothKit.Tube( look, new Vector3( 0f, -0.28f, 0f ), new Vector3( 0f, 0.28f, 0f ), 0.22f, 0.22f, shell, "Drum" );
+		foreach ( var y in new[] { -0.27f, -0.09f, 0.09f, 0.27f } )
 		{
-			var a = k * MathF.Tau / 4f;
-			var dir = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
-			Sculpt.Cone( look, Vector3.Up * 0.2f + dir * 0.12f, Vector3.Up * 0.42f + dir * 0.2f, 0.05f, band, 6, "Bomb Fin" );
+			var hoop = new MeshInstance3D { Name = y is > -0.2f and < 0.2f ? "Drum Band" : "Drum Hoop", Mesh = new TorusMesh { InnerRadius = 0.215f, OuterRadius = 0.24f, Rings = 24, RingSegments = 6 }, MaterialOverride = y is > -0.2f and < 0.2f ? band : shell };
+			look.AddChild( hoop );
+			hoop.Position = Vector3.Up * y;
 		}
+		Sculpt.Blob( look, new Vector3( 0.08f, 0.29f, 0.06f ), new Vector3( 0.05f, 0.03f, 0.05f ), shell, name: "Bung" );
+		Sculpt.Blob( look, new Vector3( 0.2f, 0.02f, 0f ), new Vector3( 0.03f, 0.12f, 0.04f ), Stingray.OilPaint(), name: "Leak" );
 		blink = new OmniLight3D { LightColor = new Color( 0.4f, 1f, 0.5f ), LightEnergy = 1.5f, OmniRange = 3f, ShadowEnabled = false };
 		AddChild( blink );
 	}
@@ -1061,7 +1094,8 @@ public partial class RayBomb : Node3D
 		var u = MathX.Clamp( age / fall, 0f, 1f );
 		var p = new Vector3( MathX.Lerp( from.X, to.X, u ), MathX.Lerp( from.Y, to.Y, u * u ), MathX.Lerp( from.Z, to.Z, u ) );
 		GlobalPosition = p;
-		Rotation = new Vector3( 0f, age * 6f, 0.25f * MathF.Sin( age * 9f ) );
+		Rotation = new Vector3( 0.6f * MathF.Sin( age * 5f ), age * 3f, 0.25f * MathF.Sin( age * 9f ) );   // tumbling
+		if ( Rng.Float() < 0.3f ) GpuFx.SandPuff( p + Vector3.Up * 0.3f, Vector3.Up * 0.5f, new Color( 0.02f, 0.02f, 0.03f, 0.8f ), 2.5f, 0.6f );
 		blink.LightEnergy = MathF.Sin( age * 30f ) > 0f ? 2.5f : 0.3f;
 		if ( u < 1f ) return;
 		Go();
@@ -1072,7 +1106,11 @@ public partial class RayBomb : Node3D
 		var at = to + Vector3.Up * 0.3f;
 		var scene = GetTree().CurrentScene;
 		AlienBlast.Spawn( scene, at, 1.4f );
-		if ( IsInstanceValid( owner ) ) owner.BombLanded( index );
+		if ( IsInstanceValid( owner ) )
+		{
+			owner.BombLanded( index );
+			OilSlick.Spill( owner, to, 2f, 14f, 0.4f );
+		}
 		var attacker = IsInstanceValid( owner ) ? owner : null;
 		if ( damage > 0f )
 			foreach ( var p in PlayerSurvivor.All )

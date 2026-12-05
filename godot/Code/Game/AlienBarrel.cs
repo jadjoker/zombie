@@ -83,6 +83,7 @@ public partial class AlienBarrel : Node3D
 		if ( SeaTerrain.Area == SeaTerrain.Globe ) keepOff.Add( (Atlantis.Arrival, KeepArrival) );
 		if ( SeaTerrain.Area == SeaTerrain.Caves ) keepOff.AddRange( AbyssKeys.Spots.Select( k => (k, KeepKey) ) );
 		keepOff.AddRange( JunkPile.All.Where( GodotObject.IsInstanceValid ).Select( j => (j.GlobalPosition, KeepJunk) ) );   // #61: off the junk piles (laid first, seeded too)
+		keepOff.AddRange( DumpingSigns.All.Where( GodotObject.IsInstanceValid ).Select( s => (s.GlobalPosition, 3.5f) ) );   // #60: off the sunken signs and their trash
 		for ( var tries = 0; tries < 160; tries++ )
 		{
 			Vector3 at;

@@ -33,6 +33,15 @@ public static class PinballFx
 	public const float RollCost = 30f, RollTime = 3.5f, RollStart = 9f, RollTop = 12f, RollAccel = 16f, RollGravity = 14f, RollHop = 5.5f;
 	public const float RollReach = 1.25f, RollDamagePer = 9f, RollMinSpeed = 3f, RollRehit = 0.45f, EyeDrop = 0.75f;
 	public const float SpinUpPer = 0.15f, LongRollPer = 0.6f, StrikePer = 0.15f, TiltPer = 3f;
+	// Bumper Shell (user's pick): an enemy the ball meets is kicked off like off a pop bumper (the pinball's own hit
+	// sounds), light ones `ShellKick` faster, and each bump speeds the ball up `ShellGain` (to twice its top speed).
+	public const float ShellKick = 1.45f, ShellGain = 1.08f;
+	// Tilt Slam (user's pick): jump in the air to slam down; the landing is a bumper shockwave (`SlamDamage` within
+	// `SlamRadius`, less at the edge) that throws light enemies out as human pinballs, then a bounce back up.
+	public const float SlamSpeed = 24f, SlamRadius = 4.5f, SlamDamage = 90f, SlamBounce = 4f;
+	// Plunger Launch (user's pick): hold mouse 4 to pull the plunger (`RollChargeTime`), let go to launch the roll, up to
+	// `LaunchBoost` x its start speed (more speed is more damage).
+	public const float RollChargeTime = 0.7f, LaunchBoost = 1.3f;
 	public const int HighScoreNeeds = 3;
 	public static float HighScoreDamage( int n ) => 70f + 45f * n;
 	public const float HighScoreRadius = 4f;
@@ -42,7 +51,7 @@ public static class PinballFx
 	/// <summary> Tests: how often each thing happened. </summary>
 	/// <summary> Testing (--pinballperf --split): one look switched off. </summary>
 	public static string PerfOff;
-	public static int Assisted, Balls, BallHits, Chains, LongestChain, Splits, Flips, FlipHits, Perfects, BallsFlipped, Cradles, SkillShots, Launched, HumanHitsDone, Ramps, Rolls, Bowled, HighScores;
+	public static int Assisted, Balls, BallHits, Chains, LongestChain, Splits, Flips, FlipHits, Perfects, BallsFlipped, Cradles, SkillShots, Launched, HumanHitsDone, Ramps, Rolls, Bowled, HighScores, ShellBumps, Slams, SlamHits;
 	public static float FastestBall;
 
 	/// <summary> The next enemy a ball (or a flung enemy) could go on to: in front of `dir` within `range`, not `skip`. </summary>

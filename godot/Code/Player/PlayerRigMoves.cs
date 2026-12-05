@@ -9,6 +9,13 @@ using Godot;
 public partial class PlayerRig
 {
 	float rollBlend, slingBlend, zipBlend, rollAngle, rollHeading, downBlend;
+	/// <summary> The spread roll: the body's turn relative to the glass ball, set as the roll starts (it turns with the ball after). </summary>
+	Basis spreadOffset;
+	bool spreadSet;
+	/// <summary> The robot's size strapped in the glass ball (`--rolllooks` checks every hand and foot stays inside). </summary>
+	public const float SpreadScale = 0.68f;
+	float SpreadBlend => Jetpack.RollSpreads ? Ease( rollBlend ) : 0f;
+	float TuckBlend => Jetpack.RollSpreads ? 0f : Ease( rollBlend );
 	Vector3 lastFeet;
 
 	/// <summary> For tests: where one of the rig's bones is in the world, and whether a move has put the gun away. </summary>
@@ -66,12 +73,29 @@ public partial class PlayerRig
 			else if ( rollBlend < 0.05f ) rollHeading = bodyYaw;
 			rollAngle = (rollAngle + MathX.Deg( heading.Length() * dt / radius )) % 360f;
 			var ball = new Angles( 0f, rollHeading, 0f ).ToBasis() * new Angles( 40f + rollAngle, 0f, 0f ).ToBasis();
+			if ( Jetpack.RollSpreads && jet?.RollShellBasis is { } shell )
+			{
+				// Strapped in like Axel (user's ask): facing the way it rolls, arms out along the ball's axle and legs out to the glass in an X, turning
+				// with the ball as it rolls.
+				if ( !spreadSet )
+				{
+					var travel = controller.Velocity.Flat();
+					if ( travel.Length() < 0.5f ) travel = -yawRot.Z;
+					var start = Shapes.LookAt( travel.Normalized() );
+					spreadOffset = shell.Inverse() * start;
+					spreadSet = true;
+				}
+				ball = (shell * spreadOffset).Orthonormalized();
+			}
 			var e = Ease( rollBlend );
 			rot = new Basis( rot.GetRotationQuaternion().SafeSlerp( ball.GetRotationQuaternion(), e ) );
-			var middle = feet + Vector3.Up * MathX.Lerp( centre, radius, e );
-			pos = middle - rot * (Vector3.Up * centre);
+			// Spread straight, the robot is taller than the ball: it shrinks to fit while it rolls (user's ask: a straight X).
+			rot *= Basis.FromScale( Vector3.One * MathX.Lerp( 1f, SpreadScale, SpreadBlend ) );
+			var middle = feet + Vector3.Up * MathX.Lerp( centre, Jetpack.RollCentresRobot ? Jetpack.ShellRadius - 0.16f : radius, e );
+			pos = middle - rot * (Vector3.Up * (centre + 0.12f * SpreadBlend));   // spread: the X's middle (a little above the hips) in the ball's
 		}
 		else rollAngle = 0f;
+		if ( jet is null || !jet.Rolling ) spreadSet = false;
 		if ( slingBlend > 0.001f && controller.Velocity.Length() > 0.5f )
 		{
 			// Superman along the flight: head first, belly down.
@@ -87,12 +111,12 @@ public partial class PlayerRig
 	/// <summary> The spine for the moves: hunched for the roll. </summary>
 	Basis MoveSpine( Basis spineRot )
 	{
-		var pitch = 45f * Ease( rollBlend );
+		var pitch = 45f * TuckBlend;
 		return MathF.Abs( pitch ) < 0.01f ? spineRot : SAng( pitch, 0f, 0f ) * spineRot;
 	}
 
 	/// <summary> The head tucks down into the roll. </summary>
-	Basis MoveHead( Basis head ) => rollBlend > 0.001f ? SAng( 40f * Ease( rollBlend ), 0f, 0f ) * head : head;
+	Basis MoveHead( Basis head ) => rollBlend > 0.001f ? SAng( 40f * TuckBlend, 0f, 0f ) * head : head;
 
 	/// <summary> An arm's wrist target and elbow pole for the moves (character space, inches). </summary>
 	void MoveArm( string s, float side, Vector3 shoulder, float reach, ref Vector3 wristRef, ref Vector3 poleRef )
@@ -116,7 +140,9 @@ public partial class PlayerRig
 		// The sling: one fist punched out ahead like a flying hero (the other keeps the gun).
 		if ( s == "L" ) To( new Vector3( 0.3f, side * 0.2f, 1f ), 0.95f, new Vector3( -0.3f, side, 0f ), Ease( slingBlend ) );
 		// The roll: hugging the knees.
-		To( new Vector3( 0.7f, side * 0.15f, -0.75f ), 0.75f, new Vector3( 0f, side, 0.2f ), Ease( rollBlend ) );
+		To( new Vector3( 0.7f, side * 0.15f, -0.75f ), 0.75f, new Vector3( 0f, side, 0.2f ), TuckBlend );
+		// The spread roll: a straight X, arms out and up to the glass.
+		To( new Vector3( 0f, side * 1f, 0.75f ), 0.99f, new Vector3( -1f, side * 0.3f, 0f ), SpreadBlend );
 		wristRef = wrist; poleRef = pole;
 	}
 
@@ -139,7 +165,9 @@ public partial class PlayerRig
 		// The sling: straight back, a little flutter.
 		To( hip + new Vector3( -2f + MathF.Sin( now * 14f + side ) * 1.5f, side * 1.5f, -length * 0.96f ), new Vector3( 30f, 0f, 0f ), Ease( slingBlend ) );
 		// The roll: knees tucked up to the chest.
-		To( hip + new Vector3( 13f, side * 3f, -7f ), new Vector3( 30f, 0f, 20f ), Ease( rollBlend ) );
+		To( hip + new Vector3( 13f, side * 3f, -7f ), new Vector3( 30f, 0f, 20f ), TuckBlend );
+		// The spread roll: a straight X, legs out and down to the glass.
+		To( hip + new Vector3( 0f, side * length * 0.5f, -length * 0.85f ), new Vector3( 30f, side * 4f, 0f ), SpreadBlend );
 		ankleRef = ankle; poleRef = pole;
 	}
 

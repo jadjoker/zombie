@@ -970,6 +970,12 @@ def build():
                                      room=0.45, wet=0.3), 0.6)
     trill = tone(0.4, 1500, 2300) * (0.55 + 0.45 * np.sin(2 * np.pi * 26 * t(0.4))) * bell(int(SR * 0.4), 0.3)
     s["spider_chirp"] = reverb(mix((trill * 0.6, 0, 1.0), (tone(0.18, 2600, 1900) * env(int(SR * 0.18), 0.005, 0.12) * 0.4, 0.34, 1.0)), room=0.3, wet=0.25)
+    # Leaking alien barrels (#59): a drum bursting (a hollow steel bonk, a wet splash of goo) and a mob mutating.
+    s["barrel_burst"] = presence(reverb(drive(mix((steel(260, 0.3) * 0.6, 0, 1.0), (thump(0.45, 140, 45, 0.3), 0, 1.2), (squelch(0.6, 180, 1300, 1.3), 0.01, 1.1),
+                                                  *[(blub(rng.uniform(240, 380), rng.uniform(700, 1200), 0.07), 0.08 + i * 0.06, 0.45) for i in range(7)]), 1.6),
+                                        room=0.5, wet=0.3), 0.7)
+    warble = tone(0.8, 160, 520, "saw") * (0.6 + 0.4 * np.sin(2 * np.pi * 9 * t(0.8))) * bell(int(SR * 0.8), 0.6)
+    s["mutate"] = reverb(mix((spectral(warble, lo=100, hi=2400) * 0.55, 0, 1.0), (squelch(0.5, 160, 900, 0.9), 0.05, 0.8), (zap(0.4, 300, 1500, 0.3) * 0.3, 0.3, 1.0)), room=0.4, wet=0.25)
     # The shrimp reworks (issues #56, #57: trash evolved, no costumes). After the rest so no other recipe's seed moves.
     # The pistol shrimp's battery: a rising electric whine as the claw charges, the flash bubble's bang (a hard crack,
     # a bright fizz and a boom), and the battery shorting out (crackling sparks and a buzzing fizzle).

@@ -66,8 +66,11 @@ public partial class Level : Node3D
 		if ( water && SeaTerrain.Active ) AlienReef.Add( this, taken );
 		// Plants and rocks made solid once they are all in place (so the navmesh goes round them too).
 		if ( water ) VegetationColliders.Add( this );
+		// Junk piles (issue #61): solid, so before the navmesh.
+		if ( water ) JunkPile.Lay( this );
 		Nav.Bake( this );
 		if ( water ) Caustics.AddTo( this );
+		if ( water ) AlienBarrel.Clear();   // none on the first stage
 		if ( water && SeaTerrain.Active ) SeaMine.Lay( this );
 		if ( water && SeaTerrain.Active ) Atmosphere.Add( this );   // light shafts and far leviathans (the clutter pass)
 

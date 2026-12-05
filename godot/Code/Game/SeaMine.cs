@@ -15,6 +15,8 @@ public partial class SeaMine : Node3D
 	/// <summary> Chains this long (m): most low, a good share high up in the water. </summary>
 	public const float LowMin = 1.2f, LowMax = 3.2f, HighMin = 5f, HighMax = 10f, HighShare = 0.35f;
 	/// <summary> Kept this far from the middle of the area, a spawn point, a station, the player and each other (m). </summary>
+	/// <summary> Off the alien barrels' goo puddles (m). </summary>
+	public const float KeepBarrel = 7f;
 	const float KeepMiddle = 14f, KeepSpawn = 9f, KeepStation = 12f, KeepPlayer = 14f, KeepApart = 9f;
 	public static int Respawned;
 	/// <summary> For tests: the respawn wait is scaled by this. </summary>
@@ -77,6 +79,7 @@ public partial class SeaMine : Node3D
 		keepOff.AddRange( All.Where( m => !m.gone ).Select( m => (m.GlobalPosition, KeepApart) ) );
 		if ( SeaTerrain.Area == 2 ) keepOff.Add( (AreaTwo.ArrivalFlat, 18f) );
 		if ( SeaTerrain.Area == SeaTerrain.Caves ) keepOff.AddRange( AbyssKeys.Spots.Select( k => (k, 6f) ) );
+		keepOff.AddRange( AlienBarrel.Spots.Select( b => (b, KeepBarrel) ) );
 		for ( var tries = 0; tries < 80; tries++ )
 		{
 			Vector3 at;

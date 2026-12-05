@@ -193,8 +193,9 @@ public partial class Jetpack : Node
 	{
 		var pressed = controller.In.JustPressed( "surge" ) || testSurge;
 		var released = controller.In.JustReleased( "surge" ) || (!testSurge && testHold > 0f && timeSinceChargeStart > testHold);
-		testSurge = false;
 		var robot = controller.Robot;
+		if ( robot.OwnMove && robot.Roll ) { testSurge = false; RollInput( pressed, released || !controller.In.Pressed( "surge" ), dt ); return; }   // Pinball-Bot: hold to pull the plunger
+		testSurge = false;
 		if ( robot.OwnMove )
 		{
 			Charging = false;
@@ -203,7 +204,6 @@ public partial class Jetpack : Node
 			else if ( pressed && robot.Grapple ) TryGrapple();
 			else if ( pressed && robot.Ride ) TryRide();
 			else if ( pressed && robot.Truck ) TryTruck();
-			else if ( pressed && robot.Roll ) ToggleRoll();
 			else if ( pressed && robot.Vault ) TryVault();
 			return;
 		}

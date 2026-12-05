@@ -227,13 +227,56 @@ public partial class AutoTest
 		var travelled = (player.GlobalPosition - start).Flat().Length();
 		if ( jet.Rolling ) jet.TestRoll();
 		await Wait( 0.3f );
-		GD.Print( $"[autotest] pinballbot: rolls {PinballFx.Rolls}, third person {wentThird} (after {player.ThirdPerson}), bowled {PinballFx.Bowled - bowledBefore}, High Scores {PinballFx.HighScores}; rolled {travelled:0.0} m at up to {fastest:0.0} m/s; the view dropped {low:0.00} m; crabs {string.Join( ", ", hps.Select( h => h.ToString( "0" ) ) )} -> {string.Join( ", ", line.Select( c => Hp( c ).ToString( "0" ) ) )}, the weak one {(IsInstanceValid( weak ) && !weak.IsDead ? "lived" : "died")}" );
+		GD.Print( $"[autotest] pinballbot: rolls {PinballFx.Rolls}, third person {wentThird} (after {player.ThirdPerson}), bowled {PinballFx.Bowled - bowledBefore}, High Scores {PinballFx.HighScores}; rolled {travelled:0.0} m at up to {fastest:0.0} m/s; the view dropped {low:0.00} m; crabs {string.Join( ", ", hps.Select( h => h.ToString( "0" ) ) )} -> {string.Join( ", ", line.Select( c => Hp( c ).ToString( "0" ) ) )}, the weak one {(IsInstanceValid( weak ) && !weak.IsDead ? $"lived ({Hp( weak ):0} hp, grabbed {weak.Grabbed})" : "died")}" );
 		Check( wentThird && !player.ThirdPerson, "the roll did not go to third person and back" );
 		Check( PinballFx.Bowled - bowledBefore >= 3 && travelled > 5f && low > 0.5f, "the roll did not bowl the line of crabs over" );
 		Check( !IsInstanceValid( weak ) || weak.IsDead, "the roll did not kill a weak crab" );
 		Check( PinballFx.HighScores == 1, "High Score did not go off after bowling three" );
+		Check( PinballFx.ShellBumps >= 3, "the Bumper Shell did not bump the crabs" );
 		Clear( a );
 		foreach ( var b in BotBall.All.ToList() ) b.End();
+		await Wait( 0.3f );
+
+		// ---- Plunger Launch: a full pull launches the roll much faster than a tap ----
+		jet.TestRefill();
+		Stand( a );
+		await Face( a, a.Spot + a.Ahead * 10f + Vector3.Up * 0.5f );
+		jet.TestRollCharged( 1f );
+		var launched = jet.RollLaunch;
+		var launchFastest = 0f;
+		for ( var i = 0; i < 6; i++ ) { await Wait( 0.05f ); launchFastest = MathF.Max( launchFastest, player.Velocity.Flat().Length() ); }
+		if ( jet.Rolling ) jet.TestRoll();
+		GD.Print( $"[autotest] pinballbot: Plunger Launch at full pull {launched:0.0} m/s (a tap {PinballFx.RollStart:0.0}), reached {launchFastest:0.0} m/s" );
+		Check( launched > PinballFx.RollStart * 2f && launchFastest > PinballFx.RollStart * 1.6f, "a full plunger pull did not launch the roll faster" );
+		await Wait( 0.5f );
+
+		// ---- Tilt Slam: a hop, jump again in the air, and the landing throws the crabs round it ----
+		jet.TestRefill();
+		Stand( a );
+		// The magnet would drag the side crabs into the roll and bowl them away before the slam: test the slam alone.
+		var assist = Jetpack.RollAssist;
+		Jetpack.RollAssist = Jetpack.RollAssists.None;
+		var ring = new[] { 2.2f, -2.2f }.Select( x => Crab( a, a.Spot + a.Ahead * 3f + a.Side * x, 600f ) ).Append( Crab( a, a.Spot + a.Ahead * 5.5f, 600f ) ).ToList();
+		await Wait( 0.8f );
+		Stand( a );
+		await Face( a, a.Spot + a.Ahead * 10f + Vector3.Up * 0.5f );
+		var ringHp = ring.Sum( Hp );
+		var slamsBefore = PinballFx.Slams;
+		var slamHitsBefore = PinballFx.SlamHits;
+		jet.TestRoll();
+		await Wait( 0.12f );
+		jet.TestRollJump();
+		await Wait( 0.2f );
+		var slammed = !player.IsOnGround;
+		jet.TestRollJump();
+		if ( shots is not null ) { await Wait( 0.08f ); await Shot( "pinball_slam" ); }
+		for ( var i = 0; i < 20 && PinballFx.Slams == slamsBefore; i++ ) await Wait( 0.05f );
+		await Wait( 0.3f );
+		if ( jet.Rolling ) jet.TestRoll();
+		GD.Print( $"[autotest] pinballbot: Tilt Slam {PinballFx.Slams - slamsBefore} (airborne {slammed}), crabs hit {PinballFx.SlamHits - slamHitsBefore}, they lost {ringHp - ring.Sum( Hp ):0}" );
+		Check( PinballFx.Slams - slamsBefore == 1 && PinballFx.SlamHits - slamHitsBefore >= 2, "the Tilt Slam did not hit the crabs round its landing" );
+		Jetpack.RollAssist = assist;
+		Clear( a );
 		await Wait( 0.3f );
 		BalanceLine( launcher );
 		BalanceLine( flippers );

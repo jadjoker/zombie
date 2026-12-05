@@ -623,7 +623,16 @@ line here with every change.
   `BotBall.GorePerSecond` (8) ball hits a second (all balls together, `GoreBurst` 4 at once) leave one; the rest set
   `CreatureGore.Quiet` (no wound or chips, the plain stump). Balls share their meshes and paints; only 6 have a glow
   light (`LitMax`). `BumperFlash` rings share a paint a colour (faded by the instance's transparency), at most 16 alive
-  and 4 with a light; at most 8 `PinballPopup`s alive.
+  and 4 with a light; at most 8 `PinballPopup`s alive. The roll's looks (user's ask: the robot sat oddly in the glass):
+  `Jetpack.RollLooks` mock-ups, `--rolllooks --shots dir` (a window) saves each and `rolllooks_all.png`. The user's pick
+  (`Spread`, the default): the glass ball with the robot strapped in an X like Axel, facing the way it rolls, arms out along
+  the axle, turning with the shell (`PlayerRig` `spreadOffset`, `Jetpack.RollShellBasis`); straight limbs, so the robot is
+  shrunk to `PlayerRig.SpreadScale` (0.68) while it rolls; `--rolllooks` checks no hand or foot pokes out.
+  Roll combat (user's picks, Dec 2026): Bumper Shell (hits use the pinball's own hit sounds, light enemies kicked
+  `ShellKick` harder, each bump sends the ball off at top speed or `ShellGain` faster), Tilt Slam (jump in the air: down
+  at `SlamSpeed`, the landing hits within `SlamRadius` for `SlamDamage` x `UpgradeScale`, throws light ones as human
+  pinballs, bounces back up), Plunger Launch (mouse 4 held pulls for `RollChargeTime`, the jet bar shows it; let go to
+  launch at up to 1 + `LaunchBoost` x the start speed; `Jetpack.RollInput`). All in `--pinballbot`.
 - Eel-Bot and Chef-Bot (robots 8 and 9, user's picks to replace Plunger-Bot; three trees each, numbers set between the
   strongest and weakest builds on paper; the old "plungerbot" id loads Eel-Bot). Eel-Bot (200 health, `Paint` "Eel": navy
   moray hide with yellow spots and electric streaks, `EelTexture`; `Weapons/EelBot.cs`, `EelFx`): the Arc Lance (hold left
@@ -999,6 +1008,21 @@ line here with every change.
   snapshot carries its hatch age (puppets grow too) and its owner's peer id in two halves (it was one float). Test `--egg`
   (no spider at start, egg reachable and hidden, hatch, grows, follows, comes back, no second egg, new eggs in the
   wreck site and the Abyss; `--quick` stops after the shore, `--shots` pictures the hatch, needs a window).
+- Leaking alien barrels (issue #59, the No Dumping theme #58): `Game/AlienBarrel.cs` (`AlienBarrel`, `AlienBarrelShell`,
+  `GooPuddle`) and `Creatures/Mutation.cs`. From the wreck site on, `PerArea` (6) purple alien drums with a glowing band lie in
+  puddles of swirling toxic goo (`GooPuddle.LeakRadius` 2.1 m, mesh laid over the sand), on open sand (`SeaTerrain.HeightAt`,
+  level round the puddle, nothing over it), off spawn points and stations (12 m), the middle, the arrival (18 m), the
+  Abyss's keys (8 m) and each other (16 m); in the Abyss in the maze corridors, in Atlantis in the dry canals. Fixed seed
+  per area, so every machine lays the same; `AlienBarrel.Lay` runs before `SeaMine.Lay` and the mines (`KeepBarrel` 7 m)
+  and eel beds keep off the puddles. A mob within a puddle (up to `GooPuddle.Reach` 3 m over it) mutates (`Mutation`, host
+  and offline; joiners get the snapshot flag): a pulsing green rim over every mesh (its outside parts too, the Bloober's
+  segments), a green light, `Grow` 1.3x, takes `Armour` 0.6 of shots (`NetCreatures.Intercept`) and blasts
+  (`PlayerPerks.Hurt`), `SpeedUp` 1.3x (its own step each frame stretched). Bosses and the heavy elites never mutate
+  (`Mutation.Can`, `HookFx.WhipThrowable`). Shots (a glow bulb's kind of target, `GlowBulb.ReceiveShot` is virtual) burst a
+  barrel after `Toughness` 60: an alien blast, goo splash, `BurstDamage` 150 to enemies within `BurstRadius` 6 m, and a
+  fresh puddle (`FreshRadius` 3.4 m, brighter) in place of the old (`Net.SendBarrel`, every machine bursts the same key).
+  Sounds `barrel_burst`, `mutate`. Test: `--barrels` (with `--shots`: close up, a mutant beside a plain mob, the burst,
+  the fresh goo, the Abyss).
 - The mimic octopus (`Creatures/MimicOctopus.cs`, `MimicLook.cs`, user's pick): scenery like the garden eels (never in the
   round). Each sea mine (`SeaMine.PlaceRandom`, respawns too) and glow bulb (`AlienFloaters.AddBulb`) laid is a mimic
   `MimicOctopus.Chance` (0.2%) of the time, host and offline only, disguised with the mine's own ball and chain
@@ -1208,3 +1232,4 @@ line here with every change.
 - Reworks of finished items: a new issue titled "Rework: ..." with the `rework` label, linking the original ("Refs #12"), placed in Todo (or Workshop if unclear). The original stays Done.
 - Check open issues before starting work, and note the issue number in commits ("Fixes #12").
 - CLI: `"C:/Program Files/GitHub CLI/gh.exe"` (`issue list`, `issue create`). Labels: bug, playtest, idea, workshop, rework, enemy, map, weapon, movement, art, needs-testing.
+- Junk piles (issue #61, No Dumping #58): `Game/JunkPile.cs`. `JunkPile.Lay` (Level before the bake; `AreaTwo`, `AbyssArea`, `AtlantisArea` before theirs: clears the last area's, lays only in areas 1 and 2) puts `BasinCount` 7 / `WreckCount` 9 mounds from a fixed seed per area (same on every machine) on fairly level sand, off spawn points, stations, the landing, the arrival pad, the wreck's plain and solid things. Each: a sludge cone (convex collider on World, `RockMeta`) stuck with tires, trash bags, crates (some alien, glowing) and litter, built in code. Shots stop on it; `MaxHealth` 900, at each quarter the top layer of junk sheds as tumbling `JunkBit`s and the mound sinks; at 0 only a stain is left and shots pass. The navmesh baker read the cone as a hollow shell and baked floor under its peak: an inner `Filler` plate stops that (off once the mound sinks). The navmesh is not rebaked when a pile is gone. Weapons (`PlayerWeapon`, melee, harpoon, trident) hit it like the sea floor. Online: joiners send hits (`Net.SendPileHit`, `NetPiles.cs`), the host sends stages (`SendPileList`, on a change and every 2 s). Test: `--junk` (shots need a window).

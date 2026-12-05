@@ -559,6 +559,9 @@ line here with every change.
   ring round the badge. Skill text is short and punchy (user's ask 12/4): `SkillDef.What` is one line, `SkillDef.Num(n)`
   its numbers, shown now -> next; "[blast]" in a line becomes the button. The page calls capstones ULTIMATE and a shut row says
   "N MORE POINTS TO UNLOCK" (user's ask 12/4: no jargon). Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
+- Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
+  (180/s), launcher 33.3 (80/s), Kraken anchor 75 a swing, swat 43 (65/s), Chef mallet 93.5 (110/s), fryer 8.5 a tick
+  (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump
@@ -597,12 +600,12 @@ line here with every change.
   their own terms (pinball, Eel, Chef) go through `PlayerWeapon.BotShot` (in `PinballBot.cs`), which stirs the sea like
   `PlayerWeapon.Shoot`.
   Pinball-Bot (175 health, user's ask, `Paint`
-  "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (34 a hit, user's ask) (the shot has the Gore Vac's aim
+  "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (33.3 a hit, 80 a second; 12/5, was 34) (the shot has the Gore Vac's aim
   assist: `GoreBall.NearestToLine` at launch, then `Pinball.Seek` homes gently until the first enemy hit, only when it would miss); a `Pinball` hitting
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
   (`pinball_hit_1..6`, cut from their recordings), a `PinballPopup` (x2, JACKPOT!), and a kick out at `BumperKick`+
   aimed most of the way (`ChainAim`) at the next enemy (`PinballFx.NextTarget`, `AimPoint`), flattened along the floor.
-  The Flipper Arms are real flippers (user's choice; 60 a flip at `FlipReach` 3.8 m): a click raises that flipper (the flip), holding keeps it up;
+  The Flipper Arms are real flippers (user's choice; 54 a flip, 180 a second (12/5, was 60), at `FlipReach` 3.8 m): a click raises that flipper (the flip), holding keeps it up;
   flips launch light enemies as `HumanPinball`s that bounce off other enemies; a hit out at the tip (`SweetFrom`) is
   PERFECT; a held flipper cradles your balls (`Pinball.Catch`, on the view model's flipper tip) and a flip as one rolls
   off after letting go is a SKILL SHOT. Skills: Rebound (more chain hits), Sweet Spot, Launch Pad (human pinballs),
@@ -678,7 +681,7 @@ line here with every change.
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
   mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (73, 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
+  left click a slow swing (75, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
   onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +4 degrees and +2%

@@ -4,7 +4,7 @@ using Godot;
 public static class EelFx
 {
 	// The Arc Lance: a held beam that arcs on to enemies near the one it holds, building Charge on each.
-	public const float TickTime = 0.1f, BeamDamage = 11f, BeamReach = 15f, ChainReach = 5f, ChainShare = 0.6f, AimWidth = 1.3f;
+	public const float TickTime = 0.1f, BeamDamage = 10.5f, BeamReach = 15f, ChainReach = 5f, ChainShare = 0.6f, AimWidth = 1.3f;
 	public const int Chains = 2;
 	public const float ChargeMain = 4f, ChargeChain = 3f, ChargeMax = 100f, ChargeHold = 2.5f, ChargeDecay = 10f;
 	public const float DischargePer = 1.2f, DischargeReach = 25f, DischargeCooldown = 1.5f;

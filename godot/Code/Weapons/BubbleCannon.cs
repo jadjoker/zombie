@@ -21,7 +21,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon BubbleCannon( int slot = 5 ) => new()
 	{
 		Name = "BubbleCannon", DisplayName = "Bubble Cannon", Slot = slot, ModelName = "bubble", Bubbles = true,
-		Damage = 45f, FireRate = 2.6f, Range = 2400f * U.In, SpreadDegrees = 0.4f, Recoil = 1.2f,
+		Damage = 46.2f /* 120 a second (12/5, was 45) */, FireRate = 2.6f, Range = 2400f * U.In, SpreadDegrees = 0.4f, Recoil = 1.2f,
 		MagazineSize = 6, StartingReserve = 48, ReloadTime = 1.7f, Automatic = false, ChargeTime = 0.7f,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.12f, FovKickPerShot = 1.5f, ShootSound = "bubble_blow",
 	};

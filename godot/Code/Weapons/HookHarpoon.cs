@@ -48,7 +48,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon HarpoonShotgun( int slot = 1 ) => new()
 	{
 		Name = "HarpoonGun", DisplayName = "4 Barrel Harpoon", Slot = slot, ModelName = "harpoongun", HarpoonGun = true,
-		Damage = 60f /* a harpoon (70, then 65, then 55 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
+		Damage = 64f /* a harpoon, 160 a second (12/5; 60, 70, then 65, then 55 before, user's asks) */, FireRate = 2.5f, Range = HookFx.HarpoonRange, SpreadDegrees = 0f, Recoil = 2.2f,
 		MagazineSize = HarpoonModel.Barrels /* four barrels, playtest 12/2 (two before) */, StartingReserve = 48 /* +8, then +4, user's asks */, ReloadTime = 1.536f /* 4% faster, user's ask */, Automatic = false,
 		MuzzleFlashScale = 0.3f, ShakePerShot = 0.35f, FovKickPerShot = 2.5f, ShootSound = "harpoon_shotgun",
 	};

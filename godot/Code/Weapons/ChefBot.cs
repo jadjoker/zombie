@@ -4,7 +4,7 @@ using Godot;
 public static class ChefFx
 {
 	// The Fish Fryer: a short spray of hot oil in a cone; everything in it cooks (Rare, Medium, Well Done).
-	public const float TickTime = 0.1f, FryDamage = 7f, FryReach = 7.2f, FryCone = 12f, CookPerTick = 5f;
+	public const float TickTime = 0.1f, FryDamage = 8.5f, FryReach = 7.2f, FryCone = 12f, CookPerTick = 5f;
 	public const float CookMax = 100f, RareAt = 30f, MediumAt = 65f, CookHold = 3f, CookDecay = 6f;
 	public static readonly float[] StageBonus = { 0f, 0.10f, 0.20f, 0.35f };
 	public const float HotOilPer = 0.1f, LongSpoutPer = 0.6f, QuickCookPer = 0.1f, BigTankPer = 0.2f, SeasonedPer = 0.05f, GreasePer = 5f, GreaseTime = 3f;
@@ -23,7 +23,7 @@ public static class ChefFx
 	public static Basis MalletAxes => new( new Vector3( 0f, 1f, 0f ), MathX.Rad( MalletRake ) - MathF.PI * 0.5f );
 	/// <summary> How far the handle points above the gun's forward (radians); third person turns it down by this. </summary>
 	public static float MalletTilt => MathF.PI * 0.5f - MathX.Rad( MalletRake );
-	public const float MalletDamage = 100f, MalletReach = 3.2f, MalletRadius = 0.5f, MalletArc = 16f, MalletCooldown = 0.85f, MalletWindUp = 0.18f, MalletStun = 0.5f;
+	public const float MalletDamage = 93.5f, MalletReach = 3.2f, MalletRadius = 0.5f, MalletArc = 16f, MalletCooldown = 0.85f, MalletWindUp = 0.18f, MalletStun = 0.5f;
 	public const float FlipDamage = 45f, FlipCooldown = 1.4f, FlipStun = 1.2f, FlipLift = 2.4f;
 	public const float HeavyMalletPer = 0.1f, QuickHandsPer = 0.05f, PancakePer = 0.1f, WideSwingPer = 0.04f, TenderisePer = 10f, ShortOrderPer = 2f;
 	public static float MealHeal( int n ) => 15f + 10f * n;

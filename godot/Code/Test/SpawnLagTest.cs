@@ -113,6 +113,11 @@ public partial class AutoTest
 			}
 			eggs[0].PoseCracked();
 			eggs[1].PoseHatched();
+			// A garden eel up out of its trash can, the lid open (#58): eels only live past the first stage, so nothing above has them.
+			var bed = EelBed.MakeAt( GetTree().CurrentScene as Node3D, new[] { from + eye.Basis.X * 2.5f - eye.Basis.Y * 0.8f } );
+			await Wait( 0.1f );
+			foreach ( var e in bed?.Eels ?? new List<GardenEel>() ) e?.ForceUp();
+			await Wait( 1.2f );
 			await Wait( 0.1f );
 			ShaderPrep.RecordFrom( GetTree().Root );
 			// The robot picker's tanks and painted robots.

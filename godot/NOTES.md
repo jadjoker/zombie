@@ -947,6 +947,12 @@ line here with every change.
   (`BiteDamage` 4; health `EelBed.HealthAt`: 45 on wave 11, +6 a wave, user's ask); a shot sends it ducking into its hole. The hole (`ShowHole`) is laid on the ground in the floor's own sand (`Stingray.Sand`, `SeaTerrain.ShadeAt`; Atlantis `CanalSand`) and fades out at its edge. One skinned spotted tube (`SpotShader`), its skin green, purple or orange (`Skins`, `Tint`, sent to joiners) on a chain built hanging
   down and turned upright; angry head (yellow eyes, slanted brows, a frown, an underbite of teeth on a jaw). Dev menu:
   Enemies, Garden eels. Test: `--eels` (shots need a window).
+  Trash cans (issue #58, "No Dumping"; `Creatures/TrashCan.cs`): each eel lives in a half buried steel can over its hole
+  (`TrashCan.For`, made by the eel itself so joiners get them too; grey, faded blue or rusty orange, leaning, goo on the rim,
+  a sand mound round its foot from `ShowHole`'s `MoundRadius`; a `Layers.Plant` solid, so shots still reach the eel). The lid
+  pops open (`can_clang`, silt puff) as the eel digs out and drops shut once it is hidden again; a killed eel's can waits for
+  the bed's next eel (gone after `RegrowMax` + 20 s with none, or with its eel when the area is cleared). `--spawnlag --record`
+  draws one open with its eel up for the warmup.
 - The puffer bomber (`Creatures/PufferBomber.cs`, `PufferLook.cs`, `EnemyKind.Puffer`, user's pick): a wave enemy from
   `WaveDirector.PufferFromWave` (3), `PufferChance` of each wave, at most `MaxPuffers` (4), weak on purpose (60 + 8 a wave), 8% faster (user's ask). A
   spotted pufferfish with the classic alien eyes; within `ArmRange` it lights its fuse (`FuseTime` 1.6 s: swells to `Swell`,

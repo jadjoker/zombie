@@ -108,6 +108,8 @@ void fragment() {
 	};
 
 	const float HoleRadius = 0.24f;
+	/// <summary> In its trash can (#58): a wider mound of sand heaped round the can's foot, so it reads as half buried. </summary>
+	const float MoundRadius = 0.5f, MoundHeight = 0.08f;
 
 	/// <summary>
 	/// The hole, once it has dug out: a dark mouth sunk in a low lip of churned sand, laid on the ground it sits on
@@ -120,11 +122,14 @@ void fragment() {
 			var centre = GlobalPosition;
 			var st = new SurfaceTool();
 			st.Begin( Mesh.PrimitiveType.Triangles );
-			const int rings = 9, segs = 28;
+			var canned = Can is not null;
+			var outer = canned ? MoundRadius : HoleRadius;
+			var rings = canned ? 14 : 9;
+			const int segs = 28;
 			for ( var i = 0; i <= rings; i++ )
 				for ( var k = 0; k < segs; k++ )
 				{
-					var r = HoleRadius * i / rings;
+					var r = outer * i / rings;
 					var a = MathF.Tau * k / segs;
 					var flat = new Vector3( MathF.Cos( a ) * r, 0f, MathF.Sin( a ) * r );
 					var ground = Sculpt.FloorBelow( this, centre + flat + Vector3.Up * 0.4f, 1.2f );
@@ -132,7 +137,14 @@ void fragment() {
 					// Sunk in the middle, a low lip of thrown up sand round it, back to the ground at the edge.
 					var lip = 0.018f * MathF.Exp( -MathF.Pow( (r - 0.09f) / 0.03f, 2f ) );
 					var sink = -0.03f * MathF.Max( 0f, 1f - r / 0.065f );
-					st.SetUV( new Vector2( r / HoleRadius, 0f ) );
+					if ( canned )
+					{
+						// Heaped against the can and sloping away to the floor.
+						var u = MathX.Clamp( (r - TrashCan.Radius) / (MoundRadius - TrashCan.Radius), 0f, 1f );
+						lip = MoundHeight * (1f - SmoothKit.Ease( u ));
+						sink = 0f;
+					}
+					st.SetUV( new Vector2( r / outer, 0f ) );
 					st.AddVertex( new Vector3( flat.X, ground - centre.Y + 0.006f + lip + sink, flat.Z ) );
 				}
 			for ( var i = 0; i < rings; i++ )

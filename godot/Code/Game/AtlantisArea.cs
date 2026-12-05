@@ -107,6 +107,7 @@ public static class AtlantisArea
 		}
 
 		Caustics.AddTo( level );
+		DumpingSigns.Place( level );
 		JunkPile.Lay( level );   // this area's junk piles (none past the wreck site), before the navmesh
 		Nav.Bake( level );
 		Atlantis.AddGlobeCollider();

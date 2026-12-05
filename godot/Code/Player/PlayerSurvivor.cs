@@ -123,6 +123,7 @@ public partial class PlayerSurvivor : Node
 
 	public void Respawn( Vector3 position, bool fullReset )
 	{
+		OilFireRing.Forget( this );   // the king's fire takes them in wherever they come back
 		if ( NetWorld.ForwardRespawn( this, position, fullReset ) ) return;   // online: another player's robot comes back on its own machine
 		ClearDowned();
 		if ( fullReset && !Controller.IsRemote ) Relics.Clear();

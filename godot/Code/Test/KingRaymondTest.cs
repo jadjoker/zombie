@@ -340,7 +340,9 @@ public partial class AutoTest
 		Check( crownTested && crownLoss > crownBody * 1.5f, $"the cracked crown took no bonus damage ({crownLoss:0.0} vs {crownBody:0.0})" );
 		Check( OilSlick.Spilled - bellyOil >= 3, "the king's belly did not spill when he crashed" );
 		Check( !king.HasCrown, "the king's crown did not come off in phase 2" );
-		Check( ring is not null && ringStart <= Stingray.FireMax, "no burning ring in phase 2" );
+		Check( ring is not null, "no burning ring in phase 2" );
+		var inside = ring is null ? 0f : ring.Radius - (player.GlobalPosition - ring.Centre).Flat().Length();
+		Check( ring is not null && inside >= Stingray.FireMargin - 0.5f, $"the burning ring lit with the player outside it or on its edge ({inside:0.0} m in)" );
 		Check( king.Rows == 4, $"the phase 2 carpet bomb has {king.Rows} rows, not 4" );
 
 		// Oil Rain: drops fall round the player and spill.
@@ -380,6 +382,22 @@ public partial class AutoTest
 		Check( ringEnd < ringStart - 0.5f && ringEnd >= Stingray.FireMin - 0.01f, $"the burning ring did not creep in ({ringStart:0.0} to {ringEnd:0.0} m)" );
 		Check( OilSlick.PeakCount <= OilSlick.Max && OilSlick.PeakBurning <= OilSlick.MaxBurning, $"too many slicks ({OilSlick.PeakCount}, burning {OilSlick.PeakBurning})" );
 		burns?.Clear();
+
+		// A player coming back outside the fire (a respawn far off) is taken in, not burned.
+		if ( king.FireRing is { } fire )
+		{
+			var widened = OilFireRing.Widened;
+			var burnt = OilFireRing.Burns;
+			var away = fire.Centre + ahead * (fire.Radius + 12f);
+			survivor.Respawn( away with { Y = SeaTerrain.HeightAt( away.X, away.Z ) + 0.1f }, fullReset: false );
+			await Wait( 0.6f );
+			var gap = fire.Radius - (player.GlobalPosition - fire.Centre).Flat().Length();
+			GD.Print( $"[autotest] kingray: respawned outside the fire: widened {OilFireRing.Widened - widened}, now {gap:0.0} m inside, burns {OilFireRing.Burns - burnt}" );
+			Check( OilFireRing.Widened > widened && gap > 0.5f && OilFireRing.Burns == burnt, "a player respawned outside the fire was burned instead of taken in" );
+			Place( open + ahead * 6f, -ahead );
+			player.GlobalPosition = fire.Centre + Vector3.Up * 0.1f;
+			await Wait( 0.3f );
+		}
 
 		// The ground: nothing of him went into it (except while buried).
 		GD.Print( $"[autotest] kingray: lowest clearance over the ground {Stingray.LowestClearance:0.00} m ({Stingray.LowestWhen})" );

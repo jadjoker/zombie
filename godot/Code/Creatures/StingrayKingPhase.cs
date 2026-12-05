@@ -34,7 +34,7 @@ public partial class Stingray
 	public const float CallTime = 1.6f;
 	/// <summary> Phase 2: a paired shock ring comes this long after its partner. </summary>
 	public const float PairGap = 0.18f;
-	public const float FireStart = 26f, FireMax = 40f, FireMin = 13f, FireCreep = 0.22f;
+	public const float FireStart = 26f, FireMin = 13f, FireCreep = 0.22f, FireMargin = 4f;
 
 	/// <summary> Tests: breaks, Spill and Spark runs (slicks laid, sparks flicked), rain drops, rays called. </summary>
 	public static int KingBreaks, SpillRuns, SpillSlicks, SparkFlicks, RainDropsOut, RaysCalled;
@@ -349,11 +349,20 @@ public partial class Stingray
 	{
 		if ( !Puppet )
 		{
-			fireCentre = GlobalPosition;
-			// Big enough to take in every player now (they are not caught outside it), up to a limit.
-			var far = FireStart;
-			foreach ( var p in PlayerSurvivor.All ) if ( p.IsAlive ) far = MathF.Max( far, (p.RealPosition - fireCentre).Flat().Length() + 4f );
-			fireRadius = MathF.Min( far, FireMax );
+			// Centred on the fight (the king and every player) and big enough to take every player in: nobody is caught outside.
+			var (lo, hi) = (GlobalPosition, GlobalPosition);
+			foreach ( var p in PlayerSurvivor.All )
+			{
+				if ( !p.IsAlive ) continue;
+				var at = p.RealPosition;
+				lo = new Vector3( MathF.Min( lo.X, at.X ), lo.Y, MathF.Min( lo.Z, at.Z ) );
+				hi = new Vector3( MathF.Max( hi.X, at.X ), hi.Y, MathF.Max( hi.Z, at.Z ) );
+			}
+			fireCentre = new Vector3( (lo.X + hi.X) * 0.5f, GlobalPosition.Y, (lo.Z + hi.Z) * 0.5f );
+			var far = (GlobalPosition - fireCentre).Flat().Length() + FireMargin;
+			foreach ( var p in PlayerSurvivor.All ) if ( p.IsAlive ) far = MathF.Max( far, (p.RealPosition - fireCentre).Flat().Length() + FireMargin );
+			// The usual size; players further apart than that still all get taken in.
+			fireRadius = MathF.Max( far, FireStart );
 			Speed *= 1.2f;
 			BombRunSpeed *= 1.15f;
 		}
@@ -444,6 +453,16 @@ public partial class OilFireRing : Node3D
 	ImmediateMesh band;
 	StandardMaterial3D bandPaint;
 	readonly Dictionary<ulong, double> lastCurse = new();
+	/// <summary> Players that have been inside since they last came back: one turning up outside (respawned, joined) widens it. </summary>
+	readonly HashSet<ulong> been = new();
+	/// <summary> Tests: times it widened for a player who turned up outside it. </summary>
+	public static int Widened;
+
+	/// <summary> A player came back (respawned somewhere): the next time it sees them outside, it takes them in. </summary>
+	public static void Forget( Node player )
+	{
+		foreach ( var r in All ) r.been.Remove( player.GetInstanceId() );
+	}
 	const int Flames = 36;
 
 	public static OilFireRing Light( Node3D scene, Node3D owner, Vector3 centre, float radius, bool harmless )
@@ -511,12 +530,15 @@ public partial class OilFireRing : Node3D
 		var now = Clock.Now;
 		foreach ( var p in PlayerSurvivor.All )
 		{
-			if ( !p.IsAlive ) continue;
+			var id = p.GetInstanceId();
+			if ( !p.IsAlive ) { been.Remove( id ); continue; }
 			var feet = p.RealPosition;
-			if ( (feet - Centre).Flat().Length() < Radius - 0.4f ) continue;
+			var off = (feet - Centre).Flat().Length();
+			if ( off < Radius - 0.4f ) { been.Add( id ); continue; }
+			// Never been inside (lit round them, respawned or joined outside): it takes them in rather than burning them.
+			if ( been.Add( id ) ) { Radius = off + Stingray.FireMargin; Widened++; Place(); continue; }
 			Burns++;
 			p.Health?.OnDamage( new DamageInfo { Damage = BurnDps * 0.25f, Attacker = IsInstanceValid( owner ) ? owner : null, Position = feet + Vector3.Up * 0.3f, Origin = Centre } );
-			var id = p.GetInstanceId();
 			if ( !lastCurse.TryGetValue( id, out var t ) || now - t > 1.5f ) { lastCurse[id] = now; p.Afflictions?.Cursed( PlayerAfflictions.Curse.Burn ); }
 		}
 	}

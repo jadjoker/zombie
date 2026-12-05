@@ -198,7 +198,7 @@ public partial class PlayerWeapon : Node
 	public static PlayerWeapon TridentSpear( int slot = 2 ) => new()
 	{
 		Name = "Trident Spear", DisplayName = "Trident & Shield", Slot = slot, ModelName = "spear",
-		Damage = 90f, FireRate = 1.6f, Range = 220f * U.In, MagazineSize = 1, StartingReserve = 0, Automatic = false,
+		Damage = 94f /* 150 a second (12/5, was 90) */, FireRate = 1.6f, Range = 220f * U.In, MagazineSize = 1, StartingReserve = 0, Automatic = false,
 		MuzzleFlashScale = 0f, Spear = true,
 	};
 

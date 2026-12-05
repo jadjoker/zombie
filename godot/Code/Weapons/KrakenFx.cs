@@ -8,7 +8,7 @@ using Godot;
 public static class KrakenFx
 {
 	// ---- Octopus Gun: Swat (left click) ----
-	public const float SwatDamage = 40f, SwatReach = 4f, SwatArc = 70f, SwatCooldown = 0.66f, SwatWindUp = 0.12f, SwatStrike = 0.16f;
+	public const float SwatDamage = 53f /* 80 a second (12/5; 43, 40 before) */, SwatReach = 4f, SwatArc = 70f, SwatCooldown = 0.66f, SwatWindUp = 0.12f, SwatStrike = 0.16f;
 	public const float SwatKnock = 8.5f, SwatLift = 3.2f, SpikeScale = 1.5f, SpikeSpeed = 15f, Flinch = 0.3f;
 	public const float HeavyArmPer = 0.09f, LongReachPer = 0.4f, LongReachArcPer = 8f;
 	// Knocked or spiked mobs bowl over what they hit.
@@ -25,14 +25,16 @@ public static class KrakenFx
 	// list), hold it still and crush it for `SqueezeHold` (longer a rank), then erupt and throw whatever lives (12/4) ----
 	public const float SqueezinFling = 2f, SqueezeOut = 0.7f;
 	public const float SqueezeHold = 1.5f, SqueezeHoldPer = 0.5f, SqueezeTick = 0.25f;
-	public const float CrushMin = 10f, CrushMax = 40f, CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
+	public const float CrushMin = 15f, CrushMax = 45f, /* +5 each (12/5, was 10 to 40) */ CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
 	public const float SwingHeadLong = 1.05f, SwingHeadWide = 1.15f, SwingHeadTall = 1.2f, SwingBelow = 1.8f, SwingChainRadius = 0.9f, SwingFollow = 0.2f, SwingBoxBase = 1.15f, LongChainSwingPer = 0.03f, LongChainReachPer = 0.2f;
-	public const float SwingDamage = 73f, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
+	public const float SwingDamage = 83f /* +8 (12/5; 75, 73, 70 before) */, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
 	public const float CastDamage = 50f, CastBackDamage = 30f, CastRange = 12f, CastOut = 30f, CastBack = 22f, CastThud = 0.15f, CastCooldown = 1.6f, CastRadius = 1f;
 	public const float IronWeightPer = 0.1f, LongChainPer = 1f, BroadsidePer = 4f, BroadsideKnockPer = 0.02f, QuickHaulPer = 0.05f;   // 12/4: smaller ranks
-	public const float BarnaclePer = 6f, BarnacleTime = 3f, UndertowPer = 1.5f;
+	public const float BarnaclePer = 6f, BarnacleTime = 3f;
+	/// <summary> Undertow: the share of the cast's pull a hit enemy is dragged back with, full at 5 points (it used to cap at 3, so points 4 and 5 did nothing). </summary>
+	public static float UndertowPull( int n ) => MathF.Min( 1f, 0.35f + 0.13f * n );
 	public const float SinkRadius = 4f, SinkCooldown = 15f, SinkFlight = 0.9f, SinkRange = 22f, SinkStagger = 1.2f;
 	public static float SinkDamage( int n ) => 150f + 50f * (n - 1);
 	// ---- Tentacle Vault (mouse 4) and the Abyss tree ----

@@ -543,7 +543,7 @@ line here with every change.
 - Skill trees (user's design, replacing the pickup drops): `Player/Skills.cs` (`SkillId`, `SkillDef`, `Skills.All`, the
   per-player `PlayerSkills` node: ranks, `Tokens`, `Earned`). Each robot has three trees (primary, secondary, core), each
   three rows of two skills and a capstone; a skill takes 5 points (3 for the capstones, Biden Blast, Trident Swarm,
-  Clusterfunk, Big Ball Energy, Mother Gloop, Gooquake), and `Skills.UnlockPoints` (3) in a row open the next. Clearing a wave gives a token
+  Clusterfunk and Double Jump), and `Skills.UnlockPoints` (3) in a row open the next. Clearing a wave gives a token
   (`WaveDirector`, up to `Skills.MaxTokens` 50 a run); a new run clears them; no refunds (user's choice). Pausing opens
   the trees (`Game/SkillTreePage.cs`; click or A buys a point); the arrow on the right (or a bumper) goes to the menu
   page. Skills that were pickups (`SkillDef.Perk`) feed `PlayerPerks.Count`, so their code stays in PlayerPerks; the
@@ -554,6 +554,14 @@ line here with every change.
   in (`Reach` 5.5 m +1.5 m a point; it hurts `DamageCut` 30% less, playtest 12/1) for `Life` s (bent light via a screen-texture lens, accretion disc, horizon rim, negative light), then bursts; the gore it swallows goes into the Gore Vac's tank, 2 a piece, `PlayerWeapon.HoleGunkPer`; recycled lumps stay at 0.1).
   Weak spots for Headhunter are `Creature.WeakSpot`. Icons: `python Tools/godot/make_skill_icons.py`. Dev menu: Player,
   Skill trees. Test: `--skills` (with `--shots` in a window: the tree page and the black hole).
+  `--treeshots`: every robot's tree page (all 21 skills on screen, captions fit, the d-pad reaches every skill from
+  Resume, every rank's text filled in); with `--shots` in a window, `tree_<id>.png` each. The pad's focus is a white
+  ring round the badge. Skill text is short and punchy (user's ask 12/4): `SkillDef.What` is one line, `SkillDef.Num(n)`
+  its numbers, shown now -> next; "[blast]" in a line becomes the button. The page calls capstones ULTIMATE and a shut row says
+  "N MORE POINTS TO UNLOCK" (user's ask 12/4: no jargon). Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
+- Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
+  (180/s), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5), Chef mallet 93.5 (110/s), fryer 8.5 a tick
+  (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump
@@ -592,12 +600,12 @@ line here with every change.
   their own terms (pinball, Eel, Chef) go through `PlayerWeapon.BotShot` (in `PinballBot.cs`), which stirs the sea like
   `PlayerWeapon.Shoot`.
   Pinball-Bot (175 health, user's ask, `Paint`
-  "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (34 a hit, user's ask) (the shot has the Gore Vac's aim
+  "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (33.3 a hit, 80 a second; 12/5, was 34) (the shot has the Gore Vac's aim
   assist: `GoreBall.NearestToLine` at launch, then `Pinball.Seek` homes gently until the first enemy hit, only when it would miss); a `Pinball` hitting
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
   (`pinball_hit_1..6`, cut from their recordings), a `PinballPopup` (x2, JACKPOT!), and a kick out at `BumperKick`+
   aimed most of the way (`ChainAim`) at the next enemy (`PinballFx.NextTarget`, `AimPoint`), flattened along the floor.
-  The Flipper Arms are real flippers (user's choice; 60 a flip at `FlipReach` 3.8 m): a click raises that flipper (the flip), holding keeps it up;
+  The Flipper Arms are real flippers (user's choice; 54 a flip, 180 a second (12/5, was 60), at `FlipReach` 3.8 m): a click raises that flipper (the flip), holding keeps it up;
   flips launch light enemies as `HumanPinball`s that bounce off other enemies; a hit out at the tip (`SweetFrom`) is
   PERFECT; a held flipper cradles your balls (`Pinball.Catch`, on the view model's flipper tip) and a flip as one rolls
   off after letting go is a SKILL SHOT. Skills: Rebound (more chain hits), Sweet Spot, Launch Pad (human pinballs),
@@ -669,7 +677,7 @@ line here with every change.
   eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3). 12/4 (user's ask): no
   more holding right click (right click always fires a stake on the press); with Squeezin' the eruption's tentacles
   wrap every mob in the circle the Whiplash can throw instead of launching it (`KrakenEruption.Strike` ->
-  `KrakenSqueeze.Grab`), hold it still (pinned where it was grabbed, `pin`, and dazed) and crush it 10 to 40 a second
+  `KrakenSqueeze.Grab`), hold it still (pinned where it was grabbed, `pin`, and dazed) and crush it 15 to 45 a second (12/5, was 10 to 40)
   (ramping over the hold) for `SqueezeHold` 1.5 s (+0.5 s a rank; 12/4, was 3 s), then the arm lets go and erupts
   straight up like an eruption tentacle, throwing what lives up and a little out (`Erupt`, `Erupting`, `SqueezeOut`);
   an aftershock leaves wrapped mobs wrapped; a crush kill pops (`Pop`, 40 splash in 3 m). The squeeze stretches the
@@ -682,7 +690,7 @@ line here with every change.
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
   mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (73, 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
+  left click a slow swing (83, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
   onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +4 degrees and +2%

@@ -143,7 +143,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon PinballLauncher( int slot = 1 ) => new()
 	{
 		Name = "PinballLauncher", DisplayName = "Pinball Launcher", Slot = slot, ModelName = "pinball", Pinball = true,
-		Damage = 34f /* user's ask */, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
+		Damage = 33.3f /* 80 a second (12/5, was 34) */, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
 		MagazineSize = 5, StartingReserve = 60, ReloadTime = 1.8f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1.2f, ShootSound = "plunger_launch",
 	};
@@ -151,7 +151,7 @@ public partial class PlayerWeapon
 	public static PlayerWeapon FlipperArms( int slot = 2 ) => new()
 	{
 		Name = "FlipperArms", DisplayName = "Flipper Arms", Slot = slot, ModelName = "flippers", Flippers = true,
-		Damage = 60f, FireRate = 1f / PinballFx.FlipCooldown, Range = PinballFx.FlipReach, SpreadDegrees = 0f, Recoil = 0.6f,
+		Damage = 54f /* 180 a second (12/5, was 60) */, FireRate = 1f / PinballFx.FlipCooldown, Range = PinballFx.FlipReach, SpreadDegrees = 0f, Recoil = 0.6f,
 		MagazineSize = 1, StartingReserve = 0, ReloadTime = 0.1f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.2f, FovKickPerShot = 1.5f, ShootSound = "flipper",
 	};

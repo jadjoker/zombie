@@ -28,7 +28,8 @@ public partial class SkillTreePage : Control
 
 		var margin = new MarginContainer();
 		margin.SetAnchorsPreset( LayoutPreset.FullRect );
-		foreach ( var side in new[] { "left", "right" } ) margin.AddThemeConstantOverride( $"margin_{side}", 110 );
+		// Wide enough on both sides that the menu arrow (112 px, 16 from the edge) sits clear of the right tree.
+		foreach ( var side in new[] { "left", "right" } ) margin.AddThemeConstantOverride( $"margin_{side}", 146 );
 		margin.AddThemeConstantOverride( "margin_top", 28 );
 		margin.AddThemeConstantOverride( "margin_bottom", 24 );
 		margin.MouseFilter = MouseFilterEnum.Ignore;
@@ -71,7 +72,7 @@ public partial class SkillTreePage : Control
 		detailRank = UiStyle.Tag( top, 16, UiStyle.Teal, HorizontalAlignment.Left );
 		detailRank.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		detailNow = UiStyle.Text( lines, 19, UiStyle.Readout, HorizontalAlignment.Left );
-		detailNext = UiStyle.Text( lines, 19, UiStyle.Teal, HorizontalAlignment.Left );
+		detailNext = UiStyle.Text( lines, 23, UiStyle.Teal, HorizontalAlignment.Left );
 		detailNeed = UiStyle.Text( lines, 17, UiStyle.Gold, HorizontalAlignment.Left );
 		foreach ( var l in new[] { detailNow, detailNext, detailNeed } ) l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
@@ -119,7 +120,7 @@ public partial class SkillTreePage : Control
 	void Build( string robot )
 	{
 		builtFor = robot;
-		foreach ( var c in trees.GetChildren() ) c.QueueFree();
+		foreach ( var c in trees.GetChildren() ) { trees.RemoveChild( c ); c.QueueFree(); }   // out now, so the new panels keep their names
 		nodes.Clear();
 		locks.Clear();
 		treePoints.Clear();
@@ -151,7 +152,7 @@ public partial class SkillTreePage : Control
 				foreach ( var def in Skills.Tree( robot, t ).Where( d => d.Row == row ) )
 				{
 					var cell = new VBoxContainer { CustomMinimumSize = new Vector2( 150, 0 ) };
-					cell.AddThemeConstantOverride( "separation", 3 );
+					cell.AddThemeConstantOverride( "separation", 10 );   // room for the focus ring above the caption
 					line.AddChild( cell );
 					var node = new SkillNode { Def = def, Name = def.Id.ToString(), CustomMinimumSize = new Vector2( 92, 92 ), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
 					node.Pressed += () => Buy( node );
@@ -185,7 +186,7 @@ public partial class SkillTreePage : Control
 	void Refresh()
 	{
 		if ( !IsInsideTree() ) return;
-		if ( footerHint is not null ) footerHint.Text = $"Clear a wave: +1 token (up to {Skills.MaxTokens} a run)   ·   {Skills.UnlockPoints} points in a row open the next   ·   {(Controls.IsController ? $"{(Controls.IsPlayStation ? "Cross" : "A")} on" : "click")} a skill to buy a point   ·   {(Controls.IsController ? "LB RB" : "the arrow")}: menu";
+		if ( footerHint is not null ) footerHint.Text = $"+1 token a wave   ·   {Skills.UnlockPoints} points open the next row   ·   {(Controls.IsController ? (Controls.IsPlayStation ? "Cross" : "A") : "Click")}: upgrade   ·   {(Controls.IsController ? (Controls.IsPlayStation ? "L1 R1" : "LB RB") : "Arrow")}: menu";
 		var robot = RobotClass.Current.Id;
 		if ( builtFor != robot ) Build( robot );
 		robotName.Text = $"{RobotClass.Current.Name}  ·  {RobotClass.Current.Weapons}";
@@ -198,7 +199,9 @@ public partial class SkillTreePage : Control
 		{
 			var got = skills?.RowPoints( r, t, row - 1 ) ?? 0;
 			var open = got >= Skills.UnlockPoints;
-			label.Text = open ? (row == Skills.Rows ? "▼  CAPSTONE  ▼" : "▼") : $"{got} / {Skills.UnlockPoints} points to open";
+			var left = Skills.UnlockPoints - got;
+			var more = $"{left} MORE POINT{(left == 1 ? "" : "S")} TO UNLOCK";
+			label.Text = open ? (row == Skills.Rows ? "▼  ULTIMATE  ▼" : "▼") : row == Skills.Rows ? $"ULTIMATE   ·   {more}" : more;
 			label.Modulate = open ? Colors.White : new Color( 1f, 1f, 1f, 0.8f );
 		}
 		foreach ( var (label, r, t) in treePoints ) label.Text = $"{skills?.TreePoints( r, t ) ?? 0} points";
@@ -213,15 +216,18 @@ public partial class SkillTreePage : Control
 		var rank = skills?.Held( d.Id ) ?? 0;
 		detailName.Text = d.Name.ToUpperInvariant();
 		UiStyle.StyleBig( detailName, 28, d.Colour.Lightened( 0.2f ) );
-		detailRank.Text = $"{rank} / {d.Max}   ·   {(d.Capstone ? "capstone" : $"row {d.Row + 1}")}   ·   {Skills.TreeName( d.Robot, d.Tree )}";
-		detailNow.Text = Controls.Prompts( rank > 0 ? $"Now: {d.Says( rank )}" : $"First point: {d.Says( 1 )}" );
-		detailNext.Text = Controls.Prompts( rank > 0 && rank < d.Max ? $"Next point: {d.Says( rank + 1 )}" : rank >= d.Max ? "Full" : "" );
+		// Short and punchy (user's ask 12/4): what it does in a line, then its numbers now -> next.
+		detailRank.Text = $"{rank}/{d.Max}{(d.Capstone ? "   ·   ULTIMATE" : "")}";
+		detailNow.Text = Controls.Prompts( d.What.Replace( "[blast]", Controls.Label( "blast" ) ) );
+		detailNext.Text = rank <= 0 ? $"→  {d.Num( 1 )}" : rank < d.Max ? $"{d.Num( rank )}   →   {d.Num( rank + 1 )}" : $"{d.Num( rank )}   ·   MAXED";
 		detailNeed.Text = skills is null ? ""
-			: !skills.Unlocked( d ) ? $"Locked: put {Skills.UnlockPoints} points in {(d.Row == Skills.Rows ? "the last row" : $"row {d.Row}")} of this tree"
+			: !skills.Unlocked( d ) ? MoreToUnlock( Skills.UnlockPoints - skills.RowPoints( d.Robot, d.Tree, d.Row - 1 ) )
 			: rank >= d.Max ? ""
-			: skills.Tokens <= 0 ? "No tokens: clear waves to earn them"
-			: Controls.IsController ? $"{(Controls.IsPlayStation ? "Cross" : "A")} to put a token in it" : "Click to put a token in it";
+			: skills.Tokens <= 0 ? "No tokens   ·   clear a wave"
+			: Controls.IsController ? $"{(Controls.IsPlayStation ? "Cross" : "A")}: upgrade" : "Click: upgrade";
 	}
+
+	static string MoreToUnlock( int left ) => $"Spend {left} more point{(left == 1 ? "" : "s")} in the row above to unlock";
 
 	public override void _Process( double delta )
 	{
@@ -283,6 +289,14 @@ public partial class SkillNode : Button
 		if ( buyable ) { box.ShadowColor = UiStyle.Teal with { A = 0.35f + 0.25f * pulse }; box.ShadowSize = 8; }
 		else if ( full ) { box.ShadowColor = UiStyle.Gold with { A = 0.4f }; box.ShadowSize = 6; }
 		DrawStyleBox( box, rect );
+		if ( HasFocus() )
+		{
+			// The pad's cursor: a white ring just outside the badge, so it reads on every rim colour.
+			var ring = new StyleBoxFlat { DrawCenter = false, BorderColor = Colors.White with { A = 0.75f + 0.25f * pulse }, CornerDetail = 6 };
+			ring.SetCornerRadiusAll( Def.Capstone ? 54 : 24 );
+			ring.SetBorderWidthAll( 3 );
+			DrawStyleBox( ring, rect.Grow( 7f ) );
+		}
 		if ( PerkPickup.Icon( Def.Icon ) is { } icon )
 		{
 			var inset = Def.Capstone ? 14f : 10f;

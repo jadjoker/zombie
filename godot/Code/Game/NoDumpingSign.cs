@@ -16,6 +16,8 @@ public partial class NoDumpingSign : Node3D
 	Node3D board;
 	readonly List<MeshInstance3D> drips = new();
 	float time;
+	/// <summary> A sunken copy out on the sea floor (issue #60): dirtier enamel, less glow, and the drips run on their own. </summary>
+	bool sunk;
 
 	public static NoDumpingSign Make( Node parent )
 	{
@@ -43,8 +45,8 @@ public partial class NoDumpingSign : Node3D
 		board = new Node3D { Name = "Board", Rotation = new Vector3( 0f, 0f, -0.035f ) };
 		AddChild( board );
 		// A little glow of their own, so the enamel stays cream and the red stays red at night (filmed: both went brown).
-		var enamel = Mat( Enamel, 0.55f, 0f, 0.45f );
-		var red = Mat( Red, 0.6f, 0f, 0.3f );
+		var enamel = sunk ? Mat( Grime, 0.85f, 0f, 0.12f ) : Mat( Enamel, 0.55f, 0f, 0.45f );
+		var red = sunk ? Mat( Red.Darkened( 0.25f ), 0.85f, 0f, 0.12f ) : Mat( Red, 0.6f, 0f, 0.3f );
 		var rust = Mat( Rust, 0.9f );
 		var dark = Mat( new Color( 0.2f, 0.2f, 0.22f ), 0.4f, 0.6f );
 		// The board and its red border.
@@ -105,7 +107,7 @@ public partial class NoDumpingSign : Node3D
 
 	void Words( string text, Vector3 at, float pixel, Color colour, Font font, int size )
 	{
-		var l = new Label3D { Text = text, Font = font, FontSize = size, PixelSize = pixel, Modulate = colour, Position = at, OutlineSize = 0, Shaded = false, DoubleSided = false };
+		var l = new Label3D { Text = text, Font = font, FontSize = size, PixelSize = pixel, Modulate = sunk ? colour.Darkened( 0.35f ) : colour, Position = at, OutlineSize = 0, Shaded = false, DoubleSided = false };
 		board.AddChild( l );
 	}
 
@@ -122,12 +124,22 @@ public partial class NoDumpingSign : Node3D
 	/// <summary> Held in front of the camera: down to the left, turned a little toward the dock, with a slow sway. </summary>
 	public void Hold( Transform3D camera, float dt )
 	{
-		time += dt;
 		var b = camera.Basis.Orthonormalized();
 		var at = camera.Origin + b * new Vector3( -0.62f + 0.01f * MathF.Sin( time * 0.6f ), -0.05f + 0.012f * MathF.Sin( time * 0.83f ), -2.15f );
 		var turn = new Basis( Vector3.Up, 0.16f + 0.012f * MathF.Sin( time * 0.5f ) ) * new Basis( Vector3.Right, -0.03f );
 		GlobalTransform = new Transform3D( b * turn, at );
-		// The drips creep down and start again.
+		Drip( dt );
+	}
+
+	public override void _Process( double delta )
+	{
+		if ( sunk ) Drip( (float)delta );
+	}
+
+	/// <summary> The drips creep down and start again. </summary>
+	void Drip( float dt )
+	{
+		time += dt;
 		for ( var i = 0; i < drips.Count; i++ )
 		{
 			var u = (time * 0.05f + i * 0.37f) % 1f;

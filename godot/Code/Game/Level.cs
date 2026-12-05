@@ -64,6 +64,7 @@ public partial class Level : Node3D
 		if ( water ) { SeaDressing.Add( this, taken ); SeaTerrain.Settle( FindChild( "Sea Dressing", false, false ) as Node3D ); }
 		// The coral reef round the starting basin and the floating alien plants (issue #35).
 		if ( water && SeaTerrain.Active ) AlienReef.Add( this, taken );
+		if ( water ) DumpingSigns.Place( this, taken );   // the sunken NO DUMPING signs (issue #60)
 		// Plants and rocks made solid once they are all in place (so the navmesh goes round them too).
 		if ( water ) VegetationColliders.Add( this );
 		// Junk piles (issue #61): solid, so before the navmesh.

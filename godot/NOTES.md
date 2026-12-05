@@ -560,7 +560,7 @@ line here with every change.
   its numbers, shown now -> next; "[blast]" in a line becomes the button. The page calls capstones ULTIMATE and a shut row says
   "N MORE POINTS TO UNLOCK" (user's ask 12/4: no jargon). Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
 - Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
-  (180/s), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5; the swat was replaced by the Grip the same day), Chef mallet 93.5 (110/s), fryer 8.5 a tick
+  (180/s; replaced by the Pop Bumper, 60 a pop), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5; the swat was replaced by the Grip the same day), Chef mallet 93.5 (110/s), fryer 8.5 a tick
   (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
@@ -605,19 +605,24 @@ line here with every change.
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
   (`pinball_hit_1..6`, cut from their recordings), a `PinballPopup` (x2, JACKPOT!), and a kick out at `BumperKick`+
   aimed most of the way (`ChainAim`) at the next enemy (`PinballFx.NextTarget`, `AimPoint`), flattened along the floor.
-  The Flipper Arms are real flippers (user's choice; 54 a flip, 180 a second (12/5, was 60), at `FlipReach` 3.8 m): a click raises that flipper (the flip), holding keeps it up;
-  flips launch light enemies as `HumanPinball`s that bounce off other enemies; a hit out at the tip (`SweetFrom`) is
-  PERFECT; a held flipper cradles your balls (`Pinball.Catch`, on the view model's flipper tip) and a flip as one rolls
-  off after letting go is a SKILL SHOT. Skills: Rebound (more chain hits), Sweet Spot, Launch Pad (human pinballs),
-  Ball Return, Ramp (human pinballs crash down). Models: `Tools/blender/pinball_guns.py` (gun space, exported without
-  the Y-up turn) to `pinball_launcher.glb` and `pinball_flippers.glb`, posed by `PinballModels.PoseLauncher` and
-  `PoseFlippers` (plunger, spring, ball count lights, flippers on the tilted deck); the plunger at the back pulls on its
+  The Pop Bumper replaced the Flipper Arms (12/5, user's design: a chain partner for the ball when no enemies or only a
+  boss are left; `PopBumper.cs`, 60 a pop, carry 2 (`BumperMax`), the oldest goes when you throw a third). Click throws
+  one; it lands with a pop (`LandPop`, light enemies launched as `HumanPinball`s, heavy ones shoved and stunned), lures
+  light enemies in (`LureRange`), pops what touches it, and right click pops round every bumper (`ManualPopReach`).
+  A ball hitting it is kicked (`Kick`) at the nearest enemy, else at your other bumper, so a lone boss or an empty
+  field still rallies (`Pinball.Bumped`, `toBumper`; `BounceOffEnemy` heads to a bumper when no enemy is next). Each kick
+  costs a hit (`BumperHits` 15), and it lasts `BumperLife` 30 s. Skills (Bumper Crop): Hard Kick, Big Bumper, Bright
+  Lights (lure), Steel Post (life, hits), Rally (faster each kick), Spare Bumper (+1 carried), ULTIMATE Bumper Lane (two
+  bumpers zap what crosses between them). The launcher's old Bumper skill is now Kicker. Models: `PinballModels.Bumper`
+  (in code, neon skirt, chrome post, star cap), `BumperGun` holds one, posed by `PoseBumper`. Launcher model:
+  `Tools/blender/pinball_guns.py` (gun space, exported without the Y-up turn) to `pinball_launcher.glb`, posed by
+  `PinballModels.PoseLauncher` (plunger, spring, ball count lights); the plunger at the back pulls on its
   own as the trigger is held (a hand pulling it was tried and dropped, user's choice). Mouse 4 is the roll
   (`JetpackToys.RollStep` through `PlayerController.MoveOverride`): third person while it lasts, a glass pinball shell,
   its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); enemies take `RollDamagePer` a m/s, light
   ones fly off as `HumanPinball`s, heavy ones bounce it off. Suit `PlayfieldTexture`. Balance as for Hook: skill
   effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave.
-  Sounds `boing`, `pinball_ding`, `flipper`. Test: `--pinballbot`.
+  Sounds `boing`, `pinball_ding`. Test: `--pinballbot`.
   Lag with many balls out (Dec 2026, `--pinballperf`, a window; `--split` switches each look off in turn): a ball hit
   ran a full shot wound (dented mesh, flesh chunks, chips, a chunked stump on a cut), ~6 ms, dozens a second. Now only
   `BotBall.GorePerSecond` (8) ball hits a second (all balls together, `GoreBurst` 4 at once) leave one; the rest set
@@ -792,7 +797,7 @@ line here with every change.
   (`Net.SendReviving`, `SendRevive`). HUD: DOWNED with the bleed-out and the revive bar, HOLD E TO REVIVE, and DOWNED:
   REVIVE! over teammates (`TeamHud`). Test: `--revive` (host and joiner; CI runs it).
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both). `--netrobots`
-  (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, flipper, roll, arc beam, ride, fryer and mallet on the
+  (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, bumper, roll, arc beam, ride, fryer and mallet on the
   host's crabs (600 hp: 1000+ is too heavy to reel), the Warden hearing it, Davey's sink. `--netsoak` (bug hunting, not
   in CI): `--host --players 3` and two joiners, all with `--waves`, crude bots fight every boss (`--only <name>` for one);
   checks no puppet outlives its creature and every boss dies on the joiners.

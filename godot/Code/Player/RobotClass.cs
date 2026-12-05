@@ -91,9 +91,9 @@ public sealed class RobotClass
 	public static readonly RobotClass PinballBot = new()
 	{
 		Id = "pinballbot", Name = "Pinball-Bot", Tagline = "Tilt the odds.",
-		Weapons = "Pinball Launcher, Flipper Arms", Movement = "Roll: tap mouse 4 to curl into a ball and bowl enemies over",
+		Weapons = "Pinball Launcher, Pop Bumper", Movement = "Roll: tap mouse 4 to curl into a ball and bowl enemies over",
 		Tint = new Color( 1f, 0.35f, 0.88f ), BaseHealth = 175f, Paint = "Pinball", Roll = true,
-		Kit = () => new[] { PlayerWeapon.PinballLauncher( 1 ), PlayerWeapon.FlipperArms( 2 ) },
+		Kit = () => new[] { PlayerWeapon.PinballLauncher( 1 ), PlayerWeapon.PopBumpers( 2 ) },
 	};
 
 	public static readonly RobotClass KrakenBot = new()

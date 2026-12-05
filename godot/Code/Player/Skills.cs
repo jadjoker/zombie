@@ -29,8 +29,8 @@ public enum SkillId
 	ThickLine, LongCast, Momentum, BootStomp, ReelRecharge, SeaDog, LeviathanPull,
 	// Pinball-Bot: Pinball Launcher
 	HeavySteel, SuperSpring, ExtraBall, Bumper, Jackpot, Rebound, Multiball,
-	// Pinball-Bot: Flipper Arms
-	PowerFlip, WideFlipper, QuickFlip, SweetSpot, LaunchPad, BallReturn, Ramp,
+	// Pinball-Bot: Pop Bumper
+	HardKick, BigBumper, SpareBumper, BrightLights, Rally, SteelPost, BumperLane,
 	// Pinball-Bot: core
 	ChromePlating, BumperGuard, SpinUp, LongRoll, Strike, TiltBonus, HighScore,
 	// Eel-Bot: Arc Lance
@@ -95,7 +95,7 @@ public static class Skills
 		new[] { "Gross Domestic Product", "Bath Time", "Reverse Thrust" },
 		new[] { "Catch of the Day", "Bright Ideas", "Old Salt" },
 		new[] { "High Voltage", "Power Grid", "Live Wire" },
-		new[] { "Silver Ball", "Flippin' Out", "Tilt" },
+		new[] { "Silver Ball", "Bumper Crop", "Tilt" },
 		new[] { "Deep Fried", "Butcher's Block", "Meals on Wheels" },
 		new[] { "Brawler", "Anchor", "Abyss" },
 	};
@@ -106,7 +106,7 @@ public static class Skills
 		new[] { "Gore Vac", "Bubble Cannon", "Blink, survival" },
 		new[] { "Harpoon & Cutlass", "Lantern Lure", "Grapple, survival" },
 		new[] { "Arc Lance", "Capacitor Mine", "Ride the Current, survival" },
-		new[] { "Pinball Launcher", "Flipper Arms", "Roll, survival" },
+		new[] { "Pinball Launcher", "Pop Bumper", "Roll, survival" },
 		new[] { "Fish Fryer", "Meat Tenderiser", "Food Truck, survival" },
 		new[] { "Octopus Gun", "Anchor Flail", "Tentacle Vault, survival" },
 	};
@@ -245,18 +245,18 @@ public static class Skills
 			S( SkillId.HeavySteel, pin, 0, 0, "Heavy Steel", "heavymetal", Steel, "Balls hit harder.", n => $"+{Pct( PinballFx.HeavySteelPer * n )}" ),
 			S( SkillId.Rebound, pin, 0, 0, "Rebound", "ricochet", Red, $"Balls chain to more enemies (from {PinballFx.MaxEnemyHits}) and aim better.", n => $"{PinballFx.MaxEnemyHits + PinballFx.ReboundPer * n} enemies" ),
 			S( SkillId.ExtraBall, pin, 0, 1, "Extra Ball", "deepmag", Steel, "More balls per load.", n => $"+{n}" ),
-			S( SkillId.Bumper, pin, 0, 1, "Bumper", "bumper", Magenta, "Balls speed up off each enemy.", n => $"+{Pct( PinballFx.BumperGain - 1f + PinballFx.BumperPer * n )}" ),
+			S( SkillId.Bumper, pin, 0, 1, "Kicker", "bumper", Magenta, "Balls speed up off each enemy.", n => $"+{Pct( PinballFx.BumperGain - 1f + PinballFx.BumperPer * n )}" ),
 			S( SkillId.Jackpot, pin, 0, 2, "Jackpot", "jackpot", Gold, "Balls hit harder for each enemy they already hit.", n => $"+{Pct( PinballFx.JackpotPer * n )} a hit" ),
 			S( SkillId.SuperSpring, pin, 0, 2, "Super Spring", "spring", Gold, "Faster launch.", n => $"+{Pct( PinballFx.SpringPer * n )}" ),
 			S( SkillId.Multiball, pin, 0, 3, "Multiball", "multiball", Magenta, "Balls split on their first hit. New ones deal 60%.", n => $"into {PinballFx.MultiballSplit( n ) + 1}", max: 3 ),
-			// ---- Pinball-Bot: Flipper Arms ----
-			S( SkillId.PowerFlip, pin, 1, 0, "Power Flip", "flipper", Orange, "Flipper hits harder.", n => $"+{Pct( PinballFx.PowerFlipPer * n )}" ),
-			S( SkillId.WideFlipper, pin, 1, 0, "Wide Flipper", "reach", Teal, "Longer flipper.", n => $"+{Pct( PinballFx.WidePer * n )}" ),
-			S( SkillId.QuickFlip, pin, 1, 1, "Quick Flip", "reload", Blue, "Faster flipper.", n => $"-{Pct( PinballFx.QuickFlipPer * n )}" ),
-			S( SkillId.SweetSpot, pin, 1, 1, "Sweet Spot", "combo", Gold, "Bigger, stronger PERFECT tip hits.", n => $"{Pct( 1f - MathF.Max( 0.3f, PinballFx.SweetFrom - PinballFx.SweetSpotPer * n ) )} of reach, x{PinballFx.SweetBonus + PinballFx.SweetBonusPer * n:0.00}" ),
-			S( SkillId.LaunchPad, pin, 1, 2, "Launch Pad", "kickback", Sky, "Human pinballs fly faster and hit harder.", n => $"+{Pct( PinballFx.LaunchPadPer * n )}" ),
-			S( SkillId.BallReturn, pin, 1, 2, "Ball Return", "riposte", Magenta, "Flipped balls and skill shots hit harder. Stacks each flip.", n => $"+{Pct( PinballFx.BallReturnPer * n )}" ),
-			S( SkillId.Ramp, pin, 1, 3, "Ramp", "ramp", Violet, "Human pinballs crash down. Half to enemies near the landing.", n => $"{PinballFx.RampDamage( n ):0}", max: 3 ),
+			// ---- Pinball-Bot: Pop Bumper ----
+			S( SkillId.HardKick, pin, 1, 0, "Hard Kick", "kickback", Orange, "Bumper pops hit harder.", n => $"+{Pct( PinballFx.HardKickPer * n )}" ),
+			S( SkillId.BigBumper, pin, 1, 0, "Big Bumper", "wideload", Teal, "Bumpers pop from further away.", n => $"+{Pct( PinballFx.BigBumperPer * n )}" ),
+			S( SkillId.BrightLights, pin, 1, 1, "Bright Lights", "bulb", Gold, "Bumpers lure enemies from further, faster.", n => $"+{Pct( PinballFx.BrightLightsPer * n )}" ),
+			S( SkillId.SteelPost, pin, 1, 1, "Steel Post", "plating", Steel, "Bumpers last longer and take more ball hits.", n => $"+{PinballFx.SteelPostHits * n} hits, +{PinballFx.SteelPostLife * n:0} s" ),
+			S( SkillId.Rally, pin, 1, 2, "Rally", "combo", Magenta, "Balls hit harder each time a bumper kicks them.", n => $"+{Pct( PinballFx.RallyBonus + PinballFx.RallyPer * n )} a kick" ),
+			S( SkillId.SpareBumper, pin, 1, 2, "Spare Bumper", "pockets", Sky, "Keep more bumpers down at once.", n => $"{PinballFx.BumperMax + n} bumpers", max: 3 ),
+			S( SkillId.BumperLane, pin, 1, 3, "Bumper Lane", "electric", Violet, "Two bumpers link with a beam that zaps what crosses it.", n => $"{PinballFx.LaneDamage( n ):0} a zap", max: 3 ),
 			// ---- Pinball-Bot: core ----
 			S( SkillId.ChromePlating, pin, 2, 0, "Chrome Plating", "plating", Steel, "More max health.", n => $"+{SkillFx.PlatingPer * n:0}" ),
 			S( SkillId.BumperGuard, pin, 2, 0, "Bumper Guard", "shield", Sky, "An energy shield that soaks hits before your health.", n => $"{PlayerPerks.ShieldFirst + PlayerPerks.ShieldPerStack * (n - 1):0} shield", perk: PerkKind.Shield ),

@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary> The Pinball-Bot's numbers (what one skill point does, and the base kit). </summary>
-public static class PinballFx
+public static partial class PinballFx
 {
 	// The Pinball Launcher: hold to pull the spring back, let go to launch a steel ball that bounces off everything.
 	public const float PullTime = 0.6f, MinSpeed = 18f, MaxSpeed = 34f, RefSpeed = 26f, Radius = 0.14f;
@@ -12,20 +12,9 @@ public static class PinballFx
 	public const float BumperGain = 1.1f, BumperKick = 20f, MaxBallSpeed = 46f, ChainAim = 0.97f, ChainRange = 14f, ChainCone = 0.15f, BumpPause = 0.035f;
 	public const float HeavySteelPer = 0.1f, SpringPer = 0.1f, BumperPer = 0.04f, JackpotPer = 0.04f, RicochetAimPer = 0.04f;
 	public static int MultiballSplit( int n ) => n;
-	// The Flipper Arms (user's design, real flippers): a click raises that flipper and holding keeps it up; the flip
-	// whacks what is in front, launching light enemies as human pinballs that bounce off the others. A flip that meets an
-	// enemy out at the flipper's tip (`SweetFrom` of the reach and on) is PERFECT: harder, and it flies faster. Holding a
-	// flipper up catches your own pinballs on it (a cradle); let go and the ball rolls down it for `CradleWindow`, and a
-	// flip then is a skill shot (`SkillShotBonus`) at the crosshair.
-	public const float FlipReach = 3.8f, FlipCone = 0.2f /* dot */, FlipCooldown = 0.3f, FlipStun = 0.45f, BallFlipSpeed = 32f;
-	public const float SweetFrom = 0.6f, SweetBonus = 1.6f, LaunchSpeed = 12f, PerfectSpeed = 19f, FlightMax = 1.5f, HumanRadius = 1.1f, HumanShare = 0.8f;
+	// A human pinball: an enemy sent flying (by a Pop Bumper or the roll) along a low arc, hitting the others it meets.
+	public const float HumanStun = 0.45f, LaunchSpeed = 12f, FlightMax = 1.5f, HumanRadius = 1.1f, HumanShare = 0.8f;
 	public const int HumanHits = 3;
-	public const float CradleHold = 3f, CradleWindow = 0.4f, SkillShotBonus = 2f;
-	public const float PowerFlipPer = 0.12f, WidePer = 0.1f, QuickFlipPer = 0.1f, SweetSpotPer = 0.08f, SweetBonusPer = 0.15f, LaunchPadPer = 0.15f, BallReturnPer = 0.15f;
-	public const float ComboTime = 1.5f;
-	public const int ComboMax = 9;
-	public static float RampDamage( int n ) => 40f + 35f * n;
-	public const float RampSplash = 2.5f;
 	// The roll (mouse 4).
 	// The roll is its own physics (user's ask): momentum you steer, faster downhill, bouncing off walls, a hop on jump;
 	// enemies it meets take damage by its speed (`RollDamagePer` a m/s), light ones fly off as human pinballs and slow it
@@ -51,7 +40,7 @@ public static class PinballFx
 	/// <summary> Tests: how often each thing happened. </summary>
 	/// <summary> Testing (--pinballperf --split): one look switched off. </summary>
 	public static string PerfOff;
-	public static int Assisted, Balls, BallHits, Chains, LongestChain, Splits, Flips, FlipHits, Perfects, BallsFlipped, Cradles, SkillShots, Launched, HumanHitsDone, Ramps, Rolls, Bowled, HighScores, ShellBumps, Slams, SlamHits;
+	public static int Assisted, Balls, BallHits, Chains, LongestChain, Splits, Launched, HumanHitsDone, Rolls, Bowled, HighScores, ShellBumps, Slams, SlamHits;
 	public static float FastestBall;
 
 	/// <summary> The next enemy a ball (or a flung enemy) could go on to: in front of `dir` within `range`, not `skip`. </summary>
@@ -95,13 +84,11 @@ public static class PinballFx
 /// <summary>
 /// The Pinball-Bot's guns. The Pinball Launcher (slot 1): hold left click to pull its plunger, let go to launch a
 /// steel ball (`Pinball`) that bounces off the world and is kicked off enemies like off pop bumpers, chaining from one
-/// to the next. The Flipper Arms (slot 2): real flippers, left click the left one and right click the right one (see
-/// `PinballFx`): flips launch enemies as human pinballs, a tip hit is PERFECT, a held flipper cradles your pinballs and
-/// a flip as one rolls off it is a skill shot.
+/// to the next. The Pop Bumper (slot 2) is in PopBumper.cs.
 /// </summary>
 public partial class PlayerWeapon
 {
-	public bool Pinball, Flippers;
+	public bool Pinball;
 
 	/// <summary> A shot for the guns that fire on their own terms (pinball, Eel, Chef): ammo (`cost` a shot), sound, kick. </summary>
 	bool BotShot( float volume = 0.9f, float pitch = 1f, int cost = 1 )
@@ -129,14 +116,7 @@ public partial class PlayerWeapon
 	public bool SteersShots => Pinball || Vacuum || Bubbles;
 	float spring;
 	bool pulling;
-	bool leftUp, rightUp;
-	/// <summary> Testing: hold a flipper up as if its button were held. </summary>
-	public bool TestHoldLeft, TestHoldRight;
-	TimeSince sinceLeftMove = 9f, sinceRightMove = 9f, sinceLeftFlip = 9f, sinceRightFlip = 9f;
-	double lastFlipHitAt = -99;
-	int combo;
 	public float Spring => spring;
-	public int Combo => combo;
 	/// <summary> Testing: hold the launcher's trigger down (pull the plunger). </summary>
 	public bool TestHoldPull;
 
@@ -146,14 +126,6 @@ public partial class PlayerWeapon
 		Damage = 33.3f /* 80 a second (12/5, was 34) */, FireRate = 2.4f, Range = 40f, SpreadDegrees = 0f, Recoil = 1.4f,
 		MagazineSize = 5, StartingReserve = 60, ReloadTime = 1.8f, Automatic = false,
 		MuzzleFlashScale = 0f, ShakePerShot = 0.15f, FovKickPerShot = 1.2f, ShootSound = "plunger_launch",
-	};
-
-	public static PlayerWeapon FlipperArms( int slot = 2 ) => new()
-	{
-		Name = "FlipperArms", DisplayName = "Flipper Arms", Slot = slot, ModelName = "flippers", Flippers = true,
-		Damage = 54f /* 180 a second (12/5, was 60) */, FireRate = 1f / PinballFx.FlipCooldown, Range = PinballFx.FlipReach, SpreadDegrees = 0f, Recoil = 0.6f,
-		MagazineSize = 1, StartingReserve = 0, ReloadTime = 0.1f, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.2f, FovKickPerShot = 1.5f, ShootSound = "flipper",
 	};
 
 	float PullSpeed => 1f / PinballFx.PullTime;
@@ -194,187 +166,15 @@ public partial class PlayerWeapon
 		Sfx.Play2D( "plunger_launch", 0.9f, 0.9f + 0.2f * pull, Sfx.GunBus );
 	}
 
-	// ---- The flippers ----
-
-	void UpdateFlippers( float dt, bool free )
-	{
-		Ammo = MagazineSize;
-		if ( free && controller.In.JustPressed( "attack1" ) ) Raise( true );
-		if ( leftUp && !TestHoldLeft && (!free || controller.In.JustReleased( "attack1" ) || !controller.In.Pressed( "attack1" )) ) Lower( true );
-		if ( free && controller.In.JustPressed( "attack2" ) ) Raise( false );
-		if ( rightUp && !TestHoldRight && (!free || controller.In.JustReleased( "attack2" ) || !controller.In.Pressed( "attack2" )) ) Lower( false );
-		Cradle( dt );
-		if ( ViewModel is not null ) PinballModels.PoseFlippers( ViewModel, FlipSwing( true ), FlipSwing( false ) );
-	}
-
-	/// <summary> A flipper goes up (a click): the flip, if it is off cooldown. </summary>
-	public void Raise( bool left )
-	{
-		if ( left ? leftUp : rightUp ) return;
-		if ( left ) { leftUp = true; sinceLeftMove = 0f; } else { rightUp = true; sinceRightMove = 0f; }
-		var cooldown = PinballFx.FlipCooldown * MathF.Max( 0.4f, 1f - PinballFx.QuickFlipPer * Skill( SkillId.QuickFlip ) );
-		if ( (left ? sinceLeftFlip : sinceRightFlip) < cooldown ) { Sfx.Play2D( "flipper", 0.4f, 1.2f, Sfx.GunBus ); return; }
-		if ( left ) sinceLeftFlip = 0f; else sinceRightFlip = 0f;
-		DoFlip( left );
-	}
-
-	/// <summary> A flipper comes down (the button let go): a ball on it starts to roll off. </summary>
-	public void Lower( bool left )
-	{
-		if ( !(left ? leftUp : rightUp) ) return;
-		if ( left ) { leftUp = false; sinceLeftMove = 0f; } else { rightUp = false; sinceRightMove = 0f; }
-		foreach ( var ball in BotBall.All.OfType<global::Pinball>() )
-			if ( ball.Owner == controller && ball.OnFlipper == (left ? 1 : 2) ) ball.RollOff();
-	}
-
-	/// <summary> Testing: a quick flip (up and straight back down). </summary>
-	public void Flip( bool left ) { Raise( left ); Lower( left ); }
-
-	/// <summary> How far each flipper is up (0 to 1): it snaps up fast and falls back a little slower. </summary>
-	public float FlipSwing( bool left )
-	{
-		var up = left ? leftUp : rightUp;
-		var t = left ? (float)sinceLeftMove : (float)sinceRightMove;
-		if ( up ) return MathF.Min( 1f, t / 0.045f );
-		// Down: from up, after a quick flip it still reaches the top first.
-		var flip = left ? (float)sinceLeftFlip : (float)sinceRightFlip;
-		if ( flip < 0.045f ) return flip / 0.045f;
-		return MathF.Max( 0f, 1f - t / 0.11f );
-	}
 	public float SpringPull => spring;
-
-	Vector3 FlipperTip( bool left )
-	{
-		// In view the ball sits on the gun's own flipper tip; seen from outside, just ahead of that side.
-		if ( !controller.SeenFromOutside && ViewModel is not null && PinballModels.FlipperTip( ViewModel, left ) is { } tip ) return tip;
-		var aim = Aim;
-		var side = aim.Flat().SafeNormal().Cross( Vector3.Up ) * (left ? -1f : 1f);
-		return Eye + aim * 1.25f + side * 0.22f - controller.Camera.GlobalBasis.Y * 0.3f;
-	}
-
-	/// <summary> Held flippers catch your pinballs that come near (a cradle); a ball sits at that flipper's tip. </summary>
-	void Cradle( float dt )
-	{
-		if ( !leftUp && !rightUp ) return;
-		var eye = Eye;
-		var aim = Aim;
-		var reach = PinballFx.FlipReach * (1f + PinballFx.WidePer * Skill( SkillId.WideFlipper ));
-		foreach ( var ball in BotBall.All.OfType<global::Pinball>().ToList() )
-		{
-			if ( ball.Owner != controller || ball.Ended ) continue;
-			if ( ball.OnFlipper == 0 )
-			{
-				if ( ball.SinceFlipped < 0.4f || ball.GlobalPosition.DistanceTo( eye ) > reach + 0.5f || (ball.GlobalPosition - eye).SafeNormal().Dot( aim ) < 0.1f ) continue;
-				var left = leftUp && (!rightUp || (ball.GlobalPosition - eye).Dot( aim.Cross( Vector3.Up ) ) < 0f);
-				ball.Catch( left ? 1 : 2 );
-				PinballFx.Cradles++;
-				Sfx.Play2D( "pinball_hit_2", 0.5f, 0.7f, Sfx.GunBus );
-			}
-			if ( ball.OnFlipper == 1 && leftUp ) ball.HoldAt( FlipperTip( true ), dt );
-			else if ( ball.OnFlipper == 2 && rightUp ) ball.HoldAt( FlipperTip( false ), dt );
-		}
-	}
-
-	void DoFlip( bool left )
-	{
-		PinballFx.Flips++;
-		Sfx.Play2D( "flipper", 0.95f, Rng.Float( 0.95f, 1.08f ), Sfx.GunBus );
-		juice?.Shake( 0.12f );
-		Controls.Rumble( 0.2f );
-		var eye = Eye;
-		var aim = Aim;
-		var flatAim = aim.Flat().SafeNormal();
-		var side = flatAim.Cross( Vector3.Up ) * (left ? -1f : 1f);   // the flipper's own side
-		var reach = PinballFx.FlipReach * (1f + PinballFx.WidePer * Skill( SkillId.WideFlipper ));
-		var feet = controller.GlobalPosition;
-		if ( Clock.Now - lastFlipHitAt > PinballFx.ComboTime ) combo = 0;
-		var damage = CurrentDamage * (1f + PinballFx.PowerFlipPer * Skill( SkillId.PowerFlip ));
-		var sweetFrom = MathF.Max( 0.3f, PinballFx.SweetFrom - PinballFx.SweetSpotPer * Skill( SkillId.SweetSpot ) );
-		var sweetBonus = PinballFx.SweetBonus + PinballFx.SweetBonusPer * Skill( SkillId.SweetSpot );
-		var launchPad = 1f + PinballFx.LaunchPadPer * Skill( SkillId.LaunchPad );
-		var hits = 0;
-		var perfect = false;
-		foreach ( var c in Creature.Everyone.ToList() )
-		{
-			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || c.Grabbed ) continue;
-			var part = SkillFx.NearestPart( c, eye );
-			var to = part - eye;
-			var flat = (part - feet).Flat();
-			var dist = to.Length();
-			if ( dist > reach + 0.4f || flat.Normalized().Dot( flatAim ) < PinballFx.FlipCone ) continue;
-			// Each flipper covers its own side and the middle.
-			if ( flat.Normalized().Dot( side ) < -0.45f ) continue;
-			hits++;
-			PinballFx.FlipHits++;
-			var tip = dist >= reach * sweetFrom;
-			if ( tip ) { perfect = true; PinballFx.Perfects++; }
-			SkillFx.HitPart( c, damage * (tip ? sweetBonus : 1f), eye, controller );
-			Fx.ImpactFlesh( part, -flatAim, new Color( 0.9f, 0.3f, 0.2f ) );
-			BumperFlash.Spawn( part, -flatAim, tip ? PinballFx.Yellow : PinballFx.Neon, tip ? 1.4f : 1f );
-			if ( c.IsDead ) { MarkKill(); continue; }
-			// Off it goes, the way a flipper sends a ball: mostly where you aim, a little across.
-			var dir = (flatAim + side * -0.18f).SafeNormal();
-			if ( c.Pullable && !c.Carried )
-			{
-				var next = PinballFx.NextTarget( part, dir, PinballFx.ChainRange, c );
-				if ( next is not null ) dir = dir.Lerp( (SkillFx.NearestPart( next, part ) - part).Flat().SafeNormal(), 0.4f ).SafeNormal();
-				HumanPinball.Launch( this, controller, c, (dir + Vector3.Up * (tip ? 0.28f : 0.38f)).SafeNormal() * (tip ? PinballFx.PerfectSpeed : PinballFx.LaunchSpeed) * launchPad, damage * launchPad );
-			}
-			else
-			{
-				SkillFx.Shove( c, dir * 1.5f + Vector3.Up * 0.4f );
-				c.Stun( PinballFx.FlipStun );
-			}
-		}
-		if ( hits > 0 )
-		{
-			MarkHit();
-			lastFlipHitAt = Clock.Now;
-			combo = Math.Min( PinballFx.ComboMax, combo + 1 );
-			PinballFx.HitSound( eye + flatAim * 2f, combo, 1f );
-			juice?.Shake( perfect ? 0.4f : 0.25f );
-			if ( perfect )
-			{
-				Sfx.Play2D( "pinball_ding", 0.8f, 1.5f, Sfx.GunBus );
-				PinballPopup.Show( eye + aim * 2.2f + Vector3.Up * 0.4f, "PERFECT!", PinballFx.Yellow, 1.3f );
-				Controls.Rumble( 0.45f );
-			}
-		}
-
-		// Your pinballs: one rolling off a flipper goes out as a skill shot, one cradled on the other flipper or loose in
-		// reach is slapped out at the crosshair.
-		var target = Trace.Ray( controller, eye, eye + aim * 40f, Layers.World | Layers.Creature, new Godot.Collections.Array<Rid> { controller.GetRid() } );
-		var point = target.Hit ? target.HitPosition : eye + aim * 40f;
-		var returnBonus = 1f + PinballFx.BallReturnPer * Skill( SkillId.BallReturn );
-		foreach ( var ball in BotBall.All.OfType<global::Pinball>().ToList() )
-		{
-			if ( ball.Owner != controller || ball.Ended ) continue;
-			if ( ball.OnFlipper == (left ? 1 : 2) && !ball.Rolling ) continue;   // still held up on this one: can't happen, but never fire it from under itself
-			var near = ball.OnFlipper != 0 || ball.GlobalPosition.DistanceTo( eye ) <= reach + 0.6f;
-			if ( !near ) continue;
-			if ( ball.Rolling )
-			{
-				PinballFx.SkillShots++;
-				ball.Flipped( (point - ball.GlobalPosition).SafeNormal(), PinballFx.SkillShotBonus * returnBonus, 1.3f );
-				PinballPopup.Show( ball.GlobalPosition + Vector3.Up * 0.3f, "SKILL SHOT!", PinballFx.Cyan, 1.2f );
-				Sfx.Play2D( "pinball_ding", 0.9f, 1.8f, Sfx.GunBus );
-				juice?.Shake( 0.3f );
-			}
-			else ball.Flipped( (point - ball.GlobalPosition).SafeNormal(), returnBonus, 1f );
-		}
-		// And the loose gore in front gets a whack too.
-		if ( GoreSystem.Get( controller ) is { } gore )
-			foreach ( var gib in gore.Gibs )
-				if ( IsInstanceValid( gib ) && gib.GlobalPosition.DistanceTo( eye ) < reach && (gib.GlobalPosition - feet).Flat().Normalized().Dot( flatAim ) > 0f )
-					gib.ApplyCentralImpulse( (aim + Vector3.Up * 0.4f) * 3f * gib.Mass );
-	}
 }
 
 /// <summary>
 /// A steel pinball. It bounces off the world and rolls; an enemy it meets is a pop bumper: it sits in it a beat, a
 /// flash and a clack (louder up the chain, a DING from the third), its damage (more the faster it goes, and with
 /// Jackpot more for each enemy it hit before), and it is kicked out at `BumperKick` or faster toward the next enemy.
-/// Multiball splits it on its first enemy. A held flipper cradles it; flipped, it flies out at the crosshair, harder.
+/// With no enemy left to chain to it goes to your nearest Pop Bumper, which kicks it back (`Bumped`). Multiball splits
+/// it on its first enemy.
 /// </summary>
 public partial class Pinball : BotBall
 {
@@ -382,16 +182,16 @@ public partial class Pinball : BotBall
 	bool split;
 	MeshInstance3D streak;
 	OmniLight3D glow;
-	/// <summary> Which flipper holds it (0 none, 1 left, 2 right), and whether it is rolling off after the button was let go. </summary>
-	public int OnFlipper { get; private set; }
-	public bool Rolling { get; private set; }
-	float rollAge, heldAge;
+	/// <summary> The Pop Bumper it is heading for (no enemy left to chain to), and the one that last kicked it. </summary>
+	PopBumper toBumper, lastBumper;
+	TimeSince sinceBumper = 9f;
+	public float SinceBumper => sinceBumper;
+	/// <summary> Times a bumper kicked it this flight. </summary>
+	public int Rallies { get; private set; }
 	/// <summary> The enemy a kick sent it to: it homes on it until it gets there (an enemy that moves, or a bump in the sand, used to end the chain). </summary>
 	Creature chasing;
 	float chaseLeft;
 	public Creature Chasing => chasing;
-	TimeSince sinceFlipped = 9f;
-	public float SinceFlipped => sinceFlipped;
 
 	public static Pinball Fire( PlayerWeapon weapon, PlayerController owner, Vector3 from, Vector3 velocity, float damage, bool split = false )
 	{
@@ -469,14 +269,6 @@ public partial class Pinball : BotBall
 			streak.GlobalTransform = new Transform3D( GunKit.Along( -back ) * Basis.FromScale( new Vector3( 1f, length, 1f ) ), GlobalPosition + back * length * 0.5f );
 		}
 		if ( glow is not null ) glow.LightEnergy = MathX.Approach( glow.LightEnergy, 0.8f, dt * 12f );
-		if ( Rolling )
-		{
-			// Rolling down a lowered flipper toward its hinge: a flip now is a skill shot; too late and it drops.
-			rollAge += dt;
-			GlobalPosition += Velocity * dt;
-			if ( rollAge > PinballFx.CradleWindow ) { Drop(); return; }
-		}
-		else if ( OnFlipper != 0 && (heldAge += dt) > PinballFx.CradleHold ) Drop();
 	}
 
 	/// <summary>
@@ -485,7 +277,16 @@ public partial class Pinball : BotBall
 	/// </summary>
 	void Chase( float dt )
 	{
-		if ( chasing is null || Cradled || holdFor > 0f ) return;
+		if ( Cradled || holdFor > 0f ) return;
+		if ( toBumper is not null )
+		{
+			// On its way to a Pop Bumper: straight at its cap (the bumper kicks it on when it gets there).
+			if ( !IsInstanceValid( toBumper ) || !toBumper.Landed ) { toBumper = null; return; }
+			var fast = MathF.Max( Velocity.Length(), PinballFx.BumperKick );
+			Velocity = Velocity.Lerp( (toBumper.Top - GlobalPosition).SafeNormal() * fast, MathF.Min( 1f, dt * 30f ) ).Normalized() * fast;
+			return;
+		}
+		if ( chasing is null ) return;
 		chaseLeft -= dt;
 		if ( !IsInstanceValid( chasing ) || chasing.IsDead )
 		{
@@ -504,7 +305,7 @@ public partial class Pinball : BotBall
 	/// </summary>
 	void Seek( float dt )
 	{
-		if ( hitEnemy || chasing is not null || Cradled || holdFor > 0f || OnFlipper != 0 || Rolling ) return;
+		if ( hitEnemy || chasing is not null || toBumper is not null || Cradled || holdFor > 0f ) return;
 		if ( (sinceSeek += dt) > 0.1f )
 		{
 			sinceSeek = 0f;
@@ -539,39 +340,26 @@ public partial class Pinball : BotBall
 	float sinceSeek = 1f;
 	Creature seeking;
 
-	/// <summary> A held flipper caught it (1 left, 2 right). </summary>
-	public void Catch( int flipper )
+	/// <summary>
+	/// A Pop Bumper kicked it (see PopBumper.Kick): out from the bumper at `velocity`, homing on `target` (it may be the
+	/// enemy it just hit: a lone boss gets the ball back), or on to `next` bumper; each kick makes it hit harder.
+	/// </summary>
+	public void Bumped( PopBumper by, Vector3 from, Vector3 velocity, Creature target, PopBumper next, float harder )
 	{
-		look.Scale = Vector3.One * 0.35f;
-		OnFlipper = flipper;
-		chasing = null;
-		Rolling = false;
-		heldAge = 0f;
-		Cradled = true;
-		Velocity = Vector3.Zero;
-		Life = age + PinballFx.CradleHold + 3f;
-	}
-
-	/// <summary> Sits at the flipper's tip, easing there from wherever it was caught. </summary>
-	public void HoldAt( Vector3 at, float dt ) => GlobalPosition = GlobalPosition.Lerp( at, MathF.Min( 1f, dt * 18f ) );
-
-	/// <summary> The flipper went down under it: it rolls off, slowly, toward the player. </summary>
-	public void RollOff()
-	{
-		if ( OnFlipper == 0 ) return;
-		Rolling = true;
-		rollAge = 0f;
-		var cam = owner.Camera.GlobalBasis;
-		Velocity = (cam.Z * 0.6f - cam.Y * 0.8f).Normalized() * 1.1f;
-	}
-
-	void Drop()
-	{
-		look.Scale = Vector3.One;
-		OnFlipper = 0;
-		Rolling = false;
-		Cradled = false;
-		Velocity = -owner.Camera.GlobalBasis.Z * 4f + Vector3.Down;
+		Rallies++;
+		PinballFx.Rallies++;
+		lastBumper = by;
+		sinceBumper = 0f;
+		GlobalPosition = from;
+		Velocity = velocity;
+		bonus *= harder;
+		bounces = 0;
+		holdFor = PinballFx.BumpPause;
+		chasing = target;
+		chaseLeft = target is null ? 0f : 1.2f;
+		toBumper = target is null ? next : null;
+		Life = MathF.Max( Life, age + 3f );
+		if ( glow is not null ) glow.LightEnergy = 4f;
 	}
 
 	protected override Vector3 BounceOffEnemy( Creature c, Vector3 normal, Vector3 at, Vector3 velocity )
@@ -592,10 +380,17 @@ public partial class Pinball : BotBall
 			var want = (to + Vector3.Up * 0.5f * Gravity * MathF.Pow( to.Length() / outSpeed, 2f )).SafeNormal();
 			dir = dir.Lerp( want, MathF.Min( 1f, aim ) ).SafeNormal();
 		}
+		else if ( PopBumper.Nearest( owner, GlobalPosition, PinballFx.RallyRange ) is { } bumper )
+		{
+			// Nothing left to chain to (a lone boss, the last of a wave): off to your Pop Bumper, which sends it back.
+			toBumper = bumper;
+			dir = (bumper.Top - GlobalPosition).SafeNormal();
+		}
 		else dir = (dir + Vector3.Up * 0.08f).SafeNormal();
 		holdFor = PinballFx.BumpPause;
 		chasing = next;
 		chaseLeft = next is null ? 0f : 0.9f;
+		if ( next is not null ) toBumper = null;
 		return dir * MathX.Clamp( MathF.Max( speed * BumperGain, PinballFx.BumperKick ), 0f, PinballFx.MaxBallSpeed );
 	}
 
@@ -645,25 +440,6 @@ public partial class Pinball : BotBall
 		if ( speed > 3f ) Sfx.Play( "mine_tink", at, MathX.Clamp( speed / 30f, 0.15f, 0.6f ) * 0.3f, Rng.Float( 1.2f, 1.5f ) );   // quiet: the user's pinball hits are the sound
 	}
 
-	/// <summary> A flipper slapped it: out at the crosshair, faster and harder (`harder` multiplies its damage). </summary>
-	public void Flipped( Vector3 direction, float harder, float faster )
-	{
-		PinballFx.BallsFlipped++;
-		look.Scale = Vector3.One;
-		chasing = null;
-		OnFlipper = 0;
-		Rolling = false;
-		Cradled = false;
-		holdFor = 0f;
-		Velocity = direction * MathF.Max( Velocity.Length() * 1.2f, PinballFx.BallFlipSpeed * faster );
-		bonus *= harder;
-		bounces = 0;
-		Life = age + 4f;
-		sinceFlipped = 0f;
-		if ( glow is not null ) glow.LightEnergy = 4f;
-		Sfx.Play( "pinball_ding", GlobalPosition, 0.8f, 1.6f );
-	}
-
 	protected override void Finish()
 	{
 		if ( WaterFeel.IsOn() ) for ( var i = 0; i < 4; i++ ) WaterBubble.Create( GlobalPosition + Rng.InSphere( 0.1f ), Rng.Float( 0.2f, 0.4f ), 0f, Rng.Float( 0.3f, 0.6f ) );
@@ -671,9 +447,9 @@ public partial class Pinball : BotBall
 }
 
 /// <summary>
-/// An enemy a flipper sent flying: a human pinball. It flies along a low arc, tumbling; another enemy it meets is hit
+/// An enemy sent flying (a Pop Bumper, the roll): a human pinball. It flies along a low arc, tumbling; another enemy it meets is hit
 /// (both hurt, more the faster it goes), and it bounces off toward the next one, up to `HumanHits` times; walls bounce
-/// it, the floor lands it dazed. Ramp makes the landing a crash that hurts what is near.
+/// it, the floor lands it dazed.
 /// </summary>
 public partial class HumanPinball : Node3D
 {
@@ -763,7 +539,7 @@ public partial class HumanPinball : Node3D
 		if ( hits >= 2 ) PinballPopup.Show( at + Vector3.Up * 0.5f, $"x{hits + 1}", PinballFx.Yellow, 1f );
 		weapon?.MarkHit();
 		if ( c.IsDead ) weapon?.MarkKill();
-		else { SkillFx.Shove( c, velocity.Flat().SafeNormal() * 1.4f + Vector3.Up * 0.3f ); c.Stun( PinballFx.FlipStun ); }
+		else { SkillFx.Shove( c, velocity.Flat().SafeNormal() * 1.4f + Vector3.Up * 0.3f ); c.Stun( PinballFx.HumanStun ); }
 		owner.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( 0.15f );
 		if ( !Alive() ) return;
 		if ( hits >= PinballFx.HumanHits ) { velocity *= 0.3f; return; }
@@ -787,24 +563,7 @@ public partial class HumanPinball : Node3D
 			victim.GlobalBasis = flat == Vector3.Zero ? restBasis : Shapes.LookAt( flat );
 			victim.Grabbed = false;
 			victim.Pull( Vector3.Zero );
-			victim.Stun( PinballFx.FlipStun + 0.3f );
-			// Ramp: it comes down in a crash.
-			var ramp = Skills.Rank( owner, SkillId.Ramp );
-			if ( ramp > 0 )
-			{
-				PinballFx.Ramps++;
-				var at = victim.GlobalPosition;
-				var crash = PinballFx.RampDamage( ramp ) * (weapon?.UpgradeScale ?? 1f);
-				SkillFx.HitPart( victim, crash, at + Vector3.Up, owner );
-				foreach ( var c in Creature.Everyone.ToList() )
-				{
-					if ( c == victim || !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || c.GlobalPosition.DistanceTo( at ) > PinballFx.RampSplash ) continue;
-					SkillFx.HitPart( c, crash * 0.5f, at, owner );
-				}
-				Shockwave.Spawn( GetTree().CurrentScene, at + Vector3.Up * 0.3f, PinballFx.RampSplash, PinballFx.Neon );
-				Sfx.Play( "dive_impact", at, 0.7f, 1.3f );
-				PinballFx.HitSound( at, 3 );
-			}
+			victim.Stun( PinballFx.HumanStun + 0.3f );
 		}
 		QueueFree();
 	}
@@ -918,18 +677,16 @@ public partial class PinballPopup : Label3D
 
 /// <summary>
 /// The Pinball-Bot's gun models, on the Blaster's rig: made in Blender (`Tools/blender/pinball_guns.py`, in GunKit's gun
-/// space) with their moving parts as named nodes, which `PoseLauncher` and `PoseFlippers` move in view and in third
-/// person alike.
+/// space) with its moving parts as named nodes, which `PoseLauncher` moves in view and in third person alike. The Pop
+/// Bumper's are in PopBumper.cs.
 /// </summary>
-public static class PinballModels
+public static partial class PinballModels
 {
-	public static readonly Vector3 LauncherMuzzle = new( 25.5f, 0f, 3f ), FlipperMuzzle = new( 20f, 0f, 9f );
-	/// <summary> How far a flipper turns from rest to up (degrees). </summary>
-	public const float FlipAngle = 60f;
+	public static readonly Vector3 LauncherMuzzle = new( 25.5f, 0f, 3f );
 	const float PlungerTravel = 2.6f;
 	static readonly Vector3 LoadedRest = new( 3.4f, 0f, 5.95f );
 
-	static PackedScene launcher, flippers;
+	static PackedScene launcher;
 
 	public static void Launcher( Node3D gun )
 	{
@@ -939,20 +696,14 @@ public static class PinballModels
 		NoShadows( model );
 	}
 
-	public static void Flippers( Node3D gun )
-	{
-		flippers ??= GD.Load<PackedScene>( "res://assets/models/weapons/pinball_flippers.glb" );
-		if ( flippers?.Instantiate() is Node3D model ) { gun.AddChild( model ); NoShadows( model ); }
-	}
-
-	static void NoShadows( Node n )
+	internal static void NoShadows( Node n )
 	{
 		if ( n is GeometryInstance3D g ) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 		foreach ( var k in n.GetChildren() ) NoShadows( k );
 	}
 
 	static readonly Dictionary<(ulong, string), Node3D> found = new();
-	static Node3D Find( Node3D root, string name )
+	internal static Node3D Find( Node3D root, string name )
 	{
 		var key = (root.GetInstanceId(), name);
 		if ( !found.TryGetValue( key, out var n ) || (n is not null && !GodotObject.IsInstanceValid( n )) )
@@ -982,19 +733,4 @@ public static class PinballModels
 
 	/// <summary> Just after a shot the plunger snaps home and shudders. </summary>
 	static float Wobble( float pull, float sinceShot ) => pull > 0f || sinceShot > 0.4f ? 0f : MathF.Sin( sinceShot * 60f ) * 0.5f * (1f - sinceShot / 0.4f);
-
-	/// <summary> Where a cradled ball sits on a flipper: just over its tip, in the world. </summary>
-	public static Vector3? FlipperTip( Node3D root, bool left )
-	{
-		if ( Find( root, left ? "Left Flipper" : "Right Flipper" ) is not { } pivot ) return null;
-		var a = MathX.Rad( left ? -122f : 122f );
-		return pivot.GlobalTransform * new Vector3( MathF.Cos( a ) * 4.2f, MathF.Sin( a ) * 4.2f, 2.2f );
-	}
-
-	/// <summary> Each flipper up by its swing (0 rest, 1 up). </summary>
-	public static void PoseFlippers( Node3D root, float left, float right )
-	{
-		if ( Find( root, "Left Flipper" ) is { } l ) l.Rotation = new Vector3( 0f, 0f, MathX.Rad( FlipAngle * left ) );
-		if ( Find( root, "Right Flipper" ) is { } r ) r.Rotation = new Vector3( 0f, 0f, -MathX.Rad( FlipAngle * right ) );
-	}
 }

@@ -834,7 +834,7 @@ public partial class PlayerRig : Node
 				gripR = Char( BoneWorld( gun.Skeleton, "hand_R" ) );
 				gripL = weapon.Mallet ? null : Char( BoneWorld( gun.Skeleton, "hand_L" ) );
 			}
-			if ( weapon.Flippers || weapon.Pinball ) PinballParts( weapon, gun.Root );
+			if ( weapon.Bumpers || weapon.Pinball ) PinballParts( weapon, gun.Root );
 			if ( weapon.OctoGun || weapon.Anchor ) KrakenModels.Pose( weapon, gun.Root );
 			if ( weapon.HarpoonGun ) HarpoonParts( weapon, gun.Root, pivot, aimS, ref gripL );
 			var anim = weapon.IsReloading && !weapon.HarpoonGun ? "reload" : "idle";

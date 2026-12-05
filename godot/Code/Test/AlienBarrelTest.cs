@@ -26,6 +26,8 @@ public partial class AutoTest
 		Check( SeaTerrain.Area == SeaTerrain.Wreck, "did not get to the wreck site" );
 		await WaitForNav();
 		CheckLaid( level, "wreck site" );
+		var nearJunk = JunkPile.All.Count == 0 ? 99f : AlienBarrel.All.Min( b => JunkPile.All.Min( j => j.GlobalPosition.Flat().DistanceTo( b.Floor.Flat() ) ) );
+		Check( JunkPile.All.Count > 0 && nearJunk >= 8f, $"an alien barrel {nearJunk:0.0} m from a junk pile ({JunkPile.All.Count} piles)" );
 
 		// A mob swims into a puddle: it mutates.
 		var barrel = AlienBarrel.All.OrderBy( b => b.Floor.Flat().Length() ).First();

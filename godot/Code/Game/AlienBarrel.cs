@@ -15,7 +15,7 @@ public partial class AlienBarrel : Node3D
 	/// <summary> The burst: damage to every enemy with a part this near (m). </summary>
 	public const float BurstDamage = 150f, BurstRadius = 6f;
 	/// <summary> Kept this far from a spawn point, a station, the middle, the arrival, a key and each other (m). </summary>
-	const float KeepSpawn = 12f, KeepStation = 12f, KeepMiddle = 14f, KeepArrival = 18f, KeepKey = 8f, KeepApart = 16f;
+	const float KeepSpawn = 12f, KeepStation = 12f, KeepMiddle = 14f, KeepArrival = 18f, KeepKey = 8f, KeepApart = 16f, KeepJunk = 8f;
 	public static readonly List<AlienBarrel> All = new();
 	/// <summary> Tests: how many burst. </summary>
 	public static int Bursts;
@@ -82,6 +82,7 @@ public partial class AlienBarrel : Node3D
 		if ( SeaTerrain.Area == SeaTerrain.Wreck ) keepOff.Add( (AreaTwo.ArrivalFlat, KeepArrival) );
 		if ( SeaTerrain.Area == SeaTerrain.Globe ) keepOff.Add( (Atlantis.Arrival, KeepArrival) );
 		if ( SeaTerrain.Area == SeaTerrain.Caves ) keepOff.AddRange( AbyssKeys.Spots.Select( k => (k, KeepKey) ) );
+		keepOff.AddRange( JunkPile.All.Where( GodotObject.IsInstanceValid ).Select( j => (j.GlobalPosition, KeepJunk) ) );   // #61: off the junk piles (laid first, seeded too)
 		for ( var tries = 0; tries < 160; tries++ )
 		{
 			Vector3 at;

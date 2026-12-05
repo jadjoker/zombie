@@ -137,8 +137,8 @@ public partial class PlayerRig
 		if ( s == "L" ) To( new Vector3( 0.3f, side * 0.2f, 1f ), 0.95f, new Vector3( -0.3f, side, 0f ), Ease( slingBlend ) );
 		// The roll: hugging the knees.
 		To( new Vector3( 0.7f, side * 0.15f, -0.75f ), 0.75f, new Vector3( 0f, side, 0.2f ), TuckBlend );
-		// The spread roll: straight out to the glass along the axle, a little up.
-		To( new Vector3( 0.05f, side * 1f, 0.42f ), 0.9f, new Vector3( -1f, side * 0.3f, 0f ), SpreadBlend );
+		// The spread roll: out to the glass along the axle, elbows bent (straight, the fists poked through).
+		To( new Vector3( 0.1f, side * 1f, -0.15f ), 0.45f, new Vector3( 0f, side * 0.3f, -1f ), SpreadBlend );
 		wristRef = wrist; poleRef = pole;
 	}
 
@@ -162,8 +162,8 @@ public partial class PlayerRig
 		To( hip + new Vector3( -2f + MathF.Sin( now * 14f + side ) * 1.5f, side * 1.5f, -length * 0.96f ), new Vector3( 30f, 0f, 0f ), Ease( slingBlend ) );
 		// The roll: knees tucked up to the chest.
 		To( hip + new Vector3( 13f, side * 3f, -7f ), new Vector3( 30f, 0f, 20f ), TuckBlend );
-		// The spread roll: straight out and down to the glass.
-		To( hip + new Vector3( 0f, side * length * 0.55f, -length * 0.82f ), new Vector3( 30f, side * 4f, 0f ), SpreadBlend );
+		// The spread roll: out and down, knees bent outward (straight, the feet poked through).
+		To( hip + new Vector3( 0f, side * length * 0.36f, -length * 0.44f ), new Vector3( 6f, side * 30f, 0f ), SpreadBlend );
 		ankleRef = ankle; poleRef = pole;
 	}
 

@@ -7,6 +7,8 @@ using Godot;
 /// </summary>
 public partial class AutoTest
 {
+	const float Tip = 0.18f;
+
 	async Task RollLooksTest()
 	{
 		var a = await ToyArena( RobotClass.PinballBot, "rolllooks_portrait" );
@@ -22,7 +24,28 @@ public partial class AutoTest
 			await Face( a, a.Spot + a.Ahead * 10f + Vector3.Up * 0.5f );
 			await Wait( 0.2f );
 			jet.TestRoll();
-			await Wait( 0.5f );
+			// Strapped in: every hand and foot stays inside the glass (bones are wrists and ankles; a fist or boot reaches
+			// `Tip` past them).
+			var widest = 0f;
+			var widestBone = "";
+			var each = new Dictionary<string, float>();
+			for ( var f = 0; f < 10; f++ )
+			{
+				await Wait( 0.05f );
+				if ( !Jetpack.RollSpreads || f < 4 ) continue;   // (after the curl-up blend, ~0.2 s)
+				var centre = player.GlobalPosition + Vector3.Up * (Jetpack.ShellRadius - 0.16f);
+				foreach ( var bone in new[] { "hand_L", "hand_R", "foot_L", "foot_R", "head" } )
+				{
+					var d = Rig.BoneAt( bone ).DistanceTo( centre ) + (bone == "head" ? 0.2f : Tip);
+					each[bone] = MathF.Max( each.GetValueOrDefault( bone ), d );
+					if ( d > widest ) { widest = d; widestBone = bone; }
+				}
+			}
+			if ( Jetpack.RollSpreads )
+			{
+				GD.Print( $"[autotest] rolllooks {look}: furthest reach {widest:0.00} m ({widestBone}) in a {Jetpack.ShellRadius:0.00} m ball; {string.Join( ", ", each.Select( kv => $"{kv.Key} {kv.Value:0.00}" ) )}; pelvis {Rig.BoneAt( "pelvis" ).DistanceTo( player.GlobalPosition + Vector3.Up * (Jetpack.ShellRadius - 0.16f) ):0.00}" );
+				Check( widest < Jetpack.ShellRadius - 0.05f, $"the robot pokes out of the {look} roll ball ({widestBone})" );
+			}
 			var game = await Picture( $"rolllooks_{look}_game" );
 			var side = a.Side;
 			player.CameraOverride = _ =>

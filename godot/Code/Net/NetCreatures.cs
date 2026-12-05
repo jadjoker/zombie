@@ -58,6 +58,7 @@ public static class NetCreatures
 		HermitCrab x => ("HermitCrab", new[] { x.Hue, x.Size, (float)x.Shell }),
 		JunkCrab x => ("JunkCrab", new[] { x.Hue, x.Size }),
 		PufferBomber => ("PufferBomber", Array.Empty<float>()),
+		BagJelly => ("BagJelly", Array.Empty<float>()),
 		PistolShrimp => ("PistolShrimp", Array.Empty<float>()),
 		MantisShrimp => ("MantisShrimp", Array.Empty<float>()),
 		Charioteer => ("Charioteer", Array.Empty<float>()),
@@ -100,6 +101,7 @@ public static class NetCreatures
 		{
 			"HermitCrab" => Set( HermitCrab.Spawn( scene, position, maxHealth ), x => { x.Hue = L( 0, -1f ); x.Size = L( 1, 1f ); x.Shell = (HermitCrab.ShellKind)(int)L( 2 ); } ),
 			"PufferBomber" => PufferBomber.Spawn( scene, position, maxHealth ),
+			"BagJelly" => BagJelly.Spawn( scene, position, maxHealth ),
 			"PistolShrimp" => PistolShrimp.Spawn( scene, position, maxHealth ),
 			"MantisShrimp" => MantisShrimp.Spawn( scene, position, maxHealth ),
 			"Charioteer" => Charioteer.Spawn( scene, position, maxHealth ),

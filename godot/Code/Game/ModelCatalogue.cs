@@ -80,6 +80,8 @@ public static class ModelCatalogue
 				Array.Empty<Move>() ),
 			Mob( "puffer", "Puffer bomber", "From wave 3", "Spotted pufferfish that swells, lights a fuse and bursts into spines.", WaveDirector.EnemyKind.Puffer, 11f, 1.2f,
 				M<PufferBomber>( "fuse", "Light the fuse", p => p.ForceFuse(), 3f ) ),
+			Mob( "bagjelly", "Bag jelly", "Shore and wreck, from wave 2", "A plastic bag drifting like a jellyfish: wraps your head, fills with gas and floats you up until it is popped.", WaveDirector.EnemyKind.BagJelly, 6f, 1.6f,
+				M<BagJelly>( "wrap", "Wrap the player's head", b => { if ( PlayerSurvivor.Local is { } p ) b.ForceWrap( p ); }, 4f ) ),
 			Mob( "cleaner", "Cleaner wrasse", "From wave 6", "Healer fish: links to a patient with a beam and a teal ward.", WaveDirector.EnemyKind.Cleaner, 7f, 1.2f,
 				new Move( "heal", "Heal a crab (brings one)", ( _, s ) => Kind( s, WaveDirector.EnemyKind.Crab, 9f, 0.4f ), 5f ) ),
 			Mob( "seahorse", "Seahorse", "Poseidon's summons (Atlantis)", "Small mosaic seahorse.", WaveDirector.EnemyKind.Seahorse, up: 1.5f ),

@@ -795,6 +795,7 @@ public partial class DevMenu : CanvasLayer
 		new( "The Leviathan (Abyss boss, in the Abyss)", WaveDirector.EnemyKind.Leviathan ),
 		new( "Fish swarm", WaveDirector.EnemyKind.FishSwarm ),
 		new( "Puffer bomber", WaveDirector.EnemyKind.Puffer ),
+		new( "Bag jelly (plastic bag)", WaveDirector.EnemyKind.BagJelly ),
 		new( "Pistol shrimp (cowboy)", WaveDirector.EnemyKind.Shrimp ),
 		new( "Glass Knuckle (mantis shrimp)", WaveDirector.EnemyKind.Mantis ),
 		new( "The Charioteer (Atlantis)", WaveDirector.EnemyKind.Charioteer ),

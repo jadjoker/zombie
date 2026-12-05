@@ -20,6 +20,7 @@ public static class PlayerFactory
 		hud.AddChild( VisorOverlay.Create( survivor ) );   // the faceplate: under every HUD piece
 		hud.AddChild( LensGoo.Create( survivor ) );   // goo splatted on the lens, under the HUD
 		hud.AddChild( FlashBlind.Create( survivor ) );   // the shrimp's flash: white-out and blur, under the HUD
+		hud.AddChild( BagCrinkle.Create() );   // a bag jelly over the head: crinkled plastic round the edge, under the HUD
 		hud.AddChild( HudOverlays.Create( survivor ) );
 		hud.AddChild( EnemyBars.Create() );   // health bars and damage numbers over enemies
 		if ( parent.GetTree().Root.FindChild( "DevMenu", true, false ) is null ) parent.AddChild( new DevMenu() );

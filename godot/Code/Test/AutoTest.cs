@@ -92,6 +92,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--jelly" ) ) { await JellyTest(); return; }
 		if ( args.Contains( "--angler" ) ) { await AnglerTest(); return; }
 		if ( args.Contains( "--sixpack" ) ) { await SixPackTest(); return; }
+		if ( args.Contains( "--bagjelly" ) ) { await BagJellyTest(); return; }
 		if ( args.Contains( "--stingray" ) ) { await StingrayTest(); return; }
 		if ( args.Contains( "--kingray" ) ) { await KingRaymondTest(); return; }
 		if ( args.Contains( "--warden" ) ) { await WardenTest(); return; }

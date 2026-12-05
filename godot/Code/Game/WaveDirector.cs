@@ -222,7 +222,7 @@ public partial class WaveDirector : Node3D
 	public bool SpawnSharks = true;
 	public bool SpawnBossWaves = true;
 
-	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle, Diver }
+	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle, Diver, BagJelly }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
 	public bool SpawnMermaids = true;
@@ -287,6 +287,14 @@ public partial class WaveDirector : Node3D
 	public int MaxFish = 3;
 	public float FishBaseHealth = 110f;
 	public float FishHealthPerWave = 14f;
+
+	/// <summary> Bag jellies (issue #62): a share of each wave on the shore and the wreck (stages 1 and 2) from `BagFromWave`, one alive at a time. </summary>
+	public bool SpawnBags = true;
+	public float BagChance = 0.07f;
+	public int BagFromWave = 2;
+	public int MaxBags = 1;
+	public float BagBaseHealth = 40f;
+	public float BagHealthPerWave = 6f;
 
 	/// <summary> Puffer bombers (user's pick): a share of each wave from `PufferFromWave`, anywhere, at most `MaxPuffers` alive. Weak on purpose: shoot them early. </summary>
 	public bool SpawnPuffers = true;
@@ -508,6 +516,12 @@ public partial class WaveDirector : Node3D
 			var f = PufferBomber.Spawn( d.GetTree().CurrentScene, at + Vector3.Up * 1.6f, health );
 			f.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return f;
+		},
+		[EnemyKind.BagJelly] = ( d, at, health ) =>
+		{
+			var b = BagJelly.Spawn( d.GetTree().CurrentScene, at + Vector3.Up * 1.8f, health );
+			b.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return b;
 		},
 		[EnemyKind.Cleaner] = ( d, at, health ) =>
 		{
@@ -924,6 +938,7 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Bloober => BlooberBaseHealth + BlooberHealthPerWave * (Wave - 1),
 			EnemyKind.Squilien => SquilienBaseHealth + SquilienHealthPerWave * (Wave - 1),
 			EnemyKind.Crab or EnemyKind.HermitCrab => CrabBaseHealth + CrabHealthPerWave * (Wave - 1),
+			EnemyKind.BagJelly => BagBaseHealth + BagHealthPerWave * (Wave - 1),
 			EnemyKind.Puffer => PufferBaseHealth + PufferHealthPerWave * (Wave - 1),
 			EnemyKind.Cleaner => CleanerBaseHealth + CleanerHealthPerWave * (Wave - 1),
 			EnemyKind.Spider => SpiderBaseHealth + SpiderHealthPerWave * (Wave - 1),
@@ -1229,6 +1244,12 @@ public partial class WaveDirector : Node3D
 		{
 			if ( roll < FishChance ) return Spawn( EnemyKind.FishSwarm );
 			roll = (roll - FishChance) / (1f - FishChance);
+		}
+		// Bag jellies: the shore and the wreck, from BagFromWave, at most MaxBags alive.
+		if ( SpawnBags && SeaTerrain.Area <= SeaTerrain.Wreck && Wave >= BagFromWave && has( EnemyKind.BagJelly ) && AliveOf<BagJelly>() < MaxBags )
+		{
+			if ( roll < BagChance ) return Spawn( EnemyKind.BagJelly );
+			roll = (roll - BagChance) / (1f - BagChance);
 		}
 		// Puffer bombers: a share of every wave from PufferFromWave, at most MaxPuffers alive.
 		if ( SpawnPuffers && Wave >= PufferFromWave && has( EnemyKind.Puffer ) && PuffersAlive() < MaxPuffers )

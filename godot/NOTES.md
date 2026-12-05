@@ -933,7 +933,9 @@ line here with every change.
   stun and light any oil they cross, `IgniteRing`) and Spill and Spark (`SpillRun`: a fast run laying a line of slicks, then a
   flick lights it, `SparkRise`). Phase 2, Crude Awakening, at `Phase2At` (50%, `CheckBreak`, host): `Break` (he crashes, the crown
   cracks and takes `CrownBonus` x3 damage for `BreakTime`, his belly spills, then the crown comes off), a burning `OilFireRing`
-  (`FireStart` 26, covers every player, creeps in `FireCreep` to `FireMin` 13; outside it burns), faster (`Speed` x1.2), Oil Rain
+  (user's ask: every player inside it. Lit centred on the king and every player, `FireStart` 26 or more, each player at least
+  `FireMargin` 4 m in, no cap; a player who turns up outside without having been in (respawned, `Forget` from `Respawn`, or
+  joined) widens it to take them in, `Widened`; creeps in `FireCreep` to `FireMin` 13; walk out and it burns), faster (`Speed` x1.2), Oil Rain
   (`RainRise`, `Rain`: `RainDrops` 10 `OilDrop`s), Call the Slicks (`Call`: oil rays from the fire's edge, at most `CallMax` 2),
   4 bomb rows (`Rows`) and rings in pairs (`PairGap`); burning eyes and a flame tail (`KingLookFrame`). Every copy draws cues,
   bombs, rings, fire and drops from the synced state (`KingWrite`/`PhaseWrite`); only the host hurts. Moves rest `BossPace`
@@ -964,6 +966,21 @@ line here with every change.
   pops open (`can_clang`, silt puff) as the eel digs out and drops shut once it is hidden again; a killed eel's can waits for
   the bed's next eel (gone after `RegrowMax` + 20 s with none, or with its eel when the area is cleared). `--spawnlag --record`
   draws one open with its eel up for the warmup.
+- The bag jelly (`Creatures/BagJelly.cs`, `BagJellyLook.cs`, `EnemyKind.BagJelly`, issue #62): a plastic bag drifting like
+  a jellyfish (pulses every `PulseEvery` 1.15 s, `Speed` 1.5), the shore and the wreck only (`SeaTerrain.Area <= Wreck`), from
+  `BagFromWave` 2, `BagChance` 0.07, `MaxBags` 1, health `BagBaseHealth` 40 + 6 a wave. It goes for the nearest player's head
+  (`PlayerRig.HeadOf`: the head bone in third person, over the eye in first) and within `WrapRange` 0.8 wraps it (`Wrap`,
+  host): the robot is held (`Scripted`, the host moves it; online `NetPlayer` sends the hold) and floats up as the bag fills
+  (`FillTime` 1.4 s, `Inflate` 1.6, `RiseSpeed` 0.9 to `FloatHeight` 5 m, less under a roof), helpless. Pops: the wrapped
+  robot's melee (`PlayerMelee.Swung`, `MeleePops`), any shot on the full bag (a teammate's rescue, `ShotPops`; players'
+  weapons never hurt players), or the gas running out after `HoldMax` 20 s. A pop is its death (one wave kill), drops the
+  robot, bursts into `BagScrap`s. Drifting, shots just damage it. Down or dead, it lets go (`WrapCooldown` 3 s). Screen:
+  `BagCrinkle` (`Game/BagCrinkle.cs`, in `PlayerFactory`): only a light crinkled-plastic edge, the middle clear; HUD cue
+  "POP THE BAG!  MELEE" (`HudOverlays.BagPromptShown`). Looks: milky see-through bag (`Plastic`), Squilien alien eyes on a
+  dim squid body inside, a ring of `Teeth` 14 round the opening, the two handles and two torn strips hanging as swaying
+  tentacles. Online: `NetWrite` act, time, wrapped peer (`WritePeer`), rise; `WrapsLocal` by peer id. Sounds `bag_wrap`,
+  `bag_pop`. Dev menu "Bag jelly (plastic bag)"; model viewer "bagjelly" (move: wrap). Test `--bagjelly` (CI). New looks:
+  rerun `--spawnlag --warmup --record` in a window.
 - The puffer bomber (`Creatures/PufferBomber.cs`, `PufferLook.cs`, `EnemyKind.Puffer`, user's pick): a wave enemy from
   `WaveDirector.PufferFromWave` (3), `PufferChance` of each wave, at most `MaxPuffers` (4), weak on purpose (60 + 8 a wave), 8% faster (user's ask). A
   spotted pufferfish with the classic alien eyes; within `ArmRange` it lights its fuse (`FuseTime` 1.6 s: swells to `Swell`,

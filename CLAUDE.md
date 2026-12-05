@@ -57,7 +57,7 @@ change this file for a new rule or a new entry in the index below.
 - Bosses: MC-51 (wave 5), Lighthouse Hermit (10), King Raymond IV (15), Davey (20), Lantern Mother (25), Leviathan
   (30), Mermaid Queen (35), Poseidon (40), the Kraken event; the boss pool (`DrawBosses`) and the Deep Diver; boss pacing,
   health and deaths (`BossBurst`); spare ideas.
-- Mobs: crab, hermit crab, spider, Bloober, Squilien, Rocky Shark, fish swarms, puffer, cleaner wrasse, angler, sting
+- Mobs: crab, hermit crab, spider, Bloober, Squilien, Rocky Shark, fish swarms, puffer, bag jelly, cleaner wrasse, angler, sting
   ray, Cave Warden, pistol shrimp, the Champ, mermaids, Atlantean mobs; scenery mobs (garden eels, mimic octopus);
   flanking.
 - Robots (`RobotClass`): Rocket (id rambot), Vac, Trident, Hook (4 Barrel Harpoon, Whiplash), Pinball, Eel, Chef, Kraken;

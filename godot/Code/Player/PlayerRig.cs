@@ -181,6 +181,20 @@ public partial class PlayerRig : Node
 	public const float TridentSurgeLift = 0.55f;
 	/// <summary> For tests: which way the body's head points. </summary>
 	public Vector3 BodyUp => rigRoot.GlobalBasis.Orthonormalized().Y;
+
+	/// <summary> The middle of the robot's head in the world (the bag jelly wraps it), or null before the model is set up. </summary>
+	public Vector3? HeadCentre()
+	{
+		if ( skeleton is null || !IsInstanceValid( skeleton ) || !rigRoot.Visible ) return null;   // hidden (first person): not posed
+		var b = skeleton.FindBone( "head" );
+		if ( b < 0 ) return null;
+		var pose = skeleton.GlobalTransform * skeleton.GetBoneGlobalPose( b );
+		return pose.Origin + BodyUp * 0.14f;
+	}
+
+	/// <summary> The middle of `controller`'s head: its rig's, else a little over its eye. </summary>
+	public static Vector3 HeadOf( PlayerController controller ) =>
+		controller.GetNodeOrNull<PlayerRig>( "PlayerRig" )?.HeadCentre() ?? controller.EyeTransform.Origin + Vector3.Up * 0.05f;
 	/// <summary> For tests: the way the gun in the robot's hands is pointing (its barrel), when it is shown. </summary>
 	public Vector3? GunForward()
 	{

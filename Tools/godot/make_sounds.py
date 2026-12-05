@@ -1014,6 +1014,19 @@ def build():
     s["sixpack_snap"] = reverb(mix((tone(0.12, 500, 1400) * env(int(SR * 0.12), 0.03, 0.05) * 0.35, 0, 1.0), (click(3800, 0.025, 0.006), 0.1, 1.3),
                                    (spectral(noise(0.35), lo=1800, hi=8000) * env(n, 0.0005, 0.08), 0.1, 0.7),
                                    (click(2600, 0.02, 0.008), 0.2, 0.4), (click(3100, 0.02, 0.008), 0.26, 0.3)), room=0.25, wet=0.2)
+    # The bag jelly (issue #62). Wrapping a head: a crinkly plastic rustle (bursts of bright crackle) over a wet slap
+    # and a rising hiss of gas filling it.
+    n = int(SR * 0.9)
+    crinkle = mix(*[(click(2400 + 700 * (k % 5), 0.02, 0.004), 0.02 + k * 0.045 + 0.012 * (k % 3), 0.5 - 0.02 * k) for k in range(16)])
+    s["bag_wrap"] = reverb(mix((spectral(noise(0.35), lo=1500, hi=7000) * env(int(SR * 0.35), 0.005, 0.25), 0, 0.6), (crinkle, 0, 0.9),
+                               (thump(0.1, 300, 150, 0.03), 0.02, 0.5),
+                               (spectral(noise(0.9), lo=2500, hi=9000) * env(n, 0.5, 0.3) * 0.5, 0.1, 0.4)), room=0.2, wet=0.15)
+    # Popping it: a hard bang of a burst bag, a split second of torn crackle, scraps fluttering.
+    n = int(SR * 0.5)
+    s["bag_pop"] = reverb(mix((spectral(noise(0.12), lo=300, hi=6000) * env(int(SR * 0.12), 0.0005, 0.035), 0, 1.0),
+                              (thump(0.1, 180, 70, 0.03), 0, 0.7), (click(3000, 0.03, 0.008), 0, 0.6),
+                              (mix(*[(click(2800 + 500 * (k % 4), 0.015, 0.003), 0.05 + k * 0.03, 0.35 - 0.025 * k) for k in range(10)]), 0, 0.7),
+                              (spectral(noise(0.5), lo=2000, hi=8000) * env(n, 0.02, 0.3) * 0.3, 0.04, 0.4)), room=0.3, wet=0.2)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

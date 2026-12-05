@@ -9,6 +9,8 @@ public partial class HudOverlays : Control
 {
 	/// <summary> Tests: a mimic octopus held the local player last frame (the cue is now the tint alone, no words). </summary>
 	public static bool CutPromptShown;
+	/// <summary> Tests: the "pop the bag" cue is up (a bag jelly has this machine's player). </summary>
+	public static bool BagPromptShown;
 
 	PlayerSurvivor player;
 	ColorRect hurt, venom, radiation, malfunction, burn, slow, slam;
@@ -467,6 +469,14 @@ public partial class HudOverlays : Control
 
 		// Held by a mimic octopus: any melee strike cuts the arm off.
 		CutPromptShown = MimicOctopus.HoldingLocal is not null && !PlayerSurvivor.LocalDead;
+
+		// A bag jelly over the head: melee pops it (a teammate can shoot it off).
+		BagPromptShown = BagJelly.WrappingLocal is not null && !PlayerSurvivor.LocalDead;
+		if ( BagPromptShown )
+		{
+			var pulse = 0.75f + 0.25f * MathF.Sin( now * 7f );
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.7f ), "POP THE BAG!  MELEE", (int)UiStyle.S( 34f ), new Color( "5cff6e" ) with { A = pulse }, HorizontalAlignment.Center, Size.X );
+		}
 
 		// The radio: the song's name for a few seconds when it changes.
 		if ( Radio.NowPlaying is { } song && Radio.SinceChange < 5f && GameSettings.MusicVolume > 0f && !PlayerSurvivor.LocalDead )

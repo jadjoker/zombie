@@ -996,6 +996,10 @@ def build():
     n = int(SR * 0.7)
     s["mantis_burst"] = presence(reverb(mix((spectral(noise(0.7), lo=150, hi=2500) * env(n, 0.003, 0.4), 0, 1.0), (thump(0.3, 140, 50, 0.15), 0, 1.0),
                                             (whoosh(0.5, 300, 1400, 0.3, 0.5), 0.02, 0.6)), room=0.4, wet=0.25), 0.6)
+    # The garden eel's trash can lid popping open (#58): a sharp tinny clank, the lid's hollow ring, a rattle as it lands open.
+    lid_ring = mix((steel(640, 0.35), 0, 1.0), (steel(1013, 0.25), 0, 0.7), (steel(1585, 0.18), 0, 0.4))
+    s["can_clang"] = reverb(mix((click(4800, 0.03, 0.01), 0, 0.9), (thump(0.12, 260, 130, 0.04), 0, 0.6), (lid_ring, 0.002, 0.8),
+                                (steel(760, 0.08), 0.13, 0.35), (steel(890, 0.06), 0.19, 0.2), (click(3600, 0.03, 0.01), 0.13, 0.35)), room=0.35, wet=0.3)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

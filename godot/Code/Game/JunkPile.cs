@@ -64,6 +64,7 @@ public partial class JunkPile : StaticBody3D, IShootable
 		var keepOff = level.GetTree().GetNodesInGroup( "spawn_point" ).OfType<Node3D>().Select( n => (n.GlobalPosition, KeepSpawn) ).ToList();
 		keepOff.AddRange( level.GetTree().GetNodesInGroup( "buy_station" ).OfType<Node3D>().Select( n => (n.GlobalPosition, KeepStation) ) );
 		keepOff.Add( (Vector3.Zero, KeepMiddle) );   // the dive's landing
+		keepOff.AddRange( DumpingSigns.All.Where( GodotObject.IsInstanceValid ).Select( s => (s.GlobalPosition, Radius + 2.5f) ) );   // the sunken signs (#60)
 		if ( area == 1 ) keepOff.Add( (AreaTwo.TeleporterNear, 8f) );
 		if ( area == 2 ) keepOff.Add( (AreaTwo.ArrivalFlat, 14f) );
 		var count = area == 1 ? BasinCount : WreckCount;

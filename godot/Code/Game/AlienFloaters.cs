@@ -407,7 +407,7 @@ public partial class GlowBulb : StaticBody3D, IShootable
 	internal AlienFloaters.Floater Floater;
 	public Node ShotOwner => this;
 	public bool IsDead => CollisionLayer == 0;
-	public void ReceiveShot( float damage, Node3D hitPart, Vector3 direction, Vector3 position, Vector3 origin, Node attacker, bool scoreHit )
+	public virtual void ReceiveShot( float damage, Node3D hitPart, Vector3 direction, Vector3 position, Vector3 origin, Node attacker, bool scoreHit )
 	{
 		if ( IsDead || Owner2 is null ) return;
 		Owner2.Pop( this, attacker );

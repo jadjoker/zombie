@@ -109,6 +109,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--queen" ) ) { await QueenTest(); return; }
 		if ( args.Contains( "--lighthouse" ) ) { await LighthouseTest(); return; }
 		if ( args.Contains( "--eels" ) ) { await GardenEelTest(); return; }
+		if ( args.Contains( "--barrels" ) ) { await AlienBarrelTest(); return; }
 		if ( args.Contains( "--lootrooms" ) ) { await LootRoomTest(); return; }
 		if ( args.Contains( "--puffer" ) ) { await PufferTest(); return; }
 		if ( args.Contains( "--hermit" ) ) { await HermitTest(); return; }
@@ -116,6 +117,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--cleaner" ) ) { await CleanerTest(); return; }
 		if ( args.Contains( "--playtest44" ) ) { await Playtest44Test(); return; }
 		if ( args.Contains( "--rocks" ) ) { await RockTest(); return; }
+		if ( args.Contains( "--junk" ) ) { await JunkTest(); return; }
 		if ( args.Contains( "--tridentseek" ) ) { await TridentSeekTest(); return; }
 		if ( args.Contains( "--gibgallery" ) ) { await GibGalleryTest(); return; }
 		if ( args.Contains( "--perftypes" ) ) { await PerfTypesTest(); return; }

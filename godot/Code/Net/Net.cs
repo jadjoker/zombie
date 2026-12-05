@@ -642,6 +642,13 @@ public partial class Net : Node
 		AlienFloaters.BurstNet( key, shot ? RemoteOf( from ) : null );
 	}
 
+	// ---- Alien barrels (every machine bursts the same one, AlienBarrel) ----
+
+	public void SendBarrel( int key ) { if ( Connected ) Rpc( MethodName.BarrelBurst, key ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
+	void BarrelBurst( int key ) => AlienBarrel.BurstNet( key, RemoteOf( Multiplayer.GetRemoteSenderId() ) );
+
 	public void SendMineGone( int id, bool torn ) { if ( Connected && IsHost ) Rpc( MethodName.MineGone, id, torn ); }
 
 	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]

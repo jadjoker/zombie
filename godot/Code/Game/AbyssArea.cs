@@ -101,12 +101,14 @@ public static class AbyssArea
 		}, arrival, p => SeaTerrain.HeightAt( p ) );
 
 		AbyssMood.Enter( level );
+		JunkPile.Lay( level );   // this area's junk piles (none past the wreck site), before the navmesh
 		Nav.Bake( level );
 		// Only the cave floor everyone can walk to (not patches on the wall tops or in pockets in the rock).
 		var dropped = Nav.KeepConnected( arrival );
 		GD.Print( $"[area3] navmesh: {dropped} polygons not joined to the cave floor dropped" );
 		Abyss.AddRoofCollider();
 		AbyssKeys.Place( Abyss.Root );
+		AlienBarrel.Lay( level );   // before the mines: they keep off the barrels
 		SeaMine.Lay( level );
 		EelBed.Lay( level );
 

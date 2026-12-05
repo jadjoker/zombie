@@ -29,13 +29,37 @@ public abstract partial class BotBall : Node3D
 
 	public static readonly List<BotBall> All = new();
 
-	/// <summary> A ball's blow lands like a shot on the part it hit (so weak spots and armour count as for any gun). </summary>
+	/// <summary>
+	/// A ball's blow lands like a shot on the part it hit (so weak spots and armour count as for any gun). A shot's wound
+	/// (a dented mesh, flesh chunks, chips) costs ~6 ms, and chaining balls land dozens of hits a second, so only
+	/// `GorePerSecond` of them (all balls together, up to `GoreBurst` at once) leave one; the rest just flash and splash.
+	/// </summary>
 	protected void Strike( Creature c, Node3D part, Vector3 at, float damage )
 	{
-		var shootable = Shootables.Find( part );
-		if ( shootable is not null && !shootable.IsDead ) shootable.ReceiveShot( damage, part, Velocity.SafeNormal(), at, owner.GlobalPosition, owner, true );
-		else SkillFx.HitPart( c, damage, at - Velocity.SafeNormal() * 0.4f, owner );
-		Fx.ImpactFlesh( at, -Velocity.SafeNormal(), new Color( 0.9f, 0.3f, 0.2f ) );
+		var quiet = !TakeGore();
+		if ( quiet ) CreatureGore.Quiet++;
+		try
+		{
+			var shootable = Shootables.Find( part );
+			if ( shootable is not null && !shootable.IsDead ) shootable.ReceiveShot( damage, part, Velocity.SafeNormal(), at, owner.GlobalPosition, owner, true );
+			else SkillFx.HitPart( c, damage, at - Velocity.SafeNormal() * 0.4f, owner );
+		}
+		finally { if ( quiet ) CreatureGore.Quiet--; }
+		if ( !quiet ) Fx.ImpactFlesh( at, -Velocity.SafeNormal(), new Color( 0.9f, 0.3f, 0.2f ) );
+	}
+
+	public const float GorePerSecond = 8f, GoreBurst = 4f;
+	static float goreTokens = GoreBurst;
+	static double goreAt;
+	/// <summary> Whether a ball hit may leave a full wound now (the shared budget). </summary>
+	public static bool TakeGore()
+	{
+		var now = Clock.Now;
+		goreTokens = MathF.Min( GoreBurst, goreTokens + (float)(now - goreAt) * GorePerSecond );
+		goreAt = now;
+		if ( goreTokens < 1f ) return false;
+		goreTokens -= 1f;
+		return true;
 	}
 	public PlayerController Owner => owner;
 	public bool Ended => ended;
@@ -71,6 +95,7 @@ public abstract partial class BotBall : Node3D
 	public override void _PhysicsProcess( double delta )
 	{
 		if ( ended ) return;
+		using var timer = Perf.Time( "ball physics" );
 		var dt = (float)delta;
 		age += dt;
 		if ( !IsInstanceValid( owner ) || age > Life ) { End(); return; }
@@ -79,13 +104,14 @@ public abstract partial class BotBall : Node3D
 		if ( leaving.Count > 0 && (leaveFor -= dt) <= 0f ) { foreach ( var r in leaving ) exclude.Remove( r ); leaving.Clear(); }
 		Velocity += Vector3.Down * Gravity * dt;
 		Velocity *= MathF.Exp( -Drag * dt );
-		Step( dt );
+		using ( Perf.Time( "ball step" ) ) Step( dt );
 		if ( ended ) return;
 		var move = Velocity * dt;
 		for ( var i = 0; i < 3 && move.LengthSquared() > 1e-8f; i++ )
 		{
 			var from = GlobalPosition;
-			var tr = Trace.Sphere( owner, Radius, from, from + move, Layers.World | Layers.Creature, exclude );
+			TraceResult tr;
+			using ( Perf.Time( "ball trace" ) ) tr = Trace.Sphere( owner, Radius, from, from + move, Layers.World | Layers.Creature, exclude );
 			if ( !tr.Hit ) { GlobalPosition = from + move; break; }
 			if ( tr.StartedSolid ) { GlobalPosition = from + Vector3.Up * 0.05f; break; }
 			var centre = from + move * tr.Fraction;
@@ -102,7 +128,8 @@ public abstract partial class BotBall : Node3D
 				{
 					lastHit[c] = now;
 					enemyHits++;
-					var bounce = HitEnemy( c, tr.Node, tr.HitPosition, speed );
+					bool bounce;
+					using ( Perf.Time( "ball hit enemy" ) ) bounce = HitEnemy( c, tr.Node, tr.HitPosition, speed );
 					if ( ended ) return;
 					if ( !bounce ) { foreach ( var p in CreaturePart.All ) if ( p.Creature == c && IsInstanceValid( p ) ) exclude.Add( p.GetRid() ); move = remaining; continue; }
 					Velocity = BounceOffEnemy( c, normal, tr.HitPosition, Velocity );

@@ -136,6 +136,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--chefbot" ) ) { await ChefBotTest(); return; }
 		if ( args.Contains( "--krakenbot" ) ) { await KrakenBotTest(); return; }
 		if ( args.Contains( "--pinballbot" ) ) { await PinballBotTest(); return; }
+		if ( args.Contains( "--pinballperf" ) ) { await PinballPerfTest(); return; }
 		if ( args.Contains( "--rocketbot" ) ) { await RocketBotTest(); return; }
 		if ( args.Contains( "--fish" ) ) { await FishSwarmTest(); return; }
 		if ( args.Contains( "--moveposes" ) ) { await MovePosesTest(); return; }

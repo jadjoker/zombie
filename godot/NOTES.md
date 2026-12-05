@@ -618,7 +618,13 @@ line here with every change.
   and 4 with a light; at most 8 `PinballPopup`s alive. The roll's looks (user's ask: the robot sat oddly in the glass):
   `Jetpack.RollLooks` mock-ups, `--rolllooks --shots dir` (a window) saves each and `rolllooks_all.png`. The user's pick
   (`Spread`, the default): the glass ball with the robot strapped in an X like Axel, facing the way it rolls, arms out along
-  the axle, turning with the shell (`PlayerRig` `spreadOffset`, `Jetpack.RollShellBasis`).
+  the axle, turning with the shell (`PlayerRig` `spreadOffset`, `Jetpack.RollShellBasis`); straight limbs, so the robot is
+  shrunk to `PlayerRig.SpreadScale` (0.68) while it rolls; `--rolllooks` checks no hand or foot pokes out.
+  Roll combat (user's picks, Dec 2026): Bumper Shell (hits use the pinball's own hit sounds, light enemies kicked
+  `ShellKick` harder, each bump sends the ball off at top speed or `ShellGain` faster), Tilt Slam (jump in the air: down
+  at `SlamSpeed`, the landing hits within `SlamRadius` for `SlamDamage` x `UpgradeScale`, throws light ones as human
+  pinballs, bounces back up), Plunger Launch (mouse 4 held pulls for `RollChargeTime`, the jet bar shows it; let go to
+  launch at up to 1 + `LaunchBoost` x the start speed; `Jetpack.RollInput`). All in `--pinballbot`.
 - Eel-Bot and Chef-Bot (robots 8 and 9, user's picks to replace Plunger-Bot; three trees each, numbers set between the
   strongest and weakest builds on paper; the old "plungerbot" id loads Eel-Bot). Eel-Bot (200 health, `Paint` "Eel": navy
   moray hide with yellow spots and electric streaks, `EelTexture`; `Weapons/EelBot.cs`, `EelFx`): the Arc Lance (hold left

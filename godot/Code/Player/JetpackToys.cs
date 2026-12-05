@@ -17,8 +17,14 @@ public partial class Jetpack
 	RollLooks shellLook;
 	public int BowledThisRoll => bowled.Count;
 
-	/// <summary> Testing aids: the moves as if mouse 4 were tapped. </summary>
+	/// <summary> Testing aids: the moves as if mouse 4 were tapped (or held for a charged launch), jump pressed mid-roll. </summary>
 	public void TestRoll() => ToggleRoll();
+	public void TestRollCharged( float charge ) => StartRoll( charge );
+	public void TestRollJump() => testRollJump = true;
+	bool testRollJump, slamming;
+	/// <summary> The roll's launch speed from the plunger pull (0 to 1), and whether it is slamming down. </summary>
+	public float RollLaunch { get; private set; }
+	public bool Slamming => slamming;
 	public void TestRefill() => Power = MaxPower;
 
 	// ---- Pinball-Bot: the roll ----
@@ -89,12 +95,23 @@ public partial class Jetpack
 			if ( want != Vector3.Zero && angle > 0.001f ) h = heading.Slerp( want, MathF.Min( 1f, 3f * dt / angle ) ).Normalized() * size;
 		}
 		var y = v.Y;
-		if ( c.IsOnGround )
+		var jump = c.UseInputControls && c.In.JustPressed( "jump" ) || testRollJump;
+		testRollJump = false;
+		if ( c.IsOnGround && slamming ) { slamming = false; TiltSlam(); y = PinballFx.SlamBounce; c.PreventGrounding( 0.15f ); }
+		else if ( c.IsOnGround )
 		{
 			y = -1f;
-			if ( c.UseInputControls && c.In.JustPressed( "jump" ) ) { y = PinballFx.RollHop; c.PreventGrounding( 0.15f ); Sfx.Play( "boing", c.GlobalPosition, 0.5f, 1.3f ); }
+			if ( jump ) { y = PinballFx.RollHop; c.PreventGrounding( 0.15f ); Sfx.Play( "boing", c.GlobalPosition, 0.5f, 1.3f ); }
 		}
-		else y -= PinballFx.RollGravity * 1.3f * dt;
+		else if ( jump && !slamming )
+		{
+			// Tilt Slam: down hard.
+			slamming = true;
+			y = -PinballFx.SlamSpeed;
+			Sfx.Play( "plunger_launch", c.GlobalPosition, 0.8f, 0.7f );
+			Juice?.KickFov( -6f );
+		}
+		else y -= PinballFx.RollGravity * (slamming ? 3f : 1.3f) * dt;
 		var before = h + Vector3.Up * y;
 		c.Velocity = before;
 		c.MoveAndSlide();
@@ -154,7 +171,8 @@ public partial class Jetpack
 			var away = (c.GlobalPosition - controller.GlobalPosition).Flat().SafeNormal();
 			if ( away == Vector3.Zero ) away = v.Flat().SafeNormal();
 			BumperFlash.Spawn( part, -away, bowled.Count >= 3 ? PinballFx.Yellow : PinballFx.Neon, 1.3f );
-			PinballFx.HitSound( part, bowled.Count, 1f, heavy: true );
+			PinballFx.HitSound( part, bowled.Count );   // the pinball's own hit sounds (user's ask)
+			PinballFx.ShellBumps++;
 			if ( fresh && bowled.Count >= 2 ) PinballPopup.Show( part + Vector3.Up * 0.6f, bowled.Count >= 5 ? "STRIKE!" : $"x{bowled.Count}", bowled.Count >= 3 ? PinballFx.Yellow : PinballFx.Neon, 1f + 0.08f * bowled.Count );
 			Power = MathF.Min( MaxPower, Power + PinballFx.TiltPer * Skill( SkillId.TiltBonus ) );
 			Juice?.Shake( MathX.Clamp( speed / 40f, 0.15f, 0.4f ) );
@@ -165,18 +183,68 @@ public partial class Jetpack
 			{
 				// A light one is bowled away ahead of the ball, into the others; the ball loses a little.
 				var fling = (v.Flat().SafeNormal() * 0.6f + away * 0.4f).SafeNormal();
-				HumanPinball.Launch( launcher, controller, c, (fling + Vector3.Up * 0.35f).SafeNormal() * MathF.Max( PinballFx.LaunchSpeed, speed * 1.1f ), damage * 0.6f );
-				controller.Velocity = v * 0.85f;
+				// Bumper Shell: it is kicked off hard and the ball comes away faster.
+				HumanPinball.Launch( launcher, controller, c, (fling + Vector3.Up * 0.35f).SafeNormal() * MathF.Max( PinballFx.LaunchSpeed, speed * 1.1f ) * PinballFx.ShellKick, damage * 0.6f );
+				controller.Velocity = ShellSpeedUp( v );
 			}
 			else
 			{
 				// A heavy one: the ball bounces off it.
 				var hb = v.Flat();
 				hb = (hb - 2f * hb.Dot( -away ) * -away) * 0.7f;
-				controller.Velocity = hb + Vector3.Up * MathF.Max( v.Y, 2.5f );
+				controller.Velocity = ShellSpeedUp( hb / 0.7f ) + Vector3.Up * MathF.Max( v.Y, 2.5f );
+				SkillFx.Shove( c, away * 1.2f );
 				c.Stun( 0.4f );
 			}
 		}
+	}
+
+	/// <summary> Bumper Shell: the ball comes off a bump at its top speed or faster (`ShellGain`), up to twice its top speed. </summary>
+	Vector3 ShellSpeedUp( Vector3 v )
+	{
+		var flat = v.Flat();
+		var top = PinballFx.RollTop * SpinUp;
+		var speed = MathF.Min( MathF.Max( flat.Length(), top ) * PinballFx.ShellGain, top * 2f );   // kicked out at least at top speed, as off a pop bumper
+		return flat.SafeNormal() * speed + Vector3.Up * v.Y;
+	}
+
+	/// <summary>
+	/// Tilt Slam: the landing of a slam is a bumper shockwave. Enemies within `SlamRadius` take `SlamDamage` (less toward
+	/// the edge, scaled like a skill); light ones fly out as human pinballs, heavy ones are shoved and stunned.
+	/// </summary>
+	void TiltSlam()
+	{
+		PinballFx.Slams++;
+		var at = controller.GlobalPosition + Vector3.Up * 0.3f;
+		var launcher = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.Pinball );
+		var scale = launcher?.UpgradeScale ?? 1f;
+		var hits = 0;
+		foreach ( var c in Creature.Everyone.ToList() )
+		{
+			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || c.Grabbed ) continue;
+			var part = SkillFx.NearestPart( c, at );
+			var d = part.DistanceTo( at );
+			if ( d > PinballFx.SlamRadius ) continue;
+			hits++;
+			PinballFx.SlamHits++;
+			var damage = PinballFx.SlamDamage * scale * MathX.Lerp( 1f, 0.5f, d / PinballFx.SlamRadius );
+			SkillFx.HitPart( c, damage, at, controller );
+			var away = (c.GlobalPosition - at).Flat().SafeNormal();
+			if ( away == Vector3.Zero ) away = Rng.OnSphere().Flat().SafeNormal();
+			BumperFlash.Spawn( part, -away, PinballFx.Yellow, 1.2f );
+			if ( c.IsDead ) { launcher?.MarkKill(); continue; }
+			launcher?.MarkHit();
+			if ( c.Pullable && !c.Carried && launcher is not null )
+				HumanPinball.Launch( launcher, controller, c, (away + Vector3.Up * 0.6f).SafeNormal() * PinballFx.LaunchSpeed * 1.1f, damage * 0.5f );
+			else { SkillFx.Shove( c, away * 1.5f ); c.Stun( 0.6f ); }
+		}
+		Shockwave.Spawn( GetTree().CurrentScene, at, PinballFx.SlamRadius, PinballFx.Neon );
+		SeaStir.SiltRing( controller.GlobalPosition, 1.2f );
+		PinballFx.HitSound( at, Math.Max( 1, hits ), 1f );
+		Sfx.Play( "pinball_ding", at, 0.9f, 0.9f );
+		Sfx.Play( "dive_impact", at, 0.8f, 1.1f );
+		Juice?.Shake( 0.45f );
+		Controls.Rumble( 0.5f );
 	}
 
 	/// <summary> A see-through pinball round the curled-up robot, with neon bands, turning as it rolls. </summary>
@@ -302,9 +370,38 @@ void fragment() {
 	void ToggleRoll()
 	{
 		if ( Rolling ) { EndRoll(); return; }
-		if ( Surging ) return;
+		StartRoll( 0f );
+	}
+
+	/// <summary>
+	/// Plunger Launch: mouse 4 held pulls the plunger (the jet bar shows it), let go launches the roll; pressed while
+	/// rolling ends it.
+	/// </summary>
+	void RollInput( bool pressed, bool released, float dt )
+	{
+		if ( pressed && Rolling ) { EndRoll(); return; }
+		if ( pressed && !Charging )
+		{
+			if ( Surging ) return;
+			if ( Power < PinballFx.RollCost ) { TimeSinceRefused = 0f; return; }
+			Charging = true;
+			Charge = 0f;
+			Sfx.Play( "plunger_pull", controller.GlobalPosition, 0.6f, 1f );
+			return;
+		}
+		if ( !Charging ) return;
+		Charge = MathF.Min( 1f, Charge + dt / PinballFx.RollChargeTime );
+		if ( !released ) return;
+		Charging = false;
+		StartRoll( Charge );
+	}
+
+	void StartRoll( float charge )
+	{
+		if ( Rolling || Surging ) return;
 		if ( Power < PinballFx.RollCost ) { TimeSinceRefused = 0f; return; }
 		Power -= PinballFx.RollCost;
+		slamming = false;
 		timeSinceThrust = 0f;
 		PinballFx.Rolls++;
 		Rolling = true;
@@ -320,9 +417,11 @@ void fragment() {
 		var dir = (yaw.Forward * input.Y + yaw.Right * input.X).Flat().SafeNormal();
 		if ( dir == Vector3.Zero ) dir = yaw.Forward.Flat().SafeNormal();
 		var h = controller.Velocity.Flat();
-		controller.Velocity = dir * MathF.Max( h.Length(), PinballFx.RollStart * SpinUp ) + Vector3.Up * controller.Velocity.Y;
+		RollLaunch = PinballFx.RollStart * SpinUp * (1f + PinballFx.LaunchBoost * charge);
+		controller.Velocity = dir * MathF.Max( h.Length(), RollLaunch ) + Vector3.Up * controller.Velocity.Y;
 		controller.MoveOverride = RollStep;
 		Shell( true );
+		if ( charge > 0.15f ) { Sfx.Play( "plunger_launch", controller.GlobalPosition, 0.9f, 0.9f + 0.2f * charge ); Juice?.KickFov( 6f * charge ); }
 		Sfx.Play( "pinball_ding", controller.GlobalPosition, 0.8f, 0.7f );
 		Sfx.Play( "boing", controller.GlobalPosition, 0.6f, 0.8f );
 		Sfx.Play( "slide", controller.GlobalPosition, 0.7f, 1.3f );
@@ -333,6 +432,7 @@ void fragment() {
 	{
 		if ( !Rolling ) return;
 		Rolling = false;
+		slamming = false;
 		rollLeft = 0f;
 		if ( controller.MoveOverride == RollStep ) controller.MoveOverride = null;
 		if ( !controller.IsRemote ) controller.ThirdPerson = rollWasThird;

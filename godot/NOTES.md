@@ -615,7 +615,8 @@ line here with every change.
   `BotBall.GorePerSecond` (8) ball hits a second (all balls together, `GoreBurst` 4 at once) leave one; the rest set
   `CreatureGore.Quiet` (no wound or chips, the plain stump). Balls share their meshes and paints; only 6 have a glow
   light (`LitMax`). `BumperFlash` rings share a paint a colour (faded by the instance's transparency), at most 16 alive
-  and 4 with a light; at most 8 `PinballPopup`s alive.
+  and 4 with a light; at most 8 `PinballPopup`s alive. The roll's looks (user's ask: the robot sat oddly in the glass):
+  `Jetpack.RollLooks` mock-ups, `--rolllooks --shots dir` (a window) saves each and `rolllooks_all.png`.
 - Eel-Bot and Chef-Bot (robots 8 and 9, user's picks to replace Plunger-Bot; three trees each, numbers set between the
   strongest and weakest builds on paper; the old "plungerbot" id loads Eel-Bot). Eel-Bot (200 health, `Paint` "Eel": navy
   moray hide with yellow spots and electric streaks, `EelTexture`; `Weapons/EelBot.cs`, `EelFx`): the Arc Lance (hold left

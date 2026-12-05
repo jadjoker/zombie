@@ -68,7 +68,7 @@ public partial class PlayerRig
 			var ball = new Angles( 0f, rollHeading, 0f ).ToBasis() * new Angles( 40f + rollAngle, 0f, 0f ).ToBasis();
 			var e = Ease( rollBlend );
 			rot = new Basis( rot.GetRotationQuaternion().SafeSlerp( ball.GetRotationQuaternion(), e ) );
-			var middle = feet + Vector3.Up * MathX.Lerp( centre, radius, e );
+			var middle = feet + Vector3.Up * MathX.Lerp( centre, Jetpack.RollCentresRobot ? Jetpack.ShellRadius - 0.16f : radius, e );
 			pos = middle - rot * (Vector3.Up * centre);
 		}
 		else rollAngle = 0f;

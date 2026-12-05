@@ -12,16 +12,49 @@ public partial class Jetpack
 	bool rollWasThird;
 	readonly HashSet<Creature> bowled = new();
 	readonly Dictionary<Creature, double> rollHits = new();
-	Node3D rollShell;
+	Node3D rollShell, rollFixed;
+	MeshInstance3D rollStreak;
+	RollLooks shellLook;
 	public int BowledThisRoll => bowled.Count;
 
 	/// <summary> Testing aids: the moves as if mouse 4 were tapped. </summary>
 	public void TestRoll() => ToggleRoll();
+	public void TestRefill() => Power = MaxPower;
 
 	// ---- Pinball-Bot: the roll ----
 
 	float SpinUp => 1f + PinballFx.SpinUpPer * Skill( SkillId.SpinUp );
 	Vector3 BallCentre => controller.GlobalPosition + Vector3.Up * 0.6f;
+
+	/// <summary>
+	/// Ways to make the roll easier to hit with, on trial (`--rollassist` measures each; the user picks): a bigger hit
+	/// reach, the ball curving onto an enemy just off its line, enemies near its path pulled into it.
+	/// </summary>
+	public enum RollAssists { None, BigReach, Homing, Magnet }
+	public static RollAssists RollAssist = RollAssists.None;
+	float RollReach => PinballFx.RollReach * (RollAssist == RollAssists.BigReach ? 1.5f : 1f);
+
+	/// <summary> Homing: the enemy the ball curves onto (near, within ~40 degrees of its heading, not just hit). </summary>
+	Creature RollTarget( Vector3 heading )
+	{
+		Creature best = null;
+		var bestScore = float.MaxValue;
+		var at = BallCentre;
+		var now = Clock.Now;
+		foreach ( var c in Creature.Everyone )
+		{
+			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || c.Grabbed ) continue;
+			if ( rollHits.TryGetValue( c, out var last ) && now - last < PinballFx.RollRehit ) continue;
+			var to = (c.GlobalPosition - at).Flat();
+			var d = to.Length();
+			if ( d > 9f || d < 0.3f ) continue;
+			var dot = to.Dot( heading ) / d;
+			if ( dot < 0.75f ) continue;
+			var score = d * (2f - dot);
+			if ( score < bestScore ) { bestScore = score; best = c; }
+		}
+		return best;
+	}
 
 	/// <summary> One physics tick of the roll: the body is a ball with momentum (the controller's own walk is off). </summary>
 	bool RollStep( float dt )
@@ -47,6 +80,14 @@ public partial class Jetpack
 		// Past its top speed (a slope, a bumper) it eases back down to it; never more than twice it.
 		var speed = h.Length();
 		if ( speed > top ) h = h / speed * MathF.Min( top * 2f, MathF.Max( top, speed - (speed - top) * 1.5f * dt ) );
+		if ( RollAssist == RollAssists.Homing && h.LengthSquared() > 1f && RollTarget( h.Normalized() ) is { } target )
+		{
+			var size = h.Length();
+			var heading = h / size;
+			var want = (target.GlobalPosition - c.GlobalPosition).Flat().SafeNormal();
+			var angle = heading.AngleTo( want );
+			if ( want != Vector3.Zero && angle > 0.001f ) h = heading.Slerp( want, MathF.Min( 1f, 3f * dt / angle ) ).Normalized() * size;
+		}
 		var y = v.Y;
 		if ( c.IsOnGround )
 		{
@@ -89,11 +130,21 @@ public partial class Jetpack
 		var now = Clock.Now;
 		var strike = 1f + PinballFx.StrikePer * Skill( SkillId.Strike );
 		var launcher = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.Pinball );
+		var dt = (float)GetProcessDeltaTime();
 		foreach ( var c in Creature.Everyone.ToList() )
 		{
 			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || c.Grabbed ) continue;
 			var part = SkillFx.NearestPart( c, at );
-			if ( part.DistanceTo( at ) > PinballFx.RollReach ) continue;
+			if ( RollAssist == RollAssists.Magnet && c.Pullable && !c.Carried )
+			{
+				// Magnet: light enemies near its path ahead are drawn in across it.
+				var to = (c.GlobalPosition - at).Flat();
+				var ahead = v.Flat().SafeNormal();
+				var along = to.Dot( ahead );
+				var across = to - ahead * along;
+				if ( along > -0.5f && along < 4f && across.Length() < 3.2f && across.Length() > 0.3f ) c.Pull( -across.SafeNormal() * MathF.Min( across.Length(), 6f * dt ) );
+			}
+			if ( part.DistanceTo( at ) > RollReach ) continue;
 			if ( rollHits.TryGetValue( c, out var last ) && now - last < PinballFx.RollRehit ) continue;
 			rollHits[c] = now;
 			var fresh = bowled.Add( c );
@@ -132,10 +183,28 @@ public partial class Jetpack
 	/// <summary> The roll's glass ball: big enough that the tucked robot never pokes through in third person (0.78 did). </summary>
 	public const float ShellRadius = 1.02f;
 
+	/// <summary>
+	/// The roll ball's look (mock-ups for the user, `--rolllooks`): the glass ball, the glass with the robot centred in
+	/// it, a solid chrome ball like the launched pinball (the robot hidden), and that with the pinball's neon glow and streak.
+	/// </summary>
+	public enum RollLooks { Glass, GlassCentred, Chrome, ChromeNeon }
+	public static RollLooks RollLook = RollLooks.Glass;
+	public static bool RollHidesRobot => RollLook is RollLooks.Chrome or RollLooks.ChromeNeon;
+	public static bool RollCentresRobot => RollLook == RollLooks.GlassCentred;
+
 	void Shell( bool on )
 	{
+		if ( rollShell is not null && on && shellLook != RollLook )
+		{
+			rollShell.QueueFree();
+			rollFixed?.QueueFree();
+			rollShell = rollFixed = null;
+			rollStreak = null;
+		}
+		if ( on && rollShell is null && RollHidesRobot ) BuildChromeShell();
 		if ( on && rollShell is null )
 		{
+			shellLook = RollLook;
 			rollShell = new Node3D { Name = "Roll Shell" };
 			controller.AddChild( rollShell );
 			// Plain glass (user's ask, no neon bands): clear in the middle, bright at the edges, bending what is behind it a
@@ -152,6 +221,36 @@ public partial class Jetpack
 		if ( rollShell is null ) return;
 		rollShell.Visible = on;
 		rollShell.Position = Vector3.Up * (ShellRadius - 0.16f);   // resting on the ground
+		if ( rollFixed is not null ) { rollFixed.Visible = on; rollFixed.Position = rollShell.Position; }
+	}
+
+	/// <summary> The solid chrome ball, the launched pinball's paint and glint (the glint and glow stay put as it spins). </summary>
+	void BuildChromeShell()
+	{
+		shellLook = RollLook;
+		rollShell = new Node3D { Name = "Roll Shell" };
+		controller.AddChild( rollShell );
+		// The pinball's chrome, a touch less mirror-like: a full mirror this big only shows the dark sea.
+		var chrome = new StandardMaterial3D
+		{
+			AlbedoColor = PinballFx.Chrome, Metallic = 0.65f, Roughness = 0.1f, RimEnabled = true, Rim = 0.7f, RimTint = 0.2f,
+			ClearcoatEnabled = true, Clearcoat = 1f, ClearcoatRoughness = 0.05f, EmissionEnabled = true, Emission = new Color( 0.55f, 0.62f, 0.75f ), EmissionEnergyMultiplier = 0.25f,
+		};
+		var sphere = new SphereMesh { Radius = ShellRadius, Height = ShellRadius * 2f, RadialSegments = 64, Rings = 32 };
+		rollShell.AddChild( new MeshInstance3D { Mesh = sphere, MaterialOverride = chrome } );
+		rollFixed = new Node3D { Name = "Roll Shine" };
+		controller.AddChild( rollFixed );
+		Sculpt.Blob( rollFixed, new Vector3( -0.45f, 0.6f, 0.55f ).Normalized() * ShellRadius * 0.93f, new Vector3( 0.22f, 0.22f, 0.08f ) * ShellRadius, Sculpt.Glow( Colors.White, 2f ), Shapes.LookAt( new Vector3( -0.45f, 0.6f, 0.55f ) ), "Glint" );
+		if ( RollLook != RollLooks.ChromeNeon ) return;
+		rollFixed.AddChild( new OmniLight3D { LightColor = PinballFx.Neon, LightEnergy = 1.2f, OmniRange = 3f, ShadowEnabled = false, Position = Vector3.Down * (ShellRadius * 0.7f) } );
+		var streakPaint = new StandardMaterial3D
+		{
+			AlbedoColor = PinballFx.Neon with { A = 0.45f }, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+		};
+		streakPaint.SetMeta( "no_caustics", true );
+		rollStreak = new MeshInstance3D { Name = "Streak", Mesh = new CylinderMesh { TopRadius = ShellRadius * 0.45f, BottomRadius = 0.03f, Height = 1f, RadialSegments = 24, Rings = 1 }, MaterialOverride = streakPaint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		controller.AddChild( rollStreak );
 	}
 
 	static readonly Shader RollGlass = new()
@@ -185,6 +284,15 @@ void fragment() {
 		if ( flat.LengthSquared() < 0.01f ) return;
 		var axis = Vector3.Up.Cross( flat ).Normalized();
 		rollShell.GlobalBasis = (new Basis( axis, flat.Length() * dt / ShellRadius ) * rollShell.GlobalBasis).Orthonormalized();
+		if ( rollStreak is not null )
+		{
+			// The launched ball's neon streak, behind the roll ball.
+			var length = MathX.Clamp( flat.Length() * 0.1f, 0f, 2f );
+			rollStreak.Visible = Rolling && length > 0.2f;
+			var back = -flat.Normalized();
+			var centre = rollShell.GlobalPosition;
+			rollStreak.GlobalTransform = new Transform3D( GunKit.Along( -back ) * Basis.FromScale( new Vector3( 1f, length, 1f ) ), centre + back * (ShellRadius * 0.8f + length * 0.5f) + Vector3.Down * ShellRadius * 0.45f );
+		}
 	}
 
 	void ToggleRoll()
@@ -225,6 +333,7 @@ void fragment() {
 		if ( controller.MoveOverride == RollStep ) controller.MoveOverride = null;
 		if ( !controller.IsRemote ) controller.ThirdPerson = rollWasThird;
 		Shell( false );
+		if ( rollStreak is not null ) rollStreak.Visible = false;
 		var n = Skill( SkillId.HighScore );
 		if ( n <= 0 || bowled.Count < PinballFx.HighScoreNeeds ) return;
 		// High Score: a big enough strike ends in a blast, and pinballs spray out of it.

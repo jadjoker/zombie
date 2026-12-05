@@ -239,7 +239,7 @@ public partial class PlayerRig : Node
 			controller.CameraOverride = null;
 			if ( !controller.IsRemote ) Spectate.Stop();
 		}
-		var show = alive && (ShowsBody || DevFlags.FreeCam && ShowsBody);
+		var show = alive && (ShowsBody || DevFlags.FreeCam && ShowsBody) && !(jet is not null && jet.Rolling && Jetpack.RollHidesRobot);   // inside a solid roll ball
 		rigRoot.Visible = show;
 		UpdateCamera( dt );
 		if ( !show )

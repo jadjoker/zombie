@@ -1026,7 +1026,7 @@ line here with every change.
   for `OverheatTime` 3 s with the battery a weak spot (`HotBatteryMultiplier` 3x, 0.8x when cool); a hit there shorts it out
   (`Act.Shorted`, `ShortTime` 2.2 s, sparks, `shrimp_short`). Snap Blast: a player within `BlastRange` is thrown back. Eyes
   take double; `ClawShare` of its health into the claw or battery shoots the claw off (the battery spills) and it can only come
-  in and pinch. Its gore spills trash (`TrashBits`: a battery, bottle caps, a crushed can). The old hat class lives on as
+  in and pinch. Its gore spills trash (`TrashBits`: a battery, bottle caps, a crushed can; each bit builds a fresh model, never a static template, which leaked at exit and broke CI). The old hat class lives on as
   `ShrimpHat.cs` (the Charioteer, turtle and philosopher use it). Dev menu: Enemies, Spawn an enemy, Pistol shrimp; its moves
   (Draw, Fan, Charge, Overheat, Blast). Test: `--shrimp` (shots need a window). A new look: rerun `--spawnlag --warmup --record`
   in a window for the flash shader.

@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// Bits of the alien trash a mutated mob grew round, spilled with its gore (issues #56, #57: the story is that the
 /// aliens' trash made the sea's mobs evolve): a battery, bottle caps, a crushed can, sea glass chips. Each flips out,
-/// drifts down rocking and lies on the floor a while, then sinks away. Built once per kind and shared; at most `Max`
+/// drifts down rocking and lies on the floor a while, then sinks away. At most `Max`
 /// lie about at once (the oldest goes first).
 /// </summary>
 public partial class TrashBits : Node3D
@@ -67,14 +67,9 @@ public partial class TrashBits : Node3D
 		if ( age > Life + 1.5f ) QueueFree();
 	}
 
-	static readonly Dictionary<Kind, Node3D> models = new();
-
-	/// <summary> A copy of a kind's model (built once, then duplicated). </summary>
-	static Node3D Model( Kind kind )
-	{
-		if ( !models.TryGetValue( kind, out var m ) || !IsInstanceValid( m ) ) models[kind] = m = Build( kind );
-		return (Node3D)m.Duplicate();
-	}
+	/// <summary> A fresh model of a kind (a few small meshes; never a template kept in a static field, since an orphan
+	/// node held past quit leaks and hung the exported game's exit on CI). </summary>
+	static Node3D Model( Kind kind ) => Build( kind );
 
 	static Node3D Build( Kind kind )
 	{

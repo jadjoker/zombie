@@ -359,6 +359,7 @@ public partial class EelBed : Node3D
 		var keepOff = level.GetTree().GetNodesInGroup( "spawn_point" ).OfType<Node3D>().Select( n => (n.GlobalPosition, 8f) ).ToList();
 		keepOff.AddRange( level.GetTree().GetNodesInGroup( "buy_station" ).OfType<Node3D>().Select( n => (n.GlobalPosition, 7f) ) );
 		keepOff.AddRange( others.Select( o => (o, 10f) ) );
+		keepOff.AddRange( AlienBarrel.Spots.Select( b => (b, 6f) ) );
 		if ( SeaTerrain.Area == 2 ) keepOff.Add( (AreaTwo.ArrivalFlat, 10f) );
 		if ( SeaTerrain.Area == SeaTerrain.Globe ) keepOff.Add( (Atlantis.Arrival, 10f) );
 		for ( var tries = 0; tries < 120; tries++ )

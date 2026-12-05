@@ -109,6 +109,7 @@ public static class AtlantisArea
 		Caustics.AddTo( level );
 		Nav.Bake( level );
 		Atlantis.AddGlobeCollider();
+		AlienBarrel.Lay( level );   // before the mines: they keep off the barrels
 		SeaMine.Lay( level );
 		EelBed.Lay( level );
 

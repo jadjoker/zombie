@@ -281,7 +281,7 @@ public partial class PlayerPerks : Node
 	public static void Hurt( Creature creature, float damage, Vector3 where, Vector3 from, PlayerController shooter )
 	{
 		if ( creature?.Health is not { } health || creature.IsDead ) return;
-		health.OnDamage( new DamageInfo { Damage = damage * creature.AreaDamageScale, Position = where, Origin = from, Attacker = shooter } );
+		health.OnDamage( new DamageInfo { Damage = damage * creature.AreaDamageScale * (creature.Mutated ? Mutation.Armour : 1f), Position = where, Origin = from, Attacker = shooter } );
 		shooter?.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.RewardHit( creature.IsDead, false, true );
 	}
 

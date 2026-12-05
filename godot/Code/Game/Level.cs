@@ -68,6 +68,7 @@ public partial class Level : Node3D
 		if ( water ) VegetationColliders.Add( this );
 		Nav.Bake( this );
 		if ( water ) Caustics.AddTo( this );
+		if ( water ) AlienBarrel.Clear();   // none on the first stage
 		if ( water && SeaTerrain.Active ) SeaMine.Lay( this );
 		if ( water && SeaTerrain.Active ) Atmosphere.Add( this );   // light shafts and far leviathans (the clutter pass)
 

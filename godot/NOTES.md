@@ -1001,6 +1001,21 @@ line here with every change.
   snapshot carries its hatch age (puppets grow too) and its owner's peer id in two halves (it was one float). Test `--egg`
   (no spider at start, egg reachable and hidden, hatch, grows, follows, comes back, no second egg, new eggs in the
   wreck site and the Abyss; `--quick` stops after the shore, `--shots` pictures the hatch, needs a window).
+- Leaking alien barrels (issue #59, the No Dumping theme #58): `Game/AlienBarrel.cs` (`AlienBarrel`, `AlienBarrelShell`,
+  `GooPuddle`) and `Creatures/Mutation.cs`. From the wreck site on, `PerArea` (6) purple alien drums with a glowing band lie in
+  puddles of swirling toxic goo (`GooPuddle.LeakRadius` 2.1 m, mesh laid over the sand), on open sand (`SeaTerrain.HeightAt`,
+  level round the puddle, nothing over it), off spawn points and stations (12 m), the middle, the arrival (18 m), the
+  Abyss's keys (8 m) and each other (16 m); in the Abyss in the maze corridors, in Atlantis in the dry canals. Fixed seed
+  per area, so every machine lays the same; `AlienBarrel.Lay` runs before `SeaMine.Lay` and the mines (`KeepBarrel` 7 m)
+  and eel beds keep off the puddles. A mob within a puddle (up to `GooPuddle.Reach` 3 m over it) mutates (`Mutation`, host
+  and offline; joiners get the snapshot flag): a pulsing green rim over every mesh (its outside parts too, the Bloober's
+  segments), a green light, `Grow` 1.3x, takes `Armour` 0.6 of shots (`NetCreatures.Intercept`) and blasts
+  (`PlayerPerks.Hurt`), `SpeedUp` 1.3x (its own step each frame stretched). Bosses and the heavy elites never mutate
+  (`Mutation.Can`, `HookFx.WhipThrowable`). Shots (a glow bulb's kind of target, `GlowBulb.ReceiveShot` is virtual) burst a
+  barrel after `Toughness` 60: an alien blast, goo splash, `BurstDamage` 150 to enemies within `BurstRadius` 6 m, and a
+  fresh puddle (`FreshRadius` 3.4 m, brighter) in place of the old (`Net.SendBarrel`, every machine bursts the same key).
+  Sounds `barrel_burst`, `mutate`. Test: `--barrels` (with `--shots`: close up, a mutant beside a plain mob, the burst,
+  the fresh goo, the Abyss).
 - The mimic octopus (`Creatures/MimicOctopus.cs`, `MimicLook.cs`, user's pick): scenery like the garden eels (never in the
   round). Each sea mine (`SeaMine.PlaceRandom`, respawns too) and glow bulb (`AlienFloaters.AddBulb`) laid is a mimic
   `MimicOctopus.Chance` (0.2%) of the time, host and offline only, disguised with the mine's own ball and chain

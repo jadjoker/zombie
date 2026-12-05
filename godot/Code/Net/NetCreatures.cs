@@ -20,7 +20,7 @@ public static class NetCreatures
 	public const float SnapshotRate = 15f;
 	/// <summary> Tests: hits the host sent that another player's robot landed. </summary>
 	public static int RemoteShots;
-	const int SnapshotHead = 11;   // id, x, y, z, qx, qy, qz, qw, health, shield, then how many attack state floats follow
+	const int SnapshotHead = 12;   // id, x, y, z, qx, qy, qz, qw, health, shield, mutated, then how many attack state floats follow
 	static readonly List<float> extra = new();
 
 	public static Creature Find( int id ) => byId.TryGetValue( id, out var c ) && GodotObject.IsInstanceValid( c ) ? c : null;
@@ -167,7 +167,11 @@ public static class NetCreatures
 	/// </summary>
 	public static bool Intercept( Creature c, int index, ref float damage, Vector3 direction, Vector3 position, Vector3 origin, PlayerSurvivor shooter, bool scoreHit )
 	{
-		if ( !Applying && !requested ) Relics.OnHit( c, ref damage, shooter, true );   // the local robot's relics, before it lands or is sent
+		if ( !Applying && !requested )
+		{
+			Relics.OnHit( c, ref damage, shooter, true );   // the local robot's relics, before it lands or is sent
+			if ( c.Mutated ) damage *= Mutation.Armour;   // a mutant shrugs off part of it (once, where the shot started)
+		}
 		if ( !Net.Online ) return Shielded( c, ref damage, position );
 		if ( Net.IsHost )
 		{
@@ -319,6 +323,7 @@ public static class NetCreatures
 			list.Add( q.X ); list.Add( q.Y ); list.Add( q.Z ); list.Add( q.W );
 			list.Add( c.Health is { } h ? (h.IsDead ? 0f : MathF.Max( 0.01f, h.Current )) : -1f );
 			list.Add( c.Ward is { } w && GodotObject.IsInstanceValid( w ) ? w.Fraction : 0f );
+			list.Add( c.Mutated ? 1f : 0f );
 			extra.Clear();
 			if ( !c.IsDead ) c.NetWrite( extra );
 			list.Add( extra.Count );
@@ -333,7 +338,7 @@ public static class NetCreatures
 		if ( data is null ) return;
 		for ( var i = 0; i + SnapshotHead <= data.Length; )
 		{
-			var count = (int)data[i + 10];
+			var count = (int)data[i + 11];
 			var next = i + SnapshotHead + count;
 			if ( next > data.Length ) return;
 			if ( Find( (int)data[i] ) is { } c && c.Puppet )
@@ -341,6 +346,7 @@ public static class NetCreatures
 				c.SetPuppetTarget( new Vector3( data[i + 1], data[i + 2], data[i + 3] ), new Quaternion( data[i + 4], data[i + 5], data[i + 6], data[i + 7] ).Normalized() );
 				c.SetNetHealth( data[i + 8] );
 				if ( !c.IsDead ) CleanerWard.FromHost( c, data[i + 9] );
+				if ( !c.IsDead && !c.Mutated && data[i + 10] > 0.5f ) Mutation.Apply( c );
 				if ( count > 0 && !c.IsDead ) c.NetRead( new ReadOnlySpan<float>( data, i + SnapshotHead, count ) );
 			}
 			i = next;

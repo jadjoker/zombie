@@ -79,6 +79,7 @@ public static class AreaTwo
 			[BuyStationKind.Health] = new( -2.2f, 0f, -25f ),
 			[BuyStationKind.Damage] = new( 2.2f, 0f, -25f ),
 		}, ArrivalFlat, p => SeaTerrain.HeightAt( p ) );
+		DumpingSigns.Place( level );
 		Nav.Bake( level );
 		LootRoom.Build( level );   // after the bake: a shut door would cut its cabin off the navmesh
 		SeaMine.Lay( level );

@@ -101,6 +101,7 @@ public static class AbyssArea
 		}, arrival, p => SeaTerrain.HeightAt( p ) );
 
 		AbyssMood.Enter( level );
+		DumpingSigns.Place( level );
 		Nav.Bake( level );
 		// Only the cave floor everyone can walk to (not patches on the wall tops or in pockets in the rock).
 		var dropped = Nav.KeepConnected( arrival );

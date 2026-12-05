@@ -107,6 +107,7 @@ public static class AtlantisArea
 		}
 
 		Caustics.AddTo( level );
+		DumpingSigns.Place( level );
 		Nav.Bake( level );
 		Atlantis.AddGlobeCollider();
 		SeaMine.Lay( level );

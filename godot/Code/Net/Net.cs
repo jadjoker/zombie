@@ -589,6 +589,16 @@ public partial class Net : Node
 		if ( IsHost ) NetCreatures.ApplyHealthRequest( Multiplayer.GetRemoteSenderId(), id, damage, position, origin );
 	}
 
+	// ---- Boss shove (the host's boss winds up or blasts; BossShove) ----
+
+	public void SendBossShove( int id, bool blast ) { if ( Connected && id != 0 ) Rpc( MethodName.BossShoveNet, id, blast ); }
+
+	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 4 )]
+	void BossShoveNet( int id, bool blast )
+	{
+		if ( NetCreatures.Find( id ) is { } c ) BossShove.ShowNet( c, blast );
+	}
+
 	// ---- Black holes (opened by their owner's own shot) ----
 
 	public void SendBlackHole( Vector3 at, float damage, float radius, float size, Color colour, int rank )

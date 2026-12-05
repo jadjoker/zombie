@@ -6,7 +6,8 @@ using Godot;
 /// down) makes it wind up (<see cref="WindUp"/>: a low rising rumble and a small ring at its feet), then blast out: a
 /// fast shock ring, and every player within <see cref="BlastRadius"/> of its body is hurt and thrown back and up. Then
 /// it rests for <see cref="Cooldown"/>. Host side (WaveDirector steps it); the throw reaches a joiner through its robot's
-/// velocity like any other shove. Test `--bossshove`.
+/// velocity like any other shove, and the host sends the wind-up and blast (`Net.SendBossShove`) so a joiner's puppet
+/// boss plays the same sounds and rings (look only, damage 0). Tests `--bossshove`, `--nettest`.
 /// </summary>
 public static class BossShove
 {
@@ -26,12 +27,11 @@ public static class BossShove
 	/// <summary> Off under `--autotest` (other boss tests park the robot by a boss) unless `--bossshove`. </summary>
 	public static bool Enabled = !AutoTest.Requested || OS.GetCmdlineUserArgs().Contains( "--bossshove" );
 
-	/// <summary> Tests: how many blasts and players thrown. </summary>
-	public static int Blasts, Thrown;
+	/// <summary> Tests: how many blasts and players thrown; wind-ups and blasts a joiner's puppet bosses showed. </summary>
+	public static int Blasts, Thrown, PuppetWarns, PuppetBlasts;
 
 	public static void Step( float dt )
 	{
-		if ( !Enabled ) return;
 		clock += dt;
 		due.Clear();
 		// Winding up and resting go on every frame; who is close is checked every `CheckEvery`.
@@ -49,7 +49,7 @@ public static class BossShove
 				if ( s.Winding >= WindUp ) due.Add( c );
 				continue;
 			}
-			if ( !check || DevFlags.FreezeEnemies || c.BrainOff ) continue;
+			if ( !check || !Enabled || DevFlags.FreezeEnemies || c.BrainOff ) continue;
 			var trigger = false;
 			foreach ( var p in PlayerSurvivor.All )
 			{
@@ -74,11 +74,38 @@ public static class BossShove
 		}
 	}
 
+	/// <summary> Tests: wind up now, however close anyone is (the blast still follows `WindUp` later). </summary>
+	public static void Force( Creature c )
+	{
+		if ( !states.TryGetValue( c, out var s ) ) states[c] = s = new State();
+		if ( s.Winding < 0f ) Begin( c, s );
+	}
+
 	static void Begin( Creature c, State s )
 	{
 		s.Winding = 0f;
+		ShowWarn( c );
+		if ( Net.IsHost ) Net.Instance?.SendBossShove( c.NetId, false );
+	}
+
+	static void ShowWarn( Creature c )
+	{
 		Sfx.Play( "boss_shove_warn", c.GlobalPosition, 1f, Rng.Float( 0.95f, 1.05f ) );
 		ShockRing.Send( c.GetTree().CurrentScene, c.GlobalPosition, 3.5f, 2.2f, 0f, 0f, c );
+	}
+
+	static void ShowBlast( Creature c )
+	{
+		Sfx.Play( "boss_shove", c.GlobalPosition, 1.1f, Rng.Float( 0.92f, 1.04f ) );
+		ShockRing.Send( c.GetTree().CurrentScene, c.GlobalPosition, 26f, BlastRadius + 2f, 0f, 0f, c ).FromCentre = true;
+	}
+
+	/// <summary> A joiner: the host's boss wound up or blasted; play it on the puppet (look and sound only). </summary>
+	public static void ShowNet( Creature c, bool blast )
+	{
+		if ( !GodotObject.IsInstanceValid( c ) || c.IsDead || !c.IsInsideTree() ) return;
+		if ( blast ) { PuppetBlasts++; ShowBlast( c ); }
+		else { PuppetWarns++; ShowWarn( c ); }
 	}
 
 	static void Blast( Creature c, State s )
@@ -87,8 +114,8 @@ public static class BossShove
 		s.Rest = Cooldown;
 		s.Close.Clear();
 		Blasts++;
-		Sfx.Play( "boss_shove", c.GlobalPosition, 1.1f, Rng.Float( 0.92f, 1.04f ) );
-		ShockRing.Send( c.GetTree().CurrentScene, c.GlobalPosition, 26f, BlastRadius + 2f, 0f, 0f, c ).FromCentre = true;
+		ShowBlast( c );
+		if ( Net.IsHost ) Net.Instance?.SendBossShove( c.NetId, true );
 		near.Clear();
 		foreach ( var p in PlayerSurvivor.All )
 			if ( p is not null && GodotObject.IsInstanceValid( p ) && p.IsAlive && p.Controller is not null ) near.Add( p );

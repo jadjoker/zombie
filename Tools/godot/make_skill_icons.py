@@ -625,41 +625,8 @@ def leviathan():
     return img
 
 
-# ---- Coral-Bot ----
+# ---- Shared: ricochet, heal, upheaval ----
 CORAL = (255, 115, 135, 255)
-BONE = (245, 235, 215, 255)
-
-
-def coral_branch(d, x, y, s=1.0, fill=CORAL, w=8):
-    line(d, [(x, y), (x, y - 40 * s)], w, fill)
-    line(d, [(x, y - 18 * s), (x - 20 * s, y - 38 * s)], w - 2, fill)
-    line(d, [(x, y - 26 * s), (x + 18 * s, y - 48 * s)], w - 2, fill)
-    for cx, cy in ((x, y - 42 * s), (x - 21 * s, y - 40 * s), (x + 19 * s, y - 50 * s)):
-        circle(d, cx, cy, 5 * s + 2, fill=fill)
-
-
-def spines():
-    img, d = badge((230, 60, 50))
-    for i, (x, y) in enumerate(((30, 90), (52, 70), (74, 50), (96, 30))):
-        poly(d, [(x - 14, y + 14), (x + 10, y - 10), (x - 4, y + 18)], BONE if i % 2 else W)
-    return img
-
-
-def growth():
-    img, d = badge((60, 200, 110))
-    coral_branch(d, 64, 106, 1.3)
-    arrow(d, 100, 100, 100, 40, 6, 12)
-    return img
-
-
-def clusters():
-    img, d = badge((150, 170, 200))
-    circle(d, 64, 70, 28, fill=(70, 80, 110, 255))
-    for a in range(7):
-        r = math.radians(a * 51)
-        circle(d, 64 + math.cos(r) * 26, 70 + math.sin(r) * 26, 10, fill=CORAL)
-    poly(d, [(40, 30), (88, 30), (80, 40), (48, 40)], W)
-    return img
 
 
 def ricochet():
@@ -670,55 +637,9 @@ def ricochet():
     return img
 
 
-def bleach():
-    img, d = badge((235, 230, 215))
-    coral_branch(d, 64, 108, 1.4, (150, 145, 135, 255), 10)
-    for x, y in ((30, 40), (100, 36), (94, 92)):
-        poly(d, [(x, y - 8), (x + 8, y), (x, y + 8), (x - 8, y)], (120, 115, 108, 255))
-    return img
-
-
 def heal():
     img, d = badge((60, 200, 110))
     plus(d, 64, 64, 26, 14)
-    return img
-
-
-def spikedwall():
-    img, d = badge((230, 60, 50))
-    d.rounded_rectangle((p(18, 60), p(110, 104)), radius=10 * 4, fill=CORAL)
-    for x in range(26, 108, 16):
-        poly(d, [(x - 7, 62), (x, 30), (x + 7, 62)], BONE)
-    return img
-
-
-def anemone():
-    img, d = badge((255, 105, 140))
-    for i in range(9):
-        a = math.radians(200 + i * 17.5)
-        line(d, [(64, 92), (64 + math.cos(a) * 44, 92 + math.sin(a) * 44)], 6, (255, 200, 230, 255))
-        circle(d, 64 + math.cos(a) * 46, 92 + math.sin(a) * 46, 5, fill=W)
-    circle(d, 64, 96, 16, fill=(200, 50, 120, 255))
-    return img
-
-
-def livingreef():
-    img, d = badge((150, 80, 255))
-    pts = ((30, 96), (64, 40), (98, 92))
-    for a, b in ((0, 1), (1, 2), (0, 2)):
-        line(d, [pts[a], pts[b]], 5, (255, 140, 230, 255))
-    for x, y in pts:
-        circle(d, x, y, 13, fill=CORAL)
-        circle(d, x, y, 6, fill=W)
-    return img
-
-
-def dig():
-    img, d = badge((215, 175, 110))
-    d.rectangle((p(14, 70), p(114, 114)), fill=(160, 120, 70, 255))
-    for x, y in ((30, 82), (70, 96), (96, 80)):
-        circle(d, x, y, 5, fill=(230, 200, 150, 255))
-    arrow(d, 64, 22, 64, 92, 8, 16)
     return img
 
 
@@ -730,25 +651,6 @@ def upheaval():
     arrow(d, 64, 92, 64, 22, 7, 14)
     arrow(d, 50, 92, 22, 44, 6, 12)
     arrow(d, 78, 92, 106, 44, 6, 12)
-    return img
-
-
-def calcify():
-    img, d = badge((235, 230, 215))
-    poly(d, [(64, 18), (104, 34), (98, 80), (64, 110), (30, 80), (24, 34)], (150, 145, 135, 255))
-    poly(d, [(64, 30), (92, 42), (88, 76), (64, 98), (40, 76), (36, 42)], BONE)
-    line(d, [(50, 52), (64, 66), (58, 80)], 4, (150, 145, 135, 255))
-    return img
-
-
-def barrier():
-    img, d = badge((255, 105, 140))
-    for i in range(8):
-        a = math.radians(i * 45)
-        x, y = 64 + math.cos(a) * 36, 64 + math.sin(a) * 36
-        circle(d, x, y, 12, fill=CORAL)
-        poly(d, [(x - 5, y - 6), (x, y - 20), (x + 5, y - 6)], BONE)
-    circle(d, 64, 64, 10)
     return img
 
 
@@ -1012,7 +914,7 @@ def highscore():
     return img
 
 
-# ---- Goo-Bot ----
+# ---- Shared: jiggle, soft landing ----
 GRAPE = (140, 35, 200, 255)
 MAG = (240, 70, 190, 255)
 PINKY = (255, 170, 235, 255)
@@ -1029,82 +931,6 @@ def goo(d, x, y, r, fill=GRAPE, drips=2):
     circle(d, x - r * 0.35, y - r * 0.35, r * 0.2, fill=PINKY)
 
 
-def thickgoo():
-    img, d = badge((150, 60, 220))
-    goo(d, 64, 58, 32)
-    plus(d, 96, 96, 10, 5)
-    return img
-
-
-def slowset():
-    img, d = badge((60, 180, 255))
-    goo(d, 52, 60, 24)
-    circle(d, 88, 76, 22, fill=None, outline=W, width=5)
-    line(d, [(88, 76), (88, 62)], 4)
-    line(d, [(88, 76), (98, 82)], 4)
-    return img
-
-
-def tarpit():
-    img, d = badge((90, 50, 150))
-    d.ellipse((p(16, 80), p(112, 110)), fill=GRAPE)
-    for x in (40, 64, 88):
-        line(d, [(x, 30), (x, 72)], 6)
-        arrow(d, x, 46, x, 70, 4, 9)
-    return img
-
-
-def splatter():
-    img, d = badge((240, 80, 190))
-    goo(d, 64, 64, 18, drips=0)
-    for i in range(7):
-        a = i * math.tau / 7
-        circle(d, 64 + math.cos(a) * 40, 64 + math.sin(a) * 40, 7 + (i % 3) * 2, fill=GRAPE)
-    return img
-
-
-def heavygoo():
-    img, d = badge((150, 160, 175))
-    goo(d, 64, 54, 30)
-    d.rectangle((p(30, 96), p(98, 106)), fill=DARK)
-    arrow(d, 64, 18, 64, 30, 5, 10)
-    return img
-
-
-def feedback():
-    img, d = badge((255, 200, 60))
-    goo(d, 46, 60, 20, drips=0)
-    arrow(d, 70, 44, 100, 44, 5, 10)
-    bullet(d, 100, 80, 34, 14, GRAPE)
-    return img
-
-
-def bigball():
-    img, d = badge((255, 120, 200))
-    goo(d, 70, 62, 36, drips=0)
-    for y in (40, 62, 84):
-        line(d, [(10, y), (28, y)], 4)
-    return img
-
-
-def jellyhop():
-    img, d = badge((240, 80, 190))
-    for x in (28, 64, 100):
-        circle(d, x, 96, 10, fill=DARK)
-    line(d, [(28, 86), (46, 50), (64, 86), (82, 50), (100, 86)], 4)
-    goo(d, 82, 44, 13, MAG, drips=0)
-    return img
-
-
-def longhop():
-    img, d = badge((60, 180, 255))
-    pts = [(18 + i * 4.6, 96 - math.sin(i / 20 * math.pi) * 64) for i in range(21)]
-    line(d, pts, 4)
-    goo(d, 18, 90, 11, MAG, drips=0)
-    goo(d, 110, 90, 11, MAG, drips=0)
-    return img
-
-
 def jiggle():
     img, d = badge((255, 120, 200))
     goo(d, 64, 66, 26, MAG, drips=0)
@@ -1115,78 +941,11 @@ def jiggle():
     return img
 
 
-def sticky():
-    img, d = badge((150, 60, 220))
-    d.ellipse((p(14, 74), p(114, 108)), fill=MAG)
-    for x in (44, 84):
-        line(d, [(x, 86), (x, 50)], 4, PINKY)
-    circle(d, 64, 46, 16, fill=DARK)
-    return img
-
-
-def fatjelly():
-    img, d = badge((255, 140, 50))
-    goo(d, 64, 62, 38, MAG, drips=0)
-    circle(d, 64, 62, 16, fill=GRAPE)
-    return img
-
-
-def volatile():
-    img, d = badge((230, 60, 50))
-    star(d, 64, 64, 46, 22, 10, (255, 220, 60, 255))
-    goo(d, 64, 64, 18, MAG, drips=0)
-    return img
-
-
-def motherjelly():
-    img, d = badge((255, 200, 60))
-    goo(d, 64, 58, 30, MAG, drips=0)
-    circle(d, 54, 54, 6, fill=DARK)
-    circle(d, 74, 54, 6, fill=DARK)
-    line(d, [(52, 72), (64, 78), (76, 72)], 4, DARK)
-    for x in (26, 102):
-        goo(d, x, 96, 9, MAG, drips=0)
-    return img
-
-
-def superbounce():
-    img, d = badge((60, 180, 255))
-    goo(d, 64, 40, 18, MAG, drips=0)
-    arrow(d, 64, 104, 64, 66, 6, 12)
-    d.ellipse((p(30, 100), p(98, 112)), fill=GRAPE)
-    return img
-
-
 def softlanding():
     img, d = badge((255, 120, 200))
     d.ellipse((p(18, 78), p(110, 108)), fill=GRAPE)
     poly(d, [(64, 20), (92, 32), (88, 62), (64, 78), (40, 62), (36, 32)], W)
     return img
-
-
-def gooshell():
-    img, d = badge((150, 60, 220))
-    poly(d, [(64, 16), (100, 30), (96, 74), (64, 108), (32, 74), (28, 30)], PINKY)
-    goo(d, 64, 56, 18, GRAPE)
-    return img
-
-
-def puddle():
-    img, d = badge((90, 50, 150))
-    d.ellipse((p(12, 62), p(116, 104)), fill=GRAPE)
-    d.ellipse((p(30, 70), p(70, 84)), fill=PINKY)
-    for x in (40, 80):
-        circle(d, x, 40, 6, fill=MAG)
-    return img
-
-
-def gooquake():
-    img, d = badge((240, 80, 190))
-    for r, w in ((50, 4), (36, 5), (22, 6)):
-        d.arc((p(64 - r, 80 - r * 0.45), p(64 + r, 80 + r * 0.45)), 0, 360, fill=W, width=w * S_)
-    goo(d, 64, 40, 16, GRAPE, drips=0)
-    return img
-
 
 
 def sweetspot():
@@ -1281,19 +1040,14 @@ ICONS = {
     "highlift": highlift, "chain": chain, "prison": prison, "jets": jets, "afterburner": afterburner,
     "toxic": toxic, "slipstream": slipstream, "phase": phase,
     "reel": reel, "towline": towline, "gutting": gutting, "trawler": trawler, "bulb": bulb, "pockets": pockets,
-    "bloom": bloom, "seadog": seadog, "leviathan": leviathan, "spines": spines, "growth": growth, "clusters": clusters,
-    "ricochet": ricochet, "bleach": bleach, "heal": heal, "spikedwall": spikedwall, "anemone": anemone,
-    "livingreef": livingreef, "dig": dig, "upheaval": upheaval, "calcify": calcify, "barrier": barrier,
+    "bloom": bloom, "seadog": seadog, "leviathan": leviathan,
+    "ricochet": ricochet, "heal": heal, "upheaval": upheaval,
     "heavymetal": heavymetal, "shrapnel": shrapnel, "wreckingball": wreckingball, "junkmagnet": junkmagnet,
     "katamari": katamari, "smash": smash, "arcweld": arcweld, "magnetar": magnetar, "scraparmour": scraparmour,
     "polereversal": polereversal, "plunger": plunger, "shlorp": shlorp, "nightmare": nightmare, "flush": flush,
     "geyser": geyser, "clogged": clogged, "cannonball": cannonball, "spring": spring, "bumper": bumper,
     "jackpot": jackpot, "multiball": multiball, "flipper": flipper, "combo": combo, "ramp": ramp, "highscore": highscore,
-    "thickgoo": thickgoo, "slowset": slowset, "tarpit": tarpit, "splatter": splatter, "heavygoo": heavygoo, "feedback": feedback,
-    "bigball": bigball, "jellyhop": jellyhop, "longhop": longhop, "jiggle": jiggle, "sticky": sticky, "fatjelly": fatjelly,
-    "volatile": volatile, "motherjelly": motherjelly, "superbounce": superbounce, "softlanding": softlanding, "gooshell": gooshell,
-    "puddle": puddle, "gooquake": gooquake,
-    "sweetspot": sweetspot,
+    "jiggle": jiggle, "softlanding": softlanding, "sweetspot": sweetspot,
     "overload": overload, "thunderhead": thunderhead, "stormtrail": stormtrail, "flambe": flambe, "chefskiss": chefskiss, "greasetrail": greasetrail,
 }
 

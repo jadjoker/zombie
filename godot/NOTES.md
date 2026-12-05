@@ -53,9 +53,7 @@ line here with every change.
   (a window: every robot's guns in first person, at rest and a closer look; `--only id,id` for some robots).
 - The bold gun redesign (#27, user's ask "go bolder": each code-built gun clearly new in first person). `GunKit.Hull`
   lofts rounded-square sections (X, half width, half height, centre height) eased along +X for bulging bodies and
-  flared mouths. Spine Gun: urchin cannon (spike crown, coral antler sight, bone drum). Reef Seeds: giant clam with a
-  trumpet mouth. Goo Gun: pump sprayer with a tall glass tank. Golem Launcher: fanged monster mouth with eyes on
-  stalks. Arc Lance: eel body, dorsal fin, tesla coils, forked tip. Capacitor Mine: battery with +/- terminals. Fish
+  flared mouths. Arc Lance: eel body, dorsal fin, tesla coils, forked tip. Capacitor Mine: battery with +/- terminals. Fish
   Fryer: vat with a fish basket and a flame nozzle. The Meat Tenderiser keeps the giant one-handed mallet (#55). Lantern
   Lure: anglerfish with googly eyes on top. Harpoon: shark-fin sight, lashings, brass porthole on its back. Octopus
   Gun: a kraken cannon (user's ask: no octopus face), iron ship's cannon with a cascabel knob, a glass jar with a
@@ -295,7 +293,7 @@ line here with every change.
   glass charging tanks (`GlassRadius` 0.95 m) on a dark wood turntable (`Radius` 4.4 m), one robot each (survivor.fbx painted by `PlayerRig.PaintRobot`); the
   front one wakes (eyes up, readout full) and dances, the rest hang asleep, bubbles and charge rings sweeping up.
   Dances are bone turns from rest (`PickerTank.Pose`, legs by two-bone IK so the feet stay down), one per robot at
-  116 bpm: Ram groove, Vac the robot, Trident disco point, Hook sprinkler, Coral arm wave, Goo jelly, Eel body wave,
+  116 bpm: Ram groove, Vac the robot, Trident disco point, Hook sprinkler, Eel body wave,
   Chef stir, Pinball flippers, Kraken tentacles. Few words (user's ask): name, tagline, chips (weapons, move), a dot
   per robot (`Pick1`..`Pick10`), arrows, Play, Back. Left/right, stick, wheel and arrows turn it; 1 to 0 turn to a
   robot, the same key again picks. Test: `--pickershots` (every dance sampled for 16 s stays 3 cm inside the glass and
@@ -561,9 +559,10 @@ line here with every change.
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump
   climbs about 9.5 m against a plain jump's 1.4. The rifle got a tracer, a brass casing and a varied pitch per shot
   (`Weapons/RifleFeel.cs`). Test: `--rocketbot`.
-- Cut (user's ask 12/4): Coral-Bot and Goo-Bot are out of the roster (`RobotClass.All`, 8 robots now; a saved pick of
-  either falls back to Ram-Bot). Their code and tests stay for now (`--coralbot`, `--goobot` still run by hand, not in CI).
-- Hook-Bot and Coral-Bot (robots 4 and 5, each with three skill trees like the others). Hook-Bot (250 health, `Paint`
+- Cut (user's ask 12/4): Coral-Bot and Goo-Bot, code, tests and skill icons deleted (8 robots now; a saved pick of
+  either falls back to Rocket-Bot). Their 8 sounds are still in `assets/sounds` (removing recipes would shift the seeds
+  of the ones after them).
+- Hook-Bot (robot 4, three skill trees like the others; 250 health, `Paint`
   "Hook"; `Weapons/HookBot.cs`, numbers in `HookFx`): slot 1 is the 4 Barrel Harpoon and cutlass (user's design; four barrels since playtest 12/2, `HarpoonModel.Barrels`, `BarrelAt`; replaced
   the Grab Reel; `Weapons/HookHarpoon.cs`, `PlayerWeapon.HarpoonGun`): a sawn-off double barrel in the right hand
   (`HarpoonModel`, built in code on the Blaster's rig; the action behind the barrels is sized to the 2x2 block, user's ask 12/3: a brass breech face with four firing pins, four hammers (two on top, two on the sides), a longer hinge pin, the reel moved out, a wider fore-end), 4 in the barrels and 48 spare (+8 on 12/3, +4 on 12/4), 60 a harpoon (playtest 12/1), reload 1.536 s (user's asks); the loaded harpoons stand out of the mouths, bright with orange barbs (`HeadOut`), so a loaded barrel shows. Right click fires one harpoon on a
@@ -582,49 +581,17 @@ line here with every change.
   Bowling, Quick Break (`DeepQuiver`: reload time), Whiplash (the capstone, issue #51, replaced Depth Charge; `Weapons/HarpoonWhip.cs`: with all four loaded, right click spends the load firing every harpoon; they seek up to four enemies in a `WhipCone` in front out to the harpoon's range (seen if the ray reaches near the part or the body's middle is clear: a leg on the sand traced into the ground; `HookFx.WhipSkipped` says why one was passed over), then each light one (`HookFx.WhipThrowable`: anglers, small and mid mobs, not bosses, Cave Wardens, the Charioteer, the turtle or garden eels, user's ask 12/3) swings out at another enemy within `WhipSwingReach` (4 m, +1 m 12/3; `WhipSwingOut` 2.5 m out when none is near) of it and swats it for `WhipSwatDamage` (30, user's ask; `BeginSwing`, `Swing`, `Swat`; the swing out takes `WhipSwingTime` 0.5 s (was 0.3, user's ask 12/3: slower, more real) and builds up, slow off the mark and gathering speed (pull 0.45 to 1.55, was a flat 1.6); a little out from the middle if none is near; `whip_swing`; the lines are 12 rope pieces, `LayRope`, that bow behind the way they drag the enemy and crack with a wave down the line, single and multi, user's ask 12/3; the whip sounds are louder and `harpoon_reel`/`trident_pierce` quieter on it, they drowned the whip out), then the lines crack like a bullwhip (`whip_crack`, user's ask: an adventure film whip: a rising whoosh, an N-wave snap, a slap echo) and whip them into each other (into a heavy one or a boss, which stays put) and they slam together in a gory blast, `Explode`: the blue shockwave, an `AlienBlast` fireball, each one's gibs and blood thrown out, splats, its own gory boom `whip_boom` (a smack, a bone crunch, a wet blast over a deep boom, gibs splattering, goo drips) (user's ask: graphic and explosive); `WhipDamage` within `WhipRadius`, then they ricochet back out at `WhipFling`; one alone is lifted and slammed into the floor; none, the four fan out and come back; the rest of the tree feeds it, user's ask: Strong Arm whips faster (`Quick`), Barbed Hooks tenderise every hooked one and bleed a heavy anchor too (`Barbs`), Bowling flings them `WhipBowlPer` 10% a point further; once bought the loaded heads in first and third person wear a pulsing explosive charge, `HarpoonModel.BuildCharge`: a red canister with glowing blue bands, a brass detonator cap, hot red barbs and fins, a glowing tip, and the flying heads get it too, `BuildHead(charged)`, user's ask). The
   Lantern Lure lobs a `LanternLure` that is the player's decoy while it glows (`PlayerSurvivor.Decoy` is a `DecoyBase`,
   shared with Phase Shift), zaps what is near (`ZapDamage` 20 within `ZapRadius` 1.6 m) and bursts (56; 2 loaded, 6 spare) (Abyssal Bloom: `AbyssJaw`); mouse 4 is the grapple zip
-  (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Coral-Bot (200 health, `Paint`
-  "Coral"; `Weapons/CoralBot.cs`, `CoralFx`): the Spine Gun (26 a hit, user's ask) grows `CoralGrowth` on enemies (slows them, shatters at
-  `ShatterAt` for `ShatterDamage` 65), Reef Seeds plant a `PolypTurret` (left, `TurretDamage` 22) or a `CoralWall` (right), `ReefLinks` runs Healing Reef and
-  Living Reef's veins; mouse 4 burrows (`RobotClass.Burrow`: untouchable, `PlayerController.EyeDrop`, then an eruption (`EruptDamage` 70 in `EruptRadius` 4.5 m);
-  `BurrowCooldown` so it can't be chained). Their guns are built in code on the Blaster's rig with `GunKit`
-  (`HookModels`, `CoralModels`). Balance (user's ask: nothing one-shot all game): skill blows go to health through
-  `SkillFx.HitPart`, and skill effects scale with half the damage upgrades (`PlayerWeapon.UpgradeScale`). Tests:
-  `--hookbot`, `--coralbot` (both print hits-to-kill for crabs by wave; shots need a window, with a third person portrait
-  of each). Their suits have their own patterns (`PlayerRig.BuoyTexture`: Hook-Bot's slanted orange and white life
-  buoy bands with navy rope lines; `PolypTexture`: Coral-Bot's pink with orange polyp cups) and eye glow (lantern green,
-  polyp pink; `CharacterSkins.GlowOf`).
-- Goo-Bot and Pinball-Bot (the physics robots; three skill trees each; Plunger-Bot was removed, user's ask). Balls that
-  bounce share `Weapons/BotBall.cs` (a sphere trace a step, bounces off the world, bumpers off enemies, rolls, `Strike`
-  lands a hit like a shot). Goo-Bot (replaced Magnet-Bot, user's design; 175 health, `Paint` "Goo": grape purple with
-  magenta drips and bubbles, `PlayerRigGoo.cs`: `GooTexture`, a glass goo tank on its back and a goo drop antenna on bone
-  attachments; `Weapons/GooBot.cs`, `GooFx`; the old "magnetbot" id loads it): the Goo Gun (rework, issue 48; 32/320, `Weapons/GooSpray.cs`): hold left click for a stream (`GooSpray`, 12 ammo a
-  second, 4 globs a tick, one of them carrying the damage; surface tension, sag, light homing) that piles up on enemies (`GooBall`: every `AmmoPer` (4) ticks
-  that stick are a blob, each hitting 10 harder (`BlobDamage`), up to 6; it slows) and coats the world (`GooCoat`: gel
-  patches that spread, run down walls, dry after `CoatLife`). Right click, with either gun, sets off all of it
-  (`GooFx.Detonate`): balls for `PopPerBlob` a blob in `PopRadius`, the coat for `CoatDamage` a patch (at most `CoatMost`); a
-  ball left alone goes off after `PopTime` (8 s), or if its enemy dies; a full one waits. the Golem Launcher (replaced the Jelly Cannon, user's pick 12/2; 4 a mag, 36 spare;
-  `Weapons/GooGolem.cs`, constants in `GooFx.Golem*`): it spits a purple goo golem with googly eyes that hops after the nearest
-  enemy no other golem has and pounces. A small enemy (`Pullable`, not a boss) is swallowed whole, bigger ones get hugged; either
-  way it is stunned for `HoldTime`, takes `GolemDps` and gets goo on its ball every `GolemGooEvery`. When the hold ends, or right
-  click, it pops (`GolemPop` in `GolemPopRadius`). Holding fire charges a big golem (costs 2, `BigSize`, longer hold, bigger pop).
-  At most `GolemMax` (plus Big Family ranks) live; a new one pops the oldest. Its skills reuse the old jelly SkillIds (Big Family,
-  Long Legs, Tight Hug, Leaky, Thick Gloop, Pop Goes the Golem, capstone Mother Gloop: a popped golem splits in two). Tested in
-  `--goobot` (shots `golem_hop`, `golem_hold`); mouse 4 is the splat jump (`RobotClass.Splat`,
-  `Player/JetpackGoo.cs`: it costs `GooFx.SplatCost` (66%, playtest 12/1) of the power bar and Goo-Bot's bar refills 10% slower
-  (`RobotClass.RechargeScale`), so it can't be spammed (user's ask); a rise to `GooFx.SplatHeight` (12.5 m, playtest 12/1; under any roof), then a slam steered all the way at
-  where you look and by the move keys, a ring marking the landing; it lands on whatever it hits, stops dead (no landing carry) and
-  is never left in the sand; the slam speeds up to `SlamTop` and catches the swimmers it meets (`CatchInTheWay`, pinned under the robot,
-  `SlamHit` plus `SlamPerMetre` on landing, host side); the landing is a `GooWave` rolling out to `SplatRadius` (7 m, a dome, `SplatDamage` 85 as its front
-  arrives; it shoves, glues, goos and flings gibs) and leaves a sticky puddle (`SplatPuddle`) that sticks each enemy coming in for `SplatStick` (0.9 s, `GooPuddle.Stick`); user's asks). The goo ball sits on one body part (`GooBall.Holder`: never a weak spot,
-  a part under 0.14 m or a dangling bit by name, `Danglers`: eyes, lanterns, hats, tentacles; they swung, blinked or were shot off), each lump pinned
-  where it landed and pressed onto the part's skin (`Surface`, inside the hit shape, which is drawn bigger than the body) and flattened along it; the
-  heart is never bigger than its part (`heartCap`). `--gooall` sprays every enemy kind and reports where the goo sat. The splat jump's third person pose:
-  a cannonball tuck going up that tips into a forward flip (`Jetpack.RiseFraction`), a head-first dive with both fists out coming down (`Slamming`),
-  eased between (`splatRot`); `--moveposes` checks no frame turns the body over 25 degrees (frames over 50 ms, lag spikes, are left out and counted). The slam's catch is swept along the path it came that frame.
-  Their guns fire through `GooBot.BotShot`, which stirs the sea like `PlayerWeapon.Shoot` (they stir the sea).
-  `GooPuddle` is the puddles (sticky ones slow), `GooBoulder` the Big Ball Energy boulder. The goo look is one shader
-  (`GooFx.Goo`, `Jelly`: cel-shaded, translucent, dark core, bright rim, bubbles, per-instance `wobble` and `glow`).
-  Pinball-Bot (175, user's ask,
+  (`RobotClass.Grapple`, `Player/JetpackMoves.cs`, the blink's surge along a cast line). Its guns are built in code on
+  the Blaster's rig with `GunKit` (`HookModels`). Balance (user's ask: nothing one-shot all game): skill blows go to
+  health through `SkillFx.HitPart`, and skill effects scale with half the damage upgrades (`PlayerWeapon.UpgradeScale`).
+  Test: `--hookbot` (prints hits-to-kill for crabs by wave; shots need a window, with a third person portrait). Suit:
+  `PlayerRig.BuoyTexture` (slanted orange and white life buoy bands with navy rope lines), lantern green eye glow
+  (`CharacterSkins.GlowOf`).
+- Pinball-Bot (the physics robot; three skill trees). Balls that bounce share `Weapons/BotBall.cs` (a sphere trace a
+  step, bounces off the world, bumpers off enemies, rolls, `Strike` lands a hit like a shot). The guns that fire on
+  their own terms (pinball, Eel, Chef) go through `PlayerWeapon.BotShot` (in `PinballBot.cs`), which stirs the sea like
+  `PlayerWeapon.Shoot`.
+  Pinball-Bot (175 health, user's ask, `Paint`
   "Pinball"; `PinballBot.cs`, `PinballFx`; the deep pass): hold to pull the launcher's plunger (34 a hit, user's ask) (the shot has the Gore Vac's aim
   assist: `GoreBall.NearestToLine` at launch, then `Pinball.Seek` homes gently until the first enemy hit, only when it would miss); a `Pinball` hitting
   an enemy is a pop bumper hit (`BotBall.BounceOffEnemy`): a `BumpPause` beat, a `BumperFlash`, the user's hit sounds
@@ -640,10 +607,9 @@ line here with every change.
   own as the trigger is held (a hand pulling it was tried and dropped, user's choice). Mouse 4 is the roll
   (`JetpackToys.RollStep` through `PlayerController.MoveOverride`): third person while it lasts, a glass pinball shell,
   its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); enemies take `RollDamagePer` a m/s, light
-  ones fly off as `HumanPinball`s, heavy ones bounce it off. Guns built with `GunKit` (`GooModels`, `PinballModels`); suits `GooTexture`, `PlayfieldTexture`. Balance as for Hook and Coral: skill
+  ones fly off as `HumanPinball`s, heavy ones bounce it off. Suit `PlayfieldTexture`. Balance as for Hook: skill
   effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave.
-  Sounds `goo_shot`, `goo_stick`, `goo_pop`, `jelly_fire`, `jelly_boing`, `boing`, `pinball_ding`, `flipper`.
-  Tests: `--goobot`, `--pinballbot`.
+  Sounds `boing`, `pinball_ding`, `flipper`. Test: `--pinballbot`.
 - Eel-Bot and Chef-Bot (robots 8 and 9, user's picks to replace Plunger-Bot; three trees each, numbers set between the
   strongest and weakest builds on paper; the old "plungerbot" id loads Eel-Bot). Eel-Bot (200 health, `Paint` "Eel": navy
   moray hide with yellow spots and electric streaks, `EelTexture`; `Weapons/EelBot.cs`, `EelFx`): the Arc Lance (hold left
@@ -727,9 +693,7 @@ line here with every change.
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
   (`PoseidonVortex`), not a Kraken move.
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
-  the burrow lies face down in the sand digging, the eruption spins out with the arms up, the grapple reaches along
-  the line, the Eel-Bot's ride and the splat jump fly superman (the splat lands in a
-  starfish belly flop), the roll tucks into a ball that rolls along the ground. The Pinball-Bot's third person guns
+  the grapple reaches along the line, the Eel-Bot's ride flies superman, the roll tucks into a ball that rolls along the ground. The Pinball-Bot's third person guns
   flip and squash like the ones in view (`PinballParts`). Test: `--moveposes` (shots need a window; it slows time).
 - The main menu (issue 49, `Game/MainMenu.cs`): opens once a launch on the dock (`DockHouse.MenuView`): Single player (the robots),
   Multiplayer (name, host, join, then the robots), Settings (the pause menu's page), Quit. `ClassPicker.IsOpen` covers it too, so
@@ -766,7 +730,6 @@ line here with every change.
   main menu's Name box (`GameSettings.PlayerName`). Emotes (`Player/PlayerRigEmotes.cs`, `EmoteWheel`; T or hold the pad's
   D-pad down): the Griddy, Wave hi, Wanker, rig poses in the move-pose style with a camera in front; moving or firing
   ends one; online the others see it (`Net.EmoteNow`). Test: `--emotes` (shots need a window).
-  Coral walls hold enemies back by pushing them out of their footprint, back out the side they came from (`CoralWall.HoldBack`; enemies don't move by physics).
   Enemy attacks online: a creature's `NetWrite`/`NetRead` add its attack state (move, timer, aim, a shot counter) to each
   snapshot so a joiner's puppet draws it; puppet projectiles (mermaid arrows, Squilien ink, Kraken ink, Poseidon's
   tridents, Davey's cannons) are harmless copies (damage 0). Done for the angler, MC-51, crab, spider, Bloober, Rocky
@@ -1110,10 +1073,9 @@ line here with every change.
   name (`Sounds`), so editing one leaves the others alone and a full run matches the files; the real recordings (`RECORDED`) are
   skipped unless named; `finish` eases the ends on a cosine (straight cuts clicked). The sound review (user's ask) dropped the dead
   Magnet-Bot and Plunger-Bot sounds and the old plain footstep, and softened `deny` (it was two raw square waves, the loudest sound). Round 2 (user's ask: weapons that borrowed another thing's sound): the harpoon shotgun (`harpoon_shotgun`, was the harpoon
-  twang plus a pitched-up shotgun), `harpoon_unhook`, the grapple, the Lantern Lure, Coral-Bot's spines, seeds and coral (was MC-51's
-  card throw, bubbles, the Kraken rising, glass), the pinball plunger, the trident shooter, energy shields (was glass), Full Choke's
-  slug (the Gore Vac keeps its original sounds, user's ask: `gorevac_*` are the files from before the review, no recipe). The Hook-Bot,
-  Coral-Bot and Pinball-Bot tests check theirs played. Round 3 (user's ask: fix ones that still sound off): booms that were
+  twang plus a pitched-up shotgun), `harpoon_unhook`, the grapple, the Lantern Lure, the pinball plunger, the trident shooter, energy shields (was glass), Full Choke's
+  slug (the Gore Vac keeps its original sounds, user's ask: `gorevac_*` are the files from before the review, no recipe). The Hook-Bot
+  and Pinball-Bot tests check theirs played. Round 3 (user's ask: fix ones that still sound off): booms that were
   nearly all sub bass were silent on laptop, phone and Deck speakers (the Leviathan's moan had nothing over 300 Hz), so `presence`
   adds harmonics in the mids and trims the deepest sub (the list at the end of `build`); `land`, `low_health`, `jet_thrust`,
   `axe_hit`, `warden_clap` and `spot_spider` were reworked.
@@ -1183,41 +1145,14 @@ line here with every change.
   looks: rerun `--spawnlag --warmup --record` in a window (rewrites assets/warmup/materials.tscn). `--spawnlag --warmup`
   with APPDATA set to an empty folder measures every enemy's first appearance from a cold cache.
 
-# The original s&box project
+# Rules and backlog
 
-Wave-survival FPS in s&box, published as `jadjoker.risk_of_copyright`. Repo: github.com/jadjoker/zombie, branch `main`.
-Alien sea creatures (Bloober, Squilien, Junk Crab, MC61 boss) with part-by-part chunking and gore.
-
-## Rules
-- The user often plays in the editor while agents work. Before saving code, editing the scene, or play_start,
-  check `sbox-cli --call editor_status` and wait until `IsPlaying` is false (saving code hotloads into their game).
-- One agent per set of files. Don't edit files another agent is working on.
-- Ask before downloading packages. The user does the publishing.
-- Writing style: no em-dashes, keep it short.
 - No on-screen instruction text for bosses and no floating world labels (user's ask 12/3): `HudOverlays` boss
   callouts (SHOOT HER THROAT!, LOOK AWAY!, HOOKED!, SHOOT HIS HAND!, the Hermit's FOGHORN/BELLY, SHOOT YOUR WAY OUT!,
   CUT THE TENTACLE OFF!, the Diver's objective and phase banner, the whirlpool hint) are gone; so are the Label3Ds over the
   teleporter, the Abyss hole, the buy stations, level `text` objects, the Champ's taunts, the Charioteer's victory
   lines, the shrimp's DRAW! and the squid's answers. Kept: MASH prompts and counters, revive, IRRADIATED, WHIRLPOOL
   countdown, boss bars, the squid's "?", painted shop signs. Tell the player with looks and sounds, not words.
-
-## Layout
-- `Code/` game code. Enemies in `Code/Enemies` (shared ICreature, CreaturePart, CreatureGore), movement in `Code/Movement`.
-- `Assets/` models, materials, scenes. Scenes: `scenes/water_level.scene` (underwater), `scenes/forest.scene` (outdoor clearing), `scenes/indoor.scene` (interior, the startup scene).
-- `Tools/blender/` Blender scripts: `creature_helpers.py`, one script per creature, `arena.py`, `forest.py`, `indoor.py`, `mkvmdl.sh` / `mkvmdl_any.sh` write .vmdl files.
-- Editor dressing scripts (not compiled into the game): `Tools/arena_dressing.cs`, `Tools/forest_dressing.cs`, `Tools/indoor_dressing.cs`.
-- In-game dev menu (s&box): press `P` (`Code/DevMenu.razor`). In the Godot port it is opened from the pause menu (Esc).
-
-## Editor tooling
-- sbox-cli: `C:/Program Files (x86)/Steam/steamapps/common/sbox/bin/managed/sbox-cli.exe`
-  (`--call editor_status`, `compile_status`, `play_start`, `play_stop`, `run_csharp '{"path":"C:/..."}'`, `camera_screenshot`).
-- Editor scene edits: `Editor.SceneEditorSession.Active`, create objects with `scene.CreateObject()`, then `HasUnsavedChanges = true; Save(false)`.
-
-## Blender pipeline
-- Blender 5.2: `C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe`. Launching it starts the MCP connector (port 9876).
-- 1 Blender unit = 1 s&box unit. Export FBX via `export()` in creature_helpers.py; the .vmdl uses import_rotation [0, -90, 0]
-  and a default material so nothing shows missing-texture checkers.
-- Each shootable part is its own model pivoted at its joint, so chunking code doesn't change.
 
 ## Backlog
 - Work items live in GitHub Issues (github.com/jadjoker/zombie/issues), tracked on the project board "Risk of Copyright Backlog" (github.com/users/jadjoker/projects/1).

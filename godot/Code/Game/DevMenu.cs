@@ -1045,8 +1045,6 @@ public static class CharacterSkins
 		"Frost" => new Color( 0.4f, 0.7f, 1f ),
 		"Gold" => new Color( 1f, 0.9f, 0.4f ),
 		"Hook" => new Color( 0.55f, 1f, 0.45f ),   // the lantern's green
-		"Coral" => new Color( 1f, 0.35f, 0.75f ),  // the polyps' pink
-		"Goo" => new Color( 1f, 0.45f, 0.9f ),     // the goo's pink
 		"Eel" => new Color( 0.45f, 0.85f, 1f ),    // electric blue
 		"Chef" => new Color( 1f, 0.55f, 0.15f ),   // the fryer's flame
 		"Pinball" => new Color( 1f, 0.3f, 0.85f ), // neon pink

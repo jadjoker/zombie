@@ -95,7 +95,7 @@ public abstract partial class Creature : Node3D, ICreature
 	/// <summary> Its brain is off this frame (`Frozen`), for systems outside the creature (BossShove). </summary>
 	public bool BrainOff => Frozen;
 	protected bool Frozen => Puppet || DevFlags.FreezeEnemies || Bubbled || Grabbed || Clock.Now < StunnedUntil || (DaveyJones.InLocker && this is not DaveyJones);
-	/// <summary> Stunned until then (a harpoon yank, a burrow eruption, a lure's jaw): its brain is off for a moment. Bosses ignore it. </summary>
+	/// <summary> Stunned until then (a harpoon yank, a lure's jaw): its brain is off for a moment. Bosses ignore it. </summary>
 	public double StunnedUntil;
 	/// <summary> Stuns it for a while (never shortens one; bosses, too heavy to pull, shrug it off). </summary>
 	public void Stun( float seconds ) { if ( Pullable ) StunnedUntil = Math.Max( StunnedUntil, Clock.Now + seconds ); }

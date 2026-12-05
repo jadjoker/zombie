@@ -1,13 +1,11 @@
 using Godot;
 
 /// <summary>
-/// The Pinball-Bot's mouse 4 move (the Goo-Bot's splat jump is in JetpackGoo.cs). The roll curls you into a ball: fast and low, bowling over the enemies you run into (High Score ends
+/// The Pinball-Bot's mouse 4 move. The roll curls you into a ball: fast and low, bowling over the enemies you run into (High Score ends
 /// a big enough strike in a blast and a spray of pinballs).
 /// </summary>
 public partial class Jetpack
 {
-	/// <summary> For the third person rig: when the last Goo-Bot splat landed. </summary>
-	public double FloppedAt { get; private set; } = -99;
 	// Roll
 	public bool Rolling { get; private set; }
 	float rollLeft, sinceBounce;
@@ -251,10 +249,9 @@ void fragment() {
 		Juice?.Shake( 0.5f );
 	}
 
-	/// <summary> Each frame: the splat jump, the roll's bowling and timer. </summary>
+	/// <summary> Each frame: the Kraken-Bot's skills, the roll's bowling and timer. </summary>
 	void ToySkills( float dt )
 	{
-		GooSkills( dt );
 		if ( controller.Robot.Vault ) KrakenSkills( dt );
 		if ( Rolling )
 		{

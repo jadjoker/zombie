@@ -1,11 +1,11 @@
 using Godot;
 
 /// <summary>
-/// The playable robots. Each has its own weapons and its own mouse 4 move; both swing the axe. Ram-Bot is the
-/// original kit (rifle, shotgun, the charged surge that rams through enemies). Vac-Bot carries the Gore Vac and the
-/// Bubble Cannon and blinks with a reverse-thrust burst instead. Hook-Bot harpoons enemies in to its cutlass, lures them to a lantern and grapples about; Coral-Bot
-/// encrusts them in coral, plants turrets and walls, and burrows. Magnet-Bot balls up scrap and smashes tagged enemies
-/// together; Eel-Bot charges them up with a chaining beam and cashes it in; Chef-Bot fries them Well Done and mallets them; Pinball-Bot bounces steel balls and flips them. Picked at the dock before the dive (ClassPicker),
+/// The playable robots. Each has its own weapons and its own mouse 4 move; both swing the axe. Rocket-Bot (id rambot)
+/// has the rifle, shotgun and Rocket Launcher and the charged surge. Vac-Bot carries the Gore Vac and the Bubble Cannon
+/// and blinks with a reverse-thrust burst instead. Hook-Bot harpoons enemies in to its cutlass, lures them to a lantern
+/// and grapples about; Eel-Bot charges them up with a chaining beam and cashes it in; Chef-Bot fries them Well Done and
+/// mallets them; Pinball-Bot bounces steel balls and flips them. Picked at the dock before the dive (ClassPicker),
 /// or any time in the dev menu; saved with the settings (`game/robot_class`); `--class <name>` forces one.
 /// Buy stations only sell what fits the robot (`Sells`): the trident and Gore Vac stations are for nobody now.
 /// </summary>
@@ -23,10 +23,6 @@ public sealed class RobotClass
 	public bool Blink;
 	/// <summary> Mouse 4 casts a grapple line and zips you along it (Hook-Bot, `JetpackMoves.cs`). </summary>
 	public bool Grapple;
-	/// <summary> Mouse 4 digs you into the sand and erupts (Coral-Bot, `JetpackMoves.cs`). </summary>
-	public bool Burrow;
-	/// <summary> Mouse 4 bounces you up as a blob of jelly to splat down on enemies (Goo-Bot, `JetpackGoo.cs`). </summary>
-	public bool Splat;
 	/// <summary> Mouse 4 turns you into a bolt along the aim, through enemies (Eel-Bot, `JetpackDash.cs`). </summary>
 	public bool Ride;
 	/// <summary> Mouse 4 charges along the ground on a serving cart (Chef-Bot, `JetpackDash.cs`). </summary>
@@ -36,7 +32,7 @@ public sealed class RobotClass
 	/// <summary> Mouse 4 is a tap move of its own, not the charged surge. </summary>
 	/// <summary> Kraken-Bot: mouse 4 is a tentacle vault (JetpackKraken.cs). </summary>
 	public bool Vault;
-	public bool OwnMove => Blink || Grapple || Burrow || Splat || Ride || Truck || Roll || Vault;
+	public bool OwnMove => Blink || Grapple || Ride || Truck || Roll || Vault;
 	public Func<PlayerWeapon[]> Kit;
 
 	public static readonly RobotClass RamBot = new()
@@ -74,23 +70,6 @@ public sealed class RobotClass
 		Kit = () => new[] { PlayerWeapon.HarpoonShotgun( 1 ), PlayerWeapon.LanternLure( 2 ) },
 	};
 
-	public static readonly RobotClass CoralBot = new()
-	{
-		Id = "coralbot", Name = "Coral-Bot", Tagline = "Grow the reef. Hold the reef.",
-		Weapons = "Spine Gun, Reef Seeds", Movement = "Burrow: tap mouse 4 on the ground to dig in (untouchable, fast), tap again or wait to erupt",
-		Tint = new Color( 1f, 0.45f, 0.52f ), BaseHealth = 200f, Paint = "Coral", Burrow = true,
-		Kit = () => new[] { PlayerWeapon.SpineGun( 1 ), PlayerWeapon.ReefSeeds( 2 ) },
-	};
-
-	public static readonly RobotClass GooBot = new()
-	{
-		Id = "goobot", Name = "Goo-Bot", Tagline = "Stick around. Then pop.",
-		Weapons = "Goo Gun, Golem Launcher", Movement = "Splat jump: tap mouse 4 to bounce up, then slam down, taking swimmers down with you in a wave of goo",
-		Melee = "Axe. Goo Gun: hold left click to spray goo, right click sets off all of it",
-		Tint = new Color( 0.7f, 0.3f, 1f ), BaseHealth = 175f, Paint = "Goo", Splat = true, RechargeScale = 0.9f /* 10% slower, user's ask */,
-		Kit = () => new[] { PlayerWeapon.GooGun( 1 ), PlayerWeapon.GolemLauncher( 2 ) },
-	};
-
 	public static readonly RobotClass EelBot = new()
 	{
 		Id = "eelbot", Name = "Eel-Bot", Tagline = "Charge them up. Cash them in.",
@@ -125,8 +104,7 @@ public sealed class RobotClass
 		Kit = () => new[] { PlayerWeapon.OctopusGun( 1 ), PlayerWeapon.AnchorFlail( 2 ) },
 	};
 
-	// Coral-Bot and Goo-Bot are cut from the roster (user's ask 12/4): their kits still build, for the old tests, but
-	// nobody can pick them, and a saved pick of either falls back to Ram-Bot.
+	// An unknown saved pick (a cut robot) falls back to Rocket-Bot.
 	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, PinballBot, EelBot, ChefBot, KrakenBot };
 
 	public static RobotClass Find( string id ) => string.Equals( id, "plungerbot", StringComparison.OrdinalIgnoreCase ) ? EelBot : All.FirstOrDefault( c => string.Equals( c.Id, id, StringComparison.OrdinalIgnoreCase ) || string.Equals( c.Name, id, StringComparison.OrdinalIgnoreCase ) ) ?? RamBot;

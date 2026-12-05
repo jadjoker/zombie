@@ -84,7 +84,6 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--egg" ) ) { await SpiderEggTest(); return; }
 		if ( args.Contains( "--looks" ) ) { await LooksTest(); return; }
 		if ( args.Contains( "--diver" ) ) { await DeepDiverTest(); return; }
-		if ( args.Contains( "--gooall" ) ) { await GooAllTest(); return; }
 		if ( args.Contains( "--padmenus" ) ) { await PadMenusTest(); return; }
 		if ( args.Contains( "--clarity" ) ) { await ClarityTest(); return; }
 		if ( args.Contains( "--bulbs" ) ) { await BulbTest(); return; }
@@ -133,8 +132,6 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--classes" ) ) { await ClassTest(); return; }
 		if ( args.Contains( "--skills" ) ) { await SkillTest(); return; }
 		if ( args.Contains( "--hookbot" ) ) { await HookBotTest(); return; }
-		if ( args.Contains( "--coralbot" ) ) { await CoralBotTest(); return; }
-		if ( args.Contains( "--goobot" ) || args.Contains( "--magnetbot" ) ) { await GooBotTest(); return; }
 		if ( args.Contains( "--eelbot" ) ) { await EelBotTest(); return; }
 		if ( args.Contains( "--chefbot" ) ) { await ChefBotTest(); return; }
 		if ( args.Contains( "--krakenbot" ) ) { await KrakenBotTest(); return; }

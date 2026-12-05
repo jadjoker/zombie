@@ -27,18 +27,6 @@ public enum SkillId
 	BrighterBulb, LongGlow, ShockLantern, DeepPockets, ChumBucket, BaitAndSwitch, AbyssalBloom,
 	// Hook-Bot: core
 	ThickLine, LongCast, Momentum, BootStomp, ReelRecharge, SeaDog, LeviathanPull,
-	// Coral-Bot: Spine Gun
-	SharpSpines, FastGrowth, BrittleBurst, HeavyClusters, ToxicPolyps, Ricochet, Bleach,
-	// Coral-Bot: Reef Seeds
-	ToughPolyps, QuickSeed, Barrage, HealingReef, SpikedWalls, Anemone, LivingReef,
-	// Coral-Bot: core
-	ShellPlating, DeepDig, Upheaval, Sandstorm, Calcify, Regrowth, GreatBarrier,
-	// Goo-Bot: Goo Gun
-	ThickGoo, SlowSet, TarPit, Splatter, HeavyGoo, Feedback, BigBallEnergy,
-	// Goo-Bot: Golem Launcher
-	ExtraHop, LongHop, Jiggle, StickySplit, FatJelly, VolatileJelly, MotherJelly,
-	// Goo-Bot: core
-	GelArmour, Slick, SuperBounce, SoftLanding, GooeyShell, Puddle, Gooquake,
 	// Pinball-Bot: Pinball Launcher
 	HeavySteel, SuperSpring, ExtraBall, Bumper, Jackpot, Rebound, Multiball,
 	// Pinball-Bot: Flipper Arms
@@ -102,8 +90,6 @@ public static class Skills
 		new[] { "Wrath of the Deep", "Phalanx", "Tidal Surge" },
 		new[] { "Gross Domestic Product", "Bath Time", "Reverse Thrust" },
 		new[] { "Catch of the Day", "Bright Ideas", "Old Salt" },
-		new[] { "Prickly", "Gardener", "Bedrock" },
-		new[] { "Gunk", "Wobble", "Goo Body" },
 		new[] { "High Voltage", "Power Grid", "Live Wire" },
 		new[] { "Silver Ball", "Flippin' Out", "Tilt" },
 		new[] { "Deep Fried", "Butcher's Block", "Meals on Wheels" },
@@ -115,8 +101,6 @@ public static class Skills
 		new[] { "Trident Shooter", "Spear and Shield", "Surge, survival" },
 		new[] { "Gore Vac", "Bubble Cannon", "Blink, survival" },
 		new[] { "Harpoon & Cutlass", "Lantern Lure", "Grapple, survival" },
-		new[] { "Spine Gun", "Reef Seeds", "Burrow, survival" },
-		new[] { "Goo Gun", "Golem Launcher", "Splat jump, survival" },
 		new[] { "Arc Lance", "Capacitor Mine", "Ride the Current, survival" },
 		new[] { "Pinball Launcher", "Flipper Arms", "Roll, survival" },
 		new[] { "Fish Fryer", "Meat Tenderiser", "Food Truck, survival" },
@@ -124,13 +108,12 @@ public static class Skills
 	};
 
 	static int RobotIndex( string robot ) => robot == RobotClass.TridentBot.Id ? 1 : robot == RobotClass.VacBot.Id ? 2
-		: robot == RobotClass.HookBot.Id ? 3 : robot == RobotClass.CoralBot.Id ? 4 : robot == RobotClass.GooBot.Id ? 5
-		: robot == RobotClass.EelBot.Id ? 6 : robot == RobotClass.PinballBot.Id ? 7 : robot == RobotClass.ChefBot.Id ? 8
-		: robot == RobotClass.KrakenBot.Id ? 9 : 0;
+		: robot == RobotClass.HookBot.Id ? 3 : robot == RobotClass.EelBot.Id ? 4 : robot == RobotClass.PinballBot.Id ? 5
+		: robot == RobotClass.ChefBot.Id ? 6 : robot == RobotClass.KrakenBot.Id ? 7 : 0;
 
 	/// <summary> The skills that add max health (bought: more health at once). </summary>
-	public static bool AddsHealth( SkillId id ) => id is SkillId.ThickPlating or SkillId.ThickLine or SkillId.ShellPlating
-		or SkillId.GelArmour or SkillId.Insulation or SkillId.Apron or SkillId.ChromePlating or SkillId.ThickHide;
+	public static bool AddsHealth( SkillId id ) => id is SkillId.ThickPlating or SkillId.ThickLine
+		or SkillId.Insulation or SkillId.Apron or SkillId.ChromePlating or SkillId.ThickHide;
 	public static string TreeName( string robot, int tree ) => TreeNames[RobotIndex( robot )][tree];
 	public static string TreeKitName( string robot, int tree ) => TreeKit[RobotIndex( robot )][tree];
 
@@ -151,8 +134,6 @@ public static class Skills
 		var tri = RobotClass.TridentBot.Id;
 		var vac = RobotClass.VacBot.Id;
 		var hook = RobotClass.HookBot.Id;
-		var coral = RobotClass.CoralBot.Id;
-		var goo = RobotClass.GooBot.Id;
 		var eel = RobotClass.EelBot.Id;
 		var chef = RobotClass.ChefBot.Id;
 		var kraken = RobotClass.KrakenBot.Id;
@@ -255,54 +236,6 @@ public static class Skills
 			S( SkillId.ReelRecharge, hook, 2, 2, "Reel Recharge", "quickcharge", Sky, n => $"-{Pct( HookFx.RechargePer * n )} grapple cost" ),
 			S( SkillId.SeaDog, hook, 2, 2, "Sea Dog", "seadog", Gold, n => $"A kill within {HookFx.SeaDogTime:0} s of a zip heals {HookFx.SeaDogPer * n:0}" ),
 			S( SkillId.LeviathanPull, hook, 2, 3, "Leviathan Pull", "leviathan", Ink, n => $"A zip into an enemy ends in a slam: {HookFx.LeviathanDamage( n ):0} to it, and enemies within {HookFx.LeviathanRadius:0} m are dragged in for half", max: 3 ),
-			// ---- Coral-Bot: Spine Gun ----
-			S( SkillId.SharpSpines, coral, 0, 0, "Sharp Spines", "spines", Red, n => $"+{Pct( CoralFx.SharpPer * n )} spine damage" ),
-			S( SkillId.FastGrowth, coral, 0, 0, "Fast Growth", "growth", Green, n => $"Coral shatters at {CoralFx.ShatterAt( n )} spines (from {CoralFx.ShatterAt( 0 )})" ),
-			S( SkillId.BrittleBurst, coral, 0, 1, "Brittle Burst", "explosive", Orange, n => $"+{Pct( CoralFx.BrittlePer * n )} shatter damage and reach" ),
-			S( SkillId.HeavyClusters, coral, 0, 1, "Heavy Clusters", "clusters", Steel, n => $"Coral slows enemies up to {Pct( CoralFx.MaxSlow( n ) )}" ),
-			S( SkillId.ToxicPolyps, coral, 0, 2, "Toxic Polyps", "toxic", Lime, n => $"A shatter poisons: {CoralFx.ToxicPer * n:0} a second for {CoralFx.ToxicTime:0} s" ),
-			S( SkillId.Ricochet, coral, 0, 2, "Ricochet", "ricochet", Sky, n => $"{Pct( CoralFx.RicochetPer * n )} chance a spine bounces on to another enemy" ),
-			S( SkillId.Bleach, coral, 0, 3, "Bleach", "bleach", new Color( 0.92f, 0.9f, 0.84f ), n => $"A shatter turns an enemy at or under {Pct( CoralFx.BleachBelow( n ) )} health to stone and breaks it", max: 3 ),
-			// ---- Coral-Bot: Reef Seeds ----
-			S( SkillId.ToughPolyps, coral, 1, 0, "Tough Polyps", "lasting", Sky, n => $"Turrets last {CoralFx.ToughPer * n:0} s longer" ),
-			S( SkillId.QuickSeed, coral, 1, 0, "Quick Seed", "reload", Blue, n => $"-{Pct( CoralFx.QuickSeedPer * n )} seed reload time" ),
-			S( SkillId.Barrage, coral, 1, 1, "Barrage", "firerate", Orange, n => $"+{Pct( CoralFx.BarragePer * n )} turret fire rate" ),
-			S( SkillId.HealingReef, coral, 1, 1, "Healing Reef", "heal", Green, n => $"Heal {CoralFx.HealingPer * n:0.0} a second within {CoralFx.HealingReach:0} m of your coral" ),
-			S( SkillId.SpikedWalls, coral, 1, 2, "Spiked Walls", "spikedwall", Red, n => $"Walls hurt enemies touching them {CoralFx.SpikedPer * n:0} a second and grow coral on them" ),
-			S( SkillId.Anemone, coral, 1, 2, "Anemone", "anemone", Pink, n => $"+{Pct( CoralFx.AnemonePer * n )} turret damage" ),
-			S( SkillId.LivingReef, coral, 1, 3, "Living Reef", "livingreef", Violet, n => $"Coral within {CoralFx.LinkReach:0} m links up: glowing veins hurt enemies crossing them {CoralFx.VeinDps( n ):0} a second, linked turrets fire {Pct( CoralFx.LinkRate( n ) - 1f )} faster", max: 3 ),
-			// ---- Coral-Bot: core ----
-			S( SkillId.ShellPlating, coral, 2, 0, "Shell Plating", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
-			S( SkillId.DeepDig, coral, 2, 0, "Deep Dig", "dig", new Color( 0.85f, 0.7f, 0.45f ), n => $"Burrow {CoralFx.DeepDigPer * n:0.00} s longer" ),
-			S( SkillId.Upheaval, coral, 2, 1, "Upheaval", "upheaval", Orange, n => $"+{Pct( CoralFx.UpheavalPer * n )} eruption damage and reach" ),
-			S( SkillId.Sandstorm, coral, 2, 1, "Sandstorm", "jets", Gold, n => $"-{Pct( CoralFx.SandstormPer * n )} burrow cost" ),
-			S( SkillId.Calcify, coral, 2, 2, "Calcify", "calcify", new Color( 0.92f, 0.9f, 0.84f ), n => $"Standing still for {CoralFx.CalcifyAfter:0} s: take {Pct( CoralFx.CalcifyPer * n )} less damage" ),
-			S( SkillId.Regrowth, coral, 2, 2, "Regrowth", "heal", Green, n => $"Erupting heals {CoralFx.RegrowthPer * n:0}" ),
-			S( SkillId.GreatBarrier, coral, 2, 3, "Great Barrier", "barrier", Pink, n => $"An eruption throws up a ring of coral walls for {CoralFx.BarrierTime( n ):0} s and spears enemies inside it for {CoralFx.BarrierDamage( n ):0}", max: 3 ),
-			// ---- Goo-Bot: Goo Gun ----
-			S( SkillId.ThickGoo, goo, 0, 0, "Thick Goo", "thickgoo", Violet, n => $"+{Pct( GooFx.ThickPer * n )} goo blob damage" ),
-			S( SkillId.SlowSet, goo, 0, 0, "Slow Set", "slowset", Sky, n => $"Goo on enemies and on the ground lasts {GooFx.SlowSetPer * n:0.0} s longer before it goes off by itself or dries" ),
-			S( SkillId.TarPit, goo, 0, 1, "Tar Pit", "tarpit", Ink, n => $"Each blob slows its enemy {Pct( GooFx.SlowPerBlob + GooFx.TarPitPer * n )} (from {Pct( GooFx.SlowPerBlob )}, at most {Pct( GooFx.MaxSlow )})" ),
-			S( SkillId.Splatter, goo, 0, 1, "Splatter", "splatter", Magenta, n => $"A pop throws a blob onto the {n} nearest enem{(n == 1 ? "y" : "ies")} near it" ),
-			S( SkillId.HeavyGoo, goo, 0, 2, "Heavy Goo", "heavygoo", Steel, n => $"+{Pct( GooFx.HeavyPer * n )} pop damage and size" ),
-			S( SkillId.Feedback, goo, 0, 2, "Feedback", "feedback", Gold, n => $"Each blob in a pop has a {Pct( GooFx.FeedbackPer * n )} chance to put a shot back in the magazine" ),
-			S( SkillId.BigBallEnergy, goo, 0, 3, "Big Ball Energy", "bigball", Pink, n => $"A full ball (6 blobs) breaks off as a goo boulder that rolls through enemies for {GooFx.BoulderDamage( n ):0} each, gooing them, for {GooFx.BoulderTime( n ):0.0} s", max: 3 ),
-			// ---- Goo-Bot: Golem Launcher (the ids are the old Jelly Cannon's, so saved points carry over) ----
-			S( SkillId.ExtraHop, goo, 1, 0, "Big Family", "jellyhop", Magenta, n => $"{GooFx.GolemMax + n} golems out at once (from {GooFx.GolemMax})" ),
-			S( SkillId.LongHop, goo, 1, 0, "Long Legs", "longhop", Sky, n => $"Golems hop {Pct( GooFx.LegsPer * n )} faster and spot enemies {Pct( GooFx.LegsPer * n )} further off" ),
-			S( SkillId.Jiggle, goo, 1, 1, "Tight Hug", "jiggle", Pink, n => $"Golems hold on {GooFx.HugPer * n:0.0} s longer" ),
-			S( SkillId.StickySplit, goo, 1, 1, "Leaky", "sticky", Violet, n => $"Golems leave sticky goo as they hop ({Pct( GooFx.TrailSlow + 0.05f * n )} slower)" ),
-			S( SkillId.FatJelly, goo, 1, 2, "Thick Gloop", "fatjelly", Orange, n => $"+{Pct( GooFx.GloopPer * n )} golem damage and hold, and they swallow bigger enemies" ),
-			S( SkillId.VolatileJelly, goo, 1, 2, "Pop Goes the Golem", "volatile", Red, n => $"+{GooFx.PopPer * n:0} damage when a golem pops" ),
-			S( SkillId.MotherJelly, goo, 1, 3, "Mother Gloop", "motherjelly", Gold, n => $"A popped golem splits into {GooFx.Splits( n )} little golems that carry on", max: 3 ),
-			// ---- Goo-Bot: core ----
-			S( SkillId.GelArmour, goo, 2, 0, "Gel Armour", "plating", Steel, n => $"+{SkillFx.PlatingPer * n:0} max health" ),
-			S( SkillId.Slick, goo, 2, 0, "Slick", "move", Green, n => $"+{PlayerPerks.MoveSpeedPerStack * n:0.0} m/s and +{Pct( PlayerPerks.StaminaPerStack * n )} stamina", perk: PerkKind.Move ),
-			S( SkillId.SuperBounce, goo, 2, 1, "Super Bounce", "superbounce", Sky, n => $"+{Pct( GooFx.BouncePer * n )} splat jump height, splat reach and damage" ),
-			S( SkillId.SoftLanding, goo, 2, 1, "Soft Landing", "softlanding", Pink, n => $"Take {Pct( GooFx.SoftPer * n )} less damage for {GooFx.SoftTime:0} s after a splat" ),
-			S( SkillId.GooeyShell, goo, 2, 2, "Gooey Shell", "gooshell", Violet, n => $"{Pct( GooFx.ShellPer * n )} chance an enemy that hits you gets a blob of goo" ),
-			S( SkillId.Puddle, goo, 2, 2, "Puddle", "puddle", Ink, n => $"The splat leaves a sticky puddle for {GooFx.PuddleTime( n ):0} s: {Pct( GooFx.PuddleSlow + GooFx.PuddleSlowPer * n )} slower, {GooFx.PuddleDps * n:0} a second" ),
-			S( SkillId.Gooquake, goo, 2, 3, "Gooquake", "gooquake", Magenta, n => $"A beat after the splat a jelly ripple runs through the floor, flinging enemies within {GooFx.QuakeReach( n ):0} m up for {GooFx.QuakeDamage( n ):0}", max: 3 ),
 			// ---- Pinball-Bot: Pinball Launcher ----
 			S( SkillId.HeavySteel, pin, 0, 0, "Heavy Steel", "heavymetal", Steel, n => $"+{Pct( PinballFx.HeavySteelPer * n )} ball damage" ),
 			S( SkillId.Rebound, pin, 0, 0, "Rebound", "ricochet", Red, n => $"Balls chain to {PinballFx.MaxEnemyHits + PinballFx.ReboundPer * n} enemies (from {PinballFx.MaxEnemyHits}) and aim harder at the next one" ),

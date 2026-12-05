@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary>
-/// Shared bits for the guns built in code on the Blaster's rig (the Hook-Bot's and the Coral-Bot's): simple shapes in
+/// Shared bits for the guns built in code on the Blaster's rig (the Hook-Bot's and the others built in code): simple shapes in
 /// gun space (inches, +X along the barrel, +Y to the side, +Z up, the grip at the origin), flat paints, and putting a
 /// gun on the rig's gun bone with a Muzzle node at its mouth.
 /// </summary>

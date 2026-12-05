@@ -309,10 +309,6 @@ public partial class PlayerRig : Node
 		["Vac"] = new[] { new Color( 0.10f, 0.16f, 0.09f ), new Color( 0.24f, 0.70f, 0.20f ), new Color( 1f, 0.84f, 0.10f ), new Color( 0.55f, 0.80f, 0.45f ) },
 		// The Hook-Bot: a fisherman's orange suit, navy frame, rope tan shoulders, brass fittings.
 		["Hook"] = new[] { new Color( 0.08f, 0.12f, 0.22f ), new Color( 0.95f, 0.50f, 0.16f ), new Color( 0.86f, 0.73f, 0.46f ), new Color( 0.80f, 0.64f, 0.30f ) },
-		// The Coral-Bot: coral pink suit, bleached sand frame, orange shoulders, teal metal.
-		["Coral"] = new[] { new Color( 0.92f, 0.86f, 0.74f ), new Color( 1f, 0.45f, 0.50f ), new Color( 1f, 0.68f, 0.20f ), new Color( 0.18f, 0.58f, 0.58f ) },
-		// The Goo-Bot: glossy grape purple running with magenta goo drips, a dark plum frame, hot pink shoulders, chrome.
-		["Goo"] = new[] { new Color( 0.14f, 0.07f, 0.2f ), new Color( 0.5f, 0.14f, 0.74f ), new Color( 1f, 0.32f, 0.72f ), new Color( 0.84f, 0.84f, 0.9f ) },
 		// The Eel-Bot: a deep navy moray hide with yellow spots and electric blue streaks, a black frame, copper shoulders.
 		["Eel"] = new[] { new Color( 0.05f, 0.06f, 0.09f ), new Color( 0.10f, 0.18f, 0.32f ), new Color( 0.85f, 0.50f, 0.25f ), new Color( 0.55f, 0.85f, 1f ) },
 		// The Chef-Bot: chef's whites with red gingham, a steel frame, red shoulders, chrome.
@@ -378,10 +374,6 @@ public partial class PlayerRig : Node
 		return ImageTexture.CreateFromImage( image );
 	}
 
-	/// <summary>
-	/// The Coral-Bot's suit: coral pink scattered with polyps, round orange cups with a pale ring and a dark mouth, the
-	/// way a living coral head looks up close (a jittered grid, so it wraps).
-	/// </summary>
 	/// <summary> The Kraken-Bot's hide: rows of pale sucker rings (a darker cup in each) on maroon. </summary>
 	public static ImageTexture SuckerTexture( Color hide, Color ring )
 	{
@@ -407,36 +399,27 @@ public partial class PlayerRig : Node
 		return ImageTexture.CreateFromImage( image );
 	}
 
-	public static ImageTexture PolypTexture( Color pink, Color orange, Color pale )
+	/// <summary>
+	/// A node on a bone, placed `offset` inches from the bone in character space at rest and turned to character space,
+	/// so what is built under it in character inches (X ahead, Y left, Z up) sits there and moves with the bone. The
+	/// bone attachment goes in `into`, to be freed with the gear.
+	/// </summary>
+	Node3D OnBone( string bone, Vector3 offset, List<Node> into )
 	{
-		const int size = 256, cells = 8;
-		var image = Image.CreateEmpty( size, size, false, Image.Format.Rgba8 );
-		var mouth = new Color( 0.55f, 0.12f, 0.25f );
-		for ( var y = 0; y < size; y++ )
-			for ( var x = 0; x < size; x++ )
-			{
-				var u = (x + 0.5f) / size * cells;
-				var v = (y + 0.5f) / size * cells;
-				var best = 9f;
-				var size2 = 0.3f;
-				for ( var dy = -1; dy <= 1; dy++ )
-					for ( var dx = -1; dx <= 1; dx++ )
-					{
-						int cx = (int)MathF.Floor( u ) + dx, cy = (int)MathF.Floor( v ) + dy;
-						int wx = ((cx % cells) + cells) % cells, wy = ((cy % cells) + cells) % cells;
-						var px = cx + 0.25f + 0.5f * Hash( wx, wy, 5 );
-						var py = cy + 0.25f + 0.5f * Hash( wx, wy, 9 );
-						var d = MathF.Sqrt( (u - px) * (u - px) + (v - py) * (v - py) );
-						if ( d < best ) { best = d; size2 = 0.22f + 0.14f * Hash( wx, wy, 13 ); }
-					}
-				var c = pink;
-				if ( best < size2 ) c = pale;
-				if ( best < size2 * 0.75f ) c = orange;
-				if ( best < size2 * 0.28f ) c = mouth;
-				image.SetPixel( x, y, c );
-			}
-		image.GenerateMipmaps();
-		return ImageTexture.CreateFromImage( image );
+		var b = skeleton.FindBone( bone );
+		if ( b < 0 ) return null;
+		// A bone attachment only follows its bone as a direct child of the skeleton.
+		var attach = new BoneAttachment3D { Name = $"Gear {bone}", BoneName = bone };
+		skeleton.AddChild( attach );
+		into.Add( attach );
+		var rest = skeleton.GetBoneGlobalRest( b );
+		// Rig root space: the bone at rest, and where the gear should be (character inches turned into Godot metres).
+		var restRig = K * rest;
+		var want = new Transform3D( M * Basis.FromScale( Vector3.One * U.In ), restRig.Origin + M * offset * U.In );
+		var node = new Node3D { Name = "Gear" };
+		attach.AddChild( node );
+		node.Transform = restRig.AffineInverse() * want;
+		return node;
 	}
 
 	/// <summary> The Eel-Bot's suit: a navy moray hide with round yellow spots (one or two a cell) and thin electric streaks. </summary>
@@ -557,7 +540,6 @@ public partial class PlayerRig : Node
 		if ( appliedSkin == wanted ) return;
 		appliedSkin = wanted;
 		PaintRobot( meshes, appliedSkin );
-		GooGear( appliedSkin == "Goo" );
 	}
 
 	/// <summary> Paints the robot model's meshes in a skin (its frame, body, accent and metal slots, camo and glow). The rig and the robot picker's tanks. </summary>
@@ -567,8 +549,6 @@ public partial class PlayerRig : Node
 		var frameCamo = FrameCamo.Contains( appliedSkin );
 		var camo = Camo.TryGetValue( appliedSkin, out var camoColours ) ? CamoTexture( paint[1], camoColours[0], camoColours[1] )
 			: appliedSkin == "Hook" ? BuoyTexture( paint[1], new Color( 0.96f, 0.94f, 0.88f ), paint[0] )
-			: appliedSkin == "Coral" ? PolypTexture( paint[1], new Color( 1f, 0.62f, 0.25f ), new Color( 0.98f, 0.9f, 0.82f ) )
-			: appliedSkin == "Goo" ? GooTexture( paint[1], new Color( 0.92f, 0.3f, 0.78f ), new Color( 1f, 0.75f, 0.95f ) )
 			: appliedSkin == "Eel" ? EelTexture( paint[1], new Color( 0.98f, 0.85f, 0.25f ), new Color( 0.55f, 0.9f, 1f ) )
 			: appliedSkin == "Chef" ? GinghamTexture( paint[1], new Color( 0.82f, 0.14f, 0.16f ) )
 			: appliedSkin == "Pinball" ? PlayfieldTexture( paint[1], new Color( 1f, 0.86f, 0.12f ), new Color( 1f, 0.3f, 0.85f ), new Color( 0.2f, 0.9f, 1f ) )
@@ -600,7 +580,7 @@ public partial class PlayerRig : Node
 					m.Uv1Triplanar = true;
 					m.Uv1WorldTriplanar = false;
 					m.Uv1Scale = Vector3.One * 3f / MathF.Max( 0.01f, extent );
-					m.Metallic = appliedSkin is "Hook" or "Coral" or "Eel" or "Chef" or "Pinball" or "Goo" or "Kraken" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
+					m.Metallic = appliedSkin is "Hook" or "Eel" or "Chef" or "Pinball" or "Kraken" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
 				}
 				if ( slot == "frame" && frameCamo )
 				{
@@ -716,7 +696,6 @@ public partial class PlayerRig : Node
 			pos = pelvis - rot * (Vector3.Up * hips);
 		}
 		MoveFrame( dt, yawRot, feet, hips, ref rot, ref pos );
-		SloshGoo( dt );
 		EmoteFrame( dt, yawRot, feet, hips, ref rot, ref pos );
 		rigRoot.GlobalTransform = new Transform3D( rot, pos );
 	}

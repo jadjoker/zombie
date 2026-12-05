@@ -80,7 +80,7 @@ public partial class PlayerController : CharacterBody3D
 	public Vector3 GroundNormal { get; private set; } = Vector3.Up;
 	public bool IsDucking { get; private set; }
 	public float CurrentHeight => IsDucking ? DuckedHeight : BodyHeight;
-	/// <summary> How far (m) the view sits below the usual eye height (Coral-Bot's burrow). </summary>
+	/// <summary> How far (m) the view sits below the usual eye height (Pinball-Bot's roll). </summary>
 	public float EyeDrop;
 	/// <summary> Downed (co-op, `PlayerSurvivor.Downed`): it crawls on its back, no running or jumping, the view near the sand. </summary>
 	public bool Downed;

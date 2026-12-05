@@ -596,9 +596,6 @@ public partial class PlayerMovement : Node, ICameraModifier
 		timeSinceGroundMode = 0f;
 	}
 
-	/// <summary> Stops a slide or a landing carry dead (a splat sticks where it lands). </summary>
-	public void StopGroundMode() { if ( Ground != GroundMode.None ) EndGroundMode( false ); }
-
 	void EndGroundMode( bool handBack = true )
 	{
 		if ( Ground == GroundMode.None ) return;

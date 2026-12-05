@@ -31,8 +31,8 @@ public static class WeaponModels
 	public static (Node3D Root, AnimationPlayer Player, Skeleton3D Skeleton) Create( string name )
 	{
 		// The trident shooter has no file of its own: it is the Blaster's rig with its own gun (TridentModel).
-		var trident = name is "trident" or "gorevac" or "bubble" or "spear" or "harpoongun" or "lure" or "spines" or "seeds"
-			or "goo" or "golem" or "arclance" or "capmine" or "fryer" or "mallet" or "pinball" or "flippers" or "octogun" or "anchor" or "rocket";   // the spear too   // the Gore Vac and Bubble Cannon borrow the same rig
+		var trident = name is "trident" or "gorevac" or "bubble" or "spear" or "harpoongun" or "lure"
+			or "arclance" or "capmine" or "fryer" or "mallet" or "pinball" or "flippers" or "octogun" or "anchor" or "rocket";   // the spear too   // the Gore Vac and Bubble Cannon borrow the same rig
 		var file = trident ? TridentModel.Rig : name;
 		var scene = GD.Load<PackedScene>( $"res://assets/models/weapons/{file}/{file}.fbx" );
 		var model = scene.Instantiate<Node3D>();
@@ -52,10 +52,6 @@ public static class WeaponModels
 			else if ( skeleton is not null && name == "spear" ) SpearModel.Attach( skeleton );
 			else if ( skeleton is not null && name == "harpoongun" ) HarpoonModel.Attach( skeleton );
 			else if ( skeleton is not null && name == "lure" ) GunKit.Attach( skeleton, "Lantern Lure", HookModels.LureLauncher, HookModels.LureMuzzle );
-			else if ( skeleton is not null && name == "spines" ) GunKit.Attach( skeleton, "Spine Gun", CoralModels.SpineGun, CoralModels.SpineMuzzle );
-			else if ( skeleton is not null && name == "seeds" ) GunKit.Attach( skeleton, "Reef Seeds", CoralModels.SeedPod, CoralModels.SeedMuzzle );
-			else if ( skeleton is not null && name == "goo" ) GunKit.Attach( skeleton, "Goo Gun", GooModels.GooGun, GooModels.GooMuzzle );
-			else if ( skeleton is not null && name == "golem" ) GunKit.Attach( skeleton, "Golem Launcher", GooModels.GolemLauncher, GooModels.GolemMuzzle );
 			else if ( skeleton is not null && name == "arclance" ) GunKit.Attach( skeleton, "Arc Lance", EelModels.Lance, EelModels.LanceMuzzle );
 			else if ( skeleton is not null && name == "capmine" ) GunKit.Attach( skeleton, "Capacitor Mine", EelModels.MineLauncher, EelModels.MineMuzzle );
 			else if ( skeleton is not null && name == "fryer" ) GunKit.Attach( skeleton, "Fish Fryer", ChefModels.Fryer, ChefModels.FryerMuzzle );

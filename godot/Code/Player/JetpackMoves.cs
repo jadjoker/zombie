@@ -1,11 +1,9 @@
 using Godot;
 
 /// <summary>
-/// The Hook-Bot's and Coral-Bot's mouse 4 moves. The grapple casts a line along your aim up to `GrappleRange`: where
+/// The Hook-Bot's mouse 4 move. The grapple casts a line along your aim up to `GrappleRange`: where
 /// it bites (rock, wreck or an enemy) you zip along it (the blink's surge, stopping short of what it meets), and a zip
-/// into an enemy ends in a boot (Boot Stomp, Leviathan Pull). The burrow digs you into the sand: untouchable and quick
-/// for `BurrowTime` with the view at sand level, then you erupt (or tap again to come up early), hurting and throwing
-/// enemies near you (Upheaval, Great Barrier).
+/// into an enemy ends in a boot (Boot Stomp, Leviathan Pull).
 /// </summary>
 public partial class Jetpack
 {
@@ -16,27 +14,19 @@ public partial class Jetpack
 	double zipEndedAt = -99;
 	int killsAtZip;
 	bool seaDogPaid = true;
-	// Burrow
-	public bool Burrowed { get; private set; }
-	float burrowLeft, stillFor;
-	double eruptedAt = -99, barrierAt = -99;
-	TimeSince sinceSand;
-	/// <summary> How long the player has stood still (Calcify). </summary>
+	float stillFor;
+	/// <summary> How long the player has stood still (the Hermit's Shell relic). </summary>
 	public float StillFor => stillFor;
 	public bool Zipping => zip && Surging;
-	/// <summary> For the third person rig: when the last eruption came. </summary>
-	public double EruptedAt => eruptedAt;
 
 	static StandardMaterial3D grappleRope;
 
 	/// <summary> Testing aid: grapple as if mouse 4 were tapped. </summary>
 	public void TestGrapple() => TryGrapple();
-	/// <summary> Testing aid: burrow (or erupt) as if mouse 4 were tapped. </summary>
-	public void TestBurrow() => ToggleBurrow();
 
 	void TryGrapple()
 	{
-		if ( Surging || Burrowed ) return;
+		if ( Surging ) return;
 		var cost = HookFx.GrappleCost * (1f - HookFx.RechargePer * Skill( SkillId.ReelRecharge ));
 		if ( Power < cost ) { TimeSinceRefused = 0f; return; }
 		var camera = controller.Camera;
@@ -76,7 +66,7 @@ public partial class Jetpack
 	/// </summary>
 	public bool HarpoonZip( Creature boss, Vector3 point )
 	{
-		if ( Surging || Burrowed || controller.Scripted || boss is null || boss.IsDead ) return false;
+		if ( Surging || controller.Scripted || boss is null || boss.IsDead ) return false;
 		var from = controller.GlobalPosition + Vector3.Up * 1f;
 		var to = point - from;
 		var distance = to.Length();
@@ -147,99 +137,7 @@ public partial class Jetpack
 		Juice?.Shake( 0.7f );
 	}
 
-	void ToggleBurrow()
-	{
-		if ( Burrowed ) { Erupt(); return; }
-		if ( Surging ) return;
-		var cost = CoralFx.BurrowCost * (1f - CoralFx.SandstormPer * Skill( SkillId.Sandstorm ));
-		if ( Power < cost || !controller.IsOnGround || Clock.Now - eruptedAt < CoralFx.BurrowCooldown ) { TimeSinceRefused = 0f; return; }
-		CoralFx.Burrows++;
-		Power -= cost;
-		timeSinceThrust = 0f;
-		Burrowed = true;
-		burrowLeft = CoralFx.BurrowTime + CoralFx.DeepDigPer * Skill( SkillId.DeepDig );
-		if ( controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) is { } survivor ) survivor.UntouchableUntil = Clock.Now + burrowLeft + 0.15f;
-		if ( PlayerPerks.Of( controller ) is { } perks ) { perks.Boost = CoralFx.BurrowBoost; perks.BoostUntil = Clock.Now + burrowLeft; }
-		Sfx.Play( "slide", controller.GlobalPosition, 0.8f, 0.7f );
-		SandBurst( 18 );
-		Juice?.Shake( 0.2f );
-	}
-
-	void Erupt()
-	{
-		if ( !Burrowed ) return;
-		Burrowed = false;
-		burrowLeft = 0f;
-		eruptedAt = Clock.Now;
-		timeSinceThrust = 0f;
-		CoralFx.Eruptions++;
-		if ( PlayerPerks.Of( controller ) is { } perks ) perks.BoostUntil = 0;
-		if ( controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) is { } survivor ) survivor.UntouchableUntil = Clock.Now + 0.15f;
-		var at = controller.GlobalPosition;
-		var up = 1f + CoralFx.UpheavalPer * Skill( SkillId.Upheaval );
-		var radius = CoralFx.EruptRadius * up;
-		var damage = CoralFx.EruptDamage * up;
-		foreach ( var c in Creature.Everyone.ToList() )
-		{
-			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead ) continue;
-			var d = c.GlobalPosition.DistanceTo( at );
-			if ( d > radius ) continue;
-			SkillFx.HitPart( c, damage * (1f - 0.4f * d / radius), at, controller );
-			SkillFx.Shove( c, ((c.GlobalPosition - at).Flat().SafeNormal() * 1.8f) + Vector3.Up * 0.6f );
-			if ( !c.IsDead ) c.Stun( 0.5f );
-		}
-		var heal = Skill( SkillId.Regrowth );
-		if ( heal > 0 ) controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Health?.Heal( CoralFx.RegrowthPer * heal );
-		var barrier = Skill( SkillId.GreatBarrier );
-		if ( barrier > 0 && Clock.Now - barrierAt >= CoralFx.BarrierTime( barrier ) ) { barrierAt = Clock.Now; GreatBarrier( at, barrier ); }
-		controller.Velocity = Vector3.Up * 260f * U.In;
-		controller.PreventGrounding( 0.15f );
-		SandBurst( 40 );
-		GibKit.Burst( CoralFx.Gibs, at + Vector3.Up * 0.3f, Vector3.Up, 0.1f, 6, 1.3f );
-		Shockwave.Spawn( GetTree().CurrentScene, at + Vector3.Up * 0.3f, radius, new Color( 0.9f, 0.8f, 0.6f ) );
-		Sfx.Play( "dive_impact", at, 0.9f, 1.1f );
-		Juice?.Shake( 0.5f );
-		Juice?.KickFov( 8f );
-		Controls.Rumble( 0.5f );
-	}
-
-	/// <summary> Great Barrier: a ring of coral walls round the eruption, spearing what is caught inside. </summary>
-	void GreatBarrier( Vector3 at, int n )
-	{
-		CoralFx.Barriers++;
-		var weapon = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.Seeds );
-		const int segments = 8;
-		var r = CoralFx.BarrierRadius;
-		var width = 2f * r * MathF.Tan( MathF.PI / segments ) + 0.3f;
-		for ( var i = 0; i < segments; i++ )
-		{
-			var a = i * MathF.Tau / segments;
-			var outward = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
-			var spot = at + outward * r;
-			var floor = Trace.Ray( controller, spot + Vector3.Up * 2f, spot + Vector3.Down * 6f, Layers.World, new Godot.Collections.Array<Rid> { controller.GetRid() } );
-			CoralWall.Grow( controller, weapon, floor.Hit ? floor.HitPosition : spot, outward, CoralFx.BarrierTime( n ), width, false );
-		}
-		foreach ( var c in Creature.Everyone.ToList() )
-		{
-			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead ) continue;
-			if ( (c.GlobalPosition - at).Flat().Length() > r ) continue;
-			var part = SkillFx.NearestPart( c, at );
-			PlayerWeapon.SpineStreak( GetTree().CurrentScene, part + Vector3.Down * 1.2f, part );
-			SkillFx.HitPart( c, CoralFx.BarrierDamage( n ), part + Vector3.Down, controller );
-		}
-	}
-
-	void SandBurst( int count )
-	{
-		var at = controller.GlobalPosition;
-		for ( var i = 0; i < count; i++ )
-		{
-			var dir = (Rng.OnSphere().Flat().SafeNormal() * 0.8f + Vector3.Up * Rng.Float( 0.4f, 1.2f )).SafeNormal();
-			GpuFx.SandPuff( at + Vector3.Up * 0.15f, dir * Rng.Float( 2f, 6f ), new Color( 0.82f, 0.74f, 0.56f, 0.85f ), Rng.Float( 6f, 14f ), Rng.Float( 0.6f, 1.2f ) );
-		}
-	}
-
-	/// <summary> Each frame: the grapple's line, the burrow's timer and sand, Calcify's stillness, Sea Dog's heal. </summary>
+	/// <summary> Each frame: the grapple's line, the eye height, stillness, Sea Dog's heal. </summary>
 	void MoveSkills( float dt )
 	{
 		if ( zip && grappleLine is not null )
@@ -248,18 +146,7 @@ public partial class Jetpack
 			var end = zipTarget is { IsDead: false } t && IsInstanceValid( t ) ? SkillFx.NearestPart( t, hand ) : zipPoint;
 			GunKit.Lay( grappleLine, hand, end );
 		}
-		if ( Burrowed )
-		{
-			burrowLeft -= dt;
-			controller.EyeDrop = MathX.Lerp( controller.EyeDrop, CoralFx.EyeDrop, 1f - MathF.Exp( -14f * dt ) );
-			if ( sinceSand > 0.04f )
-			{
-				sinceSand = 0f;
-				GpuFx.SandPuff( controller.GlobalPosition + Vector3.Up * 0.1f + Rng.InSphere( 0.3f ), Vector3.Up * Rng.Float( 0.5f, 1.5f ) + Rng.InSphere( 0.8f ), new Color( 0.82f, 0.74f, 0.56f, 0.8f ), Rng.Float( 8f, 14f ), 0.9f );
-			}
-			if ( burrowLeft <= 0f ) Erupt();
-		}
-		else if ( Rolling ) { }   // the roll keeps the view low (JetpackToys)
+		if ( Rolling ) { }   // the roll keeps the view low (JetpackToys)
 		else if ( controller.EyeDrop > 0.001f ) controller.EyeDrop = MathX.Lerp( controller.EyeDrop, 0f, 1f - MathF.Exp( -10f * dt ) );
 		else controller.EyeDrop = 0f;
 		stillFor = controller.Velocity.Length() < 0.4f && controller.IsOnGround ? stillFor + dt : 0f;

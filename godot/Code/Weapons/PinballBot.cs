@@ -89,6 +89,29 @@ public static class PinballFx
 public partial class PlayerWeapon
 {
 	public bool Pinball, Flippers;
+
+	/// <summary> A shot for the guns that fire on their own terms (pinball, Eel, Chef): ammo (`cost` a shot), sound, kick. </summary>
+	bool BotShot( float volume = 0.9f, float pitch = 1f, int cost = 1 )
+	{
+		if ( IsReloading || TimeSinceShot < 1f / CurrentFireRate ) return false;
+		if ( Ammo < cost && !InfiniteAmmo ) { if ( Reserve > 0 ) StartReload(); else Sfx.Play2D( "dry_fire" ); return false; }
+		TimeSinceShot = 0f;
+		if ( !InfiniteAmmo ) Ammo -= cost;
+		Sfx.Play2D( ShootSound, volume, pitch, Sfx.GunBus );
+		SeaStir.Shot( Eye );   // heard like any gun (the Blind Warden, fish)
+		if ( ViewModel is not null && ViewModel.Visible ) ViewModel.Fire();
+		juice?.Shake( ShakePerShot );
+		juice?.KickFov( FovKickPerShot );
+		Controls.Rumble( 0.25f );
+		controller.EyeAngles += new Angles( -Recoil, Rng.Float( -Recoil, Recoil ) * 0.3f, 0f );
+		return true;
+	}
+
+	Vector3 Aim => controller.Camera is { } cam ? -cam.GlobalBasis.Z : controller.EyeAngles.Forward;
+	Vector3 Eye => controller.Camera?.GlobalPosition ?? controller.EyeTransform.Origin;
+
+	/// <summary> Where a shot leaves from: the muzzle in view, the eye ahead of the robot from outside. </summary>
+	Vector3 ShotFrom( Vector3 aim, float ahead ) => controller.SeenFromOutside ? controller.EyeTransform.Origin + aim * (ahead + 0.1f) : Eye + aim * ahead - controller.Camera.GlobalBasis.Y * 0.14f;
 	/// <summary> Its shots home in on their own (the pinball, the Gore Vac's balls, bubbles): the pad's aim assist goes easy. </summary>
 	public bool SteersShots => Pinball || Vacuum || Bubbles;
 	float spring;

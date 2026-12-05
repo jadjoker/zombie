@@ -55,10 +55,10 @@ public partial class PlayerPerks : Node
 	public const float MoveSpeedPerStack = 0.3f, StaminaPerStack = 0.1f, SlipSpeedPer = 0.5f;
 	/// <summary> Slipstream runs until this game time. </summary>
 	public double SlipUntil;
-	/// <summary> A short burst of speed (m/s) until then: Hook-Bot's Momentum after a zip, Coral-Bot's burrow. </summary>
+	/// <summary> A short burst of speed (m/s) until then: Hook-Bot's Momentum after a zip. </summary>
 	public double BoostUntil;
 	public float Boost;
-	/// <summary> A share of each hit turned away until `GuardUntil` (Goo-Bot's Soft Landing). </summary>
+	/// <summary> A share of each hit turned away until `GuardUntil` (Kraken-Bot's Anchored). </summary>
 	public double GuardUntil;
 	public float Guard;
 	/// <summary> The Biden Blast: `BlastBase` at no damage upgrades, `BlastPerUpgrade` of that more per upgrade bought (the best weapon's), user's ask. </summary>
@@ -214,16 +214,6 @@ public partial class PlayerPerks : Node
 				&& damage.Position.DistanceTo( decoy.GlobalPosition + Vector3.Up * 1f ) < damage.Position.DistanceTo( controller.GlobalPosition + Vector3.Up * 1f ) ) { decoy.Struck(); return 0f; }
 		}
 		if ( damage.Attacker is not PlayerAfflictions && Clock.Now < GuardUntil ) damage.Damage *= 1f - Guard;
-		// Gooey Shell (Goo-Bot): an enemy that hits you may come away with a blob of goo.
-		if ( damage.Attacker is Creature { IsEnemy: true, IsDead: false } hitter && Skills.Rank( controller, SkillId.GooeyShell ) is var shell && shell > 0 && Rng.Float() < GooFx.ShellPer * shell )
-		{
-			GooFx.Shells++;
-			GooBall.Add( hitter, SkillFx.NearestPart( hitter, controller.GlobalPosition + Vector3.Up ), controller, GooBall.GunOf( controller ) );
-		}
-		// Calcify (Coral-Bot): standing still hardens the shell.
-		if ( damage.Attacker is not PlayerAfflictions && Skills.Rank( controller, SkillId.Calcify ) is var calcify && calcify > 0
-			&& controller.GetNodeOrNull<Jetpack>( "Jetpack" ) is { StillFor: >= CoralFx.CalcifyAfter } )
-			damage.Damage *= 1f - CoralFx.CalcifyPer * calcify;
 		damage.Damage = Relics.Absorb( controller, survivor, damage );
 		// The Trident-Bot's energy shield, raised: it takes 40% of the hit (more with Shield Bulwark) before anything else.
 		if ( damage.Attacker is not PlayerAfflictions && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )

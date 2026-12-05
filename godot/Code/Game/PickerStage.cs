@@ -382,8 +382,6 @@ public partial class PickerTank : Node3D
 			"vacbot" => RobotDance( b ),
 			"tridentbot" => Disco( b ),
 			"hookbot" => Sprinkler( b ),
-			"coralbot" => ArmWave( b ),
-			"goobot" => Jelly( b ),
 			"eelbot" => Electric( b ),
 			"chefbot" => Stir( b ),
 			"pinballbot" => Flippers( b ),
@@ -450,28 +448,6 @@ public partial class PickerTank : Node3D
 			Drop = 0.025f * OnBeat( b * 2f ), LKick = 0.1f,
 		};
 	}
-
-	/// <summary> Coral-Bot: a wave rolling through the arms, hips swaying. </summary>
-	static Pose ArmWave( float b )
-	{
-		var w = b * 0.5f;
-		return new Pose
-		{
-			LOut = 0.4f + 0.1f * Sin( w ), LTwist = 1.4f, LElbow = 0.9f + 0.3f * Sin( w - 0.15f ),
-			ROut = 0.4f + 0.1f * Sin( w - 0.35f ), RTwist = 1.4f, RElbow = 0.9f + 0.3f * Sin( w - 0.5f ),
-			SpineRoll = 0.05f * Sin( w - 0.2f ), HeadRoll = -0.12f * Sin( w - 0.3f ),
-			Sway = 0.02f * Sin( b * 0.5f ), HipRoll = 0.06f * Sin( b * 0.5f ), Drop = 0.015f * OnBeat( b ),
-		};
-	}
-
-	/// <summary> Goo-Bot: a wobbly jelly bounce, everything a beat behind. </summary>
-	static Pose Jelly( float b ) => new()
-	{
-		Drop = 0.05f * OnBeat( b ), SpineRoll = 0.2f * Sin( b * 0.5f ), HeadRoll = -0.28f * Sin( b * 0.5f - 0.12f ), HeadPitch = 0.1f * OnBeat( b - 0.15f ),
-		Sway = -0.03f * Sin( b * 0.5f ), SpinePitch = 0.06f * OnBeat( b ),
-		LOut = 0.42f + 0.25f * Sin( b * 0.5f - 0.2f ), LElbow = 0.7f + 0.5f * Sin( b - 0.25f ), LFwd = 0.2f,
-		ROut = 0.42f - 0.25f * Sin( b * 0.5f - 0.2f ), RElbow = 0.7f + 0.5f * Sin( b - 0.4f ), RFwd = 0.2f,
-	};
 
 	/// <summary> Eel-Bot: a body wave from the hips up, arms buzzing. </summary>
 	static Pose Electric( float b )

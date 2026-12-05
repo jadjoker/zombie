@@ -9,7 +9,7 @@ using Godot;
 /// </summary>
 public partial class AutoTest
 {
-	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "bumper", "roll", "arc", "ride", "fryer", "mallet", "swat", "erupt", "anchor" };
+	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "bumper", "roll", "arc", "ride", "fryer", "mallet", "grip", "erupt", "anchor" };
 
 	async Task NetRobotsTest()
 	{
@@ -48,10 +48,10 @@ public partial class AutoTest
 				for ( var t = 0f; t < 15f && other.Robot != RobotClass.EelBot; t += 0.25f ) await Wait( 0.25f );
 			if ( step == "fryer" )
 				for ( var t = 0f; t < 15f && other.Robot != RobotClass.ChefBot; t += 0.25f ) await Wait( 0.25f );
-			if ( step == "swat" )
+			if ( step == "grip" )
 				for ( var t = 0f; t < 15f && other.Robot != RobotClass.KrakenBot; t += 0.25f ) await Wait( 0.25f );
 			var forward = new Angles( 0f, other.EyeAngles.Yaw, 0f ).Forward.Flat().SafeNormal();
-			var gap = step switch { "cutlass" or "mallet" or "swat" or "anchor" => 1.9f, "erupt" => 6f, "bumper" => 4.5f, "fryer" => 3.5f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
+			var gap = step switch { "cutlass" or "mallet" or "grip" or "anchor" => 1.9f, "erupt" => 6f, "bumper" => 4.5f, "fryer" => 3.5f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
 			var at = Nav.Closest( player, other.GlobalPosition + forward * gap ) + Vector3.Up * 0.3f;
 			var crab = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Crab, at, other.GlobalPosition ) as Creature;
 			if ( crab is null ) { Check( false, $"{step}: no crab" ); continue; }
@@ -91,7 +91,7 @@ public partial class AutoTest
 					// The host runs its own copy of the joiner's bumper: clear it so it can't pop the roll's crab.
 					foreach ( var b in PopBumper.Of( other ) ) b.Break();
 					break;
-				case "swat" or "erupt":
+				case "grip" or "erupt":
 					Check( lost > 1f, $"the joiner's {step} didn't hurt the host's crab" );
 					Check( KrakenFx.Launched > kraken, $"the joiner's {step} didn't send the host's crab flying" );
 					break;
@@ -130,7 +130,7 @@ public partial class AutoTest
 			if ( step == "pinball" ) { RobotClass.Pick( RobotClass.PinballBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
 			if ( step == "arc" ) { RobotClass.Pick( RobotClass.EelBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
 			if ( step == "fryer" ) { RobotClass.Pick( RobotClass.ChefBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
-			if ( step == "swat" ) { RobotClass.Pick( RobotClass.KrakenBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
+			if ( step == "grip" ) { RobotClass.Pick( RobotClass.KrakenBot, player ); inventory = player.GetNode<WeaponInventory>( "WeaponInventory" ); }
 			Home();
 			// Each step's weapon in hand before the crab comes.
 			var pick = step switch
@@ -142,7 +142,7 @@ public partial class AutoTest
 				"arc" or "ride" => inventory.Weapons.FirstOrDefault( w => w.Lance ),
 				"fryer" => inventory.Weapons.FirstOrDefault( w => w.Fryer ),
 				"mallet" => inventory.Weapons.FirstOrDefault( w => w.Mallet ),
-				"swat" or "erupt" => inventory.Weapons.FirstOrDefault( w => w.OctoGun ),
+				"grip" or "erupt" => inventory.Weapons.FirstOrDefault( w => w.OctoGun ),
 				"anchor" => inventory.Weapons.FirstOrDefault( w => w.Anchor ),
 				_ => null,
 			};
@@ -195,7 +195,7 @@ public partial class AutoTest
 				case "mallet":
 					for ( var i = 0; i < 2; i++ ) { Aim( crab ); await Press( "attack1" ); await Wait( 1f ); }
 					break;
-				case "swat": await Press( "attack1" ); break;
+				case "grip": await Press( "attack1", 0.6f ); break;
 				case "erupt":
 					AimAt( crab.GlobalPosition );
 					await Wait( 0.1f );

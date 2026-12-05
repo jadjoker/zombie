@@ -287,13 +287,13 @@ public partial class Net : Node
 	// ---- Hits on players ----
 
 	/// <summary> The host: an enemy hit another player's robot; that player's machine takes the hit. </summary>
-	public void SendHurt( long peer, DamageInfo damage ) => RpcId( peer, MethodName.Hurt, damage.Damage, damage.Position, damage.Origin );
+	public void SendHurt( long peer, DamageInfo damage ) => RpcId( peer, MethodName.Hurt, damage.Damage, damage.Position, damage.Origin, damage.Pierce );
 
 	[Rpc( MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
-	void Hurt( float amount, Vector3 position, Vector3 origin )
+	void Hurt( float amount, Vector3 position, Vector3 origin, bool pierce )
 	{
 		if ( local is null || !IsInstanceValid( local ) ) return;
-		local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Health?.OnDamage( new DamageInfo { Damage = amount, Position = position, Origin = origin } );
+		local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Health?.OnDamage( new DamageInfo { Damage = amount, Position = position, Origin = origin, Pierce = pierce } );
 	}
 
 	/// <summary> A bite's venom (0) or a dose of radiation (1) the host's creatures gave another player's robot. </summary>

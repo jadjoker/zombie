@@ -8,9 +8,13 @@ using Godot;
 public static class KrakenFx
 {
 	// ---- Octopus Gun: Swat (left click) ----
-	public const float SwatDamage = 53f /* 80 a second (12/5; 43, 40 before) */, SwatReach = 4f, SwatArc = 70f, SwatCooldown = 0.66f, SwatWindUp = 0.12f, SwatStrike = 0.16f;
-	public const float SwatKnock = 8.5f, SwatLift = 3.2f, SpikeScale = 1.5f, SpikeSpeed = 15f, Flinch = 0.3f;
-	public const float HeavyArmPer = 0.09f, LongReachPer = 0.4f, LongReachArcPer = 8f;
+	// ---- Grip (left hold, user's ask 12/5; replaced the Swat): auto aimed at the mob nearest the crosshair within
+	// `GripCone` and `GripRange`, held `GripLift` up while the power bar runs 0 to 1 and back (`GripCycle` s each way),
+	// slammed down on letting go for `GripMin` (green) to `GripMax` (red). ----
+	public const float GripRange = 12f, GripCone = 22f, GripReachSpeed = 45f, GripLift = 1.3f, GripCycle = 0.9f, GripMaxHold = 5f;
+	public const float GripMin = 30f, GripMax = 130f, GripRed = 0.85f, GripSlamSpeed = 18f, GripCooldown = 0.35f, GripRetry = 0.15f, GripBack = 0.2f, SlamSkid = 1.5f;
+	public const float SpikeScale = 1.5f;
+	public const float HeavyArmPer = 0.09f, LongReachPer = 1.5f;
 	// Knocked or spiked mobs bowl over what they hit.
 	public const float BowlDamage = 25f, BowlRadius = 1.15f, BowlStun = 0.8f, BowlSelf = 0.4f, BowlingAlleyPer = 0.2f, BowlingKnockPer = 0.15f;
 	public const float Gravity = 10f, Drag = 0.3f, FlightMax = 4f, LandStun = 0.5f, SlamSpeed = 8f;
@@ -25,7 +29,7 @@ public static class KrakenFx
 	// list), hold it still and crush it for `SqueezeHold` (longer a rank), then erupt and throw whatever lives (12/4) ----
 	public const float SqueezinFling = 2f, SqueezeOut = 0.7f;
 	public const float SqueezeHold = 1.5f, SqueezeHoldPer = 0.5f, SqueezeTick = 0.25f;
-	public const float CrushMin = 15f, CrushMax = 45f, /* +5 each (12/5, was 10 to 40) */ CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
+	public const float CrushMin = 15f, CrushMax = 45f, /* +5 each (12/5, was 10 to 40) */ CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f;
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
 	public const float SwingHeadLong = 1.05f, SwingHeadWide = 1.15f, SwingHeadTall = 1.2f, SwingBelow = 1.8f, SwingChainRadius = 0.9f, SwingFollow = 0.2f, SwingBoxBase = 1.15f, LongChainSwingPer = 0.03f, LongChainReachPer = 0.2f;
@@ -50,7 +54,7 @@ public static class KrakenFx
 		Brass = new( 0.86f, 0.66f, 0.3f ), Teal = new( 0.2f, 0.95f, 0.85f ), Iron = new( 0.28f, 0.27f, 0.3f ), BarnacleColour = new( 0.82f, 0.8f, 0.72f );
 
 	/// <summary> Tests: how often each thing happened. </summary>
-	public static int Swats, SwatHits, Spikes, Knocked, Bowled, Fired, Eruptions, Launched, Aftershocks, Flung, Squeezes, Pops, Swings, SwingHits, Casts, CastHits, Sinks, Vaults, Crashes, Calls, BossStaggers, BossStaggerRefused;
+	public static int Grips, Grabs, Slams, Bowled, Fired, Eruptions, Launched, Aftershocks, Flung, Squeezes, Pops, Swings, SwingHits, Casts, CastHits, Sinks, Vaults, Crashes, Calls, BossStaggers, BossStaggerRefused;
 
 	/// <summary>
 	/// What can be sent flying: the same list as the Hook-Bot's Whiplash (`HookFx.WhipThrowable`), whatever its health,
@@ -298,6 +302,10 @@ public partial class KrakenSqueeze : Node3D
 	bool lying;
 	float radius = 0.4f, halfBand = 0.3f, thick = 0.1f, turns = 3f;
 	const int Rise = 8;
+	int rise = Rise;
+	/// <summary> The Grip (the Octopus Gun's left hold): wrapped from the gun's mouth (`From`), held where the gun says, never crushed. </summary>
+	public bool Gripping { get; private set; }
+	public Vector3 From;
 	static bool popping;
 
 	public static KrakenSqueeze Of( Creature c ) => c is not null && held.TryGetValue( c, out var s ) && GodotObject.IsInstanceValid( s ) ? s : null;
@@ -337,6 +345,33 @@ public partial class KrakenSqueeze : Node3D
 		SeaStir.SiltRing( s.root, 0.25f );
 		return s;
 	}
+
+	/// <summary>
+	/// The Grip (user's ask 12/5): the gun's tentacle has reached `c` and coils round it like the squeeze, but from the
+	/// gun's mouth and with no crush or swelling; the gun moves it (`HoldAt`) and lets go (`Let`). Null if it can't be held.
+	/// </summary>
+	public static KrakenSqueeze Hold( PlayerWeapon weapon, PlayerController owner, Creature c )
+	{
+		if ( c is null || !GodotObject.IsInstanceValid( c ) || c.IsDead || Of( c ) is not null || KrakenFlight.Airborne( c ) || !KrakenFx.Launchable( c ) ) return null;
+		if ( c.Grabbed || c is FishSwarm ) return null;
+		var s = new KrakenSqueeze { Name = "Kraken Grip", Victim = c, Squeezer = owner, weapon = weapon, ProcessPriority = 100, Gripping = true, rise = 16 };
+		s.hold = float.MaxValue;
+		s.middle = c.GlobalPosition;
+		held[c] = s;
+		s.pin = c.GlobalTransform;
+		if ( !c.Puppet ) { c.Grabbed = true; c.Pull( Vector3.Zero ); }
+		owner.GetTree().CurrentScene.AddChild( s );
+		s.Measure();
+		s.From = s.root = owner.GlobalPosition + Vector3.Up;
+		var coil = Math.Clamp( (int)MathF.Ceiling( s.turns * 14f ), 24, 84 );
+		s.arm = KrakenTentacle.Make( s, "Grip Arm", s.rise + coil );
+		s.path = new Vector3[s.arm.Pieces + 1];
+		s.inward = new Vector3[s.arm.Pieces];
+		return s;
+	}
+
+	/// <summary> The Grip: where the held mob's feet go now (its turn is kept). </summary>
+	public void HoldAt( Vector3 feet ) => pin = new Transform3D( pin.Basis, feet );
 
 	/// <summary>
 	/// The body's shape from its meshes, in its own frame: which way it lies, where its middle is, how thick it is there.
@@ -403,6 +438,14 @@ public partial class KrakenSqueeze : Node3D
 		if ( outAge >= 0f ) { Erupting( dt ); return; }
 		if ( Victim is null || !GodotObject.IsInstanceValid( Victim ) || Victim.IsDead ) { Let(); return; }
 		Age += dt;
+		if ( Gripping )
+		{
+			if ( !Victim.Puppet ) Victim.GlobalTransform = pin;
+			root = From;
+			press = 0f;
+			Coil( Mathf.SmoothStep( 0f, 1f, Age / 0.2f ) );
+			return;
+		}
 		// Held where it was grabbed: its brain is dazed, and this stops anything else walking it off.
 		if ( !Victim.Puppet ) Victim.GlobalTransform = pin;
 		var b = Ramp;
@@ -435,7 +478,7 @@ public partial class KrakenSqueeze : Node3D
 	{
 		var (axis, over, side, centre) = Frame();
 		var r = radius * (1f - 0.16f * press) + thick * 0.7f;
-		var coilPieces = arm.Pieces - Rise;
+		var coilPieces = arm.Pieces - rise;
 		// Where the coil starts: the near end of the band, under the body (the far side from over the back).
 		Vector3 At( float s )
 		{
@@ -444,14 +487,17 @@ public partial class KrakenSqueeze : Node3D
 			return centre + axis * x + (over * MathF.Cos( a ) + side * MathF.Sin( a )) * r;
 		}
 		var start = At( 0f );
-		var bend = root.Lerp( start, 0.5f ) + (start - centre).SafeNormal() * r * 0.6f + Vector3.Down * 0.1f;
-		for ( var i = 0; i <= Rise; i++ )
+		var from = Gripping ? root : root + Vector3.Down * 0.2f;
+		var bend = Gripping
+			? root.Lerp( start, 0.5f ) + Vector3.Down * 0.08f * root.DistanceTo( start ) + (start - centre).SafeNormal() * r * 0.4f
+			: root.Lerp( start, 0.5f ) + (start - centre).SafeNormal() * r * 0.6f + Vector3.Down * 0.1f;
+		for ( var i = 0; i <= rise; i++ )
 		{
-			var s = i / (float)Rise;
+			var s = i / (float)rise;
 			var u = 1f - s;
-			path[i] = u * u * (root + Vector3.Down * 0.2f) + 2f * u * s * bend + s * s * start;
+			path[i] = u * u * from + 2f * u * s * bend + s * s * start;
 		}
-		for ( var i = 1; i <= coilPieces; i++ ) path[Rise + i] = At( i / (float)coilPieces );
+		for ( var i = 1; i <= coilPieces; i++ ) path[rise + i] = At( i / (float)coilPieces );
 		for ( var i = 0; i < arm.Pieces; i++ )
 		{
 			var m = (path[i] + path[i + 1]) * 0.5f;
@@ -578,6 +624,11 @@ public partial class KrakenSqueeze : Node3D
 	void Restore()
 	{
 		if ( Victim is not null && held.TryGetValue( Victim, out var s ) && s == this ) held.Remove( Victim );
+		if ( Gripping && Victim is not null && GodotObject.IsInstanceValid( Victim ) && !Victim.Puppet && Victim.Grabbed && !KrakenFlight.Airborne( Victim ) )
+		{
+			Victim.Grabbed = false;
+			Victim.Pull( Vector3.Zero );
+		}
 		foreach ( var (m, rest, wrote, _) in skins )
 			if ( GodotObject.IsInstanceValid( m ) ) m.Transform = m.Transform.IsEqualApprox( wrote ) ? rest : Reposed( m.Transform, wrote, rest );
 		skins.Clear();

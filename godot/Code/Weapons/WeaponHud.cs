@@ -184,6 +184,23 @@ public partial class WeaponHud : Control
 		}
 		else chargeWasFull = false;
 
+		// The Octopus Gun's grip (user's ask 12/5): a small power bar under the crosshair, green through yellow to red and
+		// back while a mob is held; let go high for a harder slam. Kept small (user's ask).
+		if ( weapon is { OctoGun: true, GripHolding: true } && dotAlpha > 0f )
+		{
+			var power = weapon.GripPower;
+			var w = 64f * Sc;
+			var h = 6f * Sc;
+			var box = new Rect2( c + new Vector2( -w * 0.5f, 26f * Sc ), new Vector2( w, h ) );
+			var green = new Color( 0.35f, 0.95f, 0.4f );
+			var yellow = new Color( 1f, 0.85f, 0.25f );
+			var red = new Color( 1f, 0.28f, 0.2f );
+			var fill = power < 0.5f ? green.Lerp( yellow, power * 2f ) : yellow.Lerp( red, (power - 0.5f) * 2f );
+			DrawRect( box.Grow( 1.5f * Sc ), UiStyle.Ink with { A = 0.55f * dotAlpha } );
+			DrawRect( new Rect2( box.Position + new Vector2( w * KrakenFx.GripRed, 0f ), new Vector2( w * (1f - KrakenFx.GripRed), h ) ), red with { A = 0.25f * dotAlpha } );
+			DrawRect( new Rect2( box.Position, new Vector2( w * power, h ) ), fill with { A = 0.95f * dotAlpha } );
+		}
+
 		// The Gore Vac sucking: three arcs swirling in round the crosshair.
 		if ( weapon is { Sucking: true } or { Blowing: true } && dotAlpha > 0f )
 		{

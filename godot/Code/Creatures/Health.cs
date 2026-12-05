@@ -7,6 +7,8 @@ public struct DamageInfo
 	public Node Attacker;
 	public Vector3 Position;
 	public Vector3 Origin;
+	/// <summary> Goes through shields and armour (the mantis shrimp's shell cracker, issue #57): no perk shield, Guard, spear block or Hermit's Shell. </summary>
+	public bool Pierce;
 }
 
 /// <summary> Port of s&box Health: hit points for players and enemies. Damage just calls OnDamage. </summary>

@@ -143,7 +143,7 @@ public static class Relics
 	public static float Absorb( PlayerController me, PlayerSurvivor survivor, DamageInfo damage )
 	{
 		if ( me is null || me.IsRemote || held.Count == 0 || damage.Attacker is PlayerAfflictions ) return damage.Damage;
-		if ( Has( RelicId.HermitsShell ) && ShellUp( me ) ) { damage.Damage *= 1f - ShellCut; ShellHits++; }
+		if ( Has( RelicId.HermitsShell ) && !damage.Pierce && ShellUp( me ) ) { damage.Damage *= 1f - ShellCut; ShellHits++; }
 		if ( Has( RelicId.PufferfishSpine ) && damage.Attacker is Creature { IsEnemy: true, IsDead: false } hitter && GodotObject.IsInstanceValid( hitter )
 			&& hitter.GlobalPosition.DistanceTo( me.GlobalPosition ) < SpineReach )
 		{

@@ -560,7 +560,7 @@ line here with every change.
   its numbers, shown now -> next; "[blast]" in a line becomes the button. The page calls capstones ULTIMATE and a shut row says
   "N MORE POINTS TO UNLOCK" (user's ask 12/4: no jargon). Kraken's Undertow drags at `KrakenFx.UndertowPull` (full at 5; it used to cap at 3).
 - Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
-  (180/s; replaced by the Pop Bumper, 60 a pop), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5), Chef mallet 93.5 (110/s), fryer 8.5 a tick
+  (180/s; replaced by the Pop Bumper, 60 a pop), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5; the swat was replaced by the Grip the same day), Chef mallet 93.5 (110/s), fryer 8.5 a tick
   (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
@@ -672,11 +672,19 @@ line here with every change.
   from the joiner.
 - Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,
   brass trim; picked with 0). Numbers in `KrakenFx` (`Weapons/KrakenFx.cs`), models `KrakenModels` (`KrakenTentacle`,
-  `KrakenFlail`). Octopus Gun (slot 1, `Weapons/KrakenBot.cs`): left click Swat, a tentacle lash over a 70 degree arc
-  (40, 4 m); `ArcSweep` hits each mob at the moment the tip reaches it, in order. Mobs on the Whiplash's list (`KrakenFx.Launchable` =
+  `KrakenFlail`). Octopus Gun (slot 1, `Weapons/KrakenBot.cs`): left click Grip (12/5, user's ask; replaced the Swat): hold left
+  click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
+  nearest the crosshair in a 22 degree cone out to `GripRange` 12 m, in sight; Long Reach +1.5 m a rank), wraps it with
+  the squeeze's coil (`KrakenSqueeze.Hold`, `Gripping`: no crush, no stretch) and holds it 1.3 m off the floor
+  (`GripLift`). While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
+  `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
+  down onto the floor (`Slam`, `KrakenFlight.Launch` down) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
+  Arm +9% a rank; "SLAM!" past `GripRed` 0.85). A tap grabs and slams at once, low. Each grab spends a round from the
+  same 3/36 as the stakes (user's ask 12/5: shared ammo; 1.8 s reload when the drum is empty). Mobs on the Whiplash's list (`KrakenFx.Launchable` =
   `HookFx.WhipThrowable`, whatever their health, user's ask; dazed with `KrakenFx.Daze`, since `Creature.Stun` skips
   mobs over 1000 health) fly (`KrakenFlight`, host side, brain off via `Grabbed`),
-  bowl over what they hit and land dazed; one already in the air is spiked for 1.5x. Right click: Eruption, a stake
+  bowl over what they hit and land dazed; Bowling Alley makes a slammed mob skid farther (`SlamSkid` +15% a rank) and
+  bowl harder. Online the grip runs on every machine (the weapon code), the puppet is only drawn wrapped. Right click: Eruption, a stake
   (3 a drum, 1.8 s reload) lobbed onto the floor, a 0.4 s fuse, then tentacles launch mobs in 3 m (`KrakenEruption`).
   Squeezin' (Brawler capstone, replaced Kraken's Wrath; nothing is squeezed before it; row 3 is Heavy Stakes, +8%
   eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3). 12/4 (user's ask): no
@@ -703,11 +711,10 @@ line here with every change.
   (12/4, `KrakenSqueeze.Grab`) but an eruption still throws it. Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
   capstone) comes with the vault (`KrakenCall`, 25 s). The 7 clash rules from the issue:
-  tap/hold split; an eruption or swat breaks a squeeze and throws harder, nothing airborne is squeezed; Undertow then
-  Swat is meant; one boss stagger cooldown shared by every move
+  tap/hold split; an eruption breaks a squeeze and throws harder, nothing airborne is squeezed or gripped; one boss stagger cooldown shared by every move
   (`KrakenFx.Stagger`, 6 s); stacked bonuses capped at 2.5x (`Bonus`); pops splash only. Hit stop
   (`Jetpack.HitStop`, offline only). Third person: `KrakenModels.Pose` on the gun in hand and `KrakenTwist` on the spine.
-  Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot`; `--netrobots` swats, erupts and swings from the joiner.
+  Sounds `kraken_*`, `anchor_*`. Tests: `--krakenbot` (grip, bar bounce, slam damage, tap, shared ammo, no Warden); `--netrobots` grips, erupts and swings from the joiner.
   Notes batch (#54): the gun model has no moving tentacles; the whipping tentacle idles out of the muzzle between swats
   (`IdleArm`, first and third person). It no longer shakes as the robot walks (12/4): `KrakenTentacle` and `KrakenFlail`
   are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
@@ -1036,23 +1043,47 @@ line here with every change.
   strike by the held player cuts the arm off (`PlayerMelee.Swung`, raised for the axe, the spear and anything striking through
   `PlayerMelee`), frees them and takes `CutShare` of its health; shooting the arm (part 2, `LashHealth`) does too. Health `MimicOctopus.HealthAt(wave)`: 360 + 25 a wave, 1.3x from the Abyss on (user's ask), set again when it gives itself away (most wait in disguise for waves). Eight arms
   (skinned chains with suckers). Dev menu: Enemies, Mimic octopus. Test: `--mimic` (shots need a window).
-- The pistol shrimp (`Creatures/PistolShrimp.cs`, `PistolShrimpLook.cs`, `EnemyKind.Shrimp`, user's ask: a cowboy, the fastest
-  shot in the sea): waves `ShrimpFromWave` 11 to `ShrimpToWave` 30, `ShrimpChance` of each wave, at most `MaxShrimp` (3), health
-  `ShrimpBaseHealth` + `ShrimpHealthPerWave`. A banded shrimp drawn `Size` (1.6, playtest 12/2) in a cowboy hat (part 6, shot off as `ShrimpHat`) and spurred boots,
-  one huge snapping claw (part 5). It walks the navmesh keeping 7 to 14 m off. Quick Draw: cocks for `DrawTime`
-  (aim locks `LockBefore`), snaps a `ShrimpBubble` (18); a hit during the draw staggers it and wastes the shot (shoot first).
-  Fan the Hammer: `FanShots` quick snaps. Snap Blast: a player within `BlastRange` is thrown back. Eyes take double; `ClawShare`
-  of its health into the claw shoots it off and it can only come in and pinch. Sounds `shrimp_*`, `spur_jingle`. Dev menu:
-  Enemies, Spawn an enemy, Pistol shrimp; its moves. Test: `--shrimp` (shots need a window).
-- The Champ, the mantis shrimp boxer (`Creatures/MantisShrimp.cs`, `MantisShrimpLook.cs`, `EnemyKind.Mantis`, user's pick): a wave
-  mob from `WaveDirector.MantisFromWave` (11) on, `MantisChance` of each wave, at most `MaxMantis` (2), health `MantisBaseHealth` +
-  `MantisHealthPerWave`. A peacock mantis shrimp drawn `Size` (1.15, playtest 12/2) standing on its curled tail: red boxing gloves (parts 5, 6), purple satin shorts, a
-  gold title belt, a gum shield, alien eyes on stalks that swivel on their own (2, 3, double damage). It bounces like a boxer and
-  fights close: the one-two (a dash, jab and cross at `JabAt` and `CrossAt`, quicker since playtest 12/2; each punch a `MantisFlash` cavitation pop), the haymaker (a wind-up, the old-timey "why I oughta" fist roll in front of its face for `RollShare` of it, then a
-  punch that launches; `HaymakerBreakShare` shot into a glove during the wind-up staggers it), Rope-a-Dope (under fire it may cover
-  up: shots from in front take `GuardScale`, then it counters), the taunt after a landed punch (a crowd cheers, it
-  takes `TauntMultiplier` 0.6, 40% resist, user's ask). `GloveShare` into a glove knocks it off; that arm only slaps. Sounds `mantis_*` (no bell on death, playtest 12/2). Dev menu: Enemies,
-  Spawn an enemy, The Champ; its moves. Test: `--mantis` (shots need a window).
+- The pistol shrimp (`Creatures/PistolShrimp.cs`, `PistolShrimpLook.cs`, `EnemyKind.Shrimp`; reworked 12/5, issue #56, user's ask:
+  the game's story is that the aliens' trash makes the sea's mobs evolve, so no more cowboy kit: a real snapping shrimp, evolved):
+  waves `ShrimpFromWave` 11 to `ShrimpToWave` 30, `ShrimpChance` of each wave, at most `MaxShrimp` (3), health `ShrimpBaseHealth` +
+  `ShrimpHealthPerWave`. A salmon pink banded shrimp drawn `Size` (1.6) with the alien eyes under its head shield and one huge
+  snapping claw (part 5) grown round a swallowed battery (part 6): the black and copper cell shows through cracks with neon green
+  fluid glowing in them (brighter with heat and charge), a brass terminal, two copper prongs at the tip that spark as it cocks.
+  It walks the navmesh keeping 7 to 14 m off. Snap shot: cocks for `DrawTime` with a rising whine (`shrimp_whine`), aim locks
+  `LockBefore`, snaps a `ShrimpBubble` (18); a hit during the draw staggers it and wastes the shot. Rapid snaps (`Act.Fan`):
+  `FanShots` quick snaps. Flash bubble (`Act.Charge`, every `FlashEvery` 3 draws): a 1.3 s charge, then a big slow (13 m/s)
+  glowing bubble (12) that can be shot out of the air (`ShrimpBubbleBody`, 25 points) and pops with a flash (`shrimp_flash`):
+  each machine flashes its own robot by distance (full inside 3 m, none past 10) and how square on it looks (looking away is a
+  flicker), `PlayerAfflictions.Flashed`, up to `FlashMax` 1.5 s, never stacking: `FlashBlind` (`Game/FlashBlind.cs`, a canvas
+  shader over the world under the HUD) whites out then fades through a glowing blur, with `shrimp_ring`. Online a joiner's copy
+  (no damage) still pops on whoever it reaches so the flash lands for them; shooting it down on a joiner only pops their copy.
+  Overheat: each snap is one `Heat` (cools one every `HeatCool` 5 s); at `HeatMax` 3 it steams (`diver_hiss`) and backs off
+  for `OverheatTime` 3 s with the battery a weak spot (`HotBatteryMultiplier` 3x, 0.8x when cool); a hit there shorts it out
+  (`Act.Shorted`, `ShortTime` 2.2 s, sparks, `shrimp_short`). Snap Blast: a player within `BlastRange` is thrown back. Eyes
+  take double; `ClawShare` of its health into the claw or battery shoots the claw off (the battery spills) and it can only come
+  in and pinch. Its gore spills trash (`TrashBits`: a battery, bottle caps, a crushed can; each bit builds a fresh model, never a static template, which leaked at exit and broke CI). The old hat class lives on as
+  `ShrimpHat.cs` (the Charioteer, turtle and philosopher use it). Dev menu: Enemies, Spawn an enemy, Pistol shrimp; its moves
+  (Draw, Fan, Charge, Overheat, Blast). Test: `--shrimp` (shots need a window). A new look: rerun `--spawnlag --warmup --record`
+  in a window for the flash shader.
+- The Glass Knuckle, the mantis shrimp (`Creatures/MantisShrimp.cs`, `MantisShrimpLook.cs`, `EnemyKind.Mantis`; was the Champ,
+  the boxer; reworked 12/5, issue #57, trash evolved, no boxing kit): a wave mob from `WaveDirector.MantisFromWave` (11) on,
+  `MantisChance` of each wave, at most `MaxMantis` (2), health `MantisBaseHealth` + `MantisHealthPerWave`. A peacock mantis
+  drawn `Size` (1.15) standing on its curled tail: green with violet trim and dark leopard spots, blue head, orange legs and
+  paddles, purple ringed meral spots on its forearms, and raptorial clubs (parts 5, 6) grown over with glowing sea glass and
+  bottle caps like brass knuckles. Two big stalked alien eyes (2, 3, double damage): one on you, one wandering, until both snap
+  onto you and flash (`EyesLocked`, `LockOn`, `mantis_lock`): the tell, `LockLead` 0.25 s before the one-two and at the
+  haymaker's cock-back. Every punch hits twice: the club, then the cavitation bubble pops where the club was `PopDelay` 0.15 s
+  later (`MantisFlash`, `mantis_pop`, `PopRadius` 1.5 m): backing off dodges the pop. The shell cracker: club and pop go through
+  shields and armour (`DamageInfo.Pierce`: no perk shield, Guard (Kraken-Bot's Anchored), spear block or Hermit's
+  Shell; sent over the net with the hit). One-two (jab 7, cross 10, pops 4.5), Haymaker (clubs rolled round each other, then
+  18 + pop 10 that launches; `HaymakerBreakShare` shot into a club in the wind-up cancels it), Tail Coil (`Act.Guard`: curls
+  its armoured tail fan up over its front, shots from in front take `GuardScale`), Meral Spread (`Act.Taunt`: rears up, arms
+  spread, spots out, 40% resist, user's ask). Burrow ambush: a wave's mantis arrives dug in `BurrowChance` 60% of the time
+  (`MaybeArriveDug`, only the wave's own, not placed ones) and may dig in again far from everyone (`BurrowAgain` 14 s): it sinks
+  until only the eye stalks are out of a sand hole lined with trash, and lunges out (`Act.Lunge`, `mantis_burst`, 14 + pop 8)
+  at a player within `AmbushRange` 5 m it can see, or when shot, or after `BurrowWait` 9 s. `ClubShare` into a club shatters it
+  (glass spills); that arm only slaps. Gore spills trash (`TrashBits`: sea glass, caps). Voice `mantis_lock`. Dev menu: Enemies,
+  Spawn an enemy, Glass Knuckle; its moves. Test: `--mantis` (shots need a window).
 - Atlantis's own mobs (user's design, waves 31 to 40 only, scaled for the late game like the mermaids; `WaveDirector.SpawnAtlanteans`,
   rolled after the mermaids, each with its chance, cap and health base + per wave). Dev menu: Enemies, Spawn an enemy (each); their moves.
   Sounds `chariot_*`, `squid_*`, `turtle_grunt`, `discus_spin`, `shotput_land`, `torch_roar`. Tests: `--charioteer`, `--philosopher`, `--turtle`
@@ -1145,6 +1176,8 @@ line here with every change.
   `.github/workflows/itch.yml` (the job may run 210 minutes, user's ask) builds, exports, runs the headless tests and `butler push`es the Windows build (channel
   `windows`) and the tested Linux build (channel `linux`, for the Steam Machine) (needs the `BUTLER_API_KEY` repo secret; the
   page is `Tools/godot/itch_target.txt` unless the `ITCH_TARGET` repo variable is set).
+  Every game run is `timeout -k 15 N`: a hung game ignores the plain stop (the .NET runtime catches it), so it is killed
+  15 s later; without it one hang (`--gibs`, 12/5) ate the whole 210 minutes. `--gibs` prints each mob before spawning it.
 - Blender scripts for Godot assets write to `godot/assets` (`buy_station.py`, `dock_house.py`, `fps_rifle.py` with
   `RIFLE_OUT` set, and so on).
 - Commits reference the migration (#26) or playtest (#27) issue. Chat-only tasks need no issue.

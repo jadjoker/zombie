@@ -385,6 +385,7 @@ public partial class AutoTest
 		foreach ( var kind in kinds )
 		{
 			if ( only is not null && !kind.ToString().Equals( only, StringComparison.OrdinalIgnoreCase ) ) continue;
+			GD.Print( $"[autotest] gibs: {kind}" );   // before it spawns, so a hang names the mob
 			player.GlobalPosition = spot + Vector3.Up * 0.1f;
 			player.Velocity = Vector3.Zero;
 			var at = Nav.Closest( player, spot + ahead * 6f );

@@ -213,17 +213,17 @@ public partial class PlayerPerks : Node
 			if ( survivor.Decoy is { Gone: false } decoy && IsInstanceValid( decoy ) && damage.Position != Vector3.Zero
 				&& damage.Position.DistanceTo( decoy.GlobalPosition + Vector3.Up * 1f ) < damage.Position.DistanceTo( controller.GlobalPosition + Vector3.Up * 1f ) ) { decoy.Struck(); return 0f; }
 		}
-		if ( damage.Attacker is not PlayerAfflictions && Clock.Now < GuardUntil ) damage.Damage *= 1f - Guard;
+		if ( damage.Attacker is not PlayerAfflictions && !damage.Pierce && Clock.Now < GuardUntil ) damage.Damage *= 1f - Guard;
 		damage.Damage = Relics.Absorb( controller, survivor, damage );
 		// The Trident-Bot's energy shield, raised: it takes 40% of the hit (more with Shield Bulwark) before anything else.
-		if ( damage.Attacker is not PlayerAfflictions && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )
+		if ( damage.Attacker is not PlayerAfflictions && !damage.Pierce && controller.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Current is { Spear: true, Blocking: true } spear )
 		{
 			spear.NoteBlocked( damage );
 			damage.Damage *= 1f - BlockShare;
 			Blocked++;
 			Sfx.Play2D( "shield_block", 0.6f, Rng.Float( 1.1f, 1.25f ) );
 		}
-		if ( Shield <= 0f || damage.Attacker is PlayerAfflictions ) return damage.Damage;
+		if ( Shield <= 0f || damage.Attacker is PlayerAfflictions || damage.Pierce ) return damage.Damage;
 		TimeSinceShieldHit = 0f;
 		var taken = MathF.Min( Shield, damage.Damage );
 		Shield -= taken;

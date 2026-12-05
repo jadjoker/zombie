@@ -246,7 +246,7 @@ public partial class WaveDirector : Node3D
 	public float StingrayBaseHealth = 370f;
 	public float StingrayHealthPerWave = 38f;
 
-	/// <summary> Pistol shrimps (user's design, the cowboy mob): waves `ShrimpFromWave` to `ShrimpToWave` (the wreck site and the Abyss), at most `MaxShrimp` alive. Between a crab and an angler. </summary>
+	/// <summary> Pistol shrimps (user's design; reworked as a trash-evolved battery snapper, issue #56): waves `ShrimpFromWave` to `ShrimpToWave` (the wreck site and the Abyss), at most `MaxShrimp` alive. Between a crab and an angler. </summary>
 	public bool SpawnShrimp = true;
 	public float ShrimpChance = 0.12f;
 	public int ShrimpFromWave = 11, ShrimpToWave = 30;
@@ -254,7 +254,7 @@ public partial class WaveDirector : Node3D
 	public float ShrimpBaseHealth = 230f;
 	public float ShrimpHealthPerWave = 25f;
 
-	/// <summary> The Champ, the mantis shrimp boxer (user's pick): from wave `MantisFromWave` (11) on, one or two at a time (`MaxMantis`). </summary>
+	/// <summary> The Glass Knuckle, the mantis shrimp (user's pick; reworked as trash-evolved, issue #57): from wave `MantisFromWave` (11) on, one or two at a time (`MaxMantis`). </summary>
 	public bool SpawnMantis = true;
 	public float MantisChance = 0.1f;
 	public int MantisFromWave = 11;
@@ -497,6 +497,7 @@ public partial class WaveDirector : Node3D
 		[EnemyKind.Mantis] = ( d, at, health ) =>
 		{
 			var m = MantisShrimp.Spawn( d.GetTree().CurrentScene, at, health );
+			if ( d.forcedSpawn is null ) m.MaybeArriveDug();   // the wave's own, not one placed by hand
 			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
 			if ( !toPlayer.IsNearlyZero() ) m.GlobalBasis = Shapes.LookAt( toPlayer );
 			m.Killed += x => { d.alive.Remove( x ); d.Kills++; };
@@ -1211,7 +1212,7 @@ public partial class WaveDirector : Node3D
 			if ( roll < ShrimpChance ) return Spawn( EnemyKind.Shrimp );
 			roll = (roll - ShrimpChance) / (1f - ShrimpChance);
 		}
-		// The Champ: from wave MantisFromWave on, at most MaxMantis alive.
+		// The Glass Knuckle: from wave MantisFromWave on, at most MaxMantis alive.
 		if ( SpawnMantis && Wave >= MantisFromWave && has( EnemyKind.Mantis ) && MantisAlive() < MaxMantis )
 		{
 			if ( roll < MantisChance ) return Spawn( EnemyKind.Mantis );

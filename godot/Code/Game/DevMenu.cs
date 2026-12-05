@@ -519,10 +519,10 @@ public partial class DevMenu : CanvasLayer
 				Action( $"King Raymond: {attack}", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceAttack( attack ); } );
 			foreach ( var move in new[] { CaveWarden.Act.Charge, CaveWarden.Act.Clap, CaveWarden.Act.Flick, CaveWarden.Act.ShellUp } )
 				Action( $"Warden: {move}", () => { foreach ( var w in CaveWarden.All ) if ( !w.IsDead ) w.Force( move, PlayerSurvivor.Local?.RealPosition ); } );
-			foreach ( var move in new[] { PistolShrimp.Act.Draw, PistolShrimp.Act.Fan, PistolShrimp.Act.Blast } )
+			foreach ( var move in new[] { PistolShrimp.Act.Draw, PistolShrimp.Act.Fan, PistolShrimp.Act.Charge, PistolShrimp.Act.Overheat, PistolShrimp.Act.Blast } )
 				Action( $"Pistol shrimp: {move}", () => { foreach ( var s in PistolShrimp.All ) if ( !s.IsDead ) s.Force( move ); } );
-			foreach ( var move in new[] { MantisShrimp.Act.Combo, MantisShrimp.Act.Haymaker, MantisShrimp.Act.Guard, MantisShrimp.Act.Taunt } )
-				Action( $"The Champ: {move}", () => { foreach ( var m in MantisShrimp.All ) if ( !m.IsDead ) m.Force( move ); } );
+			foreach ( var move in new[] { MantisShrimp.Act.Combo, MantisShrimp.Act.Haymaker, MantisShrimp.Act.Guard, MantisShrimp.Act.Taunt, MantisShrimp.Act.Burrowed } )
+				Action( $"Glass Knuckle: {move}", () => { foreach ( var m in MantisShrimp.All ) if ( !m.IsDead ) m.Force( move ); } );
 			foreach ( var move in new[] { Charioteer.Act.LineUp, Charioteer.Act.Whip, Charioteer.Act.Victory } )
 				Action( $"Charioteer: {move}", () => { foreach ( var c in Charioteer.All ) if ( !c.IsDead ) c.Force( move ); } );
 			foreach ( var move in new[] { PhilosopherSquid.Act.Question, PhilosopherSquid.Act.Scrolls, PhilosopherSquid.Act.Eureka } )
@@ -795,7 +795,7 @@ public partial class DevMenu : CanvasLayer
 		new( "Fish swarm", WaveDirector.EnemyKind.FishSwarm ),
 		new( "Puffer bomber", WaveDirector.EnemyKind.Puffer ),
 		new( "Pistol shrimp (cowboy)", WaveDirector.EnemyKind.Shrimp ),
-		new( "The Champ (mantis shrimp boxer)", WaveDirector.EnemyKind.Mantis ),
+		new( "Glass Knuckle (mantis shrimp)", WaveDirector.EnemyKind.Mantis ),
 		new( "The Charioteer (Atlantis)", WaveDirector.EnemyKind.Charioteer ),
 		new( "The Philosopher Squid (Atlantis)", WaveDirector.EnemyKind.Philosopher ),
 		new( "The Olympian Turtle (Atlantis)", WaveDirector.EnemyKind.Turtle ),

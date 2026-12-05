@@ -668,7 +668,7 @@ line here with every change.
   eruption damage a rank; Heavy Arm +9% a rank, Aftershock 20/30/40/50/60%, user's ask 12/3). 12/4 (user's ask): no
   more holding right click (right click always fires a stake on the press); with Squeezin' the eruption's tentacles
   wrap every mob in the circle the Whiplash can throw instead of launching it (`KrakenEruption.Strike` ->
-  `KrakenSqueeze.Grab`), hold it still (pinned where it was grabbed, `pin`, and dazed) and crush it 10 to 40 a second
+  `KrakenSqueeze.Grab`), hold it still (pinned where it was grabbed, `pin`, and dazed) and crush it 15 to 45 a second (12/5, was 10 to 40)
   (ramping over the hold) for `SqueezeHold` 1.5 s (+0.5 s a rank; 12/4, was 3 s), then the arm lets go and erupts
   straight up like an eruption tentacle, throwing what lives up and a little out (`Erupt`, `Erupting`, `SqueezeOut`);
   an aftershock leaves wrapped mobs wrapped; a crush kill pops (`Pop`, 40 splash in 3 m). The squeeze stretches the

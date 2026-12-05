@@ -25,7 +25,7 @@ public static class KrakenFx
 	// list), hold it still and crush it for `SqueezeHold` (longer a rank), then erupt and throw whatever lives (12/4) ----
 	public const float SqueezinFling = 2f, SqueezeOut = 0.7f;
 	public const float SqueezeHold = 1.5f, SqueezeHoldPer = 0.5f, SqueezeTick = 0.25f;
-	public const float CrushMin = 10f, CrushMax = 40f, CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
+	public const float CrushMin = 15f, CrushMax = 45f, /* +5 each (12/5, was 10 to 40) */ CrushPer = 0.15f, PopDamage = 40f, PopRadius = 3f, PopKnock = 7f, EruptBreakLift = 1.3f, SwatBreakKnock = 1.5f;
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
 	public const float SwingHeadLong = 1.05f, SwingHeadWide = 1.15f, SwingHeadTall = 1.2f, SwingBelow = 1.8f, SwingChainRadius = 0.9f, SwingFollow = 0.2f, SwingBoxBase = 1.15f, LongChainSwingPer = 0.03f, LongChainReachPer = 0.2f;

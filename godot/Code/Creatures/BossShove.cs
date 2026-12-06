@@ -11,7 +11,8 @@ using Godot;
 /// </summary>
 public static class BossShove
 {
-	public const float CloseRange = 4.5f, CloseFor = 6f, WindUp = 0.6f, BlastRadius = 7f, Damage = 20f, Throw = 14f, Lift = 5f, Cooldown = 7f, CheckEvery = 0.1f;
+	public const float CloseRange = 5.5f /* 12/6: was 4.5 */, CloseFor = 4f /* 12/6: was 6 */, AwayDrain = 0.5f /* time away counts down at half speed (12/6) */, WindUp = 0.9f /* 12/6: was 0.6, easier to read */,
+		BlastRadius = 8f /* was 7 */, Damage = 20f, Throw = 22f /* 12/6: was 14 */, Lift = 8f /* was 5 */, Cooldown = 7f, CheckEvery = 0.1f;
 
 	sealed class State
 	{
@@ -57,7 +58,7 @@ public static class BossShove
 				var feet = p.RealPosition + Vector3.Up * 0.9f;
 				var close = SkillFx.NearestPart( c, feet ).DistanceTo( feet ) <= CloseRange;
 				s.Close.TryGetValue( p, out var t );
-				t = close ? t + step : MathF.Max( 0f, t - step );
+				t = close ? t + step : MathF.Max( 0f, t - step * AwayDrain );
 				s.Close[p] = t;
 				if ( t >= CloseFor ) trigger = true;
 			}
@@ -90,14 +91,29 @@ public static class BossShove
 
 	static void ShowWarn( Creature c )
 	{
-		Sfx.Play( "boss_shove_warn", c.GlobalPosition, 1f, Rng.Float( 0.95f, 1.05f ) );
-		ShockRing.Send( c.GetTree().CurrentScene, c.GlobalPosition, 3.5f, 2.2f, 0f, 0f, c );
+		// 12/6 (user: couldn't tell it went off): louder, a slow ring out to the reach and a quicker one inside it,
+		// and the screen of a robot in reach rumbles.
+		Sfx.Play( "boss_shove_warn", c.GlobalPosition, 1.4f, Rng.Float( 0.95f, 1.05f ) );
+		var scene = c.GetTree().CurrentScene;
+		ShockRing.Send( scene, c.GlobalPosition, CloseRange / WindUp, CloseRange, 0f, 0f, c );
+		ShockRing.Send( scene, c.GlobalPosition, 3.5f, 2.5f, 0f, 0f, c );
+		if ( InReach( c, PlayerSurvivor.Local ) ) PlayerSurvivor.Local.Juice?.Shake( 0.35f );
 	}
 
 	static void ShowBlast( Creature c )
 	{
-		Sfx.Play( "boss_shove", c.GlobalPosition, 1.1f, Rng.Float( 0.92f, 1.04f ) );
-		ShockRing.Send( c.GetTree().CurrentScene, c.GlobalPosition, 26f, BlastRadius + 2f, 0f, 0f, c ).FromCentre = true;
+		Sfx.Play( "boss_shove", c.GlobalPosition, 1.5f, Rng.Float( 0.92f, 1.04f ) );
+		var scene = c.GetTree().CurrentScene;
+		ShockRing.Send( scene, c.GlobalPosition, 30f, BlastRadius + 3f, 0f, 0f, c ).FromCentre = true;
+		ShockRing.Send( scene, c.GlobalPosition, 14f, BlastRadius + 1f, 0f, 0f, c, sand: true );
+		if ( InReach( c, PlayerSurvivor.Local ) ) { PlayerSurvivor.Local.Juice?.Shake( 1.1f ); PlayerSurvivor.Local.Juice?.KickFov( 12f ); }
+	}
+
+	static bool InReach( Creature c, PlayerSurvivor p )
+	{
+		if ( p is null || !GodotObject.IsInstanceValid( p ) || !p.IsAlive ) return false;
+		var feet = p.RealPosition + Vector3.Up * 0.9f;
+		return SkillFx.NearestPart( c, feet ).DistanceTo( feet ) <= BlastRadius;
 	}
 
 	/// <summary> A joiner: the host's boss wound up or blasted; play it on the puppet (look and sound only). </summary>
@@ -129,9 +145,13 @@ public static class BossShove
 			if ( away == Vector3.Zero ) away = (feet - c.GlobalPosition).Flat().SafeNormal();
 			if ( away == Vector3.Zero ) away = Vector3.Forward;
 			p.Health?.OnDamage( new DamageInfo { Damage = Damage, Attacker = c, Position = feet, Origin = from } );
-			p.Juice?.Shake( 0.8f );
 			var ctl = p.Controller;
-			if ( !ctl.Scripted ) ctl.Velocity += away * Throw + Vector3.Up * Lift;
+			if ( ctl.Scripted ) continue;
+			// Lifted off the sand so the ground's friction doesn't eat the throw (12/6: it barely moved a robot), and
+			// whatever speed it had into the boss is cancelled first.
+			var into = MathF.Min( 0f, ctl.Velocity.Dot( away ) );
+			var up = MathF.Max( 0f, Lift - MathF.Max( 0f, ctl.Velocity.Y ) );
+			DeepDiver.Knock( ctl, away * (Throw - into) + Vector3.Up * up );
 		}
 	}
 }

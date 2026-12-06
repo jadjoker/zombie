@@ -66,6 +66,7 @@ public partial class JunkPile : StaticBody3D, IShootable
 		keepOff.Add( (Vector3.Zero, KeepMiddle) );   // the dive's landing
 		keepOff.AddRange( DumpingSigns.All.Where( GodotObject.IsInstanceValid ).Select( s => (s.GlobalPosition, Radius + 2.5f) ) );   // the sunken signs (#60)
 		if ( area == 1 ) keepOff.Add( (AreaTwo.TeleporterNear, 8f) );
+		if ( AlienSaucer.Placed ) keepOff.Add( (AlienSaucer.Centre, AlienSaucer.KeepRadius + Radius) );   // the crashed saucer (#75)
 		if ( area == 2 ) keepOff.Add( (AreaTwo.ArrivalFlat, 14f) );
 		var count = area == 1 ? BasinCount : WreckCount;
 		var reach = area == 1 ? 62f : 82f;

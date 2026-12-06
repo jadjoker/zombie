@@ -1318,6 +1318,15 @@ line here with every change.
   `axe_hit`, `warden_clap` and `spot_spider` were reworked.
 - Sea floor props come from `Tools/blender/sea_props.py` and are placed by `godot/Code/Game/SeaDressing.cs`
   (fixed seed). Dock wood textures: `python Tools/blender/wood_textures.py`.
+- Crashed alien saucer (issue #75, user's pick 12/6, `Game/AlienSaucer.cs`): the shore's landmark (area 1 only, built in
+  `Level` before the dressing and navmesh; `AreaTwo.Go` clears it). Picks the flattest spot 26 to 52 m out (fixed seed),
+  away from spawns, stations, the landing and teleporter, scoring the level's own rocks/kelp/cliffs against a spot; what is
+  left of them inside the rim is removed (before `VegetationColliders`), floaters there resettle (`Covers`), junk and mines
+  keep off. A 13 m half-buried disc, breach turned to the landing: a walk-in hull (floor 10.3 m, inner wall 10, 3.3 m
+  inside), a hub ring round the reactor, three rooms behind bulkheads (BRIDGE, SPECIMEN LAB with tanks, ENGINE BAY via a
+  rear hatch), a top deck under the glass dome reached by a sand berm and a fallen panel. Colliders follow the drawn
+  shapes (cylinders for floor, ceiling and dome; `--wallprobe` checks). Test `--saucer` (in CI): placed, nothing of the
+  level inside the hull, every room and the deck reached on foot and stood on, shots from `Views` with `--shots`.
 - Model viewer (dev menu, Enemies, Model viewer; `Game/ModelViewer.cs`): every model in `Game/ModelCatalogue.cs` (each entry's
   variants and moves, shared with `--modelboard`) on a clear lane of sand in the game's own light, a free noclip fly camera by
   default (user's ask: drag to look, WASD fly, Q/E or Ctrl/Space down/up, Shift fast, wheel speed; "Orbit" for the old drag/wheel/pan

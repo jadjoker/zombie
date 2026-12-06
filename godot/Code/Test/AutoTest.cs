@@ -4316,6 +4316,7 @@ public partial class AutoTest : Node
 				("atlantis_street", Atlantis.Polar( 35f, 45f, Atlantis.Land + 1.3f ), Atlantis.Polar( 44f, 45f, Atlantis.Land )),
 				("atlantis_vent", Atlantis.VentSpots[0] + new Vector3( 2.6f, 1.6f, 2.6f ), Atlantis.VentSpots[0] + Vector3.Up * 0.9f),
 				("atlantis_arrival_signs", arrival + new Vector3( 0f, 2f, -3f ), arrival + new Vector3( 0f, 2.5f, 6f )),
+				("atlantis_arch_under", Atlantis.Polar( 31.5f, 45f, Atlantis.Land + 1.7f ) + Atlantis.Polar( 4f, 135f, 0f ), Atlantis.Polar( 31.5f, 45f, Atlantis.Land + 7f )),
 				("atlantis_quarter_sign", Atlantis.Polar( 50f, 45f, Atlantis.Land + 2f ), Atlantis.Polar( 57f, 45f, Atlantis.Land + 3f )),
 			};
 			views = views.Concat( Atlantis.HallViews.Select( v => (v.Name, v.Eye, v.Look) ) ).ToArray();

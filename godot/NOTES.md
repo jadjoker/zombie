@@ -501,7 +501,7 @@ line here with every change.
   each machine rolls and keeps its own robot's), at most 2; with two held the chest asks: tap use to pick which to give up, hold to
   swap (the one given up stays on the chest). A new run clears them. Test: `--lootrooms` (shots need a window).
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
-  (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
+  (fountains, broken columns); arches span the avenues (the purple strip under each lintel hangs 8 cm below it: flush, it flickered, #27); `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).
 - Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 90000 (75000 in the boss health pass, #64, then more with his second phase, playtest #27) (+25% with
   the move from wave 30, then +10%, then about +25% rounded to 1000s, user's asks), takes MC61's place that wave) and the seahorse: built in code

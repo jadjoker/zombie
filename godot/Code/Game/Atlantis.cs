@@ -1074,7 +1074,8 @@ void fragment() {
 				}
 				kit.Box( "marble", at + Vector3.Up * (h + 0.5f), new Vector3( half * 2f + 2f, 1f, 1.4f ), b );
 				kit.Box( "gold", at + Vector3.Up * (h + 1.1f), new Vector3( half * 2f + 2.3f, 0.25f, 1.6f ), b );   // the arch's cap: walk along it
-				kit.Box( "glow_purple", at + Vector3.Up * (h + 0.05f), new Vector3( half * 2f - 1f, 0.1f, 1.2f ), b, solid: false );
+				// Hangs 8 cm below the lintel (its top tucked in): a face flush with the lintel's underside flickered.
+				kit.Box( "glow_purple", at + Vector3.Up * (h - 0.03f), new Vector3( half * 2f - 1f, 0.1f, 1.2f ), b, solid: false );
 				kit.Box( "glow_green", at + Vector3.Up * (h + 0.5f), new Vector3( 0.9f, 1.3f, 1.5f ), b * new Basis( Vector3.Back, MathF.PI * 0.25f ), solid: false );
 				kit.Cylinder( "crystal_purple", at + Vector3.Up * (h + 2.1f), 0.3f, 1.8f, sides: 6, topRadius: 0f );
 			}

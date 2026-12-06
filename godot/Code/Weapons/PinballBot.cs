@@ -31,6 +31,8 @@ public static partial class PinballFx
 	// Plunger Launch (user's pick): hold mouse 4 to pull the plunger (`RollChargeTime`), let go to launch the roll, up to
 	// `LaunchBoost` x its start speed (more speed is more damage).
 	public const float RollChargeTime = 0.7f, LaunchBoost = 1.3f;
+	// Held past the full pull you stay in the ball while mouse 4 is (issue #67), draining this much power a second.
+	public const float RollHoldDrain = 8f;
 	public const int HighScoreNeeds = 3;
 	public static float HighScoreDamage( int n ) => 70f + 45f * n;
 	public const float HighScoreRadius = 4f;

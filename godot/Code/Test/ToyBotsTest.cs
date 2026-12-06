@@ -192,6 +192,24 @@ public partial class AutoTest
 		Check( launched > PinballFx.RollStart * 2f && launchFastest > PinballFx.RollStart * 1.6f, "a full plunger pull did not launch the roll faster" );
 		await Wait( 0.5f );
 
+		// ---- Held (issue #67): past a full pull it launches, and stays a ball while mouse 4 is held ----
+		jet.TestRefill();
+		Stand( a );
+		var hold = PinballFx.RollTime + 1.5f;
+		jet.TestRollHold( hold );
+		await Wait( PinballFx.RollChargeTime + 0.2f );
+		var heldLaunch = jet.Rolling && jet.HoldingRoll;
+		await Wait( hold - PinballFx.RollChargeTime - 0.4f );
+		var stillIn = jet.Rolling;
+		await Wait( 0.6f );
+		var letGo = jet.Rolling && !jet.HoldingRoll;
+		await Wait( PinballFx.RollTime + 0.4f );
+		var over = !jet.Rolling;
+		if ( jet.Rolling ) jet.TestRoll();
+		GD.Print( $"[autotest] pinballbot: held roll: launched on its own {heldLaunch}, still a ball after {hold - 0.2f:0.0} s held {stillIn}, rolling on after letting go {letGo}, over a roll later {over}" );
+		Check( heldLaunch && stillIn && letGo && over, "holding mouse 4 did not keep the Pinball-Bot in the ball, or letting go did not end it" );
+		await Wait( 0.5f );
+
 		// ---- Tilt Slam: a hop, jump again in the air, and the landing throws the crabs round it ----
 		jet.TestRefill();
 		Stand( a );

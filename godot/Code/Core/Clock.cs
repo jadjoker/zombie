@@ -56,9 +56,34 @@ public partial class Clock : Node
 		hitchGc0 = gc0; hitchGc2 = gc2; hitchPipes = pipes;
 	}
 
+	// The last minute's frame times (no allocations per frame), for the minute summary.
+	readonly double[] minute = new double[20000];
+	int minuteFrames;
+	double minuteStart;
+
+	/// <summary>
+	/// Once a minute in a wave: how smooth it was (median and slowest 1% of frames), what is alive by type, whether
+	/// hosting, and the creature snapshot size. A host's lag can be read back from its godot.log (user's ask, 12/6).
+	/// </summary>
+	void WatchMinute( double delta )
+	{
+		if ( AutoTest.Requested || WaveDirector.Current is not { Wave: > 0 } director ) { minuteFrames = 0; minuteStart = Real; return; }
+		if ( minuteFrames < minute.Length ) minute[minuteFrames++] = delta * 1000.0;
+		if ( Real - minuteStart < 60.0 ) return;
+		minuteStart = Real;
+		var frames = minute.AsSpan( 0, minuteFrames ).ToArray();
+		minuteFrames = 0;
+		if ( frames.Length < 10 ) return;
+		System.Array.Sort( frames );
+		var types = string.Join( ", ", Creature.Everyone.GroupBy( c => c.GetType().Name ).OrderByDescending( g => g.Count() ).Take( 8 ).Select( g => $"{g.Key} {g.Count()}" ) );
+		var role = Net.IsHost ? $"hosting {Net.Peers.Count()}" : Net.IsClient ? "joined" : "solo";
+		GD.Print( $"[perf] wave {director.Wave}, {role}: frames {frames.Length}, median {frames[frames.Length / 2]:0.0} ms, slowest 1% {frames[(int)(frames.Length * 0.99)]:0.0} ms, creatures {Creature.Everyone.Count} ({types}), nodes {Performance.GetMonitor( Performance.Monitor.ObjectNodeCount ):0}" );
+	}
+
 	public override void _Process( double delta )
 	{
 		WatchHitches( delta );
+		WatchMinute( delta );
 		Now += delta;
 		Sfx.CollectLoaded();
 		Creature.RunLateDeaths();

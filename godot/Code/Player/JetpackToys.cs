@@ -375,10 +375,18 @@ void fragment() {
 
 	/// <summary>
 	/// Plunger Launch: mouse 4 held pulls the plunger (the jet bar shows it), let go launches the roll; pressed while
-	/// rolling ends it.
+	/// rolling ends it. Held past a full pull it launches on its own, and you stay in the ball for as long as it is held
+	/// (its timer waits, the power drains at `PinballFx.RollHoldDrain`; issue #67); let go and the roll runs its time.
 	/// </summary>
 	void RollInput( bool pressed, bool released, float dt )
 	{
+		if ( testRollHold > 0f ) { testRollHold -= dt; released = testRollHold <= 0f; }
+		if ( Rolling && HoldingRoll )
+		{
+			Power = MathF.Max( 0f, Power - PinballFx.RollHoldDrain * dt );
+			if ( released || Power <= 0f ) HoldingRoll = false;
+			return;
+		}
 		if ( pressed && Rolling ) { EndRoll(); return; }
 		if ( pressed && !Charging )
 		{
@@ -391,10 +399,18 @@ void fragment() {
 		}
 		if ( !Charging ) return;
 		Charge = MathF.Min( 1f, Charge + dt / PinballFx.RollChargeTime );
-		if ( !released ) return;
+		// Still held at a full pull: off it goes, and the ball stays while the key does.
+		if ( !released && Charge < 1f ) return;
 		Charging = false;
 		StartRoll( Charge );
+		HoldingRoll = Rolling && !released;
 	}
+
+	/// <summary> Mouse 4 still held after the launch: the roll lasts until it is let go (or the power runs out). </summary>
+	public bool HoldingRoll { get; private set; }
+	float testRollHold;
+	/// <summary> Tests: mouse 4 pressed and held for `seconds`. </summary>
+	public void TestRollHold( float seconds ) { testRollHold = seconds; RollInput( true, false, 0f ); }
 
 	void StartRoll( float charge )
 	{
@@ -432,6 +448,7 @@ void fragment() {
 	{
 		if ( !Rolling ) return;
 		Rolling = false;
+		HoldingRoll = false;
 		slamming = false;
 		rollLeft = 0f;
 		if ( controller.MoveOverride == RollStep ) controller.MoveOverride = null;
@@ -468,7 +485,7 @@ void fragment() {
 		if ( controller.Robot.Vault ) KrakenSkills( dt );
 		if ( Rolling )
 		{
-			rollLeft -= dt;
+			if ( !HoldingRoll ) rollLeft -= dt;
 			sinceBounce += dt;
 			controller.EyeDrop = MathX.Lerp( controller.EyeDrop, PinballFx.EyeDrop, 1f - MathF.Exp( -14f * dt ) );
 			SpinShell( dt );

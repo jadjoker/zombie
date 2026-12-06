@@ -4,7 +4,7 @@ using Godot;
 /// The Abyss's keys (user's design: nothing drew the players out of the hub). <see cref="Count"/> golden keys float
 /// over rock plinths out in the maze's middle and outer rings, spread round the cavern, each with a faint beam up to
 /// the roof so it can be seen over the walls. Walking into one takes it: a flash, a bell, and a spark of gold flies to
-/// the statue, where one of the five lamps on its base lights. With every key taken and the wave-30 boss beaten, the
+/// the statue, where one of the lamps on its base lights. With every key taken and the wave-30 boss beaten, the
 /// statue grinds aside and the hole under it is the way on to Atlantis (in place of the teleporter: <see cref="Teleporter"/>
 /// in its hole form, <see cref="AbyssStatue.SlideAside"/>).
 /// Online the host keeps which are taken (<see cref="Mask"/>, sent with the wave state); a joiner asks the host when
@@ -12,7 +12,8 @@ using Godot;
 /// </summary>
 public static class AbyssKeys
 {
-	public const int Count = 5;
+	/// <summary> Keys to find (5, then 8 after the 12/6 playtest: the Abyss was the most fun part, make it last; issue #68). </summary>
+	public const int Count = 8;
 	/// <summary> How close (m, across the floor) a player must come to take a key. </summary>
 	public const float Reach = 1.8f;
 	public static readonly Color Gold = new( 1f, 0.78f, 0.3f );
@@ -50,13 +51,13 @@ public static class AbyssKeys
 					if ( AbyssProps.Solids.Any( p => p.Centre.Flat().DistanceTo( at.Flat() ) < p.Reach + 2f ) ) continue;
 					candidates.Add( (at, k) );
 				}
-		// Three out in the far ring, two in the middle one, as spread out as they can be.
+		// Five out in the far ring, the rest in the middle one, as spread out as they can be.
 		var outer = candidates.Where( c => c.Ring == 2 ).ToList();
 		var middle = candidates.Where( c => c.Ring == 1 ).ToList();
 		if ( outer.Count > 0 ) Spots.Add( outer[random.Next( outer.Count )].At );
 		while ( Spots.Count < Count && candidates.Count > 0 )
 		{
-			var pool = Spots.Count < 3 && outer.Count > 0 ? outer : middle.Count > 0 ? middle : candidates;
+			var pool = Spots.Count < 5 && outer.Count > 0 ? outer : middle.Count > 0 ? middle : candidates;
 			var best = pool.OrderByDescending( c => Spots.Min( s => s.Flat().DistanceTo( c.At.Flat() ) ) + (float)random.NextDouble() * 4f ).First();
 			Spots.Add( best.At );
 			pool.Remove( best );
@@ -72,7 +73,7 @@ public static class AbyssKeys
 		GD.Print( $"[abyss] keys at {string.Join( ", ", Spots.Select( s => $"({s.X:0}, {s.Z:0}) r {s.Flat().Length():0}" ) )}" );
 	}
 
-	/// <summary> Five lamps round the statue's base, lit one by one as the keys are found. </summary>
+	/// <summary> A lamp per key round the statue's base, lit one by one as the keys are found. </summary>
 	static void BuildLamps()
 	{
 		if ( AbyssStatue.Root is not { } statue || !GodotObject.IsInstanceValid( statue ) ) return;
@@ -129,7 +130,7 @@ public static class AbyssKeys
 		for ( var i = 0; i < keys.Count; i++ )
 			if ( (fresh & (1 << i)) != 0 && GodotObject.IsInstanceValid( keys[i] ) ) keys[i].Taken();
 		LightLamps();
-		GameHud.Announce( AllFound ? "All five keys! The statue stirs" : $"Key {Found} of {Count}", Gold );
+		GameHud.Announce( AllFound ? $"All {Count} keys! The statue stirs" : $"Key {Found} of {Count}", Gold );
 	}
 
 	/// <summary> The keys not yet taken (for the HUD's pointer and tests). </summary>

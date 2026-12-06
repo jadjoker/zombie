@@ -176,6 +176,14 @@ public partial class Angler
 		Sfx.Play( "hit_flesh", GlobalPosition, 1f, 0.6f );
 	}
 
+	/// <summary> Tests: tears fin `which` off and frees it at once, as its gib is later. </summary>
+	public void TearFinAndFree( int which )
+	{
+		var fin = pectorals[which];
+		TearFin( which, Vector3.Up );
+		if ( IsInstanceValid( fin ) ) fin.QueueFree();
+	}
+
 	void TearFin( int which, Vector3 direction )
 	{
 		var fin = pectorals[which];

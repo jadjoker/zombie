@@ -17,7 +17,7 @@ public partial class AutoTest
 		var space = player.GetWorld3D().DirectSpaceState;
 		bool Solid( Vector3 p )
 		{
-			var q = new PhysicsPointQueryParameters3D { Position = p, CollisionMask = Layers.Plant | Layers.World, CollideWithBodies = true };
+			var q = new PhysicsPointQueryParameters3D { Position = p, CollisionMask = Layers.Plant | Layers.World | Layers.RockCore, CollideWithBodies = true };
 			return space.IntersectPoint( q, 1 ).Count > 0;
 		}
 		var rocks = GetTree().CurrentScene.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>()
@@ -83,7 +83,7 @@ public partial class AutoTest
 		int edgeSpots = 0, inRock = 0;
 		bool InRock( Vector3 p )
 		{
-			var q = new PhysicsPointQueryParameters3D { Position = p, CollisionMask = Layers.Plant, CollideWithBodies = true };
+			var q = new PhysicsPointQueryParameters3D { Position = p, CollisionMask = Layers.Plant | Layers.RockCore, CollideWithBodies = true };
 			return space.IntersectPoint( q, 4 ).Any( d => d["collider"].AsGodotObject() is Node b && b.HasMeta( VegetationColliders.RockMeta ) );
 		}
 		for ( var a = -limit; a <= limit; a += 2f )
@@ -138,7 +138,7 @@ public partial class AutoTest
 			if ( inside )
 			{
 				stuck++;
-				var q = new PhysicsPointQueryParameters3D { Position = feet + Vector3.Up * 0.9f, CollisionMask = Layers.Plant | Layers.World, CollideWithBodies = true };
+				var q = new PhysicsPointQueryParameters3D { Position = feet + Vector3.Up * 0.9f, CollisionMask = Layers.Plant | Layers.World | Layers.RockCore, CollideWithBodies = true };
 				var what = string.Join( ", ", space.IntersectPoint( q, 4 ).Select( d => (d["collider"].AsGodotObject() as Node)?.Name.ToString() ?? "?" ) );
 				GD.Print( $"[autotest] rocks: inside {what} at {feet} after a drop onto {rock.Name} (dropped from {above}, ground {SeaTerrain.HeightAt( feet ):0.0})" );
 			}

@@ -181,6 +181,11 @@ public partial class AutoTest
 		Check( fish.EyesGone == 1, "a hard hit on an eye did not burst it" );
 		Check( fish.LanternGone && fish.JawGone, "the angler's lantern or jaw did not come off" );
 		Check( !CreaturePart.All.Any( p => p.Creature == fish && p.Index is 4 or 5 ), "the angler's lantern or jaw can still be shot after coming off" );
+		// A torn fin's gib freed while it lives: this threw every frame and froze it (the host's stutter).
+		fish.TearFinAndFree( 0 );
+		var posed = fish.FramesPosed;
+		await Wait( 0.3f );
+		Check( fish.FramesPosed > posed + 5, "the angler stopped moving once a torn fin's gib was freed" );
 
 		// Badly hurt: the hide darkens and bloodies, and it bleeds as it goes.
 		fish.Health.OnDamage( new DamageInfo { Damage = max * 0.8f, Attacker = player } );

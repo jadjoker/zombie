@@ -110,7 +110,7 @@ public static class Sculpt
 		return p;
 	}
 
-	static readonly PhysicsPointQueryParameters3D rockQuery = new() { CollisionMask = Layers.Plant, CollideWithBodies = true, CollideWithAreas = false };
+	static readonly PhysicsPointQueryParameters3D rockQuery = new() { CollisionMask = Layers.Plant | Layers.RockCore, CollideWithBodies = true, CollideWithAreas = false };
 
 	/// <summary>
 	/// Swimmers don't collide with rocks (they are on the plant layer, for the player and the navmesh): one that has

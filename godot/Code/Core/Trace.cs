@@ -100,4 +100,10 @@ public static class Layers
 	/// them does (the player's body, the navmesh): shots, the dive's landing, pickups and effects still see only World.
 	/// </summary>
 	public const uint Plant = 1 << 6;
+	/// <summary>
+	/// The solid cores of cliffs and reef rocks (issue #66): what keeps them solid all the way through for "am I inside a
+	/// rock" checks (`Sculpt.InBounds`). Nothing bumps into it: the player meets the rock's own surface on Plant (the
+	/// core filled the space under overhangs, invisible walls on the shore's hills).
+	/// </summary>
+	public const uint RockCore = 1 << 7;
 }

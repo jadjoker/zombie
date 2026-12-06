@@ -257,6 +257,11 @@ line here with every change.
   `Damage` (250) at a full 1 s charge (`PlayerWeapon.ChargeTime`, `ShotDamage`), which is also faster and magical. Every trident goes through the first enemy it hits, then heat seeks the next closest `TridentBolt.SeekNext` (2, plus one per Trident Pierce point) within `SeekRange` (20 m, +2 m per Trident Reach point) at `SeekSpeed` (0.45 of Speed; only enemies stop it while seeking) and goes through them, each taking `PierceFalloff` (12%, user's ask) less than the one before. It steers at the nearest of the target's hit shapes (`AimAt`; aiming at the middle sent it circling open water beside a Rocky Shark). Test: `--tridentseek`. Its sounds (`trident_pierce`,
   `trident_flesh`, `trident_charge`, `bubble_pop`) come from `Tools/godot/make_sounds.py`; trail bubbles pop (`TridentBolt.Pop`). `ShipWreck.Kudzu` grows alien
   vines over the hull, deck and deckhouse.
+  Invisible walls on the hills (issue #66, 12/6 playtest): the wedges filled the space under cliff overhangs, up to 3.5 m
+  out from the rock. Now the player meets the rock's own triangles (`VegetationColliders.Surface`, a concave shape hit
+  from both sides) and the wedges are a `Core` body on `Layers.RockCore` that only the inside-a-rock checks see
+  (`Sculpt.InBounds`, `--rocks`). Test: `--wallprobe` walks a player capsule over the hills and fails on anything that
+  stops it more than 0.5 m from what is drawn.
 - Robot classes (`Player/RobotClass.cs`): each robot has its own weapons and mouse 4 move; both swing the axe.
   Every robot walks and sprints `PlayerMovement.SlowerBy` (0.2 m/s) slower than the old 320/470 units (12/4, user's ask).
   Ram-Bot and Vac-Bot have 175 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
@@ -345,7 +350,7 @@ line here with every change.
   statue figure hulls of its pieces (`FigureSolid`); the base steps are wound clockwise and drawn down into the sand (`--statue`: pictures of it from round the hub). After the bake `Nav.KeepConnected` drops navmesh not joined to the
   floor (patches on wall tops and in pockets). `AbyssSolidTest.cs` (in `--abyss`): wall holes, walking into walls and
   props (eye clear of the drawn rock), the statue, navmesh in rock, enemies chasing through the maze.
-- The Abyss's keys (`Game/AbyssKeys.cs`, user's design: nothing drew players out of the hub): `AbyssKeys.Count` 5 golden
+- The Abyss's keys (`Game/AbyssKeys.cs`, user's design: nothing drew players out of the hub): `AbyssKeys.Count` 8 (5 until the 12/6 playtest, issue #68: five in the far ring, three in the middle) golden
   keys (`KeyPickup`) over stone plinths, 3 in the outer ring and 2 in the middle one, off the walls, props and main
   tunnels, spread out (fixed seed 5151, so every machine lays the same), each with a faint beam to the roof. Walk within
   `Reach` 1.8 m to take one: a flash, a bell, a spark arcs to the statue and one of five lamps on its base lights. The
@@ -631,7 +636,12 @@ line here with every change.
   light enemies in (`LureRange`), pops what touches it, and right click pops round every bumper (`ManualPopReach`).
   A ball hitting it is kicked (`Kick`) at the nearest enemy, else at your other bumper, so a lone boss or an empty
   field still rallies (`Pinball.Bumped`, `toBumper`; `BounceOffEnemy` heads to a bumper when no enemy is next). Each kick
-  costs a hit (`BumperHits` 15), and it lasts `BumperLife` 30 s. Skills (Bumper Crop): Hard Kick, Big Bumper, Bright
+  costs a hit (`BumperHits` 15), and it lasts `BumperLife` 30 s. Aim (issue #69, 12/6 playtest: kicks went into walls, balls
+  missed bosses): `PinballFx.NextTarget` skips an enemy with a wall (Layers.World) in the line and tries the next (3
+  tries, `LineBlocked`); a bumper kick takes the nearest seen enemy in any direction (`nearest`). Big enemies (`IsBig`,
+  parts over `BigSpread` 2.5 m from their middle) are aimed at by `AimAt`: the nearest visible weak spot, else the
+  nearest part, not the middle (open water on a Kraken). A lone boss with no bumper gets the ball back `BossReturns` 2
+  times, `BossReturnOut` 0.3 s out (`BossReturned`). Parts per creature are cached once a frame (`PartsOf`). Skills (Bumper Crop): Hard Kick, Big Bumper, Bright
   Lights (lure), Steel Post (life, hits), Rally (faster each kick), Spare Bumper (+1 carried), ULTIMATE Bumper Lane (two
   bumpers zap what crosses between them). The launcher's old Bumper skill is now Kicker. Models: `PinballModels.Bumper`
   (in code, neon skirt, chrome post, star cap), `BumperGun` holds one, posed by `PoseBumper`. Launcher model:
@@ -639,7 +649,7 @@ line here with every change.
   `PinballModels.PoseLauncher` (plunger, spring, ball count lights); the plunger at the back pulls on its
   own as the trigger is held (a hand pulling it was tried and dropped, user's choice). Mouse 4 is the roll
   (`JetpackToys.RollStep` through `PlayerController.MoveOverride`): third person while it lasts, a glass pinball shell,
-  its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); enemies take `RollDamagePer` a m/s, light
+  its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); held past a full plunger pull it launches on its own and stays a ball while mouse 4 is held (the timer waits, `RollHoldDrain` 8 power a second; issue #67), let go and the roll runs its time; enemies take `RollDamagePer` a m/s, light
   ones fly off as `HumanPinball`s, heavy ones bounce it off. Suit `PlayfieldTexture`. Balance as for Hook: skill
   effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave.
   Sounds `boing`, `pinball_ding`. Test: `--pinballbot`.
@@ -916,7 +926,7 @@ line here with every change.
   green on a jointed stalk off its brow. Attacks: a lantern swing (wind-up, whip; `SwingRange`), a chomp (jaw wide,
   lunge, snap; `ChompRange`; the two take turns), and the hook (`HookThink`: the jaw gapes, a barbed bone claw on a line
   shoots up to `HookRange` 9.5 m, pierces the player, reels them in at `ReelSpeed` (4.13 m/s, 20%, 30%, then 40% up, user's asks) with `Scripted` set, then bites; shooting off
-  `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window).
+  `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window). A torn fin is skipped in its swim pose once it is a gib (its freed gib threw every frame and froze the angler: the host's late-game stutter, 3,000 errors in one run); `--angler` frees one and checks it keeps posing.
   The angler pass: a deep sea hide (`SkinShader`, user's redesign: navy back to teal flanks and a pale belly, fine
   tone-on-tone scales, dark mottling, purple spots with glowing rims, yellow freckles, slowly pulsing green alien veins,
   photophores down each flank), lips, a red mouth, glowing teeth, warts, back spines, short glowing chin barbels, the
@@ -1299,6 +1309,14 @@ line here with every change.
   `const string` with `ShaderPrep.Shared( Code )`; a `new Shader` made per use is compiled again in play. New enemies or new
   looks: rerun `--spawnlag --warmup --record` in a window (rewrites assets/warmup/materials.tscn). `--spawnlag --warmup`
   with APPDATA set to an empty folder measures every enemy's first appearance from a cold cache.
+  Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
+  `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
+  and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).
+  Once a minute in a wave the log gets a `[perf]` line (median and slowest 1% frame, hosting or not, creatures by type,
+  nodes: `Clock.WatchMinute`), so a host's lag can be read back from godot.log. Found: the six-pack eels (`Bloober`)
+  asked `ResourceLoader.Exists` for their serpent model several times per segment per frame (now asked once: their
+  code went 0.18 to 0.06 ms an eel); eels over `Bloober.FarAway` from every player pose their body every other frame
+  (`--sixpack` checks); the creature snapshot reuses its list.
 
 # Rules and backlog
 

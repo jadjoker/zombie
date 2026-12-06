@@ -9,6 +9,10 @@ public static partial class PinballFx
 	// Off an enemy a ball is kicked out like off a pop bumper: it sits in it a beat (`BumpPause`), then leaves at least
 	// `BumperKick` fast (`BumperGain` faster than it came, up to `MaxBallSpeed`), steered `ChainAim` of the way (most of it) toward
 	// the next enemy within `ChainRange` ahead of it, so a good shot chains through a crowd.
+	// A lone boss with no bumper about: a ball comes back at it up to `BossReturns` times, after `BossReturnOut` s out (issue #69).
+	public const int BossReturns = 2;
+	public const float BossReturnOut = 0.3f;
+	public static int BossReturned;
 	public const float BumperGain = 1.1f, BumperKick = 20f, MaxBallSpeed = 46f, ChainAim = 0.97f, ChainRange = 14f, ChainCone = 0.15f, BumpPause = 0.035f;
 	public const float HeavySteelPer = 0.1f, SpringPer = 0.1f, BumperPer = 0.04f, JackpotPer = 0.04f, RicochetAimPer = 0.04f;
 	public static int MultiballSplit( int n ) => n;
@@ -31,6 +35,8 @@ public static partial class PinballFx
 	// Plunger Launch (user's pick): hold mouse 4 to pull the plunger (`RollChargeTime`), let go to launch the roll, up to
 	// `LaunchBoost` x its start speed (more speed is more damage).
 	public const float RollChargeTime = 0.7f, LaunchBoost = 1.3f;
+	// Held past the full pull you stay in the ball while mouse 4 is (issue #67), draining this much power a second.
+	public const float RollHoldDrain = 8f;
 	public const int HighScoreNeeds = 3;
 	public static float HighScoreDamage( int n ) => 70f + 45f * n;
 	public const float HighScoreRadius = 4f;
@@ -43,32 +49,106 @@ public static partial class PinballFx
 	public static int PackBounces, Assisted, Balls, BallHits, Chains, LongestChain, Splits, Launched, HumanHitsDone, Rolls, Bowled, HighScores, ShellBumps, Slams, SlamHits;
 	public static float FastestBall;
 
-	/// <summary> The next enemy a ball (or a flung enemy) could go on to: in front of `dir` within `range`, not `skip`. </summary>
-	public static Creature NextTarget( Vector3 from, Vector3 dir, float range, Creature skip, Func<Creature, bool> exclude = null, float minDot = ChainCone )
+	/// <summary>
+	/// The next enemy a ball (or a flung enemy) could go on to: in front of `dir` within `range`, not `skip`, near and
+	/// straight ahead first (`nearest`: just the nearest). One behind a wall is passed over for the next (issue #69: balls
+	/// were sent into the rock).
+	/// </summary>
+	public static Creature NextTarget( Vector3 from, Vector3 dir, float range, Creature skip, Func<Creature, bool> exclude = null, float minDot = ChainCone, bool nearest = false )
 	{
-		Creature best = null;
-		var bestScore = float.MaxValue;
-		foreach ( var c in Creature.Everyone )
+		blocked.Clear();
+		for ( var tries = 0; tries < 3; tries++ )
 		{
-			if ( c == skip || !GodotObject.IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || (exclude?.Invoke( c ) ?? false) ) continue;
-			var to = SkillFx.NearestPart( c, from ) - from;
-			var d = to.Length();
-			if ( d > range || d < 0.2f ) continue;
-			var dot = (to / d).Dot( dir );
-			if ( dot < minDot ) continue;
-			var score = d * (2f - dot);   // near and straight ahead
-			if ( score < bestScore ) { bestScore = score; best = c; }
+			Creature best = null;
+			var bestScore = float.MaxValue;
+			foreach ( var c in Creature.Everyone )
+			{
+				if ( c == skip || !GodotObject.IsInstanceValid( c ) || !c.IsEnemy || c.IsDead || blocked.Contains( c ) || (exclude?.Invoke( c ) ?? false) ) continue;
+				var to = SkillFx.NearestPart( c, from ) - from;
+				var d = to.Length();
+				if ( d > range || d < 0.2f ) continue;
+				var dot = (to / d).Dot( dir );
+				if ( dot < minDot ) continue;
+				var score = nearest ? d : d * (2f - dot);   // near and straight ahead
+				if ( score < bestScore ) { bestScore = score; best = c; }
+			}
+			if ( best is null || Clear( best, from, AimAt( best, from ) ) ) return best;
+			blocked.Add( best );
+			LineBlocked++;
 		}
-		return best;
+		return null;
+	}
+	static readonly HashSet<Creature> blocked = new();
+	/// <summary> Tests: targets passed over because a wall was in the way. </summary>
+	public static int LineBlocked;
+
+	/// <summary> Nothing solid (the world: rock, wrecks, the sea floor) between the two points. </summary>
+	static bool Clear( Node3D context, Vector3 from, Vector3 to ) => !Trace.Ray( context, from, to, Layers.World ).Hit;
+
+	// Each creature's parts, gathered once a frame (every ball asked all the parts in the game for its target, every frame).
+	static readonly Dictionary<Creature, List<CreaturePart>> partsOf = new();
+	static ulong partsFrame = ulong.MaxValue;
+	static int partsBuilds;
+
+	/// <summary> A creature's shootable parts this frame (null if none). </summary>
+	public static List<CreaturePart> PartsOf( Creature c )
+	{
+		var frame = Engine.GetProcessFrames();
+		if ( frame != partsFrame )
+		{
+			partsFrame = frame;
+			if ( ++partsBuilds % 600 == 0 ) partsOf.Clear();   // drop the dead now and then
+			foreach ( var list in partsOf.Values ) list.Clear();
+			foreach ( var p in CreaturePart.All )
+			{
+				if ( !GodotObject.IsInstanceValid( p ) || p.Creature is not Creature owner ) continue;
+				if ( !partsOf.TryGetValue( owner, out var list ) ) partsOf[owner] = list = new();
+				list.Add( p );
+			}
+		}
+		return partsOf.TryGetValue( c, out var parts ) && parts.Count > 0 ? parts : null;
 	}
 
-	/// <summary> Where to send a ball at an enemy: the middle of its parts (its nearest part can be a leg tip a ball slips past). </summary>
+	/// <summary> The middle of an enemy's parts (its nearest part can be a leg tip a ball slips past). </summary>
 	public static Vector3 AimPoint( Creature c )
 	{
+		if ( PartsOf( c ) is not { } parts ) return c.GlobalPosition + Vector3.Up * 0.4f;
 		var sum = Vector3.Zero;
-		var n = 0;
-		foreach ( var p in CreaturePart.All ) if ( GodotObject.IsInstanceValid( p ) && p.Creature == c ) { sum += p.GlobalPosition; n++; }
-		return n > 0 ? sum / n : c.GlobalPosition + Vector3.Up * 0.4f;
+		foreach ( var p in parts ) sum += p.GlobalPosition;
+		return sum / parts.Count;
+	}
+
+	/// <summary> Parts spread further than this from their middle: a big one (a boss), aimed at part by part. </summary>
+	public const float BigSpread = 2.5f;
+
+	/// <summary> Whether an enemy is big enough that its middle may be open water (a boss's coils, legs or arms). </summary>
+	public static bool IsBig( Creature c )
+	{
+		if ( PartsOf( c ) is not { } parts ) return false;
+		var middle = AimPoint( c );
+		foreach ( var p in parts ) if ( p.GlobalPosition.DistanceSquaredTo( middle ) > BigSpread * BigSpread ) return true;
+		return false;
+	}
+
+	/// <summary>
+	/// Where a ball from `from` should go at an enemy (issue #69). Most: the middle of its parts. A big one: its nearest
+	/// weak spot the ball can see, else its nearest part it can see (the middle of a boss can be open water).
+	/// </summary>
+	public static Vector3 AimAt( Creature c, Vector3 from )
+	{
+		var middle = AimPoint( c );
+		if ( !IsBig( c ) ) return middle;
+		var parts = PartsOf( c );
+		CreaturePart weak = null, any = null;
+		float weakD = float.MaxValue, anyD = float.MaxValue;
+		foreach ( var p in parts )
+		{
+			var d = p.GlobalPosition.DistanceSquaredTo( from );
+			if ( c.WeakSpot( p.Index ) && d < weakD ) { weakD = d; weak = p; }
+			if ( d < anyD ) { anyD = d; any = p; }
+		}
+		if ( weak is not null && Clear( c, from, weak.GlobalPosition ) ) return weak.GlobalPosition;
+		return any?.GlobalPosition ?? middle;
 	}
 
 	/// <summary> The pinball hit sounds (cut from the user's recordings), a little higher up a chain. Played well over
@@ -287,6 +367,7 @@ public partial class Pinball : BotBall
 			return;
 		}
 		if ( chasing is null ) return;
+		if ( chaseDelay > 0f ) { chaseDelay -= dt; return; }   // out from a lone boss first, then back at it
 		chaseLeft -= dt;
 		if ( !IsInstanceValid( chasing ) || chasing.IsDead )
 		{
@@ -295,7 +376,7 @@ public partial class Pinball : BotBall
 		}
 		if ( chasing is null || chaseLeft <= 0f ) { chasing = null; return; }
 		var speed = MathF.Max( Velocity.Length(), PinballFx.BumperKick );
-		var want = (PinballFx.AimPoint( chasing ) - GlobalPosition).SafeNormal() * speed;
+		var want = (PinballFx.AimAt( chasing, GlobalPosition ) - GlobalPosition).SafeNormal() * speed;
 		Velocity = Velocity.Lerp( want, MathF.Min( 1f, dt * 30f ) ).Normalized() * speed;
 	}
 
@@ -315,7 +396,7 @@ public partial class Pinball : BotBall
 			foreach ( var c in Creature.Everyone )
 			{
 				if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead ) continue;
-				var to = PinballFx.AimPoint( c ) - GlobalPosition;
+				var to = PinballFx.AimAt( c, GlobalPosition ) - GlobalPosition;
 				var d = to.Length();
 				if ( d > SeekRange || d < 0.01f ) continue;
 				var along = heading.Dot( to / d );
@@ -328,7 +409,7 @@ public partial class Pinball : BotBall
 		var speed = Velocity.Length();
 		var dir = Velocity / MathF.Max( speed, 0.01f );
 		// Already going to hit it: leave the line alone (steering into its middle bounces the ball straight back and ends the chain).
-		var off = PinballFx.AimPoint( seeking ) - GlobalPosition;
+		var off = PinballFx.AimAt( seeking, GlobalPosition ) - GlobalPosition;
 		if ( (off - dir * off.Dot( dir )).Length() < SeekHitWidth ) return;
 		var want = off.SafeNormal();
 		var angle = dir.AngleTo( want );
@@ -336,6 +417,9 @@ public partial class Pinball : BotBall
 	}
 
 	const float SeekTurn = 3.5f, SeekCone = 0.9f, SeekRange = 40f, SeekHitWidth = 0.3f;
+	float chaseDelay;
+	int bossReturns;
+
 	bool hitEnemy;
 	float sinceSeek = 1f;
 	Creature seeking;
@@ -379,7 +463,7 @@ public partial class Pinball : BotBall
 		if ( next is not null )
 		{
 			// Aimed a little high, as gravity takes it down on the way.
-			var to = PinballFx.AimPoint( next ) - GlobalPosition;
+			var to = PinballFx.AimAt( next, GlobalPosition ) - GlobalPosition;
 			var outSpeed = MathX.Clamp( MathF.Max( speed * BumperGain, PinballFx.BumperKick ), 0f, PinballFx.MaxBallSpeed );
 			var want = (to + Vector3.Up * 0.5f * Gravity * MathF.Pow( to.Length() / outSpeed, 2f )).SafeNormal();
 			dir = dir.Lerp( want, MathF.Min( 1f, aim ) ).SafeNormal();
@@ -390,10 +474,19 @@ public partial class Pinball : BotBall
 			toBumper = bumper;
 			dir = (bumper.Top - GlobalPosition).SafeNormal();
 		}
+		else if ( bossReturns < PinballFx.BossReturns && PinballFx.IsBig( c ) )
+		{
+			// A lone boss and no bumper (issue #69: the ball just flew off): out, then back at another part of it.
+			bossReturns++;
+			PinballFx.BossReturned++;
+			next = c;
+			dir = (dir + Vector3.Up * 0.35f).SafeNormal();
+		}
 		else dir = (dir + Vector3.Up * 0.08f).SafeNormal();
 		holdFor = PinballFx.BumpPause;
 		chasing = next;
-		chaseLeft = next is null ? 0f : 0.9f;
+		chaseDelay = next == c ? PinballFx.BossReturnOut : 0f;
+		chaseLeft = next is null ? 0f : 0.9f + chaseDelay;
 		if ( next is not null ) toBumper = null;
 		return dir * MathX.Clamp( MathF.Max( speed * BumperGain, PinballFx.BumperKick ), 0f, PinballFx.MaxBallSpeed );
 	}
@@ -433,7 +526,7 @@ public partial class Pinball : BotBall
 			{
 				PinballFx.Splits++;
 				var dir = (-Velocity.SafeNormal() + Rng.OnSphere() * 0.8f + Vector3.Up * 0.3f).SafeNormal();
-				if ( PinballFx.NextTarget( at, dir, PinballFx.ChainRange, c ) is { } t ) dir = (PinballFx.AimPoint( t ) - at).SafeNormal();
+				if ( PinballFx.NextTarget( at, dir, PinballFx.ChainRange, c ) is { } t ) dir = (PinballFx.AimAt( t, at ) - at).SafeNormal();
 				Fire( weapon, owner, GlobalPosition + dir * 0.3f, dir * MathF.Max( speed, PinballFx.BumperKick ), damage * 0.6f, true );
 			}
 		}

@@ -11,7 +11,7 @@ public static class KrakenFx
 	// ---- Grip (left hold, user's ask 12/5; replaced the Swat): auto aimed at the mob nearest the crosshair within
 	// `GripCone` and `GripRange`, held `GripLift` up while the power bar runs 0 to 1 and back (`GripCycle` s each way),
 	// slammed down on letting go for `GripMin` (green) to `GripMax` (red). ----
-	public const float GripRange = 12f, GripCone = 22f, GripReachSpeed = 45f, GripLift = 1.3f, GripCycle = 0.9f, GripMaxHold = 5f;
+	public const float GripRange = 12f, GripCone = 22f, GripReachSpeed = 45f, GripLift = 1.3f, GripRaise = 2.4f /* more lift as the bar fills to red (user's ask) */, GripCycle = 0.9f, GripMaxHold = 5f;
 	public const float GripMin = 30f, GripMax = 130f, GripRed = 0.85f, GripSlamSpeed = 18f, GripCooldown = 0.35f, GripRetry = 0.15f, GripBack = 0.2f, SlamSkid = 1.5f;
 	public const float SpikeScale = 1.5f;
 	public const float HeavyArmPer = 0.09f, LongReachPer = 1.5f;

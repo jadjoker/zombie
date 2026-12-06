@@ -706,7 +706,8 @@ line here with every change.
   click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
   nearest the crosshair in a 22 degree cone out to `GripRange` 12 m, in sight; Long Reach +1.5 m a rank), wraps it with
   the squeeze's coil (`KrakenSqueeze.Hold`, `Gripping`: no crush, no stretch) and holds it 1.3 m off the floor
-  (`GripLift`). While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
+  (`GripLift`), rising with the bar up to `GripRaise` 2.4 m more at red (user's ask; the coil goes with it; kept 2 m under
+  any roof); the bar falling brings it back down. While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
   `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
   down onto the floor (`Slam`, `KrakenFlight.Launch` down) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
   Arm +9% a rank; "SLAM!" past `GripRed` 0.85). A tap grabs and slams at once, low. Each grab spends a round from the
@@ -992,10 +993,11 @@ line here with every change.
   itself takes its eels. Online: the host runs the pack and eels; a joiner's pack is a ring only (`withEels: false`), the eels
   are Bloober puppets (look flag `Small`), the ring's state is `NetWrite`. The dive's column of Bloobers is unchanged.
   Dev menu: Enemies, Spawn an enemy, Six-pack eels. Test: `--sixpack` (shots need a window).
-  Playtest #27: the pack and eels are `Size` 1.2 (20% bigger) with `HealthScale` 3x health; the first hit on the pack or a
+  Playtest #27: the pack and eels are `Size` 1.5 (1.2, then 25% more, user's asks) with `HealthScale` 3x health; the first hit on the pack or a
   wrapped eel does no damage and snaps the plastic (`Health.Absorb` -> `Shield` -> `FirstHit`, counted in `Shielded`), so the
   eels scatter; a kill blow (`KillHit`) still goes through. A Pinball-Bot ball hitting a wrapped pack bounces on to another
-  mob in range, never that pack's own eels (`PinballFx.PackBounces`).
+  mob in range, never that pack's own eels (`PinballFx.PackBounces`). They bite twice as often (user's ask): the pack's
+  and each small eel's `BiteCooldown` 0.8 s (was 1.6), `RetreatTime` 0.45 / 0.4 s after a lunge (was 0.8 / 0.75).
 - Garden eels (`Creatures/GardenEel.cs`, `GardenEelLook.cs`, user's design after spotted garden eels): scenery, not the round
   (never in the wave's `alive` list, no pickups). `EelBed.Lay` (from `AreaTwo.Go`, `AbyssArea.Go` and `AtlantisArea.Go`, host and offline only)
   puts 4 to 6 beds of 2 to 4 eels packed 0.45 to 0.75 m apart on open sand (Atlantis: the dry canals); a bed grows a new eel

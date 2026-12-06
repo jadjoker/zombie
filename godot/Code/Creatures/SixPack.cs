@@ -18,7 +18,7 @@ public partial class SixPack : Creature
 	/// <summary> Loop spacing and how far each head pokes out ahead of the ring (m). </summary>
 	public const float Gap = 0.3f * Size, HeadOut = 0.15f * Size;
 	/// <summary> Playtest: the eels and the plastic 20% bigger, each eel x3 health. </summary>
-	public const float Size = 1.2f, HealthScale = 3f;
+	public const float Size = 1.5f, HealthScale = 3f;
 	/// <summary> A hit this big still lands while wrapped (a kill all, a test's kill). </summary>
 	const float KillHit = 100_000f;
 
@@ -28,10 +28,10 @@ public partial class SixPack : Creature
 	public float MinAltitude = 30f;
 	public float BiteRange = 85f;
 	public float BiteDamage = 2f;         // per eel still in the ring
-	public float BiteCooldown = 1.6f;
+	public float BiteCooldown = 0.8f;   // (user's ask: bite more often, was 1.6)
 	public float LungeSpeed = 470f;
 	public float LungeTime = 0.3f;
-	public float RetreatTime = 0.8f;
+	public float RetreatTime = 0.45f;   // (was 0.8)
 
 	/// <summary> Tests: packs made, rings broken, eels let go, pack bites. </summary>
 	public static int Made, Broke, Freed, Bites;
@@ -378,7 +378,8 @@ public partial class Bloober
 		BiteRange = 60f;
 		BiteReach = 22f;
 		BiteDamage = 4f;
-		BiteCooldown = 1.6f;
+		BiteCooldown = 0.8f;   // (user's ask: bite more often, was 1.6)
+		RetreatTime = 0.4f;
 		LungeSpeed = 520f;
 		SegmentHealth = 9f * SixPack.HealthScale;
 		MinAltitude = 18f;

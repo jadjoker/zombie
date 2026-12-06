@@ -50,15 +50,21 @@ public partial class AutoTest
 		var hp = 0f;
 		var barPeak = 0f;
 		var fell = false;
+		float lowAt = 99f, highAt = -99f;
 		for ( var t = 0f; t < KrakenFx.GripCycle * 1.6f; t += 0.03f )
 		{
 			var p = gun.GripPower;
+			var y = gripped.GlobalPosition.Y - floorY;
+			if ( p < 0.25f ) lowAt = MathF.Min( lowAt, y );
+			if ( p > 0.85f ) highAt = MathF.Max( highAt, y );
 			if ( p > barPeak ) barPeak = p;
 			else if ( barPeak > 0.9f && p < barPeak - 0.15f ) fell = true;
 			await Wait( 0.03f );
 		}
 		if ( shots is not null ) await Shot( "kraken_grip" );
 		Check( barPeak > 0.9f && fell, $"the grip bar did not run up to red and bounce back (peak {barPeak:0.00})" );
+		GD.Print( $"[autotest] krakenbot: held {lowAt:0.00} m up near green, {highAt:0.00} m near red" );
+		Check( highAt > lowAt + 1f, $"the gripped crab did not rise with the bar ({lowAt:0.00} m at green, {highAt:0.00} m at red)" );
 		// Let go near the top: thrown to the floor for close to full damage.
 		for ( var i = 0; i < 120 && gun.GripHolding && gun.GripPower < 0.92f; i++ ) await Wait( 0.01f );
 		var before = Hp( gripped );

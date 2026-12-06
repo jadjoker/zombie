@@ -260,8 +260,12 @@ public partial class PlayerWeapon
 		if ( grip is null || !IsInstanceValid( grip ) || grip.IsQueuedForDeletion() || !GripTargetGood ) { grip = null; Retract(); return; }
 		gripHeld += dt;
 		grip.From = KMuzzle();
-		// Up off the floor, and kept within reach of the robot.
-		var lift = gripFloor + Vector3.Up * KrakenFx.GripLift;
+		// Up off the floor, higher as the bar fills toward red (user's ask: the mob and its coil rise with the bar), kept
+		// under any roof and within reach of the robot.
+		var up = KrakenFx.GripLift + KrakenFx.GripRaise * GripPower;
+		var roof = Trace.Ray( controller, gripFloor + Vector3.Up * 0.5f, gripFloor + Vector3.Up * (up + 2f), Layers.World );
+		if ( roof.Hit ) up = MathF.Max( KrakenFx.GripLift * 0.5f, MathF.Min( up, roof.HitPosition.Y - gripFloor.Y - 2f ) );
+		var lift = gripFloor + Vector3.Up * up;
 		var flat = (lift - KEye).Flat();
 		var most = GripRangeNow;
 		if ( flat.Length() > most ) lift -= flat.SafeNormal() * (flat.Length() - most);

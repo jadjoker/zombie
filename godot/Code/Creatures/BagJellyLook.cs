@@ -44,15 +44,9 @@ public partial class BagJelly
 		AddChild( body );
 		bell = new Node3D { Name = "Bell" };
 		body.AddChild( bell );
-		// The bag: a puffed dome and its open skirt, a dim squid-ish body inside.
-		SmoothKit.Ball( bell, new Vector3( 0f, 0.06f, 0f ), new Vector3( 2f * Radius, 1.7f * Radius, 2f * Radius ), Plastic, null, "Bag" );
-		var skirt = new MeshInstance3D
-		{
-			Name = "Bag Skirt", MaterialOverride = Plastic, Position = new Vector3( 0f, -Radius * 0.62f, 0f ),
-			Mesh = new CylinderMesh { TopRadius = Radius * 0.88f, BottomRadius = Radius * 0.7f, Height = Radius * 0.5f, CapTop = false, CapBottom = false, RadialSegments = 18, Rings = 1 },
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-		};
-		bell.AddChild( skirt );
+		// The bag: a wrinkled dome cinched into the gum ring, open underneath (the mouth); a dim squid-ish body inside.
+		var mouthY = -Radius * 0.86f;
+		SmoothKit.Put( bell, SmoothKit.Cached( "bagjelly_bag", () => BagMesh( mouthY ) ), Plastic, "Bag" ).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 		Sculpt.Blob( bell, new Vector3( 0f, 0.02f, 0.02f ), new Vector3( 0.3f, 0.34f, 0.28f ), Innards, name: "Squid Body" );
 
 		// The eyes: the classic alien eyes on the squid inside, looking out through the plastic.
@@ -71,7 +65,6 @@ public partial class BagJelly
 		}
 
 		// Teeth: a ring of little fangs round the opening, pointing down and in, on a dark gum.
-		var mouthY = -Radius * 0.86f;
 		var gum = new MeshInstance3D
 		{
 			Name = "Gum", MaterialOverride = Gum, Position = new Vector3( 0f, mouthY, 0f ),
@@ -120,6 +113,45 @@ public partial class BagJelly
 		var core = CreaturePart.Create( this, 0, "Bag Jelly", Radius * 1.05f );
 		body.AddChild( core );
 	}
+
+	/// <summary>
+	/// The bag's dome: an egg of plastic from the top down to the gum ring (its rim sits on the ring, 0.68 R out, so the
+	/// bottom is open), crumpled with creases and pleats that bunch where it is cinched. No cap: the mouth is open.
+	/// </summary>
+	static ArrayMesh BagMesh( float mouthY )
+	{
+		const int Rows = 20, Sides = 44;
+		const float RimOut = 0.7f;
+		var ry = Radius * 0.95f;
+		var end = MathF.PI - MathF.Asin( RimOut );
+		var cy = mouthY - MathF.Cos( end ) * ry;
+		Vector3 At( int r, int k )
+		{
+			var phi = r / (float)Rows * end;
+			var a = k % Sides / (float)Sides * MathF.Tau;
+			// Creases across the dome, finer pleats round the rim, none at the very top (one point there).
+			var crease = 0.05f * MathF.Sin( 7f * a + 2.1f * MathF.Sin( 3f * phi ) ) + 0.03f * MathF.Sin( 11f * a - 4f * phi + 1.7f )
+				+ 0.04f * MathF.Sin( 3f * a + 0.5f ) * MathF.Sin( 5f * phi ) + 0.025f * MathF.Sin( 17f * a + 9f * phi );
+			var pleat = 0.03f * MathF.Sin( 14f * a );
+			var rim = Ease( (phi - end * 0.8f) / (end * 0.2f) );
+			var d = (crease * (1f - 0.7f * rim) + pleat * rim) * Ease( phi / 0.6f );
+			var p = new Vector3( MathF.Sin( a ) * MathF.Sin( phi ) * Radius, MathF.Cos( phi ) * ry, -MathF.Cos( a ) * MathF.Sin( phi ) * Radius );
+			return new Vector3( 0f, cy, 0f ) + p * (1f + d);
+		}
+		var st = new SurfaceTool();
+		st.Begin( Mesh.PrimitiveType.Triangles );
+		for ( var r = 0; r < Rows; r++ )
+			for ( var k = 0; k < Sides; k++ )
+				// Rows go downward: wound clockwise seen from outside (as SmoothKit.Loft).
+				// No UVs (plain plastic), so Index() welds the seam and the top point and the normals stay smooth there.
+				foreach ( var (rr, kk) in new[] { (r, k), (r + 1, k), (r + 1, k + 1), (r, k), (r + 1, k + 1), (r, k + 1) } )
+					st.AddVertex( At( rr, kk ) );
+		st.Index();
+		st.GenerateNormals();
+		return st.Commit();
+	}
+
+	static float Ease( float x ) => SmoothKit.Ease( x );
 
 	void Pose( float dt )
 	{

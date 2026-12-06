@@ -24,6 +24,10 @@ public static class ShipWreck
 	/// <summary> How much bigger than the first 1.2x build: the sand heaped against it grows the same. </summary>
 	const float Grown = Scale / 1.2f;
 	public const float FloorB = 4f, FloorA = 8.5f, DeckMain = 13f, Wall = 0.35f, Slab = 0.35f;
+	/// <summary> The orlop under deck B (issue #72): the engine room and the cargo hold, from the stern to `HoldEnd`. </summary>
+	public const float FloorHold = 0.75f, HoldEnd = -8f, EngineEnd = -27f;
+	/// <summary> The stair down from deck B's stern room to the engine room: its top edge, bottom end and line across. </summary>
+	public const float SternStairTop = -45.5f, SternStairBottom = -33f, SternStairZ = -3.4f, SternStairWidth = 3.6f;
 
 	/// <summary> True on the wreck site once the ship has been placed (the ground then shapes itself round it). </summary>
 	public static bool Placed { get; private set; }
@@ -99,7 +103,7 @@ public static class ShipWreck
 	sealed class Kit : MeshKit
 	{
 		public Kit( Node3D node ) : base( node, Materials, "Ship Body",
-			new[] { "glass", "glow_warm", "glow_green", "glow_purple", "vine", "kudzu_green", "kudzu_dark", "kudzu_purple" } ) { }
+			new[] { "glass", "glow_warm", "glow_green", "glow_purple", "glow_orange", "glow_blue", "glow_teal", "vine", "kudzu_green", "kudzu_dark", "kudzu_purple" } ) { }
 	}
 
 	static StandardMaterial3D Mat( Color c, float rough = 0.75f, float metal = 0f ) => new() { AlbedoColor = c, Roughness = rough, Metallic = metal };
@@ -127,6 +131,11 @@ public static class ShipWreck
 		["glow_warm"] = Glow( new Color( 1f, 0.82f, 0.5f ), 2.4f ),
 		["glow_green"] = Glow( new Color( 0.3f, 1f, 0.28f ), 2.6f ),
 		["glow_purple"] = Glow( new Color( 0.66f, 0.22f, 1f ), 2.2f ),
+		// Each section its own colour (issue #72, finding your way): the crew's blue, the engines' orange, the hold's teal.
+		["glow_orange"] = Glow( new Color( 1f, 0.45f, 0.12f ), 3f ),
+		["glow_blue"] = Glow( new Color( 0.35f, 0.6f, 1f ), 2.4f ),
+		["glow_teal"] = Glow( new Color( 0.2f, 1f, 0.85f ), 2.4f ),
+		["crate"] = Mat( new Color( 0.5f, 0.38f, 0.22f ), 0.9f ),
 		// Alien kudzu: near-black vines, leaves in neon green, deep green and purple (the reef's alien colours).
 		["vine"] = Mat( new Color( 0.05f, 0.09f, 0.04f ), 0.7f ),
 		["kudzu_green"] = new StandardMaterial3D { AlbedoColor = new Color( 0.3f, 0.85f, 0.22f ), Roughness = 0.55f, EmissionEnabled = true, Emission = new Color( 0.3f, 0.9f, 0.2f ), EmissionEnergyMultiplier = 0.25f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
@@ -153,7 +162,10 @@ public static class ShipWreck
 		Cabins( kit, random, R, down );
 		Dining( kit, random, R, down, hang );
 		Kitchen( kit, random, R, down, hang );
+		Stern( kit, new Random( 1915 ) );
+		Bow( kit, new Random( 1916 ) );
 		Topside( kit, random, R );
+		Bridge( kit );
 		// Alien growth: glowing pores on the hull outside.
 		for ( var i = 0; i < 90; i++ )
 		{
@@ -165,6 +177,7 @@ public static class ShipWreck
 		Kudzu( kit, down );
 		kit.Commit();
 		Lights();
+		Signs();
 		GD.Print( $"[ship] {kit.Pieces} pieces in {Root.GetChildCount() - 1} meshes, {kit.Solids} colliders" );
 		return Root;
 	}
@@ -392,7 +405,17 @@ public static class ShipWreck
 			var w = HalfBeam( x ) - Wall * 0.5f;
 			if ( w < 1.2f ) continue;
 			// Deck B: whole. Deck A: an opening over the grand staircase at the bow end. Main deck: one over the aft stair.
-			kit.Box( "deck_wood", new Vector3( x, FloorB, 0f ), new Vector3( seg + 0.04f, Slab, 2f * w ) );
+			if ( x > SternStairTop && x < -38f )
+			{
+				// The hole over the stair down to the engine room (issue #72), on the high side, clear of the hallway's door.
+				var z0 = SternStairZ - SternStairWidth * 0.5f;
+				var z1 = SternStairZ + SternStairWidth * 0.5f;
+				if ( w + z0 > 0.2f ) kit.Box( "deck_wood", new Vector3( x, FloorB, (-w + z0) * 0.5f ), new Vector3( seg + 0.04f, Slab, w + z0 ) );
+				kit.Box( "deck_wood", new Vector3( x, FloorB, (w + z1) * 0.5f ), new Vector3( seg + 0.04f, Slab, w - z1 ) );
+			}
+			else kit.Box( "deck_wood", new Vector3( x, FloorB, 0f ), new Vector3( seg + 0.04f, Slab, 2f * w ) );
+			// The orlop floor: the engine room and the hold.
+			if ( x < HoldEnd ) kit.Box( "rust", new Vector3( x, FloorHold, 0f ), new Vector3( seg + 0.04f, Slab, 2f * w ) );
 			Floor( kit, "carpet", x, FloorA, w, x > 26f && x < 38f );
 			Floor( kit, "deck_wood", x, DeckMain, w, x > -38.5f && x < -25f );
 		}
@@ -408,10 +431,20 @@ public static class ShipWreck
 		// past the navmesh's climb and cut the upper decks off.
 		Ramp( kit, new Vector3( 26f, FloorB, 0f ), new Vector3( 36.98f, FloorA, 0f ) );
 		Ramp( kit, new Vector3( -26f, FloorA, 0f ), new Vector3( -37.98f, DeckMain, 0f ) );
+		// Down from deck B's stern room to the engine room (issue #72): you go to the stern, then down facing the bow.
+		Ramp( kit, new Vector3( SternStairBottom, FloorHold, SternStairZ ), new Vector3( SternStairTop + 0.02f, FloorB, SternStairZ ), SternStairWidth );
+		// A rail round the hole on deck B (the top end is the way on).
+		var railY = FloorB + Slab * 0.5f + 0.55f;
+		var inner = SternStairZ + SternStairWidth * 0.5f + 0.1f;
+		kit.Box( "brass", new Vector3( (SternStairTop - 38f) * 0.5f + 0.2f, railY + 0.5f, inner ), new Vector3( -38f - SternStairTop - 0.4f, 0.08f, 0.08f ), solid: false );
+		kit.Solid( new Transform3D( Basis.Identity, new Vector3( (SternStairTop - 38f) * 0.5f + 0.2f, railY, inner ) ), new Vector3( -38f - SternStairTop - 0.4f, 1.1f, 0.12f ) );
+		kit.Box( "brass", new Vector3( -38f + 0.1f, railY + 0.5f, SternStairZ + 0.1f ), new Vector3( 0.08f, 0.08f, SternStairWidth + 0.2f ), solid: false );
+		kit.Solid( new Transform3D( Basis.Identity, new Vector3( -38f + 0.1f, railY, SternStairZ + 0.1f ) ), new Vector3( 0.12f, 1.1f, SternStairWidth + 0.2f ) );
+		for ( var x = SternStairTop + 0.5f; x < -38f; x += 1.5f ) kit.Cylinder( "brass", new Vector3( x, railY, inner ), 0.04f, 1.1f, sides: 6 );
 	}
 
 	/// <summary> A carpeted ramp whose surface runs from one floor's top to the edge of the next floor's top, flush. </summary>
-	static void Ramp( Kit kit, Vector3 from, Vector3 to )
+	static void Ramp( Kit kit, Vector3 from, Vector3 to, float width = 4.6f )
 	{
 		from.Y += Slab * 0.5f;
 		to.Y += Slab * 0.5f;
@@ -423,16 +456,16 @@ public static class ShipWreck
 		// Overhang only at the bottom (into the floor below); the top ends exactly at the upper floor's edge.
 		var length = run.Length() + 0.4f;
 		var mid = (from + to) * 0.5f - dir * 0.2f - normal * 0.15f;
-		kit.Box( "carpet", mid, new Vector3( length, 0.3f, 4.6f ), turn );
+		kit.Box( "carpet", mid, new Vector3( length, 0.3f, width ), turn );
 		foreach ( var s in new[] { -1f, 1f } )
 		{
-			kit.Box( "dark_wood", mid + normal * 0.45f + new Vector3( 0f, 0f, s * 2.45f ), new Vector3( length, 0.6f, 0.25f ), turn );
-			kit.Box( "brass", mid + normal * 1.05f + new Vector3( 0f, 0f, s * 2.45f ), new Vector3( length, 0.08f, 0.08f ), turn, solid: false );
+			kit.Box( "dark_wood", mid + normal * 0.45f + new Vector3( 0f, 0f, s * (width * 0.5f + 0.15f) ), new Vector3( length, 0.6f, 0.25f ), turn );
+			kit.Box( "brass", mid + normal * 1.05f + new Vector3( 0f, 0f, s * (width * 0.5f + 0.15f) ), new Vector3( length, 0.08f, 0.08f ), turn, solid: false );
 		}
 		// Steps drawn on the carpet.
 		var steps = (int)(length / 0.45f);
 		for ( var i = 1; i < steps; i++ )
-			kit.Box( "brass", from + run * (i / (float)steps) + normal * 0.02f, new Vector3( 0.05f, 0.04f, 4.4f ), turn, solid: false );
+			kit.Box( "brass", from + run * (i / (float)steps) + normal * 0.02f, new Vector3( 0.05f, 0.04f, width - 0.2f ), turn, solid: false );
 	}
 
 	// ---- Deck B: a hallway with cabins either side ----
@@ -776,6 +809,241 @@ public static class ShipWreck
 		kit.Box( "white", new Vector3( x0 + 1.6f, floor + 1.4f, -5.2f ), new Vector3( 2.6f, 2.8f, 2.2f ) );
 	}
 
+	// ---- The stern, low down (issue #72): deck B's stern room, the stair down, the engine room and the cargo hold ----
+
+	static void Stern( Kit kit, Random random )
+	{
+		float R( float a, float b ) => a + (float)random.NextDouble() * (b - a);
+		// Deck B's stern room (behind the hallway): a few crates on the low side, clear of the stair and the door.
+		var fb = FloorB + Slab * 0.5f;
+		for ( var i = 0; i < 5; i++ )
+		{
+			var size = R( 0.9f, 1.4f );
+			kit.Box( "crate", new Vector3( R( -44.5f, -36f ), fb + size * 0.5f, R( 3f, HalfBeam( -40f ) - 1.2f ) ), Vector3.One * size, new Basis( Vector3.Up, R( -0.4f, 0.4f ) ) );
+		}
+
+		var fy = FloorHold + Slab * 0.5f;
+		var ceiling = FloorB - Slab * 0.5f;
+		var height = ceiling - fy;
+		// The engine room: one huge engine on the low side (the stair comes down the high side), its flywheel at the stern,
+		// two boilers either side of the way on with glowing furnace doors, pipes overhead.
+		kit.Box( "iron", new Vector3( -38.5f, fy + 1f, 4.7f ), new Vector3( 10f, 2f, 2.6f ) );
+		foreach ( var x in new[] { -42f, -39.5f, -37f, -34.5f } )
+		{
+			kit.Cylinder( "steel", new Vector3( x, fy + 2.3f, 4.7f ), 0.75f, 0.6f, sides: 16 );
+			kit.Cylinder( "brass", new Vector3( x, fy + 2.65f, 4.7f ), 0.3f, 0.12f, sides: 10 );
+			kit.Cylinder( "steel", new Vector3( x, fy + 1.3f, 3.3f ), 0.12f, 1.8f, new Basis( Vector3.Right, 0.35f ), 6 );   // a connecting rod
+		}
+		kit.Cylinder( "iron", new Vector3( -44.6f, fy + 1.3f, 4.6f ), 1.2f, 0.4f, new Basis( Vector3.Right, MathF.PI * 0.5f ), 24 );
+		kit.Cylinder( "brass", new Vector3( -44.6f, fy + 1.3f, 4.6f ), 0.25f, 0.5f, new Basis( Vector3.Right, MathF.PI * 0.5f ), 10 );
+		kit.Solid( new Transform3D( Basis.Identity, new Vector3( -44.6f, fy + 1.3f, 4.6f ) ), new Vector3( 2.4f, 2.4f, 0.5f ) );
+		foreach ( var s in new[] { -1f, 1f } )
+		{
+			var at = new Vector3( -29.3f, fy + 1.25f, s * 5.4f );
+			kit.Cylinder( "rust", at, 1.2f, 3.4f, new Basis( Vector3.Back, MathF.PI * 0.5f ), 18 );
+			kit.Solid( new Transform3D( Basis.Identity, at ), new Vector3( 3.4f, 2.4f, 2.4f ) );
+			kit.Box( "glow_orange", at + new Vector3( -1.72f, -0.25f, 0f ), new Vector3( 0.05f, 0.5f, 0.7f ), solid: false );   // the furnace door, lit
+			kit.Box( "iron", at + new Vector3( -1.72f, -0.25f, 0f ), new Vector3( 0.04f, 0.62f, 0.82f ), solid: false );
+			kit.Cylinder( "iron", at + new Vector3( 0f, 1.1f, 0f ), 0.3f, height - 2.2f, sides: 10 );   // the uptake to the funnel
+			kit.Cylinder( "steel", new Vector3( -37f, ceiling - 0.35f, s * 1.8f ), 0.14f, 18f, new Basis( Vector3.Back, MathF.PI * 0.5f ), 8 );
+		}
+		// Caged work lamps down the engine room, orange.
+		for ( var x = -44f; x < EngineEnd; x += 4f )
+		{
+			kit.Sphere( "glow_orange", new Vector3( x, ceiling - 0.3f, 0f ), 0.18f, 8 );
+			kit.Cylinder( "iron", new Vector3( x, ceiling - 0.12f, 0f ), 0.05f, 0.24f, sides: 6 );
+		}
+		// The bulkhead into the hold: a big doorway in the middle (the hold's doors go in it, issue #73).
+		Bulkhead( kit, EngineEnd, fy, ceiling, 2.2f, 2.6f );
+
+		// The cargo hold: stacked crates along both sides (a few slid down to the low side), barrels, a motor car
+		// lashed down on the high side; the middle kept clear (the way on, issue #73, goes there).
+		for ( var x = EngineEnd + 1.2f; x < HoldEnd - 1f; x += R( 1.6f, 2.3f ) )
+			foreach ( var s in new[] { -1f, 1f } )
+			{
+				if ( s < 0f && x > -17.5f && x < -11f ) continue;   // the car
+				var size = R( 1.2f, 1.7f );
+				var z = s * (HalfBeam( x ) - Wall - size * 0.5f - R( 0.05f, 0.4f ));
+				kit.Box( "crate", new Vector3( x, fy + size * 0.5f, z ), Vector3.One * size, new Basis( Vector3.Up, R( -0.15f, 0.15f ) ) );
+				if ( random.NextDouble() < 0.55 )
+				{
+					var top = R( 0.9f, size );
+					kit.Box( "crate", new Vector3( x + R( -0.2f, 0.2f ), fy + size + top * 0.5f, z ), Vector3.One * top, new Basis( Vector3.Up, R( -0.4f, 0.4f ) ) );
+				}
+			}
+		for ( var i = 0; i < 6; i++ )
+		{
+			var size = R( 0.8f, 1.2f );
+			kit.Box( "crate", new Vector3( R( EngineEnd + 3f, HoldEnd - 3f ), fy + size * 0.45f, R( 3.6f, 4.6f ) ), Vector3.One * size,
+				new Basis( Vector3.Up, R( 0f, 3f ) ) * new Basis( Vector3.Right, R( -0.5f, 0.5f ) ) );
+		}
+		for ( var i = 0; i < 10; i++ )
+		{
+			var at = new Vector3( R( EngineEnd + 2f, HoldEnd - 2f ), fy + 0.5f, R( -1f, 1f ) < 0f ? R( 3.2f, 4.2f ) : R( -4.2f, -3.4f ) );
+			if ( at.Z < 0f && at.X > -18f && at.X < -10.5f ) continue;
+			kit.Cylinder( "rust", at, 0.4f, 1f, sides: 12 );
+			kit.Solid( new Transform3D( Basis.Identity, at ), new Vector3( 0.8f, 1f, 0.8f ) );
+		}
+		// The motor car: body, cab, bonnet, wheels, lamps.
+		var car = new Vector3( -14.2f, fy, -5.2f );
+		kit.Box( "hull_red", car + new Vector3( 0f, 0.75f, 0f ), new Vector3( 4f, 0.7f, 1.7f ) );
+		kit.Box( "iron", car + new Vector3( -0.6f, 1.45f, 0f ), new Vector3( 1.9f, 0.75f, 1.6f ) );
+		kit.Box( "brass", car + new Vector3( 1.8f, 0.85f, 0f ), new Vector3( 0.15f, 0.5f, 1.2f ), solid: false );
+		foreach ( var (dx, dz) in new[] { (1.3f, 0.85f), (1.3f, -0.85f), (-1.3f, 0.85f), (-1.3f, -0.85f) } )
+			kit.Cylinder( "iron", car + new Vector3( dx, 0.4f, dz ), 0.4f, 0.22f, new Basis( Vector3.Right, MathF.PI * 0.5f ), 14 );
+		foreach ( var dz in new[] { -0.55f, 0.55f } ) kit.Sphere( "glow_warm", car + new Vector3( 1.95f, 1f, dz ), 0.13f, 8 );
+		// Cargo lamps down the middle, teal, and the hold's far end shut.
+		for ( var x = EngineEnd + 3f; x < HoldEnd; x += 6f ) kit.Box( "glow_teal", new Vector3( x, ceiling - 0.05f, 0f ), new Vector3( 1.2f, 0.06f, 0.3f ), solid: false );
+		Bulkhead( kit, HoldEnd, fy, ceiling, 0f, 0f );
+	}
+
+	/// <summary> A steel wall across the ship at `x` from the floor to the ceiling, with a doorway `doorHalf` wide each side of the middle and `doorHeight` tall (none when 0). </summary>
+	static void Bulkhead( Kit kit, float x, float floor, float ceiling, float doorHalf, float doorHeight )
+	{
+		var w = HalfBeam( x ) - Wall * 0.5f;
+		var height = ceiling - floor;
+		if ( doorHalf <= 0f ) { kit.Box( "steel", new Vector3( x, floor + height * 0.5f, 0f ), new Vector3( 0.2f, height, 2f * w ) ); return; }
+		foreach ( var s in new[] { -1f, 1f } )
+			kit.Box( "steel", new Vector3( x, floor + height * 0.5f, s * (w + doorHalf) * 0.5f ), new Vector3( 0.2f, height, w - doorHalf ) );
+		kit.Box( "steel", new Vector3( x, floor + doorHeight + (height - doorHeight) * 0.5f, 0f ), new Vector3( 0.2f, height - doorHeight, 2f * doorHalf ) );
+		// Rivets round the doorway.
+		for ( var i = 0; i < 10; i++ )
+			foreach ( var s in new[] { -1f, 1f } )
+				kit.Sphere( "brass", new Vector3( x - 0.12f, floor + 0.2f + i * doorHeight / 10f, s * (doorHalf + 0.15f) ), 0.04f, 4 );
+	}
+
+	// ---- The bow (issue #72): crew quarters and the chain locker on deck B, the crew's mess on deck A ----
+
+	static void Bow( Kit kit, Random random )
+	{
+		float R( float a, float b ) => a + (float)random.NextDouble() * (b - a);
+		var fb = FloorB + Slab * 0.5f;
+		// Two-tier bunks along both sides, a locker at each end, kit bags dropped about.
+		for ( var x = 38f; x < 43f; x += 2.5f )
+			foreach ( var s in new[] { -1f, 1f } )
+			{
+				var z = s * (HalfBeam( x + 1.2f ) - Wall - 0.5f);
+				foreach ( var y in new[] { 0.45f, 1.6f } )
+				{
+					kit.Box( "iron", new Vector3( x + 1.2f, fb + y, z ), new Vector3( 2.1f, 0.12f, 0.95f ), solid: y < 1f );
+					kit.Box( "bedding", new Vector3( x + 1.2f, fb + y + 0.1f, z ), new Vector3( 2f, 0.1f, 0.88f ), solid: false );
+				}
+				foreach ( var dx in new[] { 0.15f, 2.25f } ) kit.Cylinder( "iron", new Vector3( x + dx, fb + 1f, z ), 0.04f, 2f, sides: 6 );
+				if ( random.NextDouble() < 0.5 ) kit.Box( "rust", new Vector3( x + R( 0.4f, 2f ), fb + 0.2f, z - s * R( 0.8f, 1.4f ) ), new Vector3( 0.6f, 0.4f, 0.4f ), new Basis( Vector3.Up, R( 0f, 3f ) ), solid: false );
+			}
+		kit.Box( "glow_blue", new Vector3( 40.5f, FloorA - Slab * 0.5f - 0.05f, 0f ), new Vector3( 2f, 0.06f, 0.3f ), solid: false );
+		// The chain locker at the very bow: heaps of anchor chain and the chain running up out of them.
+		var heap = new Vector3( 44.6f, fb, 0f );
+		for ( var i = 0; i < 40; i++ )
+		{
+			var a = R( 0f, MathF.Tau );
+			var r = R( 0f, 1.1f );
+			var y = R( 0.1f, 0.9f ) * (1f - r / 1.3f);
+			kit.Cylinder( "iron", heap + new Vector3( MathF.Cos( a ) * r, y, MathF.Sin( a ) * r ), 0.16f, 0.08f, new Basis( Vector3.Right, R( 0f, 3f ) ) * new Basis( Vector3.Up, a ), 8, 0.16f );
+		}
+		kit.Solid( new Transform3D( Basis.Identity, heap + new Vector3( 0f, 0.35f, 0f ) ), new Vector3( 2f, 0.7f, 2f ) );
+		for ( var y = 1f; y < FloorA - fb; y += 0.35f )
+			kit.Cylinder( "iron", heap + new Vector3( 0.2f, y, 0f ), 0.14f, 0.3f, new Basis( Vector3.Up, y * 3f ) * new Basis( Vector3.Right, MathF.PI * 0.5f ), 8 );
+
+		// The crew's mess on deck A: long tables along both sides with benches, mugs and plates, a stove at the end.
+		var fa = FloorA + Slab * 0.5f;
+		foreach ( var s in new[] { -1f, 1f } )
+		{
+			var z = s * (HalfBeam( 41f ) - Wall - 1.4f);
+			kit.Box( "dark_wood", new Vector3( 40.5f, fa + 0.74f, z ), new Vector3( 3.6f, 0.08f, 0.9f ), solid: false );
+			kit.Solid( new Transform3D( Basis.Identity, new Vector3( 40.5f, fa + 0.39f, z ) ), new Vector3( 3.6f, 0.78f, 0.9f ) );
+			foreach ( var dx in new[] { -1.6f, 1.6f } ) kit.Box( "dark_wood", new Vector3( 40.5f + dx, fa + 0.36f, z ), new Vector3( 0.1f, 0.72f, 0.7f ), solid: false );
+			foreach ( var dz in new[] { -0.8f, 0.8f } )
+				kit.Box( "dark_wood", new Vector3( 40.5f, fa + 0.22f, z + dz ), new Vector3( 3.4f, 0.44f, 0.3f ) );
+			for ( var i = 0; i < 5; i++ )
+				kit.Cylinder( random.NextDouble() < 0.5 ? "china" : "steel", new Vector3( 39f + i * 0.75f, fa + 0.82f, z + R( -0.3f, 0.3f ) ), 0.09f, 0.14f, sides: 8 );
+		}
+		kit.Box( "iron", new Vector3( 44.3f, fa + 0.5f, 0f ), new Vector3( 1f, 1f, 1.2f ) );
+		kit.Box( "glow_orange", new Vector3( 43.78f, fa + 0.4f, 0f ), new Vector3( 0.04f, 0.3f, 0.5f ), solid: false );
+		kit.Box( "glow_blue", new Vector3( 41f, DeckMain - Slab * 0.5f - 0.05f, 0f ), new Vector3( 2f, 0.06f, 0.3f ), solid: false );
+	}
+
+	// ---- The bridge (issue #72): a wheelhouse on the main deck ahead of the deckhouse ----
+
+	static void Bridge( Kit kit )
+	{
+		var deck = DeckMain + Slab * 0.5f;
+		const float x0 = 23.5f, x1 = 29f, hz = 5f, hh = 3f;
+		// The front: a wall to the sill, then a row of windows (mostly broken), then the roof's lip.
+		kit.Box( "white", new Vector3( x1, deck + 0.5f, 0f ), new Vector3( 0.25f, 1f, 2f * hz ) );
+		kit.Box( "white", new Vector3( x1, deck + hh - 0.3f, 0f ), new Vector3( 0.25f, 0.6f, 2f * hz ) );
+		for ( var z = -hz + 1f; z < hz; z += 2f )
+		{
+			kit.Box( "white", new Vector3( x1, deck + 1.7f, z - 1f ), new Vector3( 0.25f, 1.4f, 0.3f ) );
+			if ( MathF.Abs( z ) > 2f ) kit.Box( "glass", new Vector3( x1, deck + 1.7f, z ), new Vector3( 0.05f, 1.4f, 1.7f ), solid: false );
+		}
+		kit.Solid( new Transform3D( Basis.Identity, new Vector3( x1, deck + 1.7f, 0f ) ), new Vector3( 0.25f, 1.4f, 2f * hz ) );
+		// The sides with a doorway each, the back with one in the middle.
+		foreach ( var s in new[] { -1f, 1f } )
+		{
+			kit.Box( "white", new Vector3( (x0 + 25f) * 0.5f, deck + hh * 0.5f, s * hz ), new Vector3( 25f - x0, hh, 0.25f ) );
+			kit.Box( "white", new Vector3( (26.5f + x1) * 0.5f, deck + hh * 0.5f, s * hz ), new Vector3( x1 - 26.5f, hh, 0.25f ) );
+			kit.Box( "white", new Vector3( 25.75f, deck + 2.4f + (hh - 2.4f) * 0.5f, s * hz ), new Vector3( 1.5f, hh - 2.4f, 0.25f ) );
+			kit.Box( "white", new Vector3( x0, deck + hh * 0.5f, s * (hz + 1.2f) * 0.5f ), new Vector3( 0.25f, hh, hz - 1.2f ) );
+		}
+		kit.Box( "white", new Vector3( x0, deck + 2.4f + (hh - 2.4f) * 0.5f, 0f ), new Vector3( 0.25f, hh - 2.4f, 2.4f ) );
+		kit.Box( "white", new Vector3( (x0 + x1) * 0.5f, deck + hh + 0.15f, 0f ), new Vector3( x1 - x0 + 0.5f, 0.3f, 2f * hz + 0.5f ) );
+		// The wheel on its stand, the engine telegraph, the chart table, the compass.
+		var wheel = new Vector3( 27.5f, deck, 0f );
+		kit.Box( "dark_wood", wheel + new Vector3( 0f, 0.55f, 0f ), new Vector3( 0.4f, 1.1f, 0.4f ) );
+		var face = new Basis( Vector3.Back, MathF.PI * 0.5f );
+		kit.Cylinder( "dark_wood", wheel + new Vector3( -0.3f, 1.3f, 0f ), 0.55f, 0.06f, face, 20 );
+		kit.Cylinder( "brass", wheel + new Vector3( -0.32f, 1.3f, 0f ), 0.1f, 0.1f, face, 10 );
+		for ( var i = 0; i < 8; i++ )
+		{
+			var a = i / 8f * MathF.Tau;
+			kit.Cylinder( "dark_wood", wheel + new Vector3( -0.3f, 1.3f + MathF.Sin( a ) * 0.4f, MathF.Cos( a ) * 0.4f ), 0.025f, 0.8f, new Basis( Vector3.Right, -a + MathF.PI * 0.5f ), 5 );
+		}
+		kit.Cylinder( "brass", new Vector3( 27.8f, deck + 0.55f, 2f ), 0.12f, 1.1f, sides: 10 );
+		kit.Cylinder( "brass", new Vector3( 27.8f, deck + 1.25f, 2f ), 0.3f, 0.2f, new Basis( Vector3.Back, MathF.PI * 0.5f ), 16 );
+		kit.Solid( new Transform3D( Basis.Identity, new Vector3( 27.8f, deck + 0.7f, 2f ) ), new Vector3( 0.5f, 1.4f, 0.5f ) );
+		kit.Box( "dark_wood", new Vector3( 25.2f, deck + 0.85f, -3.6f ), new Vector3( 2f, 0.1f, 1.2f ) );
+		kit.Box( "cloth", new Vector3( 25.2f, deck + 0.91f, -3.6f ), new Vector3( 1.4f, 0.02f, 0.9f ), solid: false );
+		kit.Solid( new Transform3D( Basis.Identity, new Vector3( 25.2f, deck + 0.45f, -3.6f ) ), new Vector3( 2f, 0.9f, 1.2f ) );
+		kit.Cylinder( "brass", new Vector3( 26.2f, deck + 0.6f, -2f ), 0.2f, 1.2f, sides: 10 );
+		kit.Sphere( "glass", new Vector3( 26.2f, deck + 1.3f, -2f ), 0.25f, 10 );
+	}
+
+	/// <summary>
+	/// Way-finding (issue #72): signs at the turns, each in its section's colour, saying what is that way. Double-sided,
+	/// unshaded, so they read in the dark.
+	/// </summary>
+	static void Signs()
+	{
+		void Sign( string text, Vector3 at, float yaw, Color colour )
+		{
+			var label = new Label3D
+			{
+				Text = text, FontSize = 72, PixelSize = 0.006f, Modulate = colour, OutlineSize = 14, OutlineModulate = new Color( 0f, 0f, 0f, 0.85f ),
+			};
+			Root.AddChild( label );
+			label.Transform = new Transform3D( new Basis( Vector3.Up, yaw ), at );
+		}
+		var fb = FloorB + Slab * 0.5f;
+		var fa = FloorA + Slab * 0.5f;
+		var warm = new Color( 1f, 0.85f, 0.55f );
+		var blue = new Color( 0.55f, 0.75f, 1f );
+		var orange = new Color( 1f, 0.6f, 0.3f );
+		var teal = new Color( 0.4f, 1f, 0.9f );
+		// In the hallway by the breach, on the high side's wall: stern one way, bow the other.
+		Sign( "< ENGINE ROOM, CARGO HOLD", new Vector3( -3.5f, fb + 2.2f, -1.2f ), 0f, orange );
+		Sign( "CREW, DINING SALOON >", new Vector3( 3.5f, fb + 2.2f, -1.2f ), 0f, blue );
+		// The hallway's ends.
+		Sign( "STAIRS UP: DINING SALOON\nAHEAD: CREW QUARTERS", new Vector3( 25.6f, fb + 3.2f, 0f ), -MathF.PI * 0.5f, blue );
+		Sign( "ENGINE ROOM, CARGO HOLD\nDOWN THE STAIRS AT THE STERN", new Vector3( -33.6f, fb + 3.2f, 0f ), -MathF.PI * 0.5f, orange );
+		Sign( "DOWN: ENGINE ROOM", new Vector3( -37.8f, fb + 2.2f, SternStairZ ), MathF.PI * 0.5f, orange );
+		// The way into the hold, from the engine room.
+		Sign( "CARGO HOLD", new Vector3( EngineEnd - 0.2f, FloorHold + Slab * 0.5f + 2.75f, 0f ), -MathF.PI * 0.5f, teal );
+		// Deck A: the crew's mess at the bow, the way up at the kitchen's back.
+		Sign( "CREW MESS", new Vector3( 37.6f, fa + 3.4f, 0f ), -MathF.PI * 0.5f, blue );
+		Sign( "UP: MAIN DECK, BRIDGE", new Vector3( -25.6f, fa + 3.2f, 0f ), MathF.PI * 0.5f, warm );
+	}
+
 	// ---- Topside: deckhouse, funnels, masts, railings ----
 
 	static void Topside( Kit kit, Random random, Func<float, float, float> R )
@@ -845,6 +1113,17 @@ public static class ShipWreck
 		foreach ( var x in new[] { -24f, -6f, 12f } ) Light( new Vector3( x, FloorA - 1.2f, 0f ), new Color( 1f, 0.78f, 0.5f ), 1.1f, 10f );
 		Light( new Vector3( 4f, FloorA - 1.4f, 0f ), new Color( 0.4f, 1f, 0.45f ), 0.8f, 8f );
 		Light( new Vector3( 32f, FloorA, 0f ), warm, 1f, 9f );
+		// Issue #72's sections: the engine room orange, the hold teal, the crew blue, the bridge warm.
+		var hold = FloorHold + Slab * 0.5f;
+		// Bright enough to read the room from its door (the first pass was near black in the shots).
+		Light( new Vector3( -40f, hold + 2.4f, 0f ), new Color( 1f, 0.55f, 0.25f ), 3.2f, 11f );
+		Light( new Vector3( -31f, hold + 2f, 0f ), new Color( 1f, 0.5f, 0.2f ), 2.6f, 8f );
+		Light( new Vector3( -23f, hold + 2.5f, 0f ), new Color( 0.35f, 1f, 0.85f ), 2.6f, 10f );
+		Light( new Vector3( -13.5f, hold + 2.5f, 0f ), new Color( 0.35f, 1f, 0.85f ), 2.6f, 10f );
+		Light( new Vector3( 40.5f, FloorB + 3f, 0f ), new Color( 0.5f, 0.7f, 1f ), 2.6f, 8f );
+		Light( new Vector3( 41f, FloorA + 3f, 0f ), new Color( 0.5f, 0.7f, 1f ), 2.4f, 8f );
+		Light( new Vector3( 26.5f, DeckMain + 2.4f, 0f ), warm, 2.2f, 7f );
+		Light( new Vector3( -41f, FloorB + 3f, 2f ), new Color( 1f, 0.65f, 0.35f ), 2f, 9f );
 	}
 
 	/// <summary> A point inside the ship (ship space) in the world. </summary>
@@ -859,5 +1138,12 @@ public static class ShipWreck
 		("dining", new Vector3( 4f, FloorA + 0.6f, 0f )),
 		("kitchen", new Vector3( -19f, FloorA + 0.6f, 2.4f )),
 		("deck", new Vector3( 30f, DeckMain + 0.6f, 0f )),
+		// Issue #72: the bridge on deck, the bow's crew quarters and mess, then down at the stern to the engine room and hold.
+		("bridge", new Vector3( 26.5f, DeckMain + 0.6f, 2f )),
+		("mess", new Vector3( 40.5f, FloorA + 0.6f, 0f )),
+		("crew", new Vector3( 40f, FloorB + 0.6f, 0f )),
+		("stern room", new Vector3( -41f, FloorB + 0.6f, 2f )),
+		("engine room", new Vector3( -37f, FloorHold + 0.6f, 1f )),
+		("hold", new Vector3( -17f, FloorHold + 0.6f, 0f )),
 	};
 }

@@ -418,6 +418,15 @@ line here with every change.
   avenues, 116 marble/obsidian/crystal buildings, a turning green crystal heart, the globe on a black and gold base).
   Buildings use `MeshKit` (shared with `ShipWreck`). Stations stand behind the arrival pad, spawns on the ring street
   at 65 m, the Kraken comes up in the west plaza (`Atlantis.KrakenCentre`). Test: `--atlantis` (shots need a window).
+  The whole hull (issue #72, user's picks 12/6: too little inside, hard to find your way; tilt kept): under deck B an
+  orlop (`FloorHold`) holds the engine room (stern to `EngineEnd`: the engine on the low side, flywheel, two boilers
+  with lit furnace doors, orange work lamps) and the cargo hold (`EngineEnd` to `HoldEnd`, through a bulkhead doorway
+  where #73's hold doors go: crates, barrels, a motor car, teal lamps, the middle kept clear for the way on). The way
+  down is a stair from deck B's stern room (`SternStairTop`..`SternStairBottom`, high side, railed). The bow has crew
+  bunks and the chain locker on deck B and the crew's mess on deck A; a wheelhouse (`Bridge`) stands on the main deck
+  ahead of the deckhouse. Each section has its own light colour (crew blue, engines orange, hold teal) and `Signs`
+  (Label3D) at the turns. `--teleport` walks to every room in `ShipWreck.Rooms` (13 now) and holds the wave 12 suit
+  malfunction off while standing in each; with `--shots`, pictures of the new rooms.
   The wreck is built at `ShipWreck.Scale` (1.2, then 1.8x that, 2.16, user's ask: room for loot rooms) through its frame; the sand heaped against it
   grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads

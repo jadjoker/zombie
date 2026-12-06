@@ -1409,4 +1409,5 @@ line here with every change.
 
 ## Screen look setting (Flat, Flat + detail, Clean)
 - Pause menu "Screen look" button cycles Flat, Flat + detail, Clean. Saved as video/look in the settings file; empty keeps the level's own (Flat). `game/look` in project settings still wins for dev runs.
-- Flat + detail (`Look.FlatDetail`, style 13): Flat's bands on a blurred copy so they follow the light, then the texture put back as sharp/blurred ratio (80%), saturation 1.4. Scanned textures keep their grain without Flat's streaks.
+- Flat + detail (`Look.FlatDetail`, style 13): Flat's bands on the brightness of a blurred copy, applied as a brightness scale (0.6 to 1.5) on the sharp image, saturation 1.15. Textures keep their own colour and grain. The first version (colour bands times a detail ratio) blew dark rooms out to pure red and green; its first shots hid that because the .glsl had not been reimported (run `--headless --import` after editing a compute shader, or shots show the old one).
+- Ship texture pass (12/6): cloth and bedding Fabric019, brass and silver Metal038 tinted, silt Ground054, books dyed Leather037, funnels (buff) and hazard stripes and the ammo locker PaintedMetal013 tinted, hold doors MetalPlates006. Left smooth on purpose: china, glass, glows, kudzu.

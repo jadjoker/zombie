@@ -9,7 +9,8 @@ using Godot;
 public static class ShipTextures
 {
 	public const string Planks = "Planks037A", DarkWood = "WoodFloor064", Plates = "MetalPlates006", Rust = "Rust009",
-		Paint = "PaintedMetal013", Tiles = "Tiles054", Carpet = "Fabric026", Wallpaper = "Wallpaper001C", Leather = "Leather037";
+		Paint = "PaintedMetal013", Tiles = "Tiles054", Carpet = "Fabric026", Wallpaper = "Wallpaper001C", Leather = "Leather037",
+		Linen = "Fabric019", Scratched = "Metal038", Mud = "Ground054";
 
 	static Texture2D Map( string set, string kind )
 	{

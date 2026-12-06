@@ -134,14 +134,14 @@ public static class ShipWreck
 		["panel"] = ShipTextures.Scanned( ShipTextures.Wallpaper, new Color( 0.88f, 0.8f, 0.64f ), 1f ),   // cream wallpaper, damaged
 		["dark_wood"] = ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 0.72f, 0.56f, 0.46f ), 0.6f ),
 		["carpet"] = ShipTextures.Scanned( ShipTextures.Carpet, Colors.White, 0.6f ),
-		["cloth"] = Mat( new Color( 0.92f, 0.9f, 0.85f ), 0.9f ),
+		["cloth"] = ShipTextures.Scanned( ShipTextures.Linen, new Color( 0.95f, 0.93f, 0.87f ), 0.3f ),   // woven tablecloths
 		["china"] = Mat( new Color( 0.96f, 0.95f, 0.92f ), 0.25f ),
-		["silver"] = Mat( new Color( 0.78f, 0.79f, 0.82f ), 0.2f, 0.9f ),
-		["brass"] = Mat( new Color( 0.85f, 0.64f, 0.26f ), 0.3f, 0.85f ),
+		["silver"] = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 0.95f, 0.96f, 1f ), 0.15f, metal: 0.9f ),
+		["brass"] = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 1f, 0.74f, 0.36f ), 0.4f, metal: 0.85f ),   // scratched, tarnished
 		["steel"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 1f, 1f, 1f ), 0.6f, metal: 0.3f ),
 		["iron"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.6f, 0.58f, 0.56f ), 0.6f, metal: 0.2f ),
-		["buff"] = Mat( new Color( 0.84f, 0.6f, 0.3f ), 0.7f ),
-		["bedding"] = Mat( new Color( 0.75f, 0.72f, 0.66f ), 0.95f ),
+		["buff"] = ShipTextures.Scanned( ShipTextures.Paint, new Color( 0.92f, 0.66f, 0.34f ), 1.2f ),   // buff paint (funnels), flaking
+		["bedding"] = ShipTextures.Scanned( ShipTextures.Linen, new Color( 0.78f, 0.75f, 0.68f ), 0.3f ),
 		["glass"] = new StandardMaterial3D { AlbedoColor = new Color( 0.2f, 0.45f, 0.55f, 0.35f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
 		["glow_warm"] = Glow( new Color( 1f, 0.82f, 0.5f ), 2.4f ),
 		["glow_green"] = Glow( new Color( 0.3f, 1f, 0.28f ), 2.6f ),
@@ -155,10 +155,10 @@ public static class ShipWreck
 		["tile_dark"] = ShipTextures.Scanned( ShipTextures.Tiles, new Color( 0.36f, 0.56f, 0.6f ), 0.6f ),
 		// The drained pool's floor (12/6: the dark teal read as water): pale tiles gone grey-green with silt.
 		["tile_silt"] = ShipTextures.Scanned( ShipTextures.Tiles, new Color( 0.62f, 0.62f, 0.52f ), 0.6f ),
-		["silt"] = Mat( new Color( 0.5f, 0.44f, 0.32f ), 0.95f ),
+		["silt"] = ShipTextures.Scanned( ShipTextures.Mud, new Color( 0.85f, 0.8f, 0.66f ), 1.2f ),
 		["leather"] = ShipTextures.Scanned( ShipTextures.Leather, Colors.White, 0.4f ),
-		["book_green"] = Mat( new Color( 0.12f, 0.35f, 0.18f ), 0.8f ),
-		["book_blue"] = Mat( new Color( 0.12f, 0.2f, 0.45f ), 0.8f ),
+		["book_green"] = ShipTextures.Scanned( ShipTextures.Leather, new Color( 0.4f, 0.85f, 0.5f ), 0.25f ),   // leather bindings, dyed
+		["book_blue"] = ShipTextures.Scanned( ShipTextures.Leather, new Color( 0.4f, 0.55f, 1f ), 0.25f ),
 		// Alien kudzu: near-black vines, leaves in neon green, deep green and purple (the reef's alien colours).
 		["vine"] = Mat( new Color( 0.05f, 0.09f, 0.04f ), 0.7f ),
 		["kudzu_green"] = new StandardMaterial3D { AlbedoColor = new Color( 0.3f, 0.85f, 0.22f ), Roughness = 0.55f, EmissionEnabled = true, Emission = new Color( 0.3f, 0.9f, 0.2f ), EmissionEnergyMultiplier = 0.25f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
@@ -981,7 +981,7 @@ public static class ShipWreck
 			foreach ( var dz in new[] { -0.3f, 0.3f } ) kit.Cylinder( "brass", new Vector3( x + dz, fy + rim + 0.4f, pz0 + 0.1f ), 0.04f, 0.8f, sides: 6 );
 		kit.Box( "white", new Vector3( px1 + 0.9f, fy + 0.5f, -2.5f ), new Vector3( 0.8f, 1f, 0.8f ) );
 		kit.Box( "dark_wood", new Vector3( px1 - 0.4f, fy + 1.05f, -2.5f ), new Vector3( 3f, 0.1f, 0.6f ), solid: false );
-		for ( var i = 0; i < 6; i++ ) kit.Sphere( "buff", new Vector3( R( px0 + 1f, px1 - 1f ), fy - 0.25f, R( 1f, pz1 - 0.6f ) ), R( 0.5f, 1.1f ), 8 );
+		for ( var i = 0; i < 6; i++ ) kit.Sphere( "silt", new Vector3( R( px0 + 1f, px1 - 1f ), fy - 0.25f, R( 1f, pz1 - 0.6f ) ), R( 0.5f, 1.1f ), 8 );
 		// More silt: low drifts across the basin floor, heaped toward the low side (+Z), so it reads drained.
 		for ( var i = 0; i < 14; i++ )
 		{

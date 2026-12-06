@@ -13,12 +13,17 @@ public partial class SixPack : Creature
 {
 	public static readonly List<SixPack> All = new();
 	public const int Count = 6;
+	/// <summary> Eels in a pack, rolled each spawn (user's ask: 3 to 6; the ring keeps all six loops, some empty). </summary>
+	public const int FewestEels = 3;
+	/// <summary> Tests: every pack gets this many eels instead of a roll. </summary>
+	public static int? TestEels;
+	public static int RollEels() => TestEels ?? Rng.Int( FewestEels, Count );
 	/// <summary> The ring's own health: this share of the pack's, at least `RingMin`. </summary>
 	public const float RingShare = 0.12f, RingMin = 14f;
 	/// <summary> Loop spacing and how far each head pokes out ahead of the ring (m). </summary>
 	public const float Gap = 0.3f * Size, HeadOut = 0.15f * Size;
-	/// <summary> Playtest: the eels and the plastic 20% bigger, each eel x3 health. </summary>
-	public const float Size = 1.5f, HealthScale = 3f;
+	/// <summary> Playtest: the eels and the plastic bigger (1.2, 1.5, now 1.65), each eel x3 health. </summary>
+	public const float Size = 1.65f, HealthScale = 3f;
 	/// <summary> A hit this big still lands while wrapped (a kill all, a test's kill). </summary>
 	const float KillHit = 100_000f;
 
@@ -39,6 +44,14 @@ public partial class SixPack : Creature
 	public override bool IsEnemy => false;
 	public override bool OwnGore => true;
 	public bool Broken { get; private set; }
+	/// <summary>
+	/// For this long after the plastic snaps the rest of that blow is soaked up too (user's ask: one anchor swing snapped
+	/// it on the first eel, then the same swing killed all six; it should only break the plastic).
+	/// </summary>
+	public const float SnapGrace = 0.35f;
+	double snappedAt = -99;
+	/// <summary> Just snapped: hits on the pack or its eels still do nothing. </summary>
+	public bool Guarding => Broken && Clock.Now - snappedAt < SnapGrace;
 	public float RingHealth { get; private set; }
 	public float RingMax { get; private set; }
 	public IReadOnlyList<Bloober> Eels => eels;
@@ -103,15 +116,21 @@ public partial class SixPack : Creature
 		if ( !makeEels || Puppet || Net.IsClient ) return;
 		var scene = GetTree().CurrentScene;
 		var hue = Rng.Float();
-		for ( var i = 0; i < Count; i++ )
+		// 3 to 6 eels in random loops; the pack's health is theirs, a sixth of the full pack's each.
+		var n = Math.Clamp( RollEels(), 1, Count );
+		var slots = new List<int> { 0, 1, 2, 3, 4, 5 };
+		while ( slots.Count > n ) slots.RemoveAt( Rng.Int( 0, slots.Count - 1 ) );
+		var each = health.MaxHealth / Count;
+		health.ResetTo( each * n );
+		foreach ( var i in slots )
 		{
 			var at = GlobalTransform * (SlotLocal( i ) + Vector3.Forward * HeadOut);
-			var e = Bloober.Spawn( scene, at, health.MaxHealth / Count, -GlobalBasis.Z );
+			var e = Bloober.Spawn( scene, at, each, -GlobalBasis.Z );
 			e.Small = true;
 			e.Pack = this;
 			e.Slot = i;
 			e.Hue = (hue + i * 0.07f) % 1f;
-			if ( e.Health is { } eh ) eh.Absorb = d => e.Packed ? Shield( d, (d.Position - d.Origin).SafeNormal() ) : d.Damage;
+			if ( e.Health is { } eh ) eh.Absorb = d => e.Packed || Guarding ? Shield( d, (d.Position - d.Origin).SafeNormal() ) : d.Damage;
 			eels.Add( e );
 		}
 	}
@@ -233,6 +252,8 @@ public partial class SixPack : Creature
 		}
 	}
 
+	public override float LandLift => MinAltitude * 0.6f * U.In + Gap * 2f;
+
 	void Move( Vector3 velocity, float dt )
 	{
 		var position = GlobalPosition;
@@ -245,6 +266,7 @@ public partial class SixPack : Creature
 			velocity = slide * velocity.Length();
 		}
 		var ground = Trace.Ray( this, position, position + Vector3.Down * 10f, Layers.World );
+		if ( !ground.Hit || ground.StartedSolid ) position = OutOfFloor( position, LandLift );
 		if ( ground.Hit && position.Y - ground.HitPosition.Y < MinAltitude * U.In + Gap )
 			velocity = velocity.WithY( MathF.Max( velocity.Y, 120f * U.In ) );
 		foreach ( var other in All )
@@ -284,7 +306,8 @@ public partial class SixPack : Creature
 	/// <summary> Health's Absorb while wrapped: the blow snaps the plastic instead (a kill-all still lands). </summary>
 	float Shield( DamageInfo d, Vector3 direction )
 	{
-		if ( Broken || d.Damage >= KillHit ) return d.Damage;
+		if ( d.Damage >= KillHit ) return d.Damage;
+		if ( Broken ) { if ( !Guarding ) return d.Damage; Shielded++; return 0f; }
 		FirstHit( direction.IsNearlyZero() ? -GlobalBasis.Z : direction, d.Position, null, false );
 		return 0f;
 	}
@@ -293,15 +316,22 @@ public partial class SixPack : Creature
 	void Snap( Vector3 direction )
 	{
 		Broke++;
+		var spots = MathF.Max( 1, Held );   // spots round the player, one per eel still in the plastic
 		BreakLocal( direction );
 		var centre = GlobalPosition;
+		// Each freed eel takes its own spot round the nearest player, spread evenly from the side the pack came in on
+		// (user's ask: surround the player quicker once broken apart).
+		var target = PlayerSurvivor.FindNearestAlive( centre );
+		var from = target is null ? 0f : MathF.Atan2( centre.X - target.WorldPosition.X, centre.Z - target.WorldPosition.Z );
+		var slot = 0;
 		foreach ( var e in eels )
 		{
 			if ( !IsInstanceValid( e ) || e.IsDead ) continue;
 			Freed++;
 			var out_ = (e.GlobalPosition - centre).SafeNormal();
 			if ( out_.IsNearlyZero() ) out_ = Rng.InSphere( 1f ).SafeNormal();
-			e.Release( (out_ + Vector3.Up * 0.3f - GlobalBasis.Z * 0.3f).SafeNormal() );
+			e.Release( (out_ + Vector3.Up * 0.3f - GlobalBasis.Z * 0.3f).SafeNormal(), from + slot * MathF.Tau / spots );
+			slot++;
 		}
 	}
 
@@ -310,6 +340,7 @@ public partial class SixPack : Creature
 	{
 		if ( Broken ) return;
 		Broken = true;
+		snappedAt = Clock.Now;
 		Sfx.Play( "sixpack_snap", GlobalPosition, 1f, Rng.Float( 0.9f, 1.1f ) );
 		if ( IsInstanceValid( ringPart ) ) ringPart.QueueFree();
 		var scene = GetTree()?.CurrentScene as Node3D;
@@ -386,12 +417,29 @@ public partial class Bloober
 		AimHeight = 46f;
 	}
 
-	/// <summary> Out of the ring: off this way, then hunting on its own. </summary>
-	public void Release( Vector3 push )
+	/// <summary> Freed eels race to their spot round the player this long at most, this much faster, this far out (m). </summary>
+	public const float SurroundTime = 3f, SurroundBoost = 1.7f, SurroundRing = 3.2f;
+	/// <summary> Tests: freed eels that reached their spot round the player. </summary>
+	public static int Surrounded;
+
+	/// <summary> Out of the ring: a short burst off this way, then straight to its spot round the player (angle round Y). </summary>
+	public void Release( Vector3 push, float angle )
 	{
 		heading = push.SafeNormal();
 		mode = Mode.Retreat;
-		modeTime = -Rng.Float( 0f, 0.35f );
+		modeTime = RetreatTime - Rng.Float( 0.1f, 0.2f );
 		timeSinceBite = 0f;
+		surroundAngle = angle;
+		surroundLeft = SurroundTime;
+	}
+
+	/// <summary> While surrounding: where to swim to round this player, or null once there or out of time. </summary>
+	Vector3? SurroundSpot( PlayerSurvivor target, float dt )
+	{
+		if ( surroundLeft <= 0f || target is null ) return null;
+		surroundLeft -= dt;
+		var spot = target.WorldPosition + new Vector3( MathF.Sin( surroundAngle ), 0f, MathF.Cos( surroundAngle ) ) * SurroundRing + Vector3.Up * AimHeight * U.In;
+		if ( (spot - GlobalPosition).Length() < 1.8f ) { surroundLeft = 0f; Surrounded++; return null; }
+		return spot;
 	}
 }

@@ -435,6 +435,7 @@ public partial class RockyShark : PartCreature
 	}
 
 	float HeadLength => 3.1f * HeadRadius;
+	public override float LandLift => (MinAltitude * 0.6f + HeadRadius) * U.In * Size;
 	float TailRadius => 8f;
 	float TailLength => 3.1f * TailRadius;
 	float SegmentRadius( int index ) => MathX.Lerp( 13f, 9f, index / (float)Math.Max( 1, SegmentCount - 1 ) );
@@ -451,6 +452,13 @@ public partial class RockyShark : PartCreature
 		{
 			Think( dt );
 			UpdateBite();
+		}
+		// Knocked into the sand (an anchor swing, a slam): back up on top of the floor.
+		if ( !Grabbed && !Puppet && (Engine.GetProcessFrames() + (ulong)GetInstanceId()) % 8 == 0 )
+		{
+			var at = GlobalPosition;
+			var floor = Trace.Ray( this, at, at + Vector3.Down * 10f, Layers.World );
+			if ( !floor.Hit || floor.StartedSolid ) GlobalPosition = OutOfFloor( at, LandLift );
 		}
 		UpdateOoze();
 		if ( health is not null && health.Fraction < 0.65f )

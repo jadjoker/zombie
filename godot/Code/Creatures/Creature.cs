@@ -174,6 +174,34 @@ public abstract partial class Creature : Node3D, ICreature
 	/// <summary> Where the shared burst goes off, and how big it is (1 is about a crab). </summary>
 	protected virtual Vector3 BurstCentre => GlobalPosition + Vector3.Up * 0.6f;
 	protected virtual float BurstSize => 1f;
+	/// <summary> How far up off the floor it comes to rest when thrown down (m): 0 for walkers, more for swimmers. </summary>
+	public virtual float LandLift => 0f;
+
+	/// <summary>
+	/// A swimmer with no floor under it (slammed into the sand, or under the map): put back on top of the floor above it,
+	/// `lift` up. Called when its own short floor ray missed (or started inside). It is under the floor when the nearest
+	/// floor above it (4 m first, then 40) has open water over it but nothing facing down between it and the mob, so one
+	/// high up in a cave (a roof's underside overhead) is never put on the roof.
+	/// </summary>
+	protected Vector3 OutOfFloor( Vector3 position, float lift )
+	{
+		foreach ( var up in Probe )
+		{
+			var top = Trace.Ray( this, position + Vector3.Up * up, position, Layers.World );
+			if ( !top.Hit || top.StartedSolid ) continue;
+			if ( top.Normal.Y < 0.3f ) return position;
+			// A roof over open water: something facing down below that floor (not the floor's own underside, which the
+			// sea floor also has).
+			var under = Trace.Ray( this, position, top.HitPosition + Vector3.Up * 0.1f, Layers.World );
+			if ( under.Hit && !under.StartedSolid && under.Normal.Y < -0.1f && under.HitPosition.DistanceTo( top.HitPosition ) > 0.2f ) return position;
+			Unstuck++;
+			return top.HitPosition + Vector3.Up * lift;
+		}
+		return position;
+	}
+	static readonly float[] Probe = { 4f, 40f };
+	/// <summary> Tests: swimmers put back on top of the floor. </summary>
+	public static int Unstuck;
 
 	/// <summary> The shared gory death burst (<see cref="MobBurst"/>) here, with its own gibs and goo. </summary>
 	protected void GoreBurst( Vector3 at, float size, Color? goo = null )

@@ -31,6 +31,12 @@ public partial class PistolShrimp : Creature
 	public const float LockBefore = 0.15f;
 	public float ShotDamage = 18f, FanDamage = 10f, FlashDamage = 12f;
 	public int FanShots = 3;
+	/// <summary> How much of a moving player's lead it aims for (1 would be dead on if they kept going). </summary>
+	public const float LeadShare = 0.75f;
+	PlayerSurvivor lastPrey;
+	Vector3 lastPreyAt, preyVelocity;
+	/// <summary> Tests: the player's speed it reads. </summary>
+	public Vector3 PreyVelocity => preyVelocity;
 	public float FanChance = 0.3f;
 	public int FlashEvery = 3;
 	public float DrawCooldown = 2.6f;
@@ -95,7 +101,14 @@ public partial class PistolShrimp : Creature
 		if ( Heat > 0 && act != Act.Overheat && sinceSnap > HeatCool ) { Heat--; sinceSnap = HeatCool * 0.5f; }
 		var prey = PlayerSurvivor.FindNearestAlive( GlobalPosition );
 		if ( prey is null ) { agent.Stop(); agent.Update( dt ); return; }
+		// Aimed a little ahead of a moving player (12/6, user's ask: it missed too often): `LeadShare` of where they will
+		// be when the bubble gets there, from their own smoothed speed (works for a joiner too).
+		if ( prey == lastPrey && dt > 0f ) preyVelocity = preyVelocity.Lerp( (prey.RealPosition - lastPreyAt) / dt, MathX.Clamp( dt * 6f, 0f, 1f ) );
+		else preyVelocity = Vector3.Zero;
+		lastPrey = prey;
+		lastPreyAt = prey.RealPosition;
 		var chest = prey.RealPosition + Vector3.Up * 1.1f;
+		chest += preyVelocity.Flat() * (chest.DistanceTo( MuzzleAt ) / ShrimpBubble.Speed + LockBefore) * LeadShare;
 		var to = (prey.RealPosition - GlobalPosition).Flat();
 		var d = to.Length();
 		switch ( act )
@@ -141,7 +154,7 @@ public partial class PistolShrimp : Creature
 				while ( fired < shots && a >= draw + fired * gap )
 				{
 					if ( act == Act.Charge ) SnapFlash( FlashDamage );
-					else Snap( act == Act.Fan ? FanDamage : ShotDamage, act == Act.Fan ? 4f : 0f );
+					else Snap( act == Act.Fan ? FanDamage : ShotDamage, act == Act.Fan ? 3f : 0f );
 					fired++;
 				}
 				if ( fired >= shots && a >= draw + shots * gap + 0.15f ) Begin( Heat >= HeatMax ? Act.Overheat : Act.Strafe );
@@ -405,7 +418,7 @@ public partial class PistolShrimp : Creature
 /// </summary>
 public partial class ShrimpBubble : Node3D
 {
-	public const float Speed = 38f, FlashSpeed = 13f, Range = 30f, HitRadius = 0.6f, FlashHitRadius = 0.8f;
+	public const float Speed = 38f, FlashSpeed = 13f, Range = 30f, HitRadius = 0.7f /* 12/6: was 0.6 */, FlashHitRadius = 0.8f;
 	/// <summary> The flash reaches this far, full strength inside `FlashFull`. </summary>
 	public const float FlashRange = 10f, FlashFull = 3f;
 	public static int FlashPops, FlashesShot;
@@ -439,8 +452,10 @@ public partial class ShrimpBubble : Node3D
 			return b;
 		}
 		var glow = Sculpt.Glow( new Color( 0.75f, 0.95f, 1f ), 4f );
-		SmoothKit.Ball( b, Vector3.Zero, Vector3.One * 0.16f, glow, null, "Bubble" );
-		b.streak = Sculpt.Limb( b, Vector3.Zero, new Vector3( 0f, 0f, 1.4f ), 0.05f, 0.005f, Sculpt.Glow( new Color( 0.6f, 0.9f, 1f ), 2.5f ), "Streak" );
+		// Drawn to its hit size (12/6: grown with `HitRadius`; 0.16 was drawn for 0.6).
+		var grow = HitRadius / 0.6f;
+		SmoothKit.Ball( b, Vector3.Zero, Vector3.One * 0.16f * grow, glow, null, "Bubble" );
+		b.streak = Sculpt.Limb( b, Vector3.Zero, new Vector3( 0f, 0f, 1.4f * grow ), 0.05f * grow, 0.005f, Sculpt.Glow( new Color( 0.6f, 0.9f, 1f ), 2.5f ), "Streak" );
 		b.AddChild( new OmniLight3D { LightColor = new Color( 0.7f, 0.9f, 1f ), LightEnergy = 1.5f, OmniRange = 3f, ShadowEnabled = false } );
 		return b;
 	}

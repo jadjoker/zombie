@@ -100,6 +100,91 @@ public partial class AutoTest
 		await Wait( 1f );
 		Clear( a );
 
+		// ---- A slam that kills: smashed into the floor first, the burst goes off down there (user's ask) ----
+		var doomed = Crab( a, a.Spot + a.Ahead * 5f, 800f );
+		await Wait( 0.8f );
+		await Face( a, CrabBody( doomed ) );
+		var smashKills = KrakenFlight.SmashKills;
+		gun.TestLeft = true;
+		for ( var i = 0; i < 60 && !gun.GripHolding; i++ ) await Wait( 0.02f );
+		Check( gun.GripHolding && gun.GripVictim == doomed, "a left hold did not grab the crab to smash" );
+		doomed.Health.ResetTo( 20f );
+		await Wait( 0.7f );
+		gun.TestLeft = false;
+		for ( var i = 0; i < 100 && KrakenFlight.SmashKills == smashKills; i++ ) await Wait( 0.02f );
+		GD.Print( $"[autotest] krakenbot: killing slam, dead {doomed.IsDead}, burst {KrakenFlight.LastSmashHeight:0.00} m off the floor" );
+		Check( KrakenFlight.SmashKills > smashKills && doomed.IsDead, "a killing slam did not smash the crab into the floor and burst it there" );
+		Check( KrakenFlight.LastSmashHeight < 1.2f, $"the killing slam burst {KrakenFlight.LastSmashHeight:0.00} m up, not on the floor" );
+		await Wait( 0.5f );
+		Clear( a );
+
+		// ---- A slammed eel rests up off the floor; one under the map comes back up (playtest: they sank into the sand) ----
+		var pack = SixPack.Spawn( GetTree().CurrentScene, a.Spot + a.Ahead * 5f + Vector3.Up * 2.5f, 600f );
+		await Wait( 0.3f );
+		pack.ForceSnap();
+		await Wait( 0.3f );
+		var slammed = pack.Eels.First( e => IsInstanceValid( e ) && !e.IsDead );
+		var sunkEel = pack.Eels.Last( e => IsInstanceValid( e ) && !e.IsDead );
+		KrakenFlight.Launch( player, gun, slammed, Vector3.Down * 20f );
+		var unstuck = Creature.Unstuck;
+		var under = sunkEel.GlobalPosition with { Y = KrakenFx.Ground( sunkEel, sunkEel.GlobalPosition ).Y - 3f };
+		sunkEel.GlobalPosition = under;
+		await Wait( 1.2f );
+		float Above( Bloober e ) => IsInstanceValid( e ) && !e.IsDead ? e.GlobalPosition.Y - KrakenFx.Ground( e, e.GlobalPosition ).Y : 9f;
+		GD.Print( $"[autotest] krakenbot: slammed eel {Above( slammed ):0.00} m up, sunkEel eel {Above( sunkEel ):0.00} m up, unstuck {Creature.Unstuck - unstuck}" );
+		Check( Above( slammed ) > 0.3f, "a slammed eel sank into the floor" );
+		Check( Above( sunkEel ) > 0.3f && IsInstanceValid( sunkEel ) && sunkEel.GlobalPosition.Y > under.Y + 2f, "an eel under the floor did not come back up" );
+		foreach ( var e in pack.Eels ) if ( IsInstanceValid( e ) ) e.QueueFree();
+		if ( IsInstanceValid( pack ) ) pack.QueueFree();
+
+		// ---- A shark batted or slammed into the sand comes back up (playtest: anchored sharks glitched into the floor) ----
+		var shark = RockyShark.Spawn( GetTree().CurrentScene, a.Spot + a.Ahead * 6f + Vector3.Up * 2f, 5000f );
+		await Wait( 0.3f );
+		var sharkFlight = KrakenFlight.Launch( player, gun, shark, Vector3.Down * 20f );
+		for ( var i = 0; i < 100 && IsInstanceValid( sharkFlight ); i++ ) await Wait( 0.02f );
+		float SharkUp() => IsInstanceValid( shark ) ? shark.GlobalPosition.Y - KrakenFx.Ground( shark, shark.GlobalPosition ).Y : 9f;
+		var sharkLanded = SharkUp();
+		shark.GlobalPosition = shark.GlobalPosition with { Y = KrakenFx.Ground( shark, shark.GlobalPosition ).Y - 1.5f };
+		await Wait( 0.6f );
+		GD.Print( $"[autotest] krakenbot: slammed shark {sharkLanded:0.00} m up, sunk shark back to {SharkUp():0.00} m" );
+		Check( sharkFlight is not null && sharkLanded > 0.5f, $"a slammed shark landed {sharkLanded:0.00} m up, in the sand" );
+		Check( SharkUp() > 0.2f, "a shark under the floor did not come back up" );
+		if ( IsInstanceValid( shark ) ) shark.QueueFree();
+
+		// ---- A mob batted at a rock stops at its face, never inside it (playtest: the anchor knocked mobs into walls) ----
+		var rock = GetTree().CurrentScene.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>()
+			.Where( n => n.GetParent() is { } par && Level.Kind( par ) == "Dressing" && Level.Kind( n ) is var k && (k.StartsWith( "Cliff" ) || k.StartsWith( "Reef" )) && n.HasMeta( VegetationColliders.SolidMeta ) )
+			.OrderBy( n => n.GlobalPosition.DistanceSquaredTo( a.Spot ) ).FirstOrDefault();
+		Check( rock is not null, "no rock to bat a mob at" );
+		if ( rock is not null )
+		{
+			var space = player.GetWorld3D().DirectSpaceState;
+			bool InRock( Vector3 p ) => space.IntersectPoint( new PhysicsPointQueryParameters3D { Position = p, CollisionMask = Layers.Plant | Layers.RockCore, CollideWithBodies = true }, 1 ).Count > 0;
+			// Out from the rock's middle along a flat line until clear, then a few metres more.
+			var mid = rock.GlobalPosition;
+			var outDir = (a.Spot - mid).Flat().SafeNormal();
+			if ( outDir == Vector3.Zero ) outDir = Vector3.Right;
+			var stand = mid;
+			for ( var d = 0f; d < 40f; d += 0.5f ) { stand = mid + outDir * d; stand.Y = SeaTerrain.HeightAt( stand.X, stand.Z ); if ( !InRock( stand + Vector3.Up * 0.5f ) ) break; }
+			stand += outDir * 3f;
+			stand.Y = SeaTerrain.HeightAt( stand.X, stand.Z );
+			var crabAtRock = Crab( a, stand, 5000f );
+			await Wait( 0.3f );
+			var hitRock = 0;
+			for ( var shot = 0; shot < 3 && IsInstanceValid( crabAtRock ); shot++ )
+			{
+				var flight = KrakenFlight.Launch( player, gun, crabAtRock, -outDir * 14f + Vector3.Up * 2f );
+				var inside = false;
+				for ( var i = 0; i < 120 && IsInstanceValid( flight ); i++ ) { await Wait( 0.02f ); if ( IsInstanceValid( crabAtRock ) && InRock( CrabBody( crabAtRock ) ) ) inside = true; }
+				if ( inside ) hitRock++;
+				await Wait( 0.2f );
+				if ( IsInstanceValid( crabAtRock ) ) { crabAtRock.GlobalPosition = stand; crabAtRock.Pull( Vector3.Zero ); }
+			}
+			GD.Print( $"[autotest] krakenbot: crab batted at a rock 3 times, inside it {hitRock}, unrocked {KrakenFlight.Unrocked}" );
+			Check( hitRock == 0, $"a batted crab went inside a rock {hitRock} of 3 times" );
+			if ( IsInstanceValid( crabAtRock ) ) crabAtRock.QueueFree();
+		}
+
 		// ---- A Cave Warden (not on the throw list) is never grabbed ----
 		var warden = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Warden, Nav.Closest( player, a.Spot + a.Ahead * 5f ), a.Spot ) as Creature;
 		warden?.Health.ResetTo( 5000f );
@@ -260,12 +345,16 @@ public partial class AutoTest
 		hp = Hp( batted );
 		var chainedHp = Hp( chained );
 		anchor.StartAnchorSwing();
-		await Wait( 0.7f );
+		await Wait( 0.35f );
+		var swingSlow = anchor.SwingSlowNow;
+		await Wait( 0.35f );
 		if ( shots is not null ) await Shot( "kraken_anchor" );
 		GD.Print( $"[autotest] krakenbot: swings {KrakenFx.Swings}, swing hits {KrakenFx.SwingHits}; the crab lost {hp - Hp( batted ):0}, the close one {chainedHp - Hp( chained ):0}" );
 		Check( KrakenFx.SwingHits >= 1 && hp - Hp( batted ) >= KrakenFx.SwingDamage * 0.9f, "the anchor swing did not hit the crab" );
 		Check( chainedHp - Hp( chained ) >= KrakenFx.SwingDamage * 0.9f, "the anchor's chain did not hit the crab close in on the floor" );
 		await Wait( 1.2f );
+		GD.Print( $"[autotest] krakenbot: move speed while swinging x{swingSlow:0.00}, after x{anchor.SwingSlowNow:0.00}" );
+		Check( swingSlow < 0.9f && swingSlow > 0.75f && anchor.SwingSlowNow > 0.98f, "the Kraken did not slow a touch while swinging, or stayed slow" );
 		Clear( a );
 		var cast = Crab( a, a.Spot + a.Ahead * 7f, 800f );
 		await Wait( 0.8f );

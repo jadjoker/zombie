@@ -26,6 +26,21 @@ public partial class AutoTest
 		var ahead = new Angles( 0f, yaw, 0f ).Forward;
 		void Hold() => player.GlobalPosition = player.GlobalPosition with { X = open.X, Z = open.Z };
 
+		// A pack holds 3 to 6 eels (user's ask), the ring always six loops, a sixth of the full pack's health each.
+		var rolls = Enumerable.Range( 0, 400 ).Select( _ => SixPack.RollEels() ).ToList();
+		GD.Print( $"[autotest] sixpack: eels per pack over 400 rolls {rolls.Min()} to {rolls.Max()}, {rolls.Distinct().Count()} sizes" );
+		Check( rolls.Min() == SixPack.FewestEels && rolls.Max() == SixPack.Count && rolls.Distinct().Count() == SixPack.Count - SixPack.FewestEels + 1, "packs do not hold 3 to 6 eels" );
+		SixPack.TestEels = 3;
+		var small = d.SpawnAt( WaveDirector.EnemyKind.Bloober, open + ahead * 9f, open ) as SixPack;
+		await Wait( 0.4f );
+		var loopsShown = small?.GetNodeOrNull( "Ring" )?.GetChildCount() ?? 0;
+		GD.Print( $"[autotest] sixpack: a 3-eel pack: eels {small?.Eels.Count ?? 0}, packed {small?.Held ?? 0}, loops {loopsShown}, health {small?.Health.Current ?? 0f:0} of {small?.Health.MaxHealth ?? 0f:0}" );
+		Check( small is { Held: 3 } && small.Eels.Count == 3 && loopsShown == SixPack.Count, "a 3-eel pack did not hold 3 eels in a six-loop ring" );
+		Check( small is not null && small.Eels.All( e => MathF.Abs( e.Health.MaxHealth * 3f - small.Health.MaxHealth ) < 0.5f ), "a 3-eel pack's health is not its eels' total" );
+		if ( small is not null ) { foreach ( var e in small.Eels ) if ( IsInstanceValid( e ) ) e.QueueFree(); small.QueueFree(); }
+		await Wait( 0.2f );
+		SixPack.TestEels = SixPack.Count;
+
 		// The wave's Bloober is a six-pack now.
 		var kills = d.Kills;
 		var node = d.SpawnAt( WaveDirector.EnemyKind.Bloober, open + ahead * 9f, open );
@@ -69,6 +84,7 @@ public partial class AutoTest
 		var first = pack.Eels[0];
 		var before = pack.Health.Current;
 		var freed = SixPack.Freed;
+		var surrounded = Bloober.Surrounded;
 		var head = CreaturePart.All.FirstOrDefault( p => p.Creature == first && p.Index == 0 );
 		head?.ReceiveShot( 40f, head, Vector3.Forward, head.GlobalPosition, player.GlobalPosition, player, false );
 		await Wait( 0.1f );
@@ -77,7 +93,8 @@ public partial class AutoTest
 		Check( MathF.Abs( pack.Health.Current - before ) < 0.5f, "the first hit on the wrapped pack did damage" );
 		Check( pack.Broken && SixPack.Freed - freed == living && pack.Held == 0, "the first hit did not snap the plastic and free the eels" );
 		Check( !pack.IsDead && living == SixPack.Count, "snapping the ring killed the pack or its eels" );
-		// Out of the plastic a hit lands, and shows in the pack's health.
+		// Out of the plastic (after the snap's grace) a hit lands, and shows in the pack's health.
+		await Wait( SixPack.SnapGrace );
 		before = pack.Health.Current;
 		head?.ReceiveShot( 6f, head, Vector3.Forward, head.GlobalPosition, player.GlobalPosition, player, false );
 		await Wait( 0.1f );
@@ -96,7 +113,9 @@ public partial class AutoTest
 		}
 		var biting = false;
 		var apart = 0f;
-		for ( var t = 0f; t < 8f && !biting; t += 0.05f )
+		var ringAt = -1f;
+		var since = 0f;
+		for ( ; since < 8f && !biting; since += 0.05f )
 		{
 			Hold();
 			foreach ( var e in pack.Eels )
@@ -105,9 +124,13 @@ public partial class AutoTest
 				biting |= e.Biting;
 				foreach ( var o in pack.Eels ) if ( IsInstanceValid( o ) && o != e ) apart = MathF.Max( apart, e.GlobalPosition.DistanceTo( o.GlobalPosition ) );
 			}
+			if ( ringAt < 0f && Bloober.Surrounded > surrounded ) ringAt = since;
 			await Wait( 0.05f );
 		}
-		GD.Print( $"[autotest] sixpack: freed eels spread {apart:0.0} m apart, one biting {biting}" );
+		for ( ; since < Bloober.SurroundTime; since += 0.05f ) { Hold(); await Wait( 0.05f ); }
+		var ringed = Bloober.Surrounded - surrounded;
+		GD.Print( $"[autotest] sixpack: freed eels spread {apart:0.0} m apart, one biting {biting}; {ringed} of {SixPack.Count} reached their spot round the player in {Bloober.SurroundTime} s, the first after {ringAt:0.00} s" );
+		Check( ringed >= SixPack.Count / 2, "the freed eels did not race to their spots round the player" );
 		Check( apart > SixPack.Gap * 4f, "the freed eels did not go their own ways" );
 		Check( biting, "no freed eel went for the player" );
 
@@ -122,8 +145,12 @@ public partial class AutoTest
 		await Wait( 0.4f );
 		var eels = second?.Eels.ToList() ?? new List<Bloober>();
 		var full = second?.Health.Current ?? 0f;
-		if ( eels.Count > 0 ) eels[1].Health.OnDamage( new DamageInfo { Damage = 50f, Attacker = player, Position = eels[1].GlobalPosition, Origin = player.GlobalPosition } );
+		// One blow on all six at once (an anchor swing, user's ask): it only snaps the plastic, every eel lives.
+		foreach ( var e in eels ) e.Health.OnDamage( new DamageInfo { Damage = 400f, Attacker = player, Position = e.GlobalPosition, Origin = player.GlobalPosition } );
 		await Wait( 0.1f );
+		var survived = eels.Count( e => IsInstanceValid( e ) && !e.IsDead );
+		GD.Print( $"[autotest] sixpack: one blow on all {eels.Count} wrapped eels, {survived} still alive" );
+		Check( eels.Count == SixPack.Count && survived == SixPack.Count, "one blow on all the wrapped eels killed some (it should only snap the plastic)" );
 		GD.Print( $"[autotest] sixpack: a blast on a wrapped eel: broken {second?.Broken}, health {full:0} to {second?.Health.Current ?? 0f:0}, eel health x{SixPack.HealthScale}" );
 		Check( second is { Broken: true } && MathF.Abs( second.Health.Current - full ) < 0.5f, "a blast on the wrapped pack did damage or left the plastic on" );
 		second?.Health.OnDamage( new DamageInfo { Damage = 1_000_000f, Attacker = player } );

@@ -86,6 +86,33 @@ public partial class AutoTest
 		Check( PistolShrimp.Snaps > snaps && PistolShrimp.ShotHits > hits, "the quick draw's bubble did not hit the player" );
 		await Wait( 2f );
 
+		// A strafing player (4 m/s across, 12 m off) is led and mostly hit (12/6, user's ask: they missed too often).
+		var across = Vector3.Up.Cross( ahead ).SafeNormal();
+		var strafeHits = 0;
+		for ( var round = 0; round < 3; round++ )
+		{
+			Stand();
+			shrimp.GlobalPosition = Nav.Closest( player, open + ahead * 12f );
+			shrimp.Cool();
+			await Wait( 0.3f );
+			var startHits = PistolShrimp.ShotHits;
+			var startSnaps = PistolShrimp.Snaps;
+			shrimp.Force( PistolShrimp.Act.Draw );
+			var side = round % 2 == 0 ? 1f : -1f;
+			for ( var t = 0f; t < 2f && !(PistolShrimp.Snaps > startSnaps && t > shrimp.DrawTime + 0.6f); t += 0.02f )
+			{
+				player.GlobalPosition = open + across * side * (t * 4f - 3f) + Vector3.Up * 0.1f;
+				player.Velocity = across * side * 4f;
+				await Wait( 0.02f );
+			}
+			if ( PistolShrimp.ShotHits > startHits ) strafeHits++;
+			GD.Print( $"[autotest] shrimp: strafe round {round}, snaps {PistolShrimp.Snaps - startSnaps}, hits {PistolShrimp.ShotHits - startHits}, read speed {shrimp.PreyVelocity.Length():0.0}, {shrimp.GlobalPosition.DistanceTo( player.GlobalPosition ):0.0} m" );
+			await Wait( 1.5f );
+		}
+		GD.Print( $"[autotest] shrimp: strafing player hit {strafeHits} of 3 (lead {PistolShrimp.LeadShare})" );
+		Check( strafeHits >= 2, $"a strafing player was hit only {strafeHits} of 3 times" );
+		Stand();
+
 		// Shoot first: a hit during the draw staggers it and wastes the shot.
 		shrimp.GlobalPosition = Nav.Closest( player, open + ahead * 10f );
 		Stand();

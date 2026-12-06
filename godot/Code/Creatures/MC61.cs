@@ -17,7 +17,7 @@ public partial class MC61 : PartCreature, MC61Marker
 	public float MoveSpeed = 230f;
 	public float ChargeTime = 1.6f;
 	public float BeamTime = 2f;
-	public float BeamDamagePerSecond = 42f;
+	public float BeamDamagePerSecond = 32f;   // 3.2 a 0.1 s tick (user's ask: 1 less a tick, was 42)
 	public float BeamWidth = 16f;
 	public float BeamTrackSpeed = 40f;
 	public float BeamRange = 3000f;

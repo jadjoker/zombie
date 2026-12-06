@@ -95,7 +95,7 @@ public partial class Level : Node3D
 			var ink = sty.GetProperty( "ink" );
 			Player.Camera.AddChild( new GlobalStylize
 			{
-				Style = Enum.Parse<GlobalStylize.Look>( (string)ProjectSettings.GetSetting( "game/look", "" ) is { Length: > 0 } look ? look : sty.GetProperty( "style" ).GetString() ),
+				Style = Enum.Parse<GlobalStylize.Look>( (string)ProjectSettings.GetSetting( "game/look", "" ) is { Length: > 0 } look ? look : GameSettings.Look is { Length: > 0 } mine ? mine : sty.GetProperty( "style" ).GetString() ),
 				Strength = sty.GetProperty( "strength" ).GetSingle(),
 				Outline = sty.GetProperty( "outline" ).GetSingle(),
 				OutlineWidth = sty.GetProperty( "outline_width" ).GetSingle(),

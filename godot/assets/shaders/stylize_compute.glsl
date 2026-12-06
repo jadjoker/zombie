@@ -228,6 +228,30 @@ void main()
 		c = mix( o, ink, depth_edge( uv, t ) * outline );
 	}
 
+	else if ( style == 13 )
+	{
+		// Flat + detail: Flat's bands on a blurred copy (so they follow the lighting, not the texture grain), then the
+		// texture laid back over them as a ratio of the sharp image to the blurred one, softened so it never streaks.
+		float levels = max( p.bands, 2.0 ) + 1.0;
+		vec3 blur = c * 2.0;
+		float wsum = 2.0;
+		for ( int i = 0; i < 8; i++ )
+		{
+			float a = float( i ) * 0.7853982;
+			vec2 d = vec2( cos( a ), sin( a ) ) * t;
+			blur += fetch( uv + d * 2.5 ) + fetch( uv + d * 5.5 ) * 0.7;
+			wsum += 1.7;
+		}
+		blur /= wsum;
+		vec3 g = pow( clamp( blur, 0.0, 1.0 ), vec3( 0.5 ) ) * levels;
+		g = ( floor( g ) + smoothstep( vec3( 0.3 ), vec3( 0.7 ), fract( g ) ) ) / levels;
+		vec3 o = g * g;
+		o = mix( vec3( luma( o ) ), o, 1.4 );
+		vec3 detail = clamp( ( c + 0.02 ) / ( blur + 0.02 ), vec3( 0.55 ), vec3( 1.6 ) );
+		o *= mix( vec3( 1.0 ), detail, 0.8 );
+		c = mix( o, ink, depth_edge( uv, t ) * outline );
+	}
+
 	else if ( style == 12 )
 	{
 		// Clean: the image as rendered (still HDR here; Godot tonemaps after), with thin soft ink lines on depth

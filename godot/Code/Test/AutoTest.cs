@@ -4618,6 +4618,15 @@ public partial class AutoTest : Node
 		Check( !menu.OnSkills, "the arrow did not go to the menu page" );
 		await Shot( "pause_menu" );
 
+		// The screen look button cycles Flat, Flat + detail, Clean, and back.
+		if ( menu.FindChild( "Look", true, false ) is Button lookButton && GlobalStylize.Current is { } stylize )
+		{
+			var seen = new List<GlobalStylize.Look> { stylize.Style };
+			for ( int i = 0; i < 3; i++ ) { lookButton.EmitSignal( BaseButton.SignalName.Pressed ); await Wait( 0.1f ); seen.Add( stylize.Style ); }
+			GD.Print( $"[autotest] pause: screen look {string.Join( " > ", seen )}" );
+			Check( seen.Distinct().Count() == 3 && seen[0] == seen[3], "the screen look button did not cycle through three looks and back" );
+		}
+		else Check( false, "the pause menu has no screen look button" );
 		// Drag-free check of a setting: click near the right end of the field of view slider.
 		var slider = menu.FindChild( "Field of view", true, false )?.FindChild( "Slider", true, false ) as HSlider;
 		var fovBefore = GameSettings.Fov;

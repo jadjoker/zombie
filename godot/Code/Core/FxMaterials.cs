@@ -72,7 +72,7 @@ public static class FxMaterials
 /// </summary>
 public partial class GlobalStylize : Node
 {
-	public enum Look { Off, InkOutlines, Toon, Painterly, Retro, Storybook, Comic, Anime, Sketch, Watercolor, Riso, Flat, Clean }
+	public enum Look { Off, InkOutlines, Toon, Painterly, Retro, Storybook, Comic, Anime, Sketch, Watercolor, Riso, Flat, Clean, FlatDetail }
 
 	public Look Style = Look.Flat;
 	public float Strength = 1f;

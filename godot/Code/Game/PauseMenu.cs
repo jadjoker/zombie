@@ -108,6 +108,21 @@ public partial class PauseMenu : CanvasLayer
 		graphics.AddThemeFontSizeOverride( "font_size", 20 );
 		graphics.Pressed += () => { GameSettings.FullGraphics = !GameSettings.FullGraphics; GameSettings.ApplyGraphics(); graphics.Text = GraphicsText(); };
 		column.AddChild( graphics );
+		// Screen look: Flat (colour bands), Flat + detail (the bands with the textures kept), Clean (as rendered, soft ink).
+		GlobalStylize.Look[] looks = { GlobalStylize.Look.Flat, GlobalStylize.Look.FlatDetail, GlobalStylize.Look.Clean };
+		static string LookText( GlobalStylize.Look l ) => "Screen look: " + l switch { GlobalStylize.Look.FlatDetail => "Flat + detail", GlobalStylize.Look.Clean => "Clean", _ => "Flat" };
+		var look = new Button { Name = "Look", CustomMinimumSize = new Vector2( 0, 40 ), Text = LookText( GlobalStylize.Current?.Style ?? GlobalStylize.Look.Flat ) };
+		look.AddThemeFontSizeOverride( "font_size", 20 );
+		look.Pressed += () =>
+		{
+			var now = GlobalStylize.Current?.Style ?? GlobalStylize.Look.Flat;
+			var next = looks[( Array.IndexOf( looks, now ) + 1 ) % looks.Length];
+			if ( GlobalStylize.Current is { } g ) g.Style = next;
+			GameSettings.Look = next.ToString();
+			GameSettings.Save();
+			look.Text = LookText( next );
+		};
+		column.AddChild( look );
 
 		column.AddChild( new HSeparator() );
 		restart = MenuButton( "Restart", Restart );

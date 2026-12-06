@@ -982,8 +982,8 @@ line here with every change.
   robot, bursts into `BagScrap`s. Drifting, shots just damage it. Down or dead, it lets go (`WrapCooldown` 3 s). Screen:
   `BagCrinkle` (`Game/BagCrinkle.cs`, in `PlayerFactory`): only a light crinkled-plastic edge, the middle clear; HUD cue
   "POP THE BAG!  MELEE" (`HudOverlays.BagPromptShown`). Looks: milky see-through bag (`Plastic`, `BagMesh`: a
-  crumpled egg cinched onto the gum ring, open underneath, no skirt; user's ask), Squilien alien eyes on a
-  dim squid body inside, a ring of `Teeth` 14 round the opening, the two handles and two torn strips hanging as swaying
+  crumpled egg cinched onto the gum ring, open underneath, no skirt; user's ask), Squilien alien eyes stuck on
+  the crinkled plastic (`BagAt`, nothing inside; user's ask), a ring of `Teeth` 14 round the opening, the two handles and two torn strips hanging as swaying
   tentacles. Online: `NetWrite` act, time, wrapped peer (`WritePeer`), rise; `WrapsLocal` by peer id. Sounds `bag_wrap`,
   `bag_pop`. Dev menu "Bag jelly (plastic bag)"; model viewer "bagjelly" (move: wrap). Test `--bagjelly` (CI). New looks:
   rerun `--spawnlag --warmup --record` in a window.

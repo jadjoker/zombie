@@ -1,8 +1,8 @@
 using Godot;
 
 /// <summary>
-/// The bag jelly's looks (issue #62): a milky see-through plastic bag puffed into a jellyfish's bell, with a Squilien's
-/// classic alien eyes peering out through the plastic, a ring of freaky little teeth round the opening at the bottom,
+/// The bag jelly's looks (issue #62): a milky see-through crumpled plastic bag puffed into a jellyfish's bell, a
+/// Squilien's classic alien eyes stuck on the plastic itself (nothing inside), a ring of freaky little teeth round the opening at the bottom,
 /// and its two handles (and a couple of torn strips) hanging under it, swaying like tentacles. It pulses as it swims;
 /// round a robot's head it swells up full of gas. Popped, it bursts into a few flapping scraps of plastic.
 /// </summary>
@@ -22,7 +22,6 @@ public partial class BagJelly
 	};
 	static readonly StandardMaterial3D Tooth = new() { AlbedoColor = new Color( 0.93f, 0.9f, 0.74f ), Roughness = 0.35f };
 	static readonly StandardMaterial3D Gum = new() { AlbedoColor = new Color( 0.45f, 0.12f, 0.2f ), Roughness = 0.6f };
-	static readonly StandardMaterial3D Innards = new() { AlbedoColor = new Color( 0.42f, 0.55f, 0.5f ), Roughness = 0.6f };
 	static readonly StandardMaterial3D EyeBlack = new()
 	{
 		AlbedoColor = new Color( 0.01f, 0.01f, 0.015f ), Roughness = 0.06f, ClearcoatEnabled = true, Clearcoat = 1f, ClearcoatRoughness = 0.04f, Metallic = 0.2f,
@@ -30,7 +29,7 @@ public partial class BagJelly
 	static readonly StandardMaterial3D EyeRimGlow = Sculpt.Glow( new Color( 0.3f, 1f, 0.35f ), 1.3f );
 	const int Teeth = 14, HandleBits = 6;
 
-	/// <summary> What it bursts into: the squid inside (its flesh, the bag's scraps are <see cref="BagScrap"/>s). </summary>
+	/// <summary> What it bursts into: alien goo (the bag's scraps are <see cref="BagScrap"/>s). </summary>
 	public override GibRecipe Gibs => GibRecipes.Jelly( new Color( 0.42f, 0.55f, 0.5f ), new Color( 0.2f, 0.28f, 0.26f ), GooColour, false );
 
 	/// <summary> The body (scaled as it pulses and swells: its hit sphere is on it) and the bell under it. </summary>
@@ -44,23 +43,24 @@ public partial class BagJelly
 		AddChild( body );
 		bell = new Node3D { Name = "Bell" };
 		body.AddChild( bell );
-		// The bag: a wrinkled dome cinched into the gum ring, open underneath (the mouth); a dim squid-ish body inside.
+		// The bag: a wrinkled dome cinched into the gum ring, open underneath (the mouth). Nothing inside: the bag is the face.
 		var mouthY = -Radius * 0.86f;
 		SmoothKit.Put( bell, SmoothKit.Cached( "bagjelly_bag", () => BagMesh( mouthY ) ), Plastic, "Bag" ).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-		Sculpt.Blob( bell, new Vector3( 0f, 0.02f, 0.02f ), new Vector3( 0.3f, 0.34f, 0.28f ), Innards, name: "Squid Body" );
 
-		// The eyes: the classic alien eyes on the squid inside, looking out through the plastic.
+		// The eyes: the classic alien eyes stuck on the crinkled plastic itself, on the front of the dome, facing out.
 		var blinker = Blinker.Add( this );
 		foreach ( var side in new[] { -1f, 1f } )
 		{
-			var gaze = new Vector3( side * 0.45f, 0.15f, -0.88f ).Normalized();
-			var eye = new Node3D { Name = "Alien Eye", Position = new Vector3( side * 0.07f, 0.06f, -0.13f ) };
+			const float Phi = 1.2f, Around = 0.42f;
+			var at = BagAt( Phi, side * Around, mouthY, true );
+			var gaze = (BagAt( Phi, side * Around, mouthY, false ) - BagCentre( mouthY )).Normalized();
+			var eye = new Node3D { Name = "Alien Eye", Position = at + gaze * 0.004f };
 			bell.AddChild( eye );
 			var x = Vector3.Up.Cross( gaze ).Normalized();
 			var y = gaze.Cross( x ).Normalized();
 			eye.Basis = new Basis( x, y, gaze ) * new Basis( Vector3.Back, side * MathX.Rad( 36f ) );
-			var rim = Sculpt.Blob( eye, new Vector3( 0f, 0f, 0.012f ), new Vector3( 0.1f, 0.18f, 0.03f ), EyeRimGlow, name: "Eye Rim" );
-			var black = Sculpt.Blob( eye, new Vector3( 0f, 0f, 0.016f ), new Vector3( 0.092f, 0.168f, 0.032f ), EyeBlack, name: "Eye" );
+			var rim = Sculpt.Blob( eye, new Vector3( 0f, 0f, 0.004f ), new Vector3( 0.12f, 0.2f, 0.03f ), EyeRimGlow, name: "Eye Rim" );
+			var black = Sculpt.Blob( eye, new Vector3( 0f, 0f, 0.008f ), new Vector3( 0.11f, 0.187f, 0.032f ), EyeBlack, name: "Eye" );
 			blinker.Eye( rim, black );
 		}
 
@@ -118,26 +118,29 @@ public partial class BagJelly
 	/// The bag's dome: an egg of plastic from the top down to the gum ring (its rim sits on the ring, 0.68 R out, so the
 	/// bottom is open), crumpled with creases and pleats that bunch where it is cinched. No cap: the mouth is open.
 	/// </summary>
+	const float BagRimOut = 0.7f, BagTall = 0.95f;
+	static float BagEnd => MathF.PI - MathF.Asin( BagRimOut );
+	static Vector3 BagCentre( float mouthY ) => new( 0f, mouthY - MathF.Cos( BagEnd ) * Radius * BagTall, 0f );
+
+	/// <summary> A point on the bag: `phi` down from the top (0 to BagEnd at the ring), `a` round from the front (-Z). </summary>
+	static Vector3 BagAt( float phi, float a, float mouthY, bool wrinkled )
+	{
+		var end = BagEnd;
+		// Creases across the dome, finer pleats round the rim, none at the very top (one point there).
+		var crease = 0.05f * MathF.Sin( 7f * a + 2.1f * MathF.Sin( 3f * phi ) ) + 0.03f * MathF.Sin( 11f * a - 4f * phi + 1.7f )
+			+ 0.04f * MathF.Sin( 3f * a + 0.5f ) * MathF.Sin( 5f * phi ) + 0.025f * MathF.Sin( 17f * a + 9f * phi );
+		var pleat = 0.03f * MathF.Sin( 14f * a );
+		var rim = Ease( (phi - end * 0.8f) / (end * 0.2f) );
+		var d = wrinkled ? (crease * (1f - 0.7f * rim) + pleat * rim) * Ease( phi / 0.6f ) : 0f;
+		var p = new Vector3( MathF.Sin( a ) * MathF.Sin( phi ) * Radius, MathF.Cos( phi ) * Radius * BagTall, -MathF.Cos( a ) * MathF.Sin( phi ) * Radius );
+		return BagCentre( mouthY ) + p * (1f + d);
+	}
+
 	static ArrayMesh BagMesh( float mouthY )
 	{
 		const int Rows = 20, Sides = 44;
-		const float RimOut = 0.7f;
-		var ry = Radius * 0.95f;
-		var end = MathF.PI - MathF.Asin( RimOut );
-		var cy = mouthY - MathF.Cos( end ) * ry;
-		Vector3 At( int r, int k )
-		{
-			var phi = r / (float)Rows * end;
-			var a = k % Sides / (float)Sides * MathF.Tau;
-			// Creases across the dome, finer pleats round the rim, none at the very top (one point there).
-			var crease = 0.05f * MathF.Sin( 7f * a + 2.1f * MathF.Sin( 3f * phi ) ) + 0.03f * MathF.Sin( 11f * a - 4f * phi + 1.7f )
-				+ 0.04f * MathF.Sin( 3f * a + 0.5f ) * MathF.Sin( 5f * phi ) + 0.025f * MathF.Sin( 17f * a + 9f * phi );
-			var pleat = 0.03f * MathF.Sin( 14f * a );
-			var rim = Ease( (phi - end * 0.8f) / (end * 0.2f) );
-			var d = (crease * (1f - 0.7f * rim) + pleat * rim) * Ease( phi / 0.6f );
-			var p = new Vector3( MathF.Sin( a ) * MathF.Sin( phi ) * Radius, MathF.Cos( phi ) * ry, -MathF.Cos( a ) * MathF.Sin( phi ) * Radius );
-			return new Vector3( 0f, cy, 0f ) + p * (1f + d);
-		}
+		var end = BagEnd;
+		Vector3 At( int r, int k ) => BagAt( r / (float)Rows * end, k % Sides / (float)Sides * MathF.Tau, mouthY, true );
 		var st = new SurfaceTool();
 		st.Begin( Mesh.PrimitiveType.Triangles );
 		for ( var r = 0; r < Rows; r++ )

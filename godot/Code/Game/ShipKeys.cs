@@ -2,14 +2,14 @@ using Godot;
 
 /// <summary>
 /// The captain's keys on the wreck (issue #73, the Abyss's key hunt on the ship; user's pick 12/6). <see cref="Count"/>
-/// keys lie through the ship's sections (the bridge, the crew's mess, a cabin, the kitchen, the engine room). Each one
+/// keys lie through the ship's sections (the bridge, the smoking room, the crew's mess, a cabin, the engine room, the drained pool). Each one
 /// found lights a lamp by the cargo hold's doors; with all of them the doors slide open, and after wave 20 the way on
 /// to the Abyss zaps in inside the hold, in place of the teleporter out on the sand. The keys themselves are
 /// <see cref="AbyssKeys"/>'s (taking, the mask online, the HUD); this lays them on the ship and runs the doors.
 /// </summary>
 public static class ShipKeys
 {
-	public const int Count = 5;
+	public const int Count = 6;
 
 	/// <summary> Where the keys lie (ship space, on the floor) and the room each is in. </summary>
 	public static readonly (string Room, Vector3 Local)[] Spots =
@@ -17,7 +17,8 @@ public static class ShipKeys
 		("bridge", new Vector3( 24.8f, ShipWreck.DeckMain + ShipWreck.Slab * 0.5f, 3f )),
 		("crew mess", new Vector3( 42.6f, ShipWreck.FloorA + ShipWreck.Slab * 0.5f, 0f )),
 		("cabin", new Vector3( -5.3f, ShipWreck.FloorB + ShipWreck.Slab * 0.5f, -4.2f )),
-		("kitchen", new Vector3( -14f, ShipWreck.FloorA + ShipWreck.Slab * 0.5f, -3.5f )),
+		("smoking room", new Vector3( 5.5f, ShipWreck.StoreyFloor( 2 ), -0.8f )),
+		("swimming pool", new Vector3( 13f, ShipWreck.FloorHold + ShipWreck.Slab * 0.5f, 2f )),
 		("engine room", new Vector3( -40.5f, ShipWreck.FloorHold + ShipWreck.Slab * 0.5f, 1.2f )),
 	};
 

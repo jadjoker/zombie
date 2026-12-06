@@ -4495,6 +4495,13 @@ public partial class AutoTest : Node
 				("ship_crew", f * new Vector3( 35.5f, 6.8f, 3.5f ), f * new Vector3( 44f, 5f, 0f )),
 				("ship_mess", f * new Vector3( 37.6f, 11.2f, 0f ), f * new Vector3( 44f, 9.6f, 0f )),
 				("ship_bridge", f * new Vector3( 23.8f, 15.9f, 0.5f ), f * new Vector3( 29f, 14.6f, 0f )),
+				// 12/6: the deckhouse's storeys, the pool, the whole ship from off its bow quarter.
+				("ship_lounge", f * new Vector3( -8f, ShipWreck.StoreyFloor( 0 ) + 2.2f, 2f ), f * new Vector3( 14f, ShipWreck.StoreyFloor( 0 ) + 0.8f, -1f )),
+				("ship_library", f * new Vector3( 0.5f, ShipWreck.StoreyFloor( 1 ) + 2.2f, -1f ), f * new Vector3( 20f, ShipWreck.StoreyFloor( 1 ) + 1f, 3f )),
+				("ship_gym", f * new Vector3( -2.5f, ShipWreck.StoreyFloor( 1 ) + 2.2f, 0f ), f * new Vector3( -22f, ShipWreck.StoreyFloor( 1 ) + 0.8f, 2f )),
+				("ship_smoking", f * new Vector3( -2f, ShipWreck.StoreyFloor( 2 ) + 2.2f, 0f ), f * new Vector3( 21f, ShipWreck.StoreyFloor( 2 ) + 1f, 3f )),
+				("ship_pool", f * new Vector3( 8.5f, 3f, -3f ), f * new Vector3( 21f, 0.8f, 1f )),
+				("ship_whole", f * new Vector3( 95f, 30f, -70f ), f * new Vector3( 0f, 10f, 0f )),
 			};
 			foreach ( var (name, at, look) in views )
 			{

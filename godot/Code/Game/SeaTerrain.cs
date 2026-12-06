@@ -49,7 +49,7 @@ public static class SeaTerrain
 	public const int LastArea = Globe;
 	/// <summary> The wreck site's flat sand plain (area 2): its middle and half sizes (metres). </summary>
 	public static readonly Vector2 PlainCentre = new( 0f, -88f );
-	public static readonly Vector2 PlainHalf = new( 64f * 1.8f, 18f * 1.8f );   // grown with the ship (user's ask: 1.8x)
+	public static readonly Vector2 PlainHalf = new( 64f * ShipWreck.Scale / 1.2f, 18f * ShipWreck.Scale / 1.2f );   // grown with the ship (user's asks: 1.8x, then 2.5 over 2.16)
 	const float PlainFeather = 12f;
 
 	/// <summary> The height of the sea floor (metres) at a point. 0 in the middle, as the old arena floor was. </summary>

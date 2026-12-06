@@ -13,7 +13,15 @@ using Godot;
 public static class AbyssKeys
 {
 	/// <summary> Keys to find (5, then 8 after the 12/6 playtest: the Abyss was the most fun part, make it last; issue #68). </summary>
-	public const int Count = 8;
+	public const int AbyssCount = 8;
+	/// <summary> Keys to find here: the Abyss's, or the captain's on the wreck (issue #73, <see cref="ShipKeys"/>). </summary>
+	public static int Count => OnShip ? ShipKeys.Count : AbyssCount;
+	/// <summary> The keys laid last are the wreck's (<see cref="PlaceShip"/>), not the Abyss's. </summary>
+	public static bool OnShip { get; private set; }
+	/// <summary> An area with keys to hunt: the wreck site or the Abyss. </summary>
+	public static bool InPlay => AbyssArea.Active || (AreaTwo.Active && ShipWreck.Placed);
+	/// <summary> Where a taken key's spark flies: the statue, or the hold's doors. </summary>
+	public static Vector3 Target => OnShip ? ShipKeys.DoorCentre : AbyssStatue.Root is { } s && GodotObject.IsInstanceValid( s ) ? s.GlobalPosition + Vector3.Up * 3f : Vector3.Zero;
 	/// <summary> How close (m, across the floor) a player must come to take a key. </summary>
 	public const float Reach = 1.8f;
 	public static readonly Color Gold = new( 1f, 0.78f, 0.3f );
@@ -32,6 +40,7 @@ public static class AbyssKeys
 	/// <summary> Lays the keys and the statue's lamps (after the maze, the statue and the props; before the mines). </summary>
 	public static void Place( Node3D root )
 	{
+		OnShip = false;
 		Mask = 0;
 		keys.Clear();
 		lamps.Clear();
@@ -73,12 +82,42 @@ public static class AbyssKeys
 		GD.Print( $"[abyss] keys at {string.Join( ", ", Spots.Select( s => $"({s.X:0}, {s.Z:0}) r {s.Flat().Length():0}" ) )}" );
 	}
 
+	/// <summary>
+	/// The wreck's captain's keys (issue #73): laid at <see cref="ShipKeys.Spots"/> on the ship, lamps by the hold's
+	/// doors, which open with the last key. After the ship and the navmesh bake.
+	/// </summary>
+	public static void PlaceShip( Node3D level )
+	{
+		OnShip = true;
+		Mask = 0;
+		keys.Clear();
+		lamps.Clear();
+		Spots.Clear();
+		LampMaterials();
+		foreach ( var (_, local) in ShipKeys.Spots ) Spots.Add( ShipWreck.World( local ) );
+		for ( var i = 0; i < Spots.Count; i++ )
+		{
+			// Under the ship, so it goes with it, but upright in the world (TopLevel).
+			var key = new KeyPickup { Name = $"Captain's Key {i + 1}", Index = i, TopLevel = true };
+			(ShipWreck.Root ?? level).AddChild( key );
+			key.GlobalTransform = new Transform3D( Basis.Identity, Spots[i] + Vector3.Down * 0.15f );
+			keys.Add( key );
+		}
+		ShipKeys.BuildDoors( lamps, lampOff, Gold );
+		GD.Print( $"[wreck] captain's keys in the {string.Join( ", ", ShipKeys.Spots.Select( s => s.Room ) )}" );
+	}
+
+	static void LampMaterials()
+	{
+		lampOff ??= new StandardMaterial3D { AlbedoColor = new Color( 0.22f, 0.2f, 0.16f ), Roughness = 0.6f, Metallic = 0.4f };
+		lampOn ??= new StandardMaterial3D { AlbedoColor = Gold, EmissionEnabled = true, Emission = Gold, EmissionEnergyMultiplier = 5f };
+	}
+
 	/// <summary> A lamp per key round the statue's base, lit one by one as the keys are found. </summary>
 	static void BuildLamps()
 	{
 		if ( AbyssStatue.Root is not { } statue || !GodotObject.IsInstanceValid( statue ) ) return;
-		lampOff = new StandardMaterial3D { AlbedoColor = new Color( 0.22f, 0.2f, 0.16f ), Roughness = 0.6f, Metallic = 0.4f };
-		lampOn = new StandardMaterial3D { AlbedoColor = Gold, EmissionEnabled = true, Emission = Gold, EmissionEnergyMultiplier = 5f };
+		LampMaterials();
 		for ( var i = 0; i < Count; i++ )
 		{
 			var a = i / (float)Count * MathF.Tau + 0.3f;
@@ -130,6 +169,12 @@ public static class AbyssKeys
 		for ( var i = 0; i < keys.Count; i++ )
 			if ( (fresh & (1 << i)) != 0 && GodotObject.IsInstanceValid( keys[i] ) ) keys[i].Taken();
 		LightLamps();
+		if ( OnShip )
+		{
+			if ( AllFound ) ShipKeys.OpenDoors();
+			GameHud.Announce( AllFound ? $"All {Count} captain's keys! The hold doors open" : $"Captain's key {Found} of {Count}", Gold );
+			return;
+		}
 		GameHud.Announce( AllFound ? $"All {Count} keys! The statue stirs" : $"Key {Found} of {Count}", Gold );
 	}
 
@@ -144,6 +189,7 @@ public static class AbyssKeys
 /// <summary> One of the Abyss's keys: a golden key turning over a rock plinth, a warm light and a faint beam to the roof. </summary>
 public partial class KeyPickup : Node3D
 {
+	static readonly StandardMaterial3D Strongbox = new() { AlbedoColor = new Color( 0.3f, 0.2f, 0.12f ), Metallic = 0.5f, Roughness = 0.5f };
 	public int Index;
 	Node3D key;
 	OmniLight3D glow;
@@ -154,7 +200,10 @@ public partial class KeyPickup : Node3D
 	public override void _Ready()
 	{
 		var gold = new StandardMaterial3D { AlbedoColor = AbyssKeys.Gold, Metallic = 0.85f, Roughness = 0.25f, EmissionEnabled = true, Emission = AbyssKeys.Gold, EmissionEnergyMultiplier = 1.4f };
-		var plinth = new MeshInstance3D { Name = "Plinth", Mesh = new CylinderMesh { TopRadius = 0.45f, BottomRadius = 0.7f, Height = 0.9f, RadialSegments = 7, Rings = 1 }, MaterialOverride = AbyssKeys.Stone, Position = new Vector3( 0f, 0.3f, 0f ) };
+		// On the ship a strongbox stands in for the cave's stone plinth.
+		var plinth = AbyssKeys.OnShip
+			? new MeshInstance3D { Name = "Strongbox", Mesh = new BoxMesh { Size = new Vector3( 0.8f, 0.8f, 0.6f ) }, MaterialOverride = Strongbox, Position = new Vector3( 0f, 0.3f, 0f ) }
+			: new MeshInstance3D { Name = "Plinth", Mesh = new CylinderMesh { TopRadius = 0.45f, BottomRadius = 0.7f, Height = 0.9f, RadialSegments = 7, Rings = 1 }, MaterialOverride = AbyssKeys.Stone, Position = new Vector3( 0f, 0.3f, 0f ) };
 		AddChild( plinth );
 		key = new Node3D { Name = "Key", Position = new Vector3( 0f, 1.55f, 0f ) };
 		AddChild( key );
@@ -175,7 +224,8 @@ public partial class KeyPickup : Node3D
 			BlendMode = BaseMaterial3D.BlendModeEnum.Add, CullMode = BaseMaterial3D.CullModeEnum.Disabled, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
 		};
 		beam.SetMeta( "no_caustics", true );
-		var height = Abyss.RoofAt( GlobalPosition.X, GlobalPosition.Z ) - GlobalPosition.Y;
+		// Up to the cave roof; on the ship a short shaft to the ceiling.
+		var height = AbyssKeys.OnShip ? 3.5f : Abyss.RoofAt( GlobalPosition.X, GlobalPosition.Z ) - GlobalPosition.Y;
 		beacon = new MeshInstance3D { Name = "Beacon", Mesh = new CylinderMesh { TopRadius = 0.6f, BottomRadius = 0.2f, Height = height, RadialSegments = 12, Rings = 1, CapTop = false, CapBottom = false }, MaterialOverride = beam, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3( 0f, height * 0.5f, 0f ) };
 		AddChild( beacon );
 	}
@@ -217,13 +267,13 @@ public partial class KeyPickup : Node3D
 		spark.GlobalPosition = at;
 		var sparkLight = new OmniLight3D { LightColor = AbyssKeys.Gold, LightEnergy = 3f, OmniRange = 5f, ShadowEnabled = false };
 		spark.AddChild( sparkLight );
-		var statue = AbyssStatue.Root is { } s && IsInstanceValid( s ) ? s.GlobalPosition + Vector3.Up * 3f : at;
+		var statue = AbyssKeys.Target is var target && target != Vector3.Zero ? target : at;
 		var tween = CreateTween().SetParallel();
 		tween.TweenProperty( flash, "scale", Vector3.One * 2.6f, 0.35f ).SetEase( Tween.EaseType.Out ).SetTrans( Tween.TransitionType.Cubic );
 		tween.TweenProperty( flashMat, "albedo_color:a", 0f, 0.45f );
 		tween.TweenProperty( glow, "light_energy", 0f, 0.8f );
 		// The spark arcs up and over the walls to the statue.
-		var mid = at.Lerp( statue, 0.5f ) + Vector3.Up * 14f;
+		var mid = at.Lerp( statue, 0.5f ) + Vector3.Up * (AbyssKeys.OnShip ? 3f : 14f);
 		var flight = CreateTween();
 		flight.TweenMethod( Callable.From<float>( t =>
 		{

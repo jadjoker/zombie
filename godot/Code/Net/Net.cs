@@ -452,7 +452,7 @@ public partial class Net : Node
 	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
 	void KeyRequest( int index )
 	{
-		if ( IsHost && AbyssArea.Active ) AbyssKeys.Take( index );
+		if ( IsHost && AbyssKeys.InPlay ) AbyssKeys.Take( index );
 	}
 
 	/// <summary> A joiner walked up to the spider egg: the host hatches it for them. </summary>

@@ -35,6 +35,8 @@ public static class ShipWreck
 	public static Transform3D Frame { get; private set; }
 	/// <summary> The ship's turn alone (Frame without the scale). </summary>
 	static Basis turn = Basis.Identity;
+	/// <summary> The ship's heel and trim (no scale): things standing on its floors lean with it. </summary>
+	public static Basis Turn => turn;
 	public static Node3D Root { get; private set; }
 
 	/// <summary> Half the beam at a point along the ship: a long straight middle, a fine bow, a rounded stern. </summary>

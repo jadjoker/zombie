@@ -24,6 +24,7 @@ public partial class AutoTest
 		await Wait( 1f );
 		director.JumpToWave( 20 );
 		await Wait( 0.5f );
+		AbyssKeys.TakeAll();   // the way on is in the hold the captain's keys open (--shipkeys covers finding them)
 		director.SkipWave();
 		await Wait( 4f );
 		var tp = Teleporter.Current;

@@ -34,6 +34,8 @@ public partial class Teleporter : Node3D
 		var t = new Teleporter { Name = "Teleporter" };
 		level.AddChild( t );
 		t.GlobalPosition = at;
+		// In the wreck's hold (issue #73) it stands on the heeled floor, so it leans with the ship.
+		if ( SeaTerrain.Area == SeaTerrain.Wreck && ShipKeys.InHold( at ) ) t.GlobalBasis = ShipWreck.Turn;
 		Current = t;
 		Net.Instance?.SendTeleporter( at );
 		return t;

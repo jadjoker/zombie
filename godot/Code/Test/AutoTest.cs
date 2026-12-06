@@ -67,6 +67,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--abyss" ) ) { await AbyssTest(); return; }
 		if ( args.Contains( "--chase" ) ) { await ChaseTest(); return; }
 		if ( args.Contains( "--abysskeys" ) ) { await AbyssKeysTest(); return; }
+		if ( args.Contains( "--shipkeys" ) ) { await ShipKeysTest(); return; }
 		if ( args.Contains( "--poseidon" ) ) { await PoseidonTest(); return; }
 		if ( args.Contains( "--davey" ) ) { await DaveyTest(); return; }
 		if ( args.Contains( "--mermaids" ) ) { await MermaidTest(); return; }
@@ -4456,7 +4457,8 @@ public partial class AutoTest : Node
 			var reached = got.DistanceTo( want ) < 1.5f && path.Length > 1 && path[^1].DistanceTo( got ) < 1f;
 			player.GlobalPosition = want + Vector3.Up * 0.3f;
 			player.Velocity = Vector3.Zero;
-			await Wait( 1f );
+			// The walk outlasts the break and wave 12 is a suit malfunction (no gravity): keep it off while standing.
+			for ( var t = 0; t < 20; t++ ) { director.FloatRound = false; await Wait( 0.05f ); }
 			var stood = player.IsOnGround && player.GlobalPosition.DistanceTo( want ) < 1.6f;
 			GD.Print( $"[autotest] ship {name}: navmesh {(reached ? "reaches it" : $"stops {got.DistanceTo( want ):0.0} m off, path ends {(path.Length > 0 ? path[^1].DistanceTo( want ) : -1):0.0} m off")}, player stands there {stood} (at {player.GlobalPosition.DistanceTo( want ):0.0} m)" );
 			Check( stood, $"the player cannot stand in the ship's {name}" );
@@ -4484,6 +4486,15 @@ public partial class AutoTest : Node
 				("ship_dining_tables", f * new Vector3( 0f, 10.8f, -6f ), f * new Vector3( 8f, 9.4f, 5f )),
 				("ship_kitchen", f * new Vector3( -13f, 10.8f, -3f ), f * new Vector3( -25f, 9.8f, 3f )),
 				("ship_deck", f * new Vector3( 38f, 16f, 6f ), f * new Vector3( -10f, 15f, -2f )),
+				// Issue #72: the new sections and the signs.
+				("ship_signs", f * new Vector3( 0f, 6.2f, 4f ), f * new Vector3( 0f, 6.3f, -1.3f )),
+				("ship_stern_stair", f * new Vector3( -35f, 6.6f, 0f ), f * new Vector3( -45f, 3f, -3.4f )),
+				("ship_engine_room", f * new Vector3( -29.5f, 2.7f, -1f ), f * new Vector3( -42f, 1.6f, 3f )),
+				("ship_hold_door", f * new Vector3( -36f, 2.6f, 0f ), f * new Vector3( -27f, 2f, 0f )),
+				("ship_hold", f * new Vector3( -25.5f, 3f, 1f ), f * new Vector3( -10f, 1.3f, -1f )),
+				("ship_crew", f * new Vector3( 35.5f, 6.8f, 3.5f ), f * new Vector3( 44f, 5f, 0f )),
+				("ship_mess", f * new Vector3( 37.6f, 11.2f, 0f ), f * new Vector3( 44f, 9.6f, 0f )),
+				("ship_bridge", f * new Vector3( 23.8f, 15.9f, 0.5f ), f * new Vector3( 29f, 14.6f, 0f )),
 			};
 			foreach ( var (name, at, look) in views )
 			{

@@ -41,7 +41,7 @@ public static class NetWorld
 		if ( (int)s[9] > SeaTerrain.Area && SeaTerrain.Active && PlayerSurvivor.Local?.Controller is { } me && me.GetTree().CurrentScene is Node3D level )
 			while ( SeaTerrain.Area < (int)s[9] && SeaTerrain.Area < SeaTerrain.LastArea ) Areas.Next( level, me );
 		d.ApplyNet( (int)s[0], (WaveState)(int)s[1], s[2], (int)s[3], (int)s[4], s[5] > 0.5f, s[6] > 0.5f, s[7] > 0.5f, s[8] > 0.5f, s.Length > 10 ? (int)s[10] : -1 );
-		if ( s.Length > 11 && AbyssArea.Active ) AbyssKeys.SetMask( (int)s[11] );
+		if ( s.Length > 11 && AbyssKeys.InPlay ) AbyssKeys.SetMask( (int)s[11] );
 		SpiderEgg.Apply( s, 12 );
 	}
 

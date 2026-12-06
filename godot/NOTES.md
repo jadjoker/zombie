@@ -443,6 +443,14 @@ line here with every change.
   key opens them (`OpenDoors`). After wave 20 the way on comes only with every key, at `ShipKeys.HoldCentre`, leaning
   with the ship (`ShipWreck.Turn`, set in `Teleporter.Spawn`). HUD: "Captain's keys n/5", then "Find the captain's
   keys to open the hold". Dev menu: World, Waves, Find every captain's key. Test: `--shipkeys`.
+  Fights in the ship (issue #74, user's pick: both): on the wreck site walkers (`WaveDirector.ShipWalkers`: zombies, crabs,
+  hermit crabs, spiders, pistol shrimp) can come out in the ship's rooms (`ShipWreck.SpawnRooms`, on the navmesh, the hold
+  only once open, not the cabins with loot doors): `ShipSpawnChance` 0.2 while everyone is outside, `ShipSpawnInsideChance`
+  0.6 while anyone is in (`ShipWreck.Inside`), at least `ShipSpawnAway` 14 m from every player, picked among the
+  `ShipSpawnNearest` 5 rooms nearest the players (the ship is long: hallway to saloon is about 200 m on foot by the grand
+  staircase). An ammo station (`BuyStation.CreateShipAmmoStation`, 250, brass) stands in the dining saloon against the high
+  side (`ShipWreck.AmmoLocal`), leaning with the ship; it is not in the "buy_station" group, so it stays with the ship when
+  the level's stations move. Test: `--shipfights`.
   The wreck is built at `ShipWreck.Scale` (1.2, then 1.8x that, 2.16, user's ask: room for loot rooms) through its frame; the sand heaped against it
   grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads

@@ -112,6 +112,36 @@ public partial class BuyStation : Node
 		return station;
 	}
 
+	/// <summary> The ship's ammo station's colour (brass, like the saloon's fittings). </summary>
+	public static readonly Color ShipAmmoTint = new( 1f, 0.72f, 0.25f );
+	public const int ShipAmmoCost = 250;
+
+	/// <summary>
+	/// An ammo station inside the sunken liner (issue #74), so a fight in the ship can be held there. Built like the
+	/// trident's, standing on the heeled floor (`basis` leans it with the ship). Not in the "buy_station" group: the
+	/// level's own stations move between areas (AreaTwo.PlaceStations), this one stays with the ship.
+	/// </summary>
+	public static Node3D CreateShipAmmoStation( Node parent, Vector3 at, Basis basis )
+	{
+		var station = new Node3D { Name = "Ship Ammo Station", TopLevel = true };
+		parent.AddChild( station );
+		station.GlobalTransform = new Transform3D( basis, at );
+		var body = new Node3D { Name = "Body" };
+		station.AddChild( body );
+		body.Transform = new Transform3D( Basis.FromScale( new Vector3( 1.2f, 1.2f, 0.8f ) ), new Vector3( 0f, 0.762f, 0f ) );
+		var cube = Vector3.One * 50f * U.In;
+		body.AddChild( new MeshInstance3D { Mesh = new BoxMesh { Size = cube }, MaterialOverride = new StandardMaterial3D { AlbedoColor = ShipAmmoTint.Darkened( 0.3f ) } } );
+		var solid = new StaticBody3D { CollisionLayer = Layers.World, CollisionMask = 0 };
+		body.AddChild( solid );
+		solid.AddChild( new CollisionShape3D { Shape = new BoxShape3D { Size = cube } } );
+		body.AddChild( new BuyStation { Name = "BuyStation", Kind = BuyStationKind.Ammo, Title = "Ammo", Cost = ShipAmmoCost } );
+		Dress( body, BuyStationKind.Ammo, ShipAmmoTint );
+		var label = new Label3D { Name = "Label", Text = "AMMO", FontSize = 64, PixelSize = 0.006f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Modulate = ShipAmmoTint, OutlineSize = 12 };
+		station.AddChild( label );
+		label.Position = new Vector3( 0f, 2.3f, 0f );
+		return station;
+	}
+
 	/// <summary> The Gore Vac station's colour (its tank's goo green). </summary>
 	public static readonly Color GoreVacTint = new( 0.55f, 1f, 0.25f );
 	public const int GoreVacCost = 1250;

@@ -222,6 +222,19 @@ public partial class WaveDirector : Node3D
 	public bool SpawnSharks = true;
 	public bool SpawnBossWaves = true;
 
+	/// <summary>
+	/// Issue #74: on the wreck site, walkers (the kinds that walk the navmesh) can come out in the ship's rooms instead
+	/// of the sand: `ShipSpawnChance` of them while everyone is outside, `ShipSpawnInsideChance` while anyone is in it.
+	/// Never closer than `ShipSpawnAway` metres to a living player.
+	/// </summary>
+	public bool ShipSpawns = true;
+	public float ShipSpawnChance = 0.2f;
+	public float ShipSpawnInsideChance = 0.6f;
+	public float ShipSpawnAway = 14f;
+	public int ShipSpawnNearest = 5;
+	public int ShipSpawned;
+	static readonly HashSet<EnemyKind> ShipWalkers = new() { EnemyKind.Zombie, EnemyKind.Crab, EnemyKind.HermitCrab, EnemyKind.Spider, EnemyKind.Shrimp };
+
 	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle, Diver, BagJelly }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
@@ -933,7 +946,7 @@ public partial class WaveDirector : Node3D
 	public bool Spawn( EnemyKind kind )
 	{
 		if ( !Spawners.TryGetValue( kind, out var make ) || make is null ) return false;
-		if ( !TryFindSpawnPosition( out var position ) ) { noSpotLastTry = true; return false; }
+		if ( !TryFindSpawnPosition( kind, out var position ) ) { noSpotLastTry = true; return false; }
 		noSpotLastTry = false;
 		var health = kind switch
 		{
@@ -1302,11 +1315,25 @@ public partial class WaveDirector : Node3D
 		return SpawnZombies && Spawn( EnemyKind.Zombie );
 	}
 
-	bool TryFindSpawnPosition( out Vector3 position )
+	bool TryFindSpawnPosition( EnemyKind kind, out Vector3 position )
 	{
 		if ( forcedSpawn is { } forced ) { position = forced; return true; }
 		var player = PlayerSurvivor.FindNearestAlive( GlobalPosition );
 		var center = player?.RealPosition ?? GlobalPosition;
+
+		// The wreck site: a share of the walkers come out inside the ship, more while someone is in it (issue #74).
+		if ( ShipSpawns && SeaTerrain.Area == SeaTerrain.Wreck && ShipWreck.Placed && ShipWalkers.Contains( kind ) )
+		{
+			var anyoneIn = PlayerSurvivor.All.Any( p => p.IsAlive && ShipWreck.Inside( p.RealPosition ) );
+			if ( Rng.Float() < (anyoneIn ? ShipSpawnInsideChance : ShipSpawnChance) )
+			{
+				// The rooms nearest the players (past `ShipSpawnAway`): the ship is long, and a far room is minutes away on foot.
+				var spots = ShipWreck.SpawnSpots( this, ShipSpawnAway )
+					.OrderBy( s => PlayerSurvivor.All.Where( p => p.IsAlive ).Select( p => p.RealPosition.DistanceTo( s ) ).DefaultIfEmpty( 0f ).Min() )
+					.Take( ShipSpawnNearest ).ToList();
+				if ( spots.Count > 0 ) { position = spots[Rng.Int( 0, spots.Count - 1 )]; ShipSpawned++; return true; }
+			}
+		}
 
 		// Hand-placed spawn points first (nodes in the "spawn_point" group), away from the player.
 		var points = GetTree().GetNodesInGroup( "spawn_point" ).OfType<Node3D>()

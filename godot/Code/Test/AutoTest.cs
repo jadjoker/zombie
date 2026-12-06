@@ -68,6 +68,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--chase" ) ) { await ChaseTest(); return; }
 		if ( args.Contains( "--abysskeys" ) ) { await AbyssKeysTest(); return; }
 		if ( args.Contains( "--shipkeys" ) ) { await ShipKeysTest(); return; }
+		if ( args.Contains( "--shipfights" ) ) { await ShipFightsTest(); return; }
 		if ( args.Contains( "--poseidon" ) ) { await PoseidonTest(); return; }
 		if ( args.Contains( "--davey" ) ) { await DaveyTest(); return; }
 		if ( args.Contains( "--mermaids" ) ) { await MermaidTest(); return; }

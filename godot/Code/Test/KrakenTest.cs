@@ -345,12 +345,16 @@ public partial class AutoTest
 		hp = Hp( batted );
 		var chainedHp = Hp( chained );
 		anchor.StartAnchorSwing();
-		await Wait( 0.7f );
+		await Wait( 0.35f );
+		var swingSlow = anchor.SwingSlowNow;
+		await Wait( 0.35f );
 		if ( shots is not null ) await Shot( "kraken_anchor" );
 		GD.Print( $"[autotest] krakenbot: swings {KrakenFx.Swings}, swing hits {KrakenFx.SwingHits}; the crab lost {hp - Hp( batted ):0}, the close one {chainedHp - Hp( chained ):0}" );
 		Check( KrakenFx.SwingHits >= 1 && hp - Hp( batted ) >= KrakenFx.SwingDamage * 0.9f, "the anchor swing did not hit the crab" );
 		Check( chainedHp - Hp( chained ) >= KrakenFx.SwingDamage * 0.9f, "the anchor's chain did not hit the crab close in on the floor" );
 		await Wait( 1.2f );
+		GD.Print( $"[autotest] krakenbot: move speed while swinging x{swingSlow:0.00}, after x{anchor.SwingSlowNow:0.00}" );
+		Check( swingSlow < 0.9f && swingSlow > 0.75f && anchor.SwingSlowNow > 0.98f, "the Kraken did not slow a touch while swinging, or stayed slow" );
 		Clear( a );
 		var cast = Crab( a, a.Spot + a.Ahead * 7f, 800f );
 		await Wait( 0.8f );

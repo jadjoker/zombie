@@ -55,6 +55,9 @@ public partial class PlayerWeapon
 	{
 		if ( OctoGun ) UpdateOctoGun( dt, free );
 		else UpdateAnchor( dt, free );
+		// Move speed: a touch slower while the anchor swings (the movement kit owns the base speeds).
+		var swing = Anchor ? AnchorSwingSlow( dt ) : 1f;
+		if ( movement is not null ) { controller.WalkSpeed = movement.MoveSpeed * swing; controller.RunSpeed = movement.SprintSpeed * swing; }
 		Anchored();
 		if ( ViewModel is not null ) KrakenModels.Pose( this, ViewModel );
 	}

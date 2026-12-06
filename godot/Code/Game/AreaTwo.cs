@@ -67,9 +67,9 @@ public static class AreaTwo
 				continue;
 			}
 			n.GlobalPosition = p with { Y = SeaTerrain.HeightAt( p ) + lift };
-			// Its collider goes with it; a grown cliff's is made again at its new size (the shape is in world size).
-			if ( Level.Kind( n ).StartsWith( "Cliff" ) ) VegetationColliders.Remake( n );
-			else if ( SolidOf( n ) is { } solid ) solid.GlobalPosition = n.GlobalPosition;
+			// Its collider goes with it. A grown rim cliff keeps its collider's old size: growing it too (remade or scaled)
+			// broke the wreck site's navmesh, and the rim is the map's edge anyway.
+			if ( SolidOf( n ) is { } solid ) solid.GlobalPosition = n.GlobalPosition;
 		}
 		if ( level.GetNodeOrNull<AlienFloaters>( "Alien Floaters" ) is { } floaters )
 			floaters.Resettle( p => OnPlain( p, 2f ) );

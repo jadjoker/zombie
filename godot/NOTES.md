@@ -240,10 +240,9 @@ line here with every change.
   (`ShipWreck.cs`, after the Titanic: heeled 27 degrees, three decks joined by ramps, cabins, a dining saloon, a kitchen,
   broken windows and a breach; boxes merged into a few meshes with box colliders), rebakes the navmesh and starts
   wave 11. Teleporting fades to black behind `LoadingScreen` (a drawn postcard of the dock, the destination, a tip).
-  Invisible walls (playtest #27): props `AreaTwo.Go` moves off the plain take their colliders along (cliffs get theirs
-  remade at the new size, `VegetationColliders.Remake`; cleared props free theirs), and the area's navmesh bake is limited
-  to the map (`Nav.Bake` `FilterBakingAabb`) so the shore dock's height no longer runs it out of height steps.
-  `--teleport` checks no prop collider is left off its prop (`CheckSolidsOnProps`). A game over there reloads the level. Dev menu: World, Waves, Clear wave 10. Test: `--teleport` (shots
+  Invisible walls (playtest #27): props `AreaTwo.Go` moves take their colliders along (cleared props free theirs); a grown
+  rim cliff keeps its collider's old size (growing it too, remade or scaled, broke the wreck's navmesh: the ship's rooms
+  became unreachable). `--teleport` checks no prop collider is left off its prop (`CheckSolidsOnProps`). A game over there reloads the level. Dev menu: World, Waves, Clear wave 10. Test: `--teleport` (shots
   need a window).
 - Playtest batch (wreck site and combat): `VegetationColliders.cs` makes kelp (a stem cylinder), coral, boulders, reef and
   cliffs solid from their own meshes after placement (before the navmesh); cliffs and reef rocks are solid all the way

@@ -67,15 +67,6 @@ public static class VegetationColliders
 		return true;
 	}
 
-	/// <summary> A prop that was resized (the wreck site's grown cliffs): its collider made again at its new size, now. </summary>
-	public static void Remake( Node3D prop )
-	{
-		if ( !prop.HasMeta( SolidMeta ) ) return;
-		if ( prop.GetMeta( SolidMeta ).AsGodotObject() is Node old && GodotObject.IsInstanceValid( old ) ) { old.GetParent()?.RemoveChild( old ); old.Free(); }
-		prop.RemoveMeta( SolidMeta );
-		Make( prop, KindOf( prop ) );
-	}
-
 	public static void Add( Node3D level )
 	{
 		var props = level.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>()

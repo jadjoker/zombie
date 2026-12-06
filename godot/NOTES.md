@@ -469,6 +469,17 @@ line here with every change.
   the level's stations move. Test: `--shipfights`.
   `Nav.Path` into or out of the ship goes by `ShipWreck.Breach` in two searches: one search from the sand to a room ran past
   `SearchPolygons` ("not find the most reachable polygons") and the walker headed straight at the hull.
+  The ship's light (12/6, user's ask: the wreck darker, the ship too dark inside and all one colour): `ShipMood` splits
+  the ship into 16 zones (`ShipMood.Zones`, ship space boxes), each with an interior reflection probe giving its own
+  ambient colour, a fog volume taking out most of the sea's murk (`MurkCut`), a thin haze in its colour and a soft fill
+  light. Second pass: colours muted (`ShipMood.Saturation` 0.55), ambient and fill lower, the deck B hallway a pale
+  dim bulb (it glowed orange). Ship lamps light the haze at `LampHalo`.
+  Ship textures (12/6, user's pick: scanned): CC0 ambientCG sets in `assets/textures/ship` (SOURCE.txt), colour, normal
+  and roughness, via `ShipTextures.Scanned` (object space triplanar, a material's colour tints it). The pool is drained:
+  `tile_silt` floor, silt mounds, a dull light (its aqua read as water). AutoTest `--look <name>` shoots in another
+  screen look; the ship shots wait 1.2 s per view. `hull_black` went 0.07 to 0.13 (the rooms' walls were black).
+  `AbyssMood.WreckDepth` 0.5 to 0.65. The view model's key and rim lights no longer light the volumetric fog
+  (`LightVolumetricFogEnergy` 0): they made a big glow in front of the camera everywhere in the murk.
   The wreck is built at `ShipWreck.Scale` (1.2, then 1.8x that, 2.16, user's ask: room for loot rooms) through its frame; the sand heaped against it
   grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads
@@ -1418,3 +1429,7 @@ line here with every change.
 - Check open issues before starting work, and note the issue number in commits ("Fixes #12").
 - CLI: `"C:/Program Files/GitHub CLI/gh.exe"` (`issue list`, `issue create`). Labels: bug, playtest, idea, workshop, rework, enemy, map, weapon, movement, art, needs-testing.
 - Junk piles (issue #61, No Dumping #58): `Game/JunkPile.cs`. `JunkPile.Lay` (Level before the bake; `AreaTwo`, `AbyssArea`, `AtlantisArea` before theirs: clears the last area's, lays only in areas 1 and 2) puts `BasinCount` 7 / `WreckCount` 9 mounds from a fixed seed per area (same on every machine) on fairly level sand, off spawn points, stations, the landing, the arrival pad, the wreck's plain and solid things. Each: a sludge cone (convex collider on World, `RockMeta`) stuck with tires, trash bags, crates (some alien, glowing) and litter, built in code. Shots stop on it; `MaxHealth` 900, at each quarter the top layer of junk sheds as tumbling `JunkBit`s and the mound sinks; at 0 only a stain is left and shots pass. The navmesh baker read the cone as a hollow shell and baked floor under its peak: an inner `Filler` plate stops that (off once the mound sinks). The navmesh is not rebaked when a pile is gone. Weapons (`PlayerWeapon`, melee, harpoon, trident) hit it like the sea floor. Online: joiners send hits (`Net.SendPileHit`, `NetPiles.cs`), the host sends stages (`SendPileList`, on a change and every 2 s). Test: `--junk` (shots need a window).
+
+## Screen look setting (Flat, Flat + detail, Clean)
+- Pause menu "Screen look" button cycles Flat, Flat + detail, Clean. Saved as video/look in the settings file; empty keeps the level's own (Flat). `game/look` in project settings still wins for dev runs.
+- Flat + detail (`Look.FlatDetail`, style 13): Flat's bands on a blurred copy so they follow the light, then the texture put back as sharp/blurred ratio (80%), saturation 1.4. Scanned textures keep their grain without Flat's streaks.

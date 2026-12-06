@@ -18,7 +18,7 @@ public partial class AbyssMood : Node
 	public const float SunShare = 0.02f;
 
 	/// <summary> How far toward the Abyss's darkness the wreck site goes (user's ask: half as dark, deeper each stage). </summary>
-	public const float WreckDepth = 0.5f;
+	public const float WreckDepth = 0.65f;   // 0.5, then darker (12/6, user's ask)
 	/// <summary> The volumetric murk at full depth. </summary>
 	const float MurkDensity = 0.03f;
 	static readonly Color MurkAlbedo = new( 0.3f, 0.42f, 0.55f );

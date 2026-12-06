@@ -23,6 +23,8 @@ public static class GameSettings
 	public static bool Fullscreen;
 	/// <summary> Graphics: false is the lighter look for a Steam Deck (the default there), true the full one. </summary>
 	public static bool FullGraphics = true;
+	/// <summary> Screen look picked in the pause menu (Flat, FlatDetail or Clean); empty keeps the level's own. </summary>
+	public static string Look = "";
 	/// <summary> Controller: right stick look speed (1 is the default), and whether the pad rumbles. </summary>
 	public static float StickSensitivity = 1f;
 	public static bool Vibration = true;
@@ -80,6 +82,7 @@ public static class GameSettings
 		Fov = MathX.Clamp( (float)file.GetValue( "video", "fov", 90f ), MinFov, MaxFov );
 		Fullscreen = (bool)file.GetValue( "video", "fullscreen", Handheld );
 		FullGraphics = (bool)file.GetValue( "video", "full_graphics", !Handheld );
+		Look = (string)file.GetValue( "video", "look", "" );
 		StickSensitivity = MathX.Clamp( (float)file.GetValue( "controller", "stick_sensitivity", 1f ), MinStick, MaxStick );
 		Vibration = (bool)file.GetValue( "controller", "vibration", true );
 		// A new key: the assist was made gentler and everyone starts again from the new default.
@@ -106,6 +109,7 @@ public static class GameSettings
 		file.SetValue( "video", "fov", Fov );
 		file.SetValue( "video", "fullscreen", Fullscreen );
 		file.SetValue( "video", "full_graphics", FullGraphics );
+		file.SetValue( "video", "look", Look );
 		file.SetValue( "controller", "stick_sensitivity", StickSensitivity );
 		file.SetValue( "controller", "vibration", Vibration );
 		file.SetValue( "controller", "aim_assist_v2", AimAssist );

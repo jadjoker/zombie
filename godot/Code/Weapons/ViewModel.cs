@@ -38,10 +38,10 @@ public partial class ViewModel : Node3D
 	static void AddStudioLights( Camera3D camera )
 	{
 		if ( camera.GetNodeOrNull( "ViewModel Key" ) is not null ) return;
-		var key = new OmniLight3D { Name = "ViewModel Key", LightColor = new Color( 1f, 0.95f, 0.88f ), LightEnergy = 0.9f, OmniRange = 2.2f, OmniAttenuation = 0.8f, LightCullMask = ViewLayer, ShadowEnabled = false };
+		var key = new OmniLight3D { Name = "ViewModel Key", LightColor = new Color( 1f, 0.95f, 0.88f ), LightEnergy = 0.9f, OmniRange = 2.2f, OmniAttenuation = 0.8f, LightCullMask = ViewLayer, ShadowEnabled = false, LightVolumetricFogEnergy = 0f };   // lights the gun only: in the murk it made a big glow in front of you (12/6)
 		camera.AddChild( key );
 		key.Position = new Vector3( 0.6f, 0.45f, 0.1f );
-		var rim = new OmniLight3D { Name = "ViewModel Rim", LightColor = new Color( 0.6f, 0.85f, 1f ), LightEnergy = 1.4f, OmniRange = 2f, OmniAttenuation = 1.2f, LightCullMask = ViewLayer, ShadowEnabled = false, LightSpecular = 1.5f };
+		var rim = new OmniLight3D { Name = "ViewModel Rim", LightColor = new Color( 0.6f, 0.85f, 1f ), LightEnergy = 1.4f, OmniRange = 2f, OmniAttenuation = 1.2f, LightCullMask = ViewLayer, ShadowEnabled = false, LightSpecular = 1.5f, LightVolumetricFogEnergy = 0f };
 		camera.AddChild( rim );
 		rim.Position = new Vector3( -0.2f, 0.35f, -1.1f );
 	}

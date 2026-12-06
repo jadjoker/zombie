@@ -820,6 +820,7 @@ public partial class DevMenu : CanvasLayer
 		GlobalStylize.Look.Painterly => "Paint",
 		GlobalStylize.Look.Storybook => "Book",
 		GlobalStylize.Look.Watercolor => "Water",
+		GlobalStylize.Look.FlatDetail => "Flat+",
 		_ => look.ToString(),
 	};
 

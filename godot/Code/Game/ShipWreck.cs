@@ -126,20 +126,20 @@ public static class ShipWreck
 
 	static readonly Dictionary<string, Material> Materials = new()
 	{
-		["hull_black"] = Mat( new Color( 0.07f, 0.07f, 0.08f ), 0.7f ),
-		["hull_red"] = Mat( new Color( 0.42f, 0.09f, 0.06f ), 0.8f ),
-		["rust"] = Mat( new Color( 0.45f, 0.22f, 0.1f ), 0.95f ),
-		["white"] = Mat( new Color( 0.86f, 0.85f, 0.8f ), 0.6f ),
-		["deck_wood"] = Mat( new Color( 0.45f, 0.35f, 0.24f ), 0.85f ),
-		["panel"] = Mat( new Color( 0.72f, 0.66f, 0.52f ), 0.7f ),
-		["dark_wood"] = Mat( new Color( 0.3f, 0.17f, 0.09f ), 0.6f ),
-		["carpet"] = Mat( new Color( 0.45f, 0.07f, 0.09f ), 0.95f ),
+		["hull_black"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.62f, 0.62f, 0.66f ), 1.6f ),   // scanned riveted plates (12/6)
+		["hull_red"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 1f, 0.38f, 0.3f ), 1.6f ),
+		["rust"] = ShipTextures.Scanned( ShipTextures.Rust, Colors.White, 1.2f ),
+		["white"] = ShipTextures.Scanned( ShipTextures.Paint, Colors.White, 1.2f ),   // white paint flaking to rust
+		["deck_wood"] = ShipTextures.Scanned( ShipTextures.Planks, Colors.White, 0.8f ),
+		["panel"] = ShipTextures.Scanned( ShipTextures.Wallpaper, new Color( 0.88f, 0.8f, 0.64f ), 1f ),   // cream wallpaper, damaged
+		["dark_wood"] = ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 0.72f, 0.56f, 0.46f ), 0.6f ),
+		["carpet"] = ShipTextures.Scanned( ShipTextures.Carpet, Colors.White, 0.6f ),
 		["cloth"] = Mat( new Color( 0.92f, 0.9f, 0.85f ), 0.9f ),
 		["china"] = Mat( new Color( 0.96f, 0.95f, 0.92f ), 0.25f ),
 		["silver"] = Mat( new Color( 0.78f, 0.79f, 0.82f ), 0.2f, 0.9f ),
 		["brass"] = Mat( new Color( 0.85f, 0.64f, 0.26f ), 0.3f, 0.85f ),
-		["steel"] = Mat( new Color( 0.55f, 0.58f, 0.6f ), 0.35f, 0.7f ),
-		["iron"] = Mat( new Color( 0.12f, 0.12f, 0.13f ), 0.5f, 0.5f ),
+		["steel"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 1f, 1f, 1f ), 0.6f, metal: 0.3f ),
+		["iron"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.6f, 0.58f, 0.56f ), 0.6f, metal: 0.2f ),
 		["buff"] = Mat( new Color( 0.84f, 0.6f, 0.3f ), 0.7f ),
 		["bedding"] = Mat( new Color( 0.75f, 0.72f, 0.66f ), 0.95f ),
 		["glass"] = new StandardMaterial3D { AlbedoColor = new Color( 0.2f, 0.45f, 0.55f, 0.35f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
@@ -150,10 +150,13 @@ public static class ShipWreck
 		["glow_orange"] = Glow( new Color( 1f, 0.45f, 0.12f ), 3f ),
 		["glow_blue"] = Glow( new Color( 0.35f, 0.6f, 1f ), 2.4f ),
 		["glow_teal"] = Glow( new Color( 0.2f, 1f, 0.85f ), 2.4f ),
-		["crate"] = Mat( new Color( 0.5f, 0.38f, 0.22f ), 0.9f ),
-		["tile"] = Mat( new Color( 0.72f, 0.88f, 0.9f ), 0.3f ),
-		["tile_dark"] = Mat( new Color( 0.12f, 0.42f, 0.5f ), 0.35f ),
-		["leather"] = Mat( new Color( 0.36f, 0.16f, 0.08f ), 0.55f ),
+		["crate"] = ShipTextures.Scanned( ShipTextures.Planks, new Color( 1f, 0.92f, 0.78f ), 0.5f ),
+		["tile"] = ShipTextures.Scanned( ShipTextures.Tiles, new Color( 0.86f, 0.93f, 0.92f ), 0.6f ),
+		["tile_dark"] = ShipTextures.Scanned( ShipTextures.Tiles, new Color( 0.36f, 0.56f, 0.6f ), 0.6f ),
+		// The drained pool's floor (12/6: the dark teal read as water): pale tiles gone grey-green with silt.
+		["tile_silt"] = ShipTextures.Scanned( ShipTextures.Tiles, new Color( 0.62f, 0.62f, 0.52f ), 0.6f ),
+		["silt"] = Mat( new Color( 0.5f, 0.44f, 0.32f ), 0.95f ),
+		["leather"] = ShipTextures.Scanned( ShipTextures.Leather, Colors.White, 0.4f ),
 		["book_green"] = Mat( new Color( 0.12f, 0.35f, 0.18f ), 0.8f ),
 		["book_blue"] = Mat( new Color( 0.12f, 0.2f, 0.45f ), 0.8f ),
 		// Alien kudzu: near-black vines, leaves in neon green, deep green and purple (the reef's alien colours).
@@ -199,6 +202,7 @@ public static class ShipWreck
 		Kudzu( kit, down );
 		kit.Commit();
 		Lights();
+		ShipMood.Build( Root );   // each room its own ambient colour and haze, the sea's murk thinned inside (12/6)
 		Signs();
 		BuyStation.CreateShipAmmoStation( Root, World( AmmoLocal ), turn * Shapes.LookAt( new Vector3( 0f, 0f, 1f ) ) );   // issue #74
 		GD.Print( $"[ship] {kit.Pieces} pieces in {Root.GetChildCount() - 1} meshes, {kit.Solids} colliders" );
@@ -968,7 +972,7 @@ public static class ShipWreck
 			kit.Box( "tile_dark", new Vector3( (ForeHoldStart + 23f) * 0.5f, fy + 0.6f, s * (8f - Wall - 0.03f) ), new Vector3( 23f - ForeHoldStart, 1.2f, 0.04f ), solid: false );
 		// The pool: a basin of dark tiles inside a raised rim, gaps at both ends to walk in, ladders, a diving board, sand drifted in.
 		const float px0 = 10f, px1 = 21f, pz0 = -4.6f, pz1 = 4.2f, rim = 0.45f;
-		kit.Box( "tile_dark", new Vector3( (px0 + px1) * 0.5f, fy + 0.02f, (pz0 + pz1) * 0.5f ), new Vector3( px1 - px0, 0.02f, pz1 - pz0 ), solid: false );
+		kit.Box( "tile_silt", new Vector3( (px0 + px1) * 0.5f, fy + 0.02f, (pz0 + pz1) * 0.5f ), new Vector3( px1 - px0, 0.02f, pz1 - pz0 ), solid: false );
 		foreach ( var z in new[] { pz0, pz1 } ) kit.Box( "tile", new Vector3( (px0 + px1) * 0.5f, fy + rim * 0.5f, z ), new Vector3( px1 - px0 + 0.4f, rim, 0.4f ) );
 		foreach ( var x in new[] { px0, px1 } )
 			foreach ( var (z0, z1) in new[] { (pz0, -1f), (1f, pz1) } )
@@ -978,6 +982,14 @@ public static class ShipWreck
 		kit.Box( "white", new Vector3( px1 + 0.9f, fy + 0.5f, -2.5f ), new Vector3( 0.8f, 1f, 0.8f ) );
 		kit.Box( "dark_wood", new Vector3( px1 - 0.4f, fy + 1.05f, -2.5f ), new Vector3( 3f, 0.1f, 0.6f ), solid: false );
 		for ( var i = 0; i < 6; i++ ) kit.Sphere( "buff", new Vector3( R( px0 + 1f, px1 - 1f ), fy - 0.25f, R( 1f, pz1 - 0.6f ) ), R( 0.5f, 1.1f ), 8 );
+		// More silt: low drifts across the basin floor, heaped toward the low side (+Z), so it reads drained.
+		for ( var i = 0; i < 14; i++ )
+		{
+			var z = R( pz0 + 0.6f, pz1 - 0.4f );
+			var heap = MathX.Clamp( (z - pz0) / (pz1 - pz0), 0.2f, 1f );
+			var r = R( 0.9f, 1.8f );   // a wide sphere sunk into the floor: a low mound
+			kit.Sphere( "silt", new Vector3( R( px0 + 0.6f, px1 - 0.6f ), fy - r + 0.08f + heap * 0.22f, z ), r, 12 );
+		}
 		// Deck chairs round it, some tipped over, and two columns.
 		for ( var i = 0; i < 6; i++ )
 		{
@@ -1420,14 +1432,14 @@ public static class ShipWreck
 	{
 		void Light( Vector3 at, Color c, float energy, float range )
 		{
-			var l = new OmniLight3D { LightColor = c, LightEnergy = energy, OmniRange = range * Scale, ShadowEnabled = false };   // a light's reach ignores the node's scale
+			var l = new OmniLight3D { LightColor = c, LightEnergy = energy, OmniRange = range * Scale, ShadowEnabled = false, LightVolumetricFogEnergy = ShipMood.LampHalo };   // a light's reach ignores the node's scale
 			Root.AddChild( l );
 			l.Position = at;
 		}
 		var warm = new Color( 1f, 0.8f, 0.5f );
 		foreach ( var x in new[] { -2f, 9f, 18.5f } ) Light( new Vector3( x, DeckMain - 2.2f, 0f ), warm, 1.6f, 11f );
 		Light( new Vector3( -19f, DeckMain - 1.5f, 0f ), new Color( 0.75f, 0.9f, 1f ), 1.2f, 10f );
-		foreach ( var x in new[] { -24f, -6f, 12f } ) Light( new Vector3( x, FloorA - 1.2f, 0f ), new Color( 1f, 0.78f, 0.5f ), 1.1f, 10f );
+		foreach ( var x in new[] { -24f, -6f, 12f } ) Light( new Vector3( x, FloorA - 1.2f, 0f ), new Color( 0.95f, 0.93f, 0.85f ), 0.45f, 10f );   // 1.1 and warm: the narrow cream hallway glowed orange (12/6)
 		Light( new Vector3( 4f, FloorA - 1.4f, 0f ), new Color( 0.4f, 1f, 0.45f ), 0.8f, 8f );
 		Light( new Vector3( 32f, FloorA, 0f ), warm, 1f, 9f );
 		// Issue #72's sections: the engine room orange, the hold teal, the crew blue, the bridge warm.

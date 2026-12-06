@@ -91,7 +91,8 @@ line here with every change.
 - Boss pacing (user's ask): every boss rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King R. Rockefeller's `kingWait` (the flick too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), the Lantern Mother's `Done` (0.75 of it Unveiled, her design), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
-  the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
+  the lamp trail) +5%. MC-51's (the seahorse's) beam since: `BeamDamagePerSecond` 32, 3.2 a 0.1 s tick (user's ask: 1
+  less a tick, was 42). The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
   `BossPicks`: fixed up to 20 (user's ask): MC-51 (shown to players as "Morris the Magnificent": banner, boss bar, model viewer,
   dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King R. Rockefeller IV (code: KingRaymond) on 15 and 20
@@ -205,7 +206,8 @@ line here with every change.
   `Tools/blender/rocky_shark.py` (parts in `godot/assets/models/creatures/rockyshark`). It swims like the Bloober
   serpent with a livelier tail; the green radiation holes and eyes are weak points, the rock plates turn most shots,
   a section shot off drops the tail behind it, and a bite can irradiate. Spawns from wave 2 (18% of the mix); dev menu
-  Enemies, Spawn an enemy, Rocky Shark. Test: `--shark`.
+  Enemies, Spawn an enemy, Rocky Shark. Test: `--shark`. Knocked into the sand (playtest 12/6: anchored sharks glitched into
+  the floor) it lands `LandLift` up and, every 8th frame, `OutOfFloor` puts it back on top (tested in `--krakenbot`).
 - The sea floor is terrain (issue #35): `Code/Game/SeaTerrain.cs` builds a 224 m height map (the old arena was 76 m) with
   hills, valleys and shelves, a flat basin in the middle (radius `FlatRadius` 30 m: stations, dive crater, Kraken ring)
   and a cliff rim at the edge. `SeaTerrain.Fit` removes the old floor and walls, sets the level's props on the ground,
@@ -741,10 +743,12 @@ line here with every change.
   click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
   nearest the crosshair in a 22 degree cone out to `GripRange` 12 m, in sight; Long Reach +1.5 m a rank), wraps it with
   the squeeze's coil (`KrakenSqueeze.Hold`, `Gripping`: no crush, no stretch) and holds it 1.3 m off the floor
-  (`GripLift`), rising with the bar up to `GripRaise` 2.4 m more at red (user's ask; the coil goes with it; kept 2 m under
+  (`GripLift`), rising with the bar up to `GripRaise` 3.4 m more at red (user's ask; 2.4 before 12/6; the coil goes with it; kept 2 m under
   any roof); the bar falling brings it back down. While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
   `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
-  down onto the floor (`Slam`, `KrakenFlight.Launch` down) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
+  down onto the floor (`Slam`, `KrakenFlight.Launch` down; a slam that would kill, damage x1.5 over its health, lands the
+  blow on the floor instead, `KrakenFlight.Smash`, so it is smashed down and bursts there, user's ask; counted in
+  `SmashKills`, `LastSmashHeight`, tested in `--krakenbot`) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
   Arm +9% a rank; "SLAM!" past `GripRed` 0.85). A tap grabs and slams at once, low. Each grab spends a round from the
   same 3/36 as the stakes (user's ask 12/5: shared ammo; 1.8 s reload when the drum is empty). Mobs on the Whiplash's list (`KrakenFx.Launchable` =
   `HookFx.WhipThrowable`, whatever their health, user's ask; dazed with `KrakenFx.Daze`, since `Creature.Stun` skips
@@ -769,7 +773,7 @@ line here with every change.
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
   mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (83, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4) with the anchor drawn in the world
+  left click a slow swing (83, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4; the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
   onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +4 degrees and +2%
@@ -785,7 +789,10 @@ line here with every change.
   (`IdleArm`, first and third person). It no longer shakes as the robot walks (12/4): `KrakenTentacle` and `KrakenFlail`
   are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
   person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
-  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
+  middle (`PopKnock`). A swing bats a throwable mob `SwingKnock` 4.5 out and `SwingKnockUp` 2.5 up (12/6: was 7 and 3.5;
+  user's ask, mobs get back to attacking sooner). Every `KrakenFlight` sweeps the mob's body as a ball (`Body`, from its parts)
+  against the world and the rocks and plants (rocks are on the plant layer: batted mobs went into walls), and a landing
+  inside a rock is lifted out over it (`Sculpt.OutOfRock`, `Unrocked`); tested in `--krakenbot`. The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
   the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
   12/4: it was hard to land in first person, then grown again to match the swing; `SwingBoxBase` 1.15 at the start, +3% a rank by Long Chain to 1.3 at 5 (12/4, `LongChainSwingPer`); it keeps hitting
   through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth
@@ -1028,9 +1035,23 @@ line here with every change.
   itself takes its eels. Online: the host runs the pack and eels; a joiner's pack is a ring only (`withEels: false`), the eels
   are Bloober puppets (look flag `Small`), the ring's state is `NetWrite`. The dive's column of Bloobers is unchanged.
   Dev menu: Enemies, Spawn an enemy, Six-pack eels. Test: `--sixpack` (shots need a window).
-  Playtest #27: the pack and eels are `Size` 1.5 (1.2, then 25% more, user's asks) with `HealthScale` 3x health; the first hit on the pack or a
+  Eel count (user's ask): each pack rolls 3 to 6 eels (`RollEels`, `FewestEels`; tests pin it with `TestEels`) in random
+  loops; the ring always has all six loops, the empty ones bare. Each eel has a sixth of the full pack's health and the
+  pack's health is reset to their total; the surround spots are spread over the eels actually freed.
+  Surround (user's ask: surround the player quicker once broken apart): `Snap` gives each freed eel its own spot round
+  the nearest player (`Release( push, angle )`, six spots evenly round from the pack's side, `SurroundRing` 3.2 m out); the
+  burst off is short, then it races there (`SurroundSpot`: `SurroundBoost` 1.7x speed, 3x turn, little wiggle) for up to
+  `SurroundTime` 3 s and only bites once there (counted in `Bloober.Surrounded`; the test wants half or more there in 3 s).
+  Out of the floor (playtest: Kraken slams left eels in the sand, one under the map): a thrown-down swimmer comes to rest
+  `LandLift` up (`Creature.LandLift`, Bloober `(MinAltitude*0.6 + HeadRadius)`, six-pack ring too), and every 8th frame
+  (stunned too) a Bloober whose 10 m floor ray misses or starts inside is put back on top (`Creature.OutOfFloor`: the
+  nearest floor above, 4 m then 40 m, unless a roof's underside is between, so a cave swimmer is never put on the roof;
+  counted in `Creature.Unstuck`). The six-pack does the same in its `Move`. Tested in `--krakenbot`.
+  Playtest #27: the pack and eels are `Size` 1.65 (1.2, then 25% more, then 10% more, user's asks) with `HealthScale` 3x health; the first hit on the pack or a
   wrapped eel does no damage and snaps the plastic (`Health.Absorb` -> `Shield` -> `FirstHit`, counted in `Shielded`), so the
-  eels scatter; a kill blow (`KillHit`) still goes through. A Pinball-Bot ball hitting a wrapped pack bounces on to another
+  eels scatter; a kill blow (`KillHit`) still goes through. For `SnapGrace` 0.35 s after the snap (`Guarding`) the rest of
+  that blow is soaked up too (user's ask: one anchor swing snapped it on the first eel, then killed all six); tested in
+  `--sixpack` with one blow on all six at once. A Pinball-Bot ball hitting a wrapped pack bounces on to another
   mob in range, never that pack's own eels (`PinballFx.PackBounces`). They bite twice as often (user's ask): the pack's
   and each small eel's `BiteCooldown` 0.8 s (was 1.6), `RetreatTime` 0.45 / 0.4 s after a lunge (was 0.8 / 0.75).
 - Garden eels (`Creatures/GardenEel.cs`, `GardenEelLook.cs`, user's design after spotted garden eels): scenery, not the round
@@ -1168,7 +1189,9 @@ line here with every change.
   snapping claw (part 5) grown round a swallowed battery (part 6): the black and copper cell shows through cracks with neon green
   fluid glowing in them (brighter with heat and charge), a brass terminal, two copper prongs at the tip that spark as it cocks.
   It walks the navmesh keeping 7 to 14 m off. Snap shot: cocks for `DrawTime` with a rising whine (`shrimp_whine`), aim locks
-  `LockBefore`, snaps a `ShrimpBubble` (18); a hit during the draw staggers it and wastes the shot. Rapid snaps (`Act.Fan`):
+  `LockBefore`, snaps a `ShrimpBubble` (18), aimed `LeadShare` 0.75 of the way ahead of a moving player (12/6, user's ask: it
+  missed too often, not OP: a steady strafer is hit, one who turns during the cock still dodges; hit radius 0.7, was 0.6, the
+  bubble drawn to match; fan spread 3 degrees, was 4; tested in `--shrimp`); a hit during the draw staggers it and wastes the shot. Rapid snaps (`Act.Fan`):
   `FanShots` quick snaps. Flash bubble (`Act.Charge`, every `FlashEvery` 3 draws): a 1.3 s charge, then a big slow (13 m/s)
   glowing bubble (12) that can be shot out of the air (`ShrimpBubbleBody`, 25 points) and pops with a flash (`shrimp_flash`):
   each machine flashes its own robot by distance (full inside 3 m, none past 10) and how square on it looks (looking away is a

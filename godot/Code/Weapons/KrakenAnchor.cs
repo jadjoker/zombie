@@ -53,6 +53,16 @@ public partial class PlayerWeapon
 
 	// ---- Swing ----
 
+	float swingSlow = 1f;
+	/// <summary> Move speed scale while the anchor swings (user's ask 12/6: a touch slower, more open), eased in and out. </summary>
+	float AnchorSwingSlow( float dt )
+	{
+		var swinging = castLeg == 0 && anchorClock < KrakenFx.SwingWindUp + KrakenFx.SwingStrike + KrakenFx.SwingFollow;
+		swingSlow = MathX.Lerp( swingSlow, swinging ? KrakenFx.SwingMoveScale : 1f, 1f - MathF.Exp( -12f * dt ) );
+		return swingSlow;
+	}
+	public float SwingSlowNow => swingSlow;
+
 	/// <summary> A swing as if clicked (and the testing hook). </summary>
 	public void StartAnchorSwing()
 	{
@@ -194,7 +204,7 @@ public partial class PlayerWeapon
 		{
 			// Batted: a big arc out the way the anchor was going (one in the air goes further: a home run).
 			var knock = KrakenFx.SwingKnock * (1f + KrakenFx.BroadsideKnockPer * Skill( SkillId.Broadside )) * (airborne ? 1.4f : 1f);
-			KrakenFlight.Launch( controller, this, c, (across * 0.8f + dir * 0.6f).SafeNormal() * knock + Vector3.Up * 3.5f );
+			KrakenFlight.Launch( controller, this, c, (across * 0.8f + dir * 0.6f).SafeNormal() * knock + Vector3.Up * KrakenFx.SwingKnockUp );
 			if ( airborne ) PinballPopup.Show( part + Vector3.Up * 0.6f, "HOME RUN!", KrakenFx.Brass, 0.9f );
 			return;
 		}

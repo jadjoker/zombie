@@ -55,6 +55,9 @@ public partial class PlayerWeapon
 	{
 		if ( OctoGun ) UpdateOctoGun( dt, free );
 		else UpdateAnchor( dt, free );
+		// Move speed: a touch slower while the anchor swings (the movement kit owns the base speeds).
+		var swing = Anchor ? AnchorSwingSlow( dt ) : 1f;
+		if ( movement is not null ) { controller.WalkSpeed = movement.MoveSpeed * swing; controller.RunSpeed = movement.SprintSpeed * swing; }
 		Anchored();
 		if ( ViewModel is not null ) KrakenModels.Pose( this, ViewModel );
 	}
@@ -294,7 +297,21 @@ public partial class PlayerWeapon
 		gripTip = part;
 		var share = MathX.Lerp( KrakenFx.GripMin / KrakenFx.GripMax, 1f, power );
 		var bonus = KrakenFx.Bonus( 1f + KrakenFx.HeavyArmPer * Skill( SkillId.HeavyArm ) );
-		SkillFx.HitPart( c, CurrentDamage * share * bonus, part + Vector3.Up * 0.3f, controller );
+		var damage = CurrentDamage * share * bonus;
+		var ahead = KAim.Flat().SafeNormal() * KrakenFx.SlamSkid * (1f + KrakenFx.BowlingKnockPer * Skill( SkillId.BowlingAlley ));
+		var down = Vector3.Down * KrakenFx.GripSlamSpeed * (0.7f + 0.3f * power) + ahead;
+		// A slam that would kill: smashed into the floor first, the blow (and the burst) lands there (user's ask: it
+		// exploded up in the air where it was held).
+		if ( c.Health is { } h && damage * 1.5f >= h.Current && KrakenFlight.Launch( controller, this, c, down ) is { } fall )
+		{
+			KrakenFx.Slams++;
+			fall.Smash( damage, dead => { if ( dead ) { KrakenFlight.SmashKills++; MarkKill(); } else MarkHit(); } );
+			Sfx.Play( "kraken_swat", part, 0.7f + 0.4f * power, Rng.Float( 0.95f, 1.05f ) - 0.15f * power );
+			juice?.Shake( 0.15f + 0.3f * power );
+			Controls.Rumble( 0.25f + 0.35f * power );
+			return;
+		}
+		SkillFx.HitPart( c, damage, part + Vector3.Up * 0.3f, controller );
 		Fx.ImpactFlesh( part, Vector3.Up, new Color( 0.9f, 0.3f, 0.2f ) );
 		Sfx.Play( "kraken_swat", part, 0.7f + 0.4f * power, Rng.Float( 0.95f, 1.05f ) - 0.15f * power );
 		juice?.Shake( 0.15f + 0.3f * power );
@@ -306,8 +323,7 @@ public partial class PlayerWeapon
 		MarkHit();
 		KrakenFx.Slams++;
 		// Bowling Alley: it skids on farther along the floor, bowling over what it hits (harder, in KrakenFlight.Bowl).
-		var ahead = KAim.Flat().SafeNormal() * KrakenFx.SlamSkid * (1f + KrakenFx.BowlingKnockPer * Skill( SkillId.BowlingAlley ));
-		KrakenFlight.Launch( controller, this, c, Vector3.Down * KrakenFx.GripSlamSpeed * (0.7f + 0.3f * power) + ahead );
+		KrakenFlight.Launch( controller, this, c, down );
 	}
 
 	void Retract()

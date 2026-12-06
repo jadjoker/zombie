@@ -68,10 +68,19 @@ public static class VegetationColliders
 			// Beside the prop, at its origin, unrotated: the shape is already in world orientation and size.
 			var body = new StaticBody3D { Name = $"{prop.Name} Solid", CollisionLayer = Layers.Plant, CollisionMask = 0 };
 			body.SetMeta( "kind", "Solid" );
-			if ( kind == Kind.Rock ) body.SetMeta( RockMeta, true );
 			prop.GetParent().AddChild( body );
 			body.GlobalTransform = new Transform3D( Basis.Identity, prop.GlobalPosition );
-			foreach ( var (shape, offset) in shapes ) body.AddChild( new CollisionShape3D { Shape = shape, Position = offset } );
+			if ( kind == Kind.Rock )
+			{
+				// Rocks: what you bump is the rock's own surface; the wedges (solid through, but filling the space under
+				// overhangs) are a core on their own layer that only the inside-a-rock checks see (issue #66).
+				foreach ( var (shape, offset) in Surface( prop ) ) body.AddChild( new CollisionShape3D { Shape = shape, Position = offset } );
+				var core = new StaticBody3D { Name = "Core", CollisionLayer = Layers.RockCore, CollisionMask = 0 };
+				core.SetMeta( RockMeta, true );
+				body.AddChild( core );
+				foreach ( var (shape, offset) in shapes ) core.AddChild( new CollisionShape3D { Shape = shape, Position = offset } );
+			}
+			else foreach ( var (shape, offset) in shapes ) body.AddChild( new CollisionShape3D { Shape = shape, Position = offset } );
 			prop.SetMeta( SolidMeta, body );   // so whatever removes the plant (the dive crater) can take its collider too
 			made++;
 		}
@@ -84,6 +93,21 @@ public static class VegetationColliders
 		var origin = new Transform3D( Basis.Identity, prop.GlobalPosition ).AffineInverse();
 		foreach ( var mi in prop.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() )
 			if ( mi.Mesh is not null ) yield return (mi.Mesh, origin * mi.GlobalTransform);
+	}
+
+	/// <summary> The prop's own triangles as one shape per mesh, in the body's space (hit from either side). </summary>
+	static List<(Shape3D Shape, Vector3 Offset)> Surface( Node3D prop )
+	{
+		var shapes = new List<(Shape3D, Vector3)>();
+		foreach ( var (mesh, toBody) in Meshes( prop ) )
+		{
+			var faces = mesh.GetFaces();
+			if ( faces.Length < 3 ) continue;
+			var points = new Vector3[faces.Length];
+			for ( var i = 0; i < faces.Length; i++ ) points[i] = toBody * faces[i];
+			shapes.Add( (new ConcavePolygonShape3D { Data = points, BackfaceCollision = true }, Vector3.Zero) );
+		}
+		return shapes;
 	}
 
 	/// <summary> An upright cylinder from the kelp's base to its top, round the stem. </summary>

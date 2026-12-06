@@ -14,7 +14,10 @@ public partial class BagJelly : Creature
 	public override bool CanScare => false;
 	public static readonly List<BagJelly> All = new();
 
-	public float Speed = 1.5f;
+	/// <summary> Swim speed (playtest: x2, it hardly ever reached anyone at 1.5). </summary>
+	public float Speed = 3f;
+	/// <summary> This close to a head it darts at it (`DartScale` x its speed) instead of drifting. </summary>
+	public const float DartRange = 3f, DartScale = 2.2f;
 	/// <summary> From the bag's middle to a head: this close and it wraps it. </summary>
 	public const float WrapRange = 0.8f;
 	/// <summary> How fast a wrapped robot floats up (m/s) and how far it goes (less under a roof). </summary>
@@ -22,11 +25,11 @@ public partial class BagJelly : Creature
 	/// <summary> The gas runs out after this long and it bursts by itself (nobody is held for ever). </summary>
 	public const float HoldMax = 20f;
 	/// <summary> How big it swells full of gas, and how long that takes. </summary>
-	public const float Inflate = 1.6f, FillTime = 1.4f;
+	public const float Inflate = 1.6f, FillTime = 0.7f;
 	/// <summary> The bag's radius at rest (m). </summary>
 	public const float Radius = 0.38f;
 	/// <summary> After a player gets away it waits this long before it tries again. </summary>
-	public const float WrapCooldown = 3f;
+	public const float WrapCooldown = 1.5f;
 	/// <summary> A pulse of its bell every this many seconds (the push toward its prey). </summary>
 	const float PulseEvery = 1.15f;
 
@@ -115,6 +118,8 @@ public partial class BagJelly : Creature
 			var pulse = MathF.Max( 0f, MathF.Sin( ((float)Clock.Now + phase) * MathF.Tau / PulseEvery ) );
 			var way = ChaseMap.Waypoint( GlobalPosition, head ) is { } via ? (via - GlobalPosition).SafeNormal() : to.SafeNormal();
 			wish = way * Speed * (0.45f + 1.1f * pulse) * HuntBoost( prey );
+			// Close in: a dart straight at the head (playtest: attacks quicker).
+			if ( dist < DartRange && sinceWrap > WrapCooldown ) wish = to.SafeNormal() * Speed * DartScale;
 			if ( dist < WrapRange && sinceWrap > WrapCooldown && !c.Scripted ) { Wrap( prey ); return; }
 		}
 		Move( wish, dt );

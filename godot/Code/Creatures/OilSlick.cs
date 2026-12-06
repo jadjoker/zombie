@@ -294,6 +294,10 @@ public partial class FlintFireball : Node3D
 	public static readonly List<FlintFireball> All = new();
 	/// <summary> Tests: fireballs flicked, direct hits. </summary>
 	public static int Flicked, Hits;
+	/// <summary> The ball and its hit reach over the original (playtest: x3 on both the ray's and the king's). </summary>
+	public const float Grow = 3f;
+	/// <summary> How far from its middle it hits a player's body (with `Grow`). </summary>
+	public static float HitRadius( float size ) => 0.45f * MathF.Sqrt( size ) * Grow;
 	Vector3 velocity;
 	float damage, size, age;
 	Node3D owner;
@@ -316,9 +320,9 @@ public partial class FlintFireball : Node3D
 	{
 		All.Add( this );
 		core ??= Sculpt.Glow( new Color( 1f, 0.6f, 0.15f ), 3.2f );
-		Sculpt.Blob( this, Vector3.Zero, Vector3.One * 0.16f * size, core, name: "Fireball Core" );
-		DiverFlame.On( this, Vector3.Down * 0.1f * size, 0.22f * size, 3, quiet: true );
-		light = new OmniLight3D { LightColor = new Color( 1f, 0.55f, 0.2f ), LightEnergy = 2f, OmniRange = 3f * MathF.Sqrt( size ), ShadowEnabled = false };
+		Sculpt.Blob( this, Vector3.Zero, Vector3.One * 0.16f * size * Grow, core, name: "Fireball Core" );
+		DiverFlame.On( this, Vector3.Down * 0.1f * size * Grow, 0.22f * size * Grow, 3, quiet: true );
+		light = new OmniLight3D { LightColor = new Color( 1f, 0.55f, 0.2f ), LightEnergy = 2f, OmniRange = 3f * MathF.Sqrt( size * Grow ), ShadowEnabled = false };
 		AddChild( light );
 	}
 
@@ -339,7 +343,7 @@ public partial class FlintFireball : Node3D
 			var chest = p.RealPosition + Vector3.Up * 1f;
 			var seg = to - from;
 			var t = MathX.Clamp( (chest - from).Dot( seg ) / MathF.Max( seg.LengthSquared(), 1e-5f ), 0f, 1f );
-			if ( chest.DistanceTo( from + seg * t ) > 0.45f * MathF.Sqrt( size ) + c.BodyRadius ) continue;
+			if ( chest.DistanceTo( from + seg * t ) > HitRadius( size ) + c.BodyRadius ) continue;
 			if ( damage > 0f )
 			{
 				Hits++;
@@ -363,7 +367,7 @@ public partial class FlintFireball : Node3D
 		FlintSparks.Burst( scene, at, Vector3.Up, (int)(14 * MathF.Sqrt( size )), size );
 		// The sparks fall round where it burst: any slick there catches.
 		var floor = Sculpt.GroundAt( at );
-		OilSlick.IgniteNear( floor != float.MinValue && at.Y - floor < 3f ? at with { Y = floor } : at, 1.2f * MathF.Sqrt( size ) );
+		OilSlick.IgniteNear( floor != float.MinValue && at.Y - floor < 3f ? at with { Y = floor } : at, 1.2f * MathF.Sqrt( size * Grow ) );
 		Sfx.Play( "hit_world", at, 0.7f, 1.6f );
 		QueueFree();
 	}

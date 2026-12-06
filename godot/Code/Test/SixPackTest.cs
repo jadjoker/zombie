@@ -65,28 +65,24 @@ public partial class AutoTest
 			DevFlags.FreezeEnemies = false;
 		}
 
-		// A hit on an eel shows in the pack's health.
+		// The first hit on a packed eel: no damage, the plastic snaps and the six hunt on their own (playtest).
 		var first = pack.Eels[0];
 		var before = pack.Health.Current;
+		var freed = SixPack.Freed;
 		var head = CreaturePart.All.FirstOrDefault( p => p.Creature == first && p.Index == 0 );
+		head?.ReceiveShot( 40f, head, Vector3.Forward, head.GlobalPosition, player.GlobalPosition, player, false );
+		await Wait( 0.1f );
+		var living = pack.Eels.Count( e => IsInstanceValid( e ) && !e.IsDead );
+		GD.Print( $"[autotest] sixpack: first hit on a packed eel, the pack went {before:0} to {pack.Health.Current:0}, ring broken {pack.Broken}, freed {SixPack.Freed - freed} of {living}" );
+		Check( MathF.Abs( pack.Health.Current - before ) < 0.5f, "the first hit on the wrapped pack did damage" );
+		Check( pack.Broken && SixPack.Freed - freed == living && pack.Held == 0, "the first hit did not snap the plastic and free the eels" );
+		Check( !pack.IsDead && living == SixPack.Count, "snapping the ring killed the pack or its eels" );
+		// Out of the plastic a hit lands, and shows in the pack's health.
+		before = pack.Health.Current;
 		head?.ReceiveShot( 6f, head, Vector3.Forward, head.GlobalPosition, player.GlobalPosition, player, false );
 		await Wait( 0.1f );
-		GD.Print( $"[autotest] sixpack: an eel shot, the pack went {before:0} to {pack.Health.Current:0}" );
-		Check( pack.Health.Current < before - 1f, "a hit on a packed eel did not show in the pack's health" );
-
-		// Shoot the ring: it snaps and the six hunt on their own.
-		var ring = CreaturePart.All.FirstOrDefault( p => p.Creature == pack && p.Index == 0 );
-		Check( ring is not null, "the six-pack has no ring to shoot" );
-		var freed = SixPack.Freed;
-		for ( var i = 0; i < 20 && ring is not null && IsInstanceValid( ring ) && !pack.Broken; i++ )
-		{
-			ring.ReceiveShot( 10f, ring, Vector3.Forward, ring.GlobalPosition, player.GlobalPosition, player, true );
-			await Wait( 0.05f );
-		}
-		var living = pack.Eels.Count( e => IsInstanceValid( e ) && !e.IsDead );
-		GD.Print( $"[autotest] sixpack: ring broken {pack.Broken}, freed {SixPack.Freed - freed} of {living}, still packed {pack.Held}" );
-		Check( pack.Broken && SixPack.Freed - freed == living && pack.Held == 0, "shooting the ring did not free the eels" );
-		Check( !pack.IsDead && living == SixPack.Count, "snapping the ring killed the pack or its eels" );
+		GD.Print( $"[autotest] sixpack: a freed eel shot, the pack went {before:0} to {pack.Health.Current:0}" );
+		Check( pack.Health.Current < before - 1f, "a hit on a freed eel did not show in the pack's health" );
 		if ( shots is not null )
 		{
 			await Wait( 0.25f );
@@ -121,10 +117,15 @@ public partial class AutoTest
 		GD.Print( $"[autotest] sixpack: eels dead, pack dead {pack.IsDead}, wave kills +{d.Kills - kills}" );
 		Check( pack.IsDead && d.Kills - kills == 1, $"the pack did not die as one wave kill with its eels (+{d.Kills - kills})" );
 
-		// A kill on the pack itself takes its eels.
+		// A blast on a wrapped pack (not a shot) only snaps the plastic too; then a kill on the pack itself takes its eels.
 		var second = d.SpawnAt( WaveDirector.EnemyKind.Bloober, open + ahead * 10f, open ) as SixPack;
 		await Wait( 0.4f );
 		var eels = second?.Eels.ToList() ?? new List<Bloober>();
+		var full = second?.Health.Current ?? 0f;
+		if ( eels.Count > 0 ) eels[1].Health.OnDamage( new DamageInfo { Damage = 50f, Attacker = player, Position = eels[1].GlobalPosition, Origin = player.GlobalPosition } );
+		await Wait( 0.1f );
+		GD.Print( $"[autotest] sixpack: a blast on a wrapped eel: broken {second?.Broken}, health {full:0} to {second?.Health.Current ?? 0f:0}, eel health x{SixPack.HealthScale}" );
+		Check( second is { Broken: true } && MathF.Abs( second.Health.Current - full ) < 0.5f, "a blast on the wrapped pack did damage or left the plastic on" );
 		second?.Health.OnDamage( new DamageInfo { Damage = 1_000_000f, Attacker = player } );
 		await Wait( 0.3f );
 		GD.Print( $"[autotest] sixpack: the pack killed outright: {eels.Count( e => IsInstanceValid( e ) && !e.IsDead )} of {eels.Count} eels left" );

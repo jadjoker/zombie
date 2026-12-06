@@ -552,6 +552,24 @@ public partial class AutoTest
 		Check( brood >= 3, "the Leviathan's brood brought too few enemies" );
 		foreach ( var c in Creature.Everyone.Where( c => c is PufferBomber or Angler ).ToList() ) c.QueueFree();
 
+		// Its second phase at half health (user's ask): it rages, rocks fall on the player between moves, rams send two rings.
+		l.Health.OnDamage( new DamageInfo { Damage = l.Health.Current - l.Health.MaxHealth * (Leviathan.Phase2At - 0.02f) } );
+		await Wait( 0.3f );
+		Check( l.Phase == 2 && Leviathan.Rages == 1, "the Leviathan did not rage at half health" );
+		var falls = Leviathan.Rockfalls;
+		var fallHits = Leviathan.FallingHits;
+		l.Force( Leviathan.Act.Wait );
+		await Wait( 4f );
+		GD.Print( $"[autotest] leviathan: enraged, {Leviathan.Rockfalls - falls} rocks shaken down onto the player, {Leviathan.FallingHits - fallHits} hit" );
+		Check( Leviathan.Rockfalls > falls && Leviathan.FallingHits > fallHits, "the enraged Leviathan's rockfall did not come down on a player standing still" );
+		player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Heal( 999f );
+		l.Force( Leviathan.Act.Dive );
+		var mostRings = 0;
+		for ( var t = 0f; t < 3.5f; t += 0.05f ) { mostRings = Math.Max( mostRings, ShockRing.All.Count ); await Wait( 0.05f ); }
+		GD.Print( $"[autotest] leviathan: enraged ram, {mostRings} shock rings out at once" );
+		Check( mostRings >= 2, "the enraged Leviathan's ram did not send two shock rings" );
+		player.GetNode<PlayerSurvivor>( "PlayerSurvivor" ).Health.Heal( 999f );
+
 		// Dead, it lies across the hub.
 		l.ReceiveShot( 1, l.Health.MaxHealth * 10f, Vector3.Forward, l.GlobalPosition, l.GlobalPosition, null, false );
 		var bursts = BossBurst.Bursts;

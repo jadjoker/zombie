@@ -29,6 +29,10 @@ public static class Nav
 			GeometrySourceGeometryMode = NavigationMesh.SourceGeometryMode.GroupsWithChildren,
 			GeometrySourceGroupName = "navmesh_source",
 		};
+		// Past the shore only the area itself (playtest: the shore's dock, 813 m up, left over the wreck site took the
+		// bake past its 819 m of height steps when the regrown cliffs reached a little deeper, and the navmesh collapsed).
+		if ( SeaTerrain.Area > 1 )
+			mesh.FilterBakingAabb = new Aabb( new Vector3( -SeaTerrain.HalfSize - 10f, -150f, -SeaTerrain.HalfSize - 10f ), new Vector3( 2f * SeaTerrain.HalfSize + 20f, 600f, 2f * SeaTerrain.HalfSize + 20f ) );
 		Region = new NavigationRegion3D { Name = "NavMesh", NavigationMesh = mesh };
 		level.AddChild( Region );
 		Region.BakeNavigationMesh( false );

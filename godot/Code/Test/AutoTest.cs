@@ -4123,6 +4123,36 @@ public partial class AutoTest : Node
 		Check( survivor.Health.Current < before, "Poseidon's trident did not hit a player standing still" );
 		survivor.Health.Heal( 999f );
 
+		// A player running sideways (user's ask: he almost never hurt you): the fan, aimed where they will be, still hits.
+		var strafeHits = 0;
+		for ( var go = 0; go < 3; go++ )
+		{
+			player.GlobalPosition = home;
+			player.Velocity = Vector3.Zero;
+			await Wait( 0.3f );
+			before = survivor.Health.Current;
+			var across = (go % 2 == 0 ? 1f : -1f) * Vector3.Up.Cross( (home - p.GlobalPosition).Flat().SafeNormal() );
+			p.ForceAttack( "trident" );
+			for ( var t = 0f; t < 2.2f; t += 0.02f ) { player.Velocity = player.Velocity with { X = across.X * 6f, Z = across.Z * 6f }; await Wait( 0.02f ); }
+			if ( survivor.Health.Current < before ) strafeHits++;
+			survivor.Health.Heal( 999f );
+		}
+		GD.Print( $"[autotest] poseidon trident volley hit a strafing player {strafeHits} of 3 times" );
+		Check( strafeHits >= 2, $"Poseidon's tridents hit a player running sideways only {strafeHits} of 3 times" );
+
+		// The Tidal Slam: he surges in and drives the trident down right by them.
+		player.GlobalPosition = home;
+		player.Velocity = Vector3.Zero;
+		await Wait( 0.3f );
+		before = survivor.Health.Current;
+		var slams = Poseidon.Slams;
+		p.ForceAttack( "slam" );
+		await Wait( Poseidon.SlamWind + Poseidon.SlamRush + 0.4f );
+		GD.Print( $"[autotest] poseidon slam: {Poseidon.Slams - slams} slams, {Poseidon.SlamHits} hits, health {before:0} to {survivor.Health.Current:0}" );
+		Check( Poseidon.Slams > slams && survivor.Health.Current < before, "Poseidon's Tidal Slam did not hurt a player standing still" );
+		await Wait( 1.5f );
+		survivor.Health.Heal( 999f );
+
 		p.ForceAttack( "seahorses" );
 		await Wait( 1.8f );
 		var horses = Seahorse.All.Count( h => !h.IsDead );
@@ -4151,6 +4181,12 @@ public partial class AutoTest : Node
 		var inside = Sculpt.InBounds( p.GlobalPosition ).Flat().DistanceTo( p.GlobalPosition.Flat() ) < 0.01f;
 		GD.Print( $"[autotest] poseidon vanished and came up {apart:0.0} m from the player, inside the map {inside}" );
 		Check( inside && apart < 22f, "Poseidon did not come back up near the player inside the map" );
+
+		// His second phase at half health: faster, closer, five tridents a volley.
+		p.Health.OnDamage( new DamageInfo { Damage = p.Health.Current - p.Health.MaxHealth * (Poseidon.Phase2At - 0.02f) } );
+		await Wait( 2.5f );
+		GD.Print( $"[autotest] poseidon phase {p.Phase}, volley {p.Volley}, wraths {Poseidon.Wraths}" );
+		Check( p.Phase == 2 && p.Volley == 5 && Poseidon.Wraths == 1, "Poseidon did not go into his second phase at half health" );
 
 		var killed = false;
 		p.Killed += _ => killed = true;
@@ -4338,6 +4374,24 @@ public partial class AutoTest : Node
 		}
 	}
 
+	/// <summary> Every prop's collider sits on its prop, and no collider is left without one (they were invisible walls). </summary>
+	void CheckSolidsOnProps( Node3D level, string where )
+	{
+		int props = 0, off = 0, orphans = 0;
+		var owned = new HashSet<Node>();
+		foreach ( var n in level.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>() )
+		{
+			if ( !n.HasMeta( VegetationColliders.SolidMeta ) || n.GetMeta( VegetationColliders.SolidMeta ).AsGodotObject() is not Node3D solid || !GodotObject.IsInstanceValid( solid ) ) continue;
+			props++;
+			owned.Add( solid );
+			if ( solid.GlobalPosition.DistanceTo( n.GlobalPosition ) > 0.05f ) off++;
+		}
+		foreach ( var b in level.FindChildren( "*", "StaticBody3D", true, false ) )
+			if ( Level.Kind( b ) == "Solid" && !owned.Contains( b ) ) orphans++;
+		GD.Print( $"[autotest] {where}: {props} prop colliders, {off} off their prop, {orphans} with no prop" );
+		Check( off == 0 && orphans == 0, $"{where}: prop colliders left behind (invisible walls)" );
+	}
+
 	async Task TeleportTest()
 	{
 		DevFlags.FreezeEnemies = true;
@@ -4387,6 +4441,7 @@ public partial class AutoTest : Node
 		Check( director.Wave == 11 && director.State == WaveState.Fighting, "wave 11 did not begin on the far side" );
 		director.SkipWave();
 		director.SpawningPaused = true;
+		CheckSolidsOnProps( level, "wreck site" );
 
 		// The ship: every room reachable on foot, in a chain from the arrival pad (the breach, the hallway, a cabin,
 		// up the stairs to the dining saloon, the kitchen, up again to the deck), and you can stand in each.

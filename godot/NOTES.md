@@ -239,7 +239,11 @@ line here with every change.
   it. `AreaTwo.Go` rebuilds the ground in place as area 2 (`SeaTerrain.Area`): a flat plain with the sunken liner
   (`ShipWreck.cs`, after the Titanic: heeled 27 degrees, three decks joined by ramps, cabins, a dining saloon, a kitchen,
   broken windows and a breach; boxes merged into a few meshes with box colliders), rebakes the navmesh and starts
-  wave 11. Teleporting fades to black behind `LoadingScreen` (a drawn postcard of the dock, the destination, a tip). A game over there reloads the level. Dev menu: World, Waves, Clear wave 10. Test: `--teleport` (shots
+  wave 11. Teleporting fades to black behind `LoadingScreen` (a drawn postcard of the dock, the destination, a tip).
+  Invisible walls (playtest #27): props `AreaTwo.Go` moves off the plain take their colliders along (cliffs get theirs
+  remade at the new size, `VegetationColliders.Remake`; cleared props free theirs), and the area's navmesh bake is limited
+  to the map (`Nav.Bake` `FilterBakingAabb`) so the shore dock's height no longer runs it out of height steps.
+  `--teleport` checks no prop collider is left off its prop (`CheckSolidsOnProps`). A game over there reloads the level. Dev menu: World, Waves, Clear wave 10. Test: `--teleport` (shots
   need a window).
 - Playtest batch (wreck site and combat): `VegetationColliders.cs` makes kelp (a stem cylinder), coral, boulders, reef and
   cliffs solid from their own meshes after placement (before the navmesh); cliffs and reef rocks are solid all the way
@@ -326,6 +330,7 @@ line here with every change.
   straight main tunnels kept clear (`MainTunnels`, `TunnelHalfWidth`) with rock arches, eight cave mouths at the edge
   where the spawn points go (`Mouths`, `SpawnSpots`), a rock roof (`RoofAt`, solid after the navmesh, `AddRoofCollider`)
   with stalactites and a skylight. Swimmers stay under `SwimCeiling` (`Abyss.KeepIn` via `Sculpt.InBounds`).
+  Maze walls are `WallRise` 2.5x their old height (playtest #27: players got over them), capped 2 m over the roof.
   `AbyssStatue.cs`: our own robed figure with raised arms on a stepped base (after the user's photo of a sunken
   statue, not a copy) wearing Poseidon's head (`Poseidon.StatueHead`, user's choice; eyes faintly lit), a coral crust shader, a spotlight and beam down the skylight, fish circling.
   `AbyssMood.cs`: the darkness (ambient, murk, sun, no caustics, the backdrop hidden; `Leave` restores the shore's light; `Darken(level, depth)` mixes shore 0 to Abyss 1, and the wreck site and Atlantis are `WreckDepth` 0.5, user's ask: deeper each stage) and a
@@ -353,7 +358,7 @@ line here with every change.
   `Net.RequestKey`. Sea mines keep 6 m off the keys. Test: `--abysskeys` (with `--shots`, the key, its beam, the lamps,
   the slide and the hole); `--atlantis` takes every key first.
 - The Abyss's bosses (user's picks): the Lantern Mother on wave 25 (in place of the Blind Warden, user's ask) and the Leviathan on wave 30
-  (`WaveDirector.LanternWave`, `LeviathanWave`, `BossKind`; health `LanternHealth` 40000, `LeviathanHealth` 52000 (boss health pass, #64); every boss got +10%, then about +25% rounded to the nearest 1000, user's asks).
+  (`WaveDirector.LanternWave`, `LeviathanWave`, `BossKind`; health `LanternHealth` 40000, `LeviathanHealth` 60000 (52000 in the boss health pass, #64, then more with its second phase, playtest #27); every boss got +10%, then about +25% rounded to the nearest 1000, user's asks).
   The Lantern Mother (`Creatures/LanternMother.cs` brain and moves, `LanternMotherLook.cs` build and motion, `LanternMotherFx.cs` the
   `MotherHook`): a giant angler queen built like the angler at `Size` (3.6) times its units (the angler's `SkinShader` recoloured, with
   `wake` lighting her veins), pale veil fins, glowing needle teeth, the classic alien eyes, and her lure on a long stalk, the weak spot all
@@ -389,7 +394,12 @@ line here with every change.
   song (`SongWave` cone: shove, Slow and Ink curses), the swallow (pulled to the mouth, held `Scripted` in a stomach room at
   `StomachAt` far under the map; its wall and ulcers are weak spots and `StomachEscapeShare` (9%, user's ask) of its health shot off, or
   `StomachTime`, spits you out) and the brood (barnacles burst into puffers and an angler, `WaveDirector.SpawnAt`), then
-  withdraws and rams again. Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the
+  withdraws and rams again. Second phase "The Deep Rages" at `Phase2At` (half health, a notch on the bar, name + "THE DEEP RAGES";
+  user's ask, playtest #27; `Phase` synced): it roars, cracks the roof and drops stalactites (`Enrage`), then aims, dives and
+  rests faster (`AimTime` 2.3, `DiveTime` 1.15, `RestTime` 1.7), sweeps faster, does three moves after each ram (the brood always
+  among them), each ram sends two shock rings 0.6 s apart (`SecondRing`), waits are 0.7 as long, and between moves it marks and
+  drops a stalactite on every player every `RockfallEvery` 1.8 s (`Rockfall`; the host only, so a joiner sees the mark late:
+  known gap). Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the
   `AreaLife` skylight pass is skipped. Sounds `warden_*`, `mother_*`, `leviathan_*`, `stomach_gurgle` (`make_sounds.py`). Dev menu:
   Enemies (spawn both bosses; their moves), World, Waves (Lantern Mother wave, Leviathan wave). Tests: `--lanternmother`, `--leviathan`
   (shots need a window).
@@ -427,7 +437,7 @@ line here with every change.
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
   (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).
-- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 75000 (boss health pass, #64) (+25% with
+- Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 90000 (75000 in the boss health pass, #64, then more with his second phase, playtest #27) (+25% with
   the move from wave 30, then +10%, then about +25% rounded to 1000s, user's asks), takes MC61's place that wave) and the seahorse: built in code
   with `Sculpt` helpers (`Code/Creatures/Poseidon.cs`, `Seahorse.cs`). Poseidon floats and swims (tail wave), vanishes
   and reappears through whirlpools near the player inside the map (`Sculpt.InBounds`), throws tridents with the
@@ -437,6 +447,17 @@ line here with every change.
   `ScaleShader` (hex lines), hands pinned to the chest's colour. His whirlpool sweeps the player up and carries them back
   to him (`Grab` with the vortex); on death he swells and bursts into loose pieces (`Burst`). The held trident is leant
   off the forearm in `Animate` so it never passes through his arm.
+  Playtest #27 (user: his moves didn't feel great and he almost never hurt you): tridents fly at `TridentSpeed` 34 (was 24),
+  lead the player fully (`TridentLead`), come as a fan of `Volley` 3 (`TridentSpread` 0.14 rad) and hit within
+  `PoseidonTrident.HitRadius` 1.2 m (was 0.8); the whirlpool runs at 7.5 m/s, pulls from 8 m and catches at 2.8 m, the stab does
+  45. New close move, the Tidal Slam (`Mode.Slam`, `StartSlam`, picked when the player is within `SlamRange` 22 m): trident
+  overhead for `SlamWind`, a surge to just short of where the player is heading (`SlamRush`), then he drives it into the floor
+  (`SlamDamage` 38 within `SlamRadius` 4.5 m, a throw) and a `ShockRing` runs out (`SlamRingDamage` 24, jump it). Second phase
+  "Wrath of the Sea" at `Phase2At` (half health; notch, bar name; `Phase` synced in `PoseidonNet`): whirlpools burst round him
+  and he vanishes (`Wrath`), then swims faster and closer (`SwimSpeed` 7, `KeepAway` 11), rests 0.65 as long (`Rest()`),
+  comes up from a vanish ready to strike, vanishes more often, throws 5 tridents a volley and whirlpools in threes (joiners see
+  the side ones as harmless `PoseidonVortex.Ghost`s), slams with two rings and keeps up to 8 seahorses. Test `--poseidon`
+  checks a volley hits a player running sideways (2 of 3), the slam hurts, and phase 2 starts.
   Smooth pass (like the mermaids, on `SmoothKit`): `PoseidonLook.cs` builds him from a lofted torso, round-ended limbs,
   smooth balls and fans; a stern sea god's face (white eyes with glowing green irises and lids, brow ridge, nose, fin
   ears, knitting brows on pivots, moustache, a beard on a `Jaw` that drops when he roars), skinned hair and beard locks,
@@ -913,7 +934,7 @@ line here with every change.
   classic alien eyes; an oily whip tail ending in a flint lump with a green vein (`Flint` material). The wings move in the vertex
   shader (`DiscShader`). It glides low (`CruiseHeight`), comes round behind the player and, watched from afar (`Watched`), lies
   still in a slick of its own (`HideRadius`, `Hides`). Flint Flick (`FlickRange` 7, replaces the zap): it rears up scraping the
-  flint (sparks, `flint_scrape`) for `FlickWindup`, then flicks a `FlintFireball` (`FlickDamage` 12, `FlickSpeed`, an arc); a direct
+  flint (sparks, `flint_scrape`) for `FlickWindup`, then flicks a `FlintFireball` (`FlickDamage` 12, `FlickSpeed`, an arc; `Grow` 3x size, hit box `HitRadius` and ignite radius too, playtest #27, the King's as well); a direct
   hit burns (`PlayerAfflictions.Curse.Burn`); where it bursts, `FlintSparks` light any slick. Oil (`StingrayOil.cs`, `OilFrame`,
   every copy from the synced act and place): a thin trail gliding (`TrailSpacing`, `TrailRadius`, `TrailLife`), a puddle where a
   dive pulls out (`SplashRadius`, `Splashes`), fuel dripping. Dive (`DiveMin`..`DiveMax`): flaps up `DiveHeight`, aims, nose dives
@@ -945,7 +966,11 @@ line here with every change.
   4 bomb rows (`Rows`) and rings in pairs (`PairGap`); burning eyes and a flame tail (`KingLookFrame`). Every copy draws cues,
   bombs, rings, fire and drops from the synced state (`KingWrite`/`PhaseWrite`); only the host hurts. Moves rest `BossPace`
   (`Rest()`). Dev menu: Enemies, Spawn an enemy, King R. Rockefeller IV; to phase 2 (`ForceBreak`). A new look: rerun
-  `--spawnlag --warmup --record` in a window. Test: `--kingray` (every attack, phase 2, caps, cleanup; shots need a window).
+  `--spawnlag --warmup --record` in a window. Test: `--kingray` (every attack, phase 2, caps, cleanup; shots need a window;
+  first a free run: left alone for up to 60 s he must get off the sand and carpet bomb on his own). Playtest #27 (wave 15:
+  he stayed on the floor and never carpet bombed): the bomb needed open water straight over the player, so a player by the
+  wreck or under its vines blocked it for good; now open water over a spot 4 m round them will do (`SkyNear`), and once the
+  bomb is twice `BombCooldown` overdue it is picked over everything else.
 - Six-pack eels (`Creatures/SixPack.cs`, issue #63, "No Dumping"; user's ask: the floating spotted eel, the Bloober, becomes
   six small ones in a six-pack ring): the wave's `EnemyKind.Bloober` spawner makes a `SixPack` (one wave enemy, Bloober
   health), which makes six `Bloober`s with `Small` (`MakeSmall`: 7 segments, head 5.5, bite 4) each with a sixth of the health,
@@ -957,6 +982,10 @@ line here with every change.
   itself takes its eels. Online: the host runs the pack and eels; a joiner's pack is a ring only (`withEels: false`), the eels
   are Bloober puppets (look flag `Small`), the ring's state is `NetWrite`. The dive's column of Bloobers is unchanged.
   Dev menu: Enemies, Spawn an enemy, Six-pack eels. Test: `--sixpack` (shots need a window).
+  Playtest #27: the pack and eels are `Size` 1.2 (20% bigger) with `HealthScale` 3x health; the first hit on the pack or a
+  wrapped eel does no damage and snaps the plastic (`Health.Absorb` -> `Shield` -> `FirstHit`, counted in `Shielded`), so the
+  eels scatter; a kill blow (`KillHit`) still goes through. A Pinball-Bot ball hitting a wrapped pack bounces on to another
+  mob in range, never that pack's own eels (`PinballFx.PackBounces`).
 - Garden eels (`Creatures/GardenEel.cs`, `GardenEelLook.cs`, user's design after spotted garden eels): scenery, not the round
   (never in the wave's `alive` list, no pickups). `EelBed.Lay` (from `AreaTwo.Go`, `AbyssArea.Go` and `AtlantisArea.Go`, host and offline only)
   puts 4 to 6 beds of 2 to 4 eels packed 0.45 to 0.75 m apart on open sand (Atlantis: the dry canals); a bed grows a new eel
@@ -972,11 +1001,12 @@ line here with every change.
   the bed's next eel (gone after `RegrowMax` + 20 s with none, or with its eel when the area is cleared). `--spawnlag --record`
   draws one open with its eel up for the warmup.
 - The bag jelly (`Creatures/BagJelly.cs`, `BagJellyLook.cs`, `EnemyKind.BagJelly`, issue #62): a plastic bag drifting like
-  a jellyfish (pulses every `PulseEvery` 1.15 s, `Speed` 1.5), the shore and the wreck only (`SeaTerrain.Area <= Wreck`), from
+  a jellyfish (pulses every `PulseEvery` 1.15 s, `Speed` 3, was 1.5; within `DartRange` 3 m it darts at `DartScale` 2.2x;
+  re-wraps after `WrapCooldown` 1.5 s; playtest #27: players got bagged once at most), the shore and the wreck only (`SeaTerrain.Area <= Wreck`), from
   `BagFromWave` 2, `BagChance` 0.07, `MaxBags` 1, health `BagBaseHealth` 40 + 6 a wave. It goes for the nearest player's head
   (`PlayerRig.HeadOf`: the head bone in third person, over the eye in first) and within `WrapRange` 0.8 wraps it (`Wrap`,
   host): the robot is held (`Scripted`, the host moves it; online `NetPlayer` sends the hold) and floats up as the bag fills
-  (`FillTime` 1.4 s, `Inflate` 1.6, `RiseSpeed` 0.9 to `FloatHeight` 5 m, less under a roof), helpless. Pops: the wrapped
+  (`FillTime` 0.7 s, was 1.4, `Inflate` 1.6, `RiseSpeed` 0.9 to `FloatHeight` 5 m, less under a roof), helpless. Pops: the wrapped
   robot's melee (`PlayerMelee.Swung`, `MeleePops`), any shot on the full bag (a teammate's rescue, `ShotPops`; players'
   weapons never hurt players), or the gas running out after `HoldMax` 20 s. A pop is its death (one wave kill), drops the
   robot, bursts into `BagScrap`s. Drifting, shots just damage it. Down or dead, it lets go (`WrapCooldown` 3 s). Screen:
@@ -1155,6 +1185,8 @@ line here with every change.
   the shell is off it takes `ShellOffMultiplier`. Torch Run: a sprint through the player (`TorchDamage`, a shove, the Burn curse) leaving
   `GreekFire` patches that burn `FlameBurn` a second (three `DiverFlame`s each, size 0.31, 20% bigger than the old balls, fading with `Boost`; the Deep Diver's oil fires use them too). Shot Put: a ring marks the landing (locks `LockBefore`), the ball is lobbed and lands
   in a shockwave. A slap close up. Head weak (0), shell armour (1).
+- Mob pace (`Creatures/MobPace.cs`, playtest #27): every mob that isn't a boss moves `Scale` 6% faster; `Creature.RunSetup`
+  calls `MobPace.Apply` after `Setup`, which scales the movement fields by name (`Speed`, `SwimSpeed`, `LungeSpeed` and the rest).
 - Flanking (`Creatures/Flank.cs`, user's ask: enemies bunched up in one spot): chasers of the same player ask
   `Creature.Approach`, and twice a second `Flank` sorts them round the player and gives them bearings spread evenly round
   the circle (none sent more than `MaxTurn` round); further off than `Near` (4 m) they head for a ring on their bearing

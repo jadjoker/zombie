@@ -51,9 +51,16 @@ public partial class Leviathan : Creature
 	public float StomachMultiplier = 2f;
 	public float UlcerMultiplier = 4f;
 	public static readonly Vector3 StomachAt = new( 0f, -220f, 0f );
+	/// <summary> Its second phase, "The Deep Rages" (user's ask), starts at this much of its health (a notch on the bar). </summary>
+	public const float Phase2At = 0.5f;
+	/// <summary> 1, then 2 once enraged (synced). </summary>
+	public int Phase { get; private set; } = 1;
+	/// <summary> Enraged: between moves a stalactite is shaken down onto each player this often. </summary>
+	public const float RockfallEvery = 1.8f;
+	TimeSince sinceRockfall;
 
 	/// <summary> Tests: what it has done. </summary>
-	public static int Rams, RamHits, SweepHits, Songs, SongHits, Swallows, Spits, Broods, Cracks, FallingHits;
+	public static int Rams, RamHits, SweepHits, Songs, SongHits, Swallows, Spits, Broods, Cracks, FallingHits, Rages, Rockfalls;
 	/// <summary> The local player is in a leviathan's stomach (the HUD's prompt). </summary>
 	public static bool SwallowedLocal => PlayerSurvivor.Local is { IsAlive: true } p && p.RealPosition.Y < StomachAt.Y + 30f;
 	/// <summary> Where it comes in: high over the skylight. </summary>
@@ -470,6 +477,8 @@ void fragment() {
 		var a = (float)sinceAct;
 		var prey = PlayerSurvivor.FindNearestAlive( GlobalPosition );
 		var head0 = GlobalPosition;
+		if ( Phase == 1 && health.Fraction <= Phase2At ) Enrage();
+		Rockfall();
 		switch ( act )
 		{
 			case Act.Above:
@@ -564,6 +573,38 @@ void fragment() {
 		Steer( head0, prey, dt );
 	}
 
+	/// <summary>
+	/// The second phase: it roars, the roof cracks and rocks come down, and from now on it aims and rams faster, rests
+	/// less, does three moves after each ram (the brood always among them), each ram sends two shock rings (jump twice),
+	/// and between moves it shakes a stalactite down onto every player.
+	/// </summary>
+	void Enrage()
+	{
+		Phase = 2;
+		Rages++;
+		AimTime = 2.3f; LockBefore = 0.6f; DiveTime = 1.15f; RestTime = 1.7f; SweepSpeed = 15f;
+		Say( "THE DEEP RAGES" );
+		Sfx.Play( "leviathan_roar", GlobalPosition, 1.8f, 0.75f );
+		Stalactites( ram + 50 );
+		CrackRoof( ram + 50 );
+		foreach ( var p in PlayerSurvivor.All ) if ( p.IsAlive ) p.Juice?.Shake( 0.9f );
+	}
+
+	/// <summary> Enraged, between moves: a stalactite marked under each player, coming down a moment later. </summary>
+	void Rockfall()
+	{
+		if ( Phase < 2 || act is not (Act.Wait or Act.Rest or Act.Withdraw or Act.Above) || sinceRockfall < RockfallEvery ) return;
+		sinceRockfall = 0f;
+		foreach ( var p in PlayerSurvivor.All )
+		{
+			if ( !p.IsAlive || p.RealPosition.Y < StomachAt.Y + 30f ) continue;
+			var at = p.RealPosition + p.Controller?.Velocity.Flat() * 0.5f ?? p.RealPosition;
+			at.Y = SeaTerrain.HeightAt( at.X, at.Z );
+			Rockfalls++;
+			FallingStalactite.Drop( GetTree().CurrentScene, at, 0f, Puppet ? 0f : StalactiteDamage, this );
+		}
+	}
+
 	/// <summary> The head faces where it is going (or, holding still, the player or the way it lay down). </summary>
 	void Steer( Vector3 was, PlayerSurvivor prey, float dt )
 	{
@@ -630,7 +671,7 @@ void fragment() {
 			case Act.Swallow: Say( "SWALLOW" ); Sfx.Play( "leviathan_gulp", GlobalPosition, 1f, 0.7f ); break;
 			case Act.Gulp: Say( "" ); break;   // the HUD says SHOOT YOUR WAY OUT to the one inside
 			case Act.Brood: Say( "BARNACLE BROOD" ); break;
-			case Act.Wait: waitFor = BossPace.Next(); Say( "" ); break;
+			case Act.Wait: waitFor = BossPace.Next() * (Phase >= 2 ? 0.7f : 1f); Say( "" ); break;
 			case Act.Withdraw:
 				waitFor = BossPace.Next();
 				p0 = GlobalPosition;
@@ -651,6 +692,7 @@ void fragment() {
 		restForward = GlobalBasis.Z.Flat().SafeNormal() is var back && back != Vector3.Zero ? -back : Vector3.Forward;
 		Sfx.Play( "leviathan_crash", at, 1.6f, 0.9f );
 		ShockRing.Send( GetTree().CurrentScene, at, 16f, 30f, Puppet ? 0f : RingDamage, 0f, this );
+		if ( Phase >= 2 ) SecondRing( at, RingDamage );
 		SeaStir.Blast( at, 2f );
 		SeaStir.SiltRing( at, 2.5f );
 		foreach ( var p in PlayerSurvivor.All )
@@ -668,14 +710,24 @@ void fragment() {
 		// The two moves after it rests: never the same twice, the brood every other time round.
 		queue.Clear();
 		var pool = new List<Act> { Act.Sweep, Act.Song, Act.Swallow };
-		if ( cycle % 2 == 0 ) pool.Add( Act.Brood );
-		for ( var i = 0; i < 2 && pool.Count > 0; i++ )
+		if ( cycle % 2 == 0 || Phase >= 2 ) pool.Add( Act.Brood );
+		for ( var i = 0; i < (Phase >= 2 ? 3 : 2) && pool.Count > 0; i++ )
 		{
 			var pick = pool[Rng.Int( 0, pool.Count - 1 )];
 			pool.Remove( pick );
 			queue.Add( pick );
 		}
 		Begin( Act.Rest );
+	}
+
+	/// <summary> Enraged: a second shock ring a moment after the first, so a jump over one lands into the next. </summary>
+	void SecondRing( Vector3 at, float damage )
+	{
+		GetTree().CreateTimer( 0.6 ).Timeout += () =>
+		{
+			if ( !IsInstanceValid( this ) ) return;
+			ShockRing.Send( GetTree().CurrentScene, at, 16f, 30f, Puppet ? 0f : damage, 0f, this );
+		};
 	}
 
 	/// <summary> Stalactites shaken off the roof round the hub: a mark on the floor, then the rock comes down. Same spots on every machine. </summary>
@@ -926,7 +978,7 @@ void fragment() {
 		{
 			var was = netAct;
 			netAct = act;
-			if ( act == Act.Rest && was == Act.Dive ) { ram++; Stalactites( ram ); CrackRoof( ram ); Sfx.Play( "leviathan_crash", spot, 1.6f, 0.9f ); ShockRing.Send( GetTree().CurrentScene, spot, 16f, 30f, 0f, 0f, this ); }
+			if ( act == Act.Rest && was == Act.Dive ) { ram++; Stalactites( ram ); CrackRoof( ram ); Sfx.Play( "leviathan_crash", spot, 1.6f, 0.9f ); ShockRing.Send( GetTree().CurrentScene, spot, 16f, 30f, 0f, 0f, this ); if ( Phase >= 2 ) SecondRing( spot, 0f ); }
 		}
 		if ( !struck && act == Act.Song && a >= 1.3f ) { struck = true; Sing( false ); }
 		if ( !struck && act == Act.Brood && a >= 1.6f ) { struck = true; Brood(); }
@@ -934,7 +986,7 @@ void fragment() {
 
 	public override void NetWrite( List<float> s )
 	{
-		s.Add( (int)act ); s.Add( (float)sinceAct ); s.Add( spot.X ); s.Add( spot.Y ); s.Add( spot.Z ); s.Add( locked ? 1f : 0f ); s.Add( ram );
+		s.Add( (int)act ); s.Add( (float)sinceAct ); s.Add( spot.X ); s.Add( spot.Y ); s.Add( spot.Z ); s.Add( locked ? 1f : 0f ); s.Add( ram ); s.Add( Phase );
 	}
 
 	public override void NetRead( ReadOnlySpan<float> s )
@@ -947,6 +999,7 @@ void fragment() {
 		if ( changed ) { act = next; struck = false; Say( next switch { Act.Dive => "SKYLIGHT RAM", Act.Rest => "IT'S DOWN. HIT THE BLOWHOLES", Act.Sweep => "COIL SWEEP", Act.Song => "WHALE SONG", Act.Swallow => "SWALLOW", Act.Brood => "BARNACLE BROOD", _ => "" } ); }
 		ram = Math.Max( ram, (int)s[6] - (changed && next == Act.Rest ? 1 : 0) );
 		NetTimer( ref sinceAct, s[1], changed );
+		if ( s.Length > 7 && s[7] >= 2f && Phase < 2 ) Enrage();
 	}
 
 	// ---- Hits and death ----

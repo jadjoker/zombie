@@ -40,7 +40,7 @@ public static partial class PinballFx
 	/// <summary> Tests: how often each thing happened. </summary>
 	/// <summary> Testing (--pinballperf --split): one look switched off. </summary>
 	public static string PerfOff;
-	public static int Assisted, Balls, BallHits, Chains, LongestChain, Splits, Launched, HumanHitsDone, Rolls, Bowled, HighScores, ShellBumps, Slams, SlamHits;
+	public static int PackBounces, Assisted, Balls, BallHits, Chains, LongestChain, Splits, Launched, HumanHitsDone, Rolls, Bowled, HighScores, ShellBumps, Slams, SlamHits;
 	public static float FastestBall;
 
 	/// <summary> The next enemy a ball (or a flung enemy) could go on to: in front of `dir` within `range`, not `skip`. </summary>
@@ -371,7 +371,11 @@ public partial class Pinball : BotBall
 		// Out across the floor, as a bumper kicks along its table (a hit on the top or underside of a part would send it into the sand or the sky).
 		dir = (dir with { Y = MathX.Clamp( dir.Y * 0.3f, 0.02f, 0.25f ) }).SafeNormal();
 		var aim = PinballFx.ChainAim + PinballFx.RicochetAimPer * Skills.Rank( owner, SkillId.Rebound );
-		var next = PinballFx.NextTarget( GlobalPosition, dir, PinballFx.ChainRange, c, RecentlyHit, -1f );   // any way round: a bumper kicks it on to the nearest one, ahead preferred
+		// Off a six-pack's plastic (playtest): the ball snaps it and goes straight on to another mob, not the pack's own eels.
+		var pack = offPack;
+		offPack = null;
+		if ( pack is not null ) { aim = 1f; PinballFx.PackBounces++; }
+		var next = PinballFx.NextTarget( GlobalPosition, dir, PinballFx.ChainRange, c, pack is null ? RecentlyHit : x => RecentlyHit( x ) || (x is Bloober b && b.Pack == pack), -1f );   // any way round: a bumper kicks it on to the nearest one, ahead preferred
 		if ( next is not null )
 		{
 			// Aimed a little high, as gravity takes it down on the way.
@@ -394,9 +398,12 @@ public partial class Pinball : BotBall
 		return dir * MathX.Clamp( MathF.Max( speed * BumperGain, PinballFx.BumperKick ), 0f, PinballFx.MaxBallSpeed );
 	}
 
+	SixPack offPack;
+
 	protected override bool HitEnemy( Creature c, Node3D part, Vector3 at, float speed )
 	{
 		PinballFx.BallHits++;
+		offPack = c is Bloober { Packed: true } eel ? eel.Pack : c is SixPack { Broken: false } sp ? sp : null;
 		PinballFx.FastestBall = MathF.Max( PinballFx.FastestBall, speed );
 		if ( enemyHits >= 2 ) PinballFx.Chains++;
 		PinballFx.LongestChain = Math.Max( PinballFx.LongestChain, enemyHits );

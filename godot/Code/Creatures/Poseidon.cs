@@ -23,9 +23,21 @@ public partial class Poseidon : Creature
 	public float HoverHeight = 4.5f;       // his waist over the floor, in metres at Size
 	public float KeepAway = 15f;           // circles the player at about this distance
 	public float SwimSpeed = 5f;
-	public float TridentDamage = 21f;
-	public float TridentSpeed = 24f;
-	public float StabDamage = 36f;
+	// Harder to dodge (user's ask: he almost never hurt you): faster tridents, aimed where you will be, a fan of them.
+	public float TridentDamage = 24f;
+	public float TridentSpeed = 34f;
+	public float TridentLead = 1f;
+	public float TridentSpread = 0.14f;   // radians between the tridents of a volley
+	public int Volley = 3;
+	public float StabDamage = 45f;
+	/// <summary> The Tidal Slam: he surges at you and drives the trident into the floor (close hit, then a ring to jump). </summary>
+	public float SlamDamage = 38f, SlamRadius = 4.5f, SlamRingDamage = 24f, SlamRange = 22f;
+	public const float SlamWind = 0.6f, SlamRush = 0.45f, SlamRecover = 0.6f;
+	/// <summary> His second phase, "Wrath of the Sea" (user's ask), starts at this much of his health. </summary>
+	public const float Phase2At = 0.5f;
+	public int Phase { get; private set; } = 1;
+	/// <summary> Tests: slams that went off, and how many players they hurt. </summary>
+	public static int Slams, SlamHits, Wraths;
 	public int MaxSeahorses = 6;
 	public float SeahorseHealth = 30f;
 	public float HeadMultiplier = 2f;
@@ -47,7 +59,7 @@ public partial class Poseidon : Creature
 	static readonly Color GooColor = new( 0.3f, 0.95f, 0.85f );
 	public override GibRecipe Gibs => GibRecipes.Poseidon( GooColor, Skin, Scales, Armour );
 
-	enum Mode { Swim, WindUp, Throw, Summon, Vanish, Appear, Stab, Dead }
+	enum Mode { Swim, WindUp, Throw, Summon, Vanish, Appear, Stab, Dead, Slam }
 
 	Node3D body, chest, head, armR, foreR, armL, foreL, hand, heldTrident;
 	readonly List<Node3D> tail = new();
@@ -165,8 +177,12 @@ void fragment() {
 		if ( sinceFloor > 0.3f ) { sinceFloor = 0f; floorY = Sculpt.FloorBelow( this, GlobalPosition, 80f ); }
 
 		var prey = Target;
+		if ( Phase == 1 && health.Fraction <= Phase2At && mode is Mode.Swim or Mode.WindUp or Mode.Throw or Mode.Summon ) Wrath();
 		switch ( mode )
 		{
+			case Mode.Slam:
+				Slam( prey, dt );
+				break;
 			case Mode.Swim:
 				Swim( prey, dt );
 				if ( prey is null ) break;
@@ -182,13 +198,13 @@ void fragment() {
 					var then = afterWindUp;
 					afterWindUp = null;
 					SetMode( mode == Mode.WindUp ? Mode.Throw : Mode.Swim );
-					if ( mode == Mode.Swim ) nextAttack = BossPace.Next();
+					if ( mode == Mode.Swim ) nextAttack = Rest();
 					then?.Invoke();
 				}
 				break;
 			case Mode.Throw:
 				Hold( prey, dt );
-				if ( inMode >= 0.45f ) { SetMode( Mode.Swim ); nextAttack = BossPace.Next(); }
+				if ( inMode >= 0.45f ) { SetMode( Mode.Swim ); nextAttack = Rest(); }
 				break;
 			case Mode.Vanish:
 				shown = MathX.Lerp( 1f, 0.05f, MathX.Clamp( (float)inMode / 0.8f, 0f, 1f ) );
@@ -203,7 +219,7 @@ void fragment() {
 			case Mode.Appear:
 				shown = MathX.Lerp( 0.05f, 1f, MathX.Clamp( (float)inMode / 0.8f, 0f, 1f ) );
 				RotateY( dt * 9f * (1f - MathX.Clamp( (float)inMode / 0.8f, 0f, 1f )) );
-				if ( inMode >= 0.85f ) { shown = 1f; SetMode( Mode.Swim ); nextAttack = BossPace.Next(); }
+				if ( inMode >= 0.85f ) { shown = 1f; SetMode( Mode.Swim ); nextAttack = Phase >= 2 ? 0.8f : Rest(); }
 				break;
 			case Mode.Stab:
 				Stab( dt );
@@ -222,6 +238,8 @@ void fragment() {
 			case "whirlpool": WindUp( Mode.Summon, ThrowWhirlpool ); break;
 			case "seahorses": WindUp( Mode.Summon, SummonSeahorses ); break;
 			case "vanish": Vanish(); break;
+			case "slam": StartSlam(); break;
+			case "wrath": Wrath(); break;
 		}
 	}
 
@@ -229,16 +247,127 @@ void fragment() {
 	{
 		var roll = Rng.Float();
 		var horses = Seahorse.All.Count( s => !s.IsDead );
-		if ( roll < 0.18f && horses < MaxSeahorses ) { WindUp( Mode.Summon, SummonSeahorses ); return; }
-		if ( roll < 0.42f ) { WindUp( Mode.Summon, ThrowWhirlpool ); return; }
+		var close = Target is { } p && p.WorldPosition.DistanceTo( GlobalPosition ) < SlamRange;
+		if ( roll < 0.15f && horses < MaxSeahorses ) { WindUp( Mode.Summon, SummonSeahorses ); return; }
+		if ( roll < 0.38f ) { WindUp( Mode.Summon, ThrowWhirlpool ); return; }
+		if ( roll < 0.68f && close ) { StartSlam(); return; }
 		WindUp( Mode.WindUp, ThrowTrident );
 	}
+
+	/// <summary> The rest before his next move: shorter in his second phase. </summary>
+	float Rest() => BossPace.Next() * (Phase >= 2 ? 0.65f : 1f);
 
 	void WindUp( Mode m, Action then )
 	{
 		afterWindUp = then;
 		SetMode( m );
-		nextAttack = BossPace.Next();   // set again when the move ends
+		nextAttack = Rest();   // set again when the move ends
+	}
+
+	/// <summary>
+	/// His second phase: he sinks into a whirlpool, comes up roaring with whirlpools bursting round him, and from now on
+	/// swims faster and closer, rests less, throws five tridents a volley, throws whirlpools in pairs, slams with two
+	/// rings and calls more seahorses.
+	/// </summary>
+	void Wrath()
+	{
+		if ( Phase >= 2 || mode is Mode.Dead ) return;
+		Phase = 2;
+		Wraths++;
+		afterWindUp = null;
+		SwimSpeed = 7f; KeepAway = 11f; Volley = 5; MaxSeahorses = 8;
+		Sfx.Play2D( "boss_spawn", 1f, 0.75f );
+		for ( var i = 0; i < 4; i++ )
+		{
+			var a = i * MathF.Tau / 4f;
+			PoseidonVortex.Burst( this, GlobalPosition + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * 5f + Vector3.Down * HoverHeight * 0.8f, 1.3f );
+		}
+		foreach ( var p in PlayerSurvivor.All ) if ( p.IsAlive ) p.Juice?.Shake( 0.8f );
+		if ( Target is not null ) Vanish();
+	}
+
+	// ---- The Tidal Slam ----
+
+	Vector3 slamFrom, slamTo;
+	bool slammed;
+
+	void StartSlam()
+	{
+		var prey = Target;
+		if ( prey is null ) return;
+		slammed = false;
+		SetMode( Mode.Slam );
+		nextAttack = Rest();
+		Sfx.Play( "warden_charge", GlobalPosition, 1.1f, 0.7f );
+	}
+
+	/// <summary>
+	/// Rises with the trident overhead (SlamWind), surges at the player (SlamRush) to just short of them, and drives it into
+	/// the floor: anyone close is hurt and thrown, and a shock ring runs out (two in his second phase) to jump.
+	/// </summary>
+	void Slam( PlayerSurvivor prey, float dt )
+	{
+		var u = (float)inMode;
+		if ( u < SlamWind )
+		{
+			Hold( prey, dt );
+			if ( prey is not null )
+			{
+				// Where he will land: just short of where they are heading.
+				var at = prey.WorldPosition + (prey.Controller?.Velocity.Flat() ?? Vector3.Zero) * 0.35f;
+				var back = (GlobalPosition - at).Flat().SafeNormal();
+				slamTo = Sculpt.InBounds( at + back * 2.2f );
+			}
+			slamFrom = GlobalPosition;
+			return;
+		}
+		if ( u < SlamWind + SlamRush )
+		{
+			var k = (u - SlamWind) / SlamRush;
+			var floor = Sculpt.FloorBelow( this, slamTo + Vector3.Up * 3f, 30f );
+			var end = slamTo with { Y = floor + HoverHeight * 0.7f };
+			GlobalPosition = Sculpt.InBounds( slamFrom.Lerp( end, k * k ) );
+			velocity = Vector3.Zero;
+			Face( slamTo - GlobalPosition, 8f, dt );
+			return;
+		}
+		if ( !slammed )
+		{
+			slammed = true;
+			SlamStrike();
+		}
+		if ( u >= SlamWind + SlamRush + SlamRecover ) { SetMode( Mode.Swim ); nextAttack = Rest(); }
+	}
+
+	Vector3 SlamPoint
+	{
+		get
+		{
+			var at = GlobalPosition + -GlobalBasis.Z.Flat().SafeNormal() * 2.2f;
+			return at with { Y = Sculpt.FloorBelow( this, at + Vector3.Up * 2f, 30f ) };
+		}
+	}
+
+	void SlamStrike()
+	{
+		var at = SlamPoint;
+		Slams++;
+		Sfx.Play( "leviathan_crash", at, 1.1f, 1.3f );
+		SeaStir.Blast( at, 1.2f );
+		SeaStir.SiltRing( at, 1.4f );
+		var damage = Puppet ? 0f : SlamRingDamage;
+		ShockRing.Send( GetTree().CurrentScene, at, 13f, 24f, damage, 0f, this ).FromCentre = false;
+		if ( Phase >= 2 ) GetTree().CreateTimer( 0.55 ).Timeout += () => { if ( IsInstanceValid( this ) ) ShockRing.Send( GetTree().CurrentScene, at, 13f, 24f, damage, 0f, this ); };
+		foreach ( var p in PlayerSurvivor.All )
+		{
+			if ( !p.IsAlive ) continue;
+			var d = p.RealPosition.DistanceTo( at );
+			if ( d < 25f ) p.Juice?.Shake( 0.9f * (1f - d / 25f) + 0.15f );
+			if ( Puppet || d > SlamRadius || p.Controller is not { } c ) continue;
+			SlamHits++;
+			p.Health?.OnDamage( new DamageInfo { Damage = SlamDamage, Attacker = this, Position = p.RealPosition + Vector3.Up, Origin = at } );
+			c.Velocity += (p.RealPosition - at).Flat().SafeNormal() * 10f + Vector3.Up * 5f;
+		}
 	}
 
 	/// <summary> Circles the player at a distance, at his hover height over the floor, facing them. </summary>
@@ -273,7 +402,7 @@ void fragment() {
 	{
 		var prey = Target;
 		if ( prey is null ) return;
-		nextVanish = Rng.Float( 12f, 18f );
+		nextVanish = Phase >= 2 ? Rng.Float( 8f, 12f ) : Rng.Float( 12f, 18f );
 		var around = prey.WorldPosition;
 		var best = GlobalPosition;
 		for ( var i = 0; i < 8; i++ )
@@ -303,9 +432,16 @@ void fragment() {
 		var aim = prey.WorldPosition + Vector3.Up * 1.1f;
 		// Leads the player a little.
 		var flight = from.DistanceTo( aim ) / TridentSpeed;
-		aim += prey.Controller.Velocity * flight * 0.6f;
-		PoseidonTrident.Throw( this, from, (aim - from).SafeNormal() * TridentSpeed, TridentDamage );
-		tridents++; tridentFrom = from; tridentVelocity = (aim - from).SafeNormal() * TridentSpeed;
+		aim += prey.Controller.Velocity.Flat() * flight * TridentLead;
+		// A fan: the middle one where they will be, the rest either side to catch a dodge.
+		var straight = (aim - from).SafeNormal();
+		for ( var i = 0; i < Volley; i++ )
+		{
+			var turn = (i - (Volley - 1) * 0.5f) * TridentSpread;
+			var dir = straight.Rotated( Vector3.Up, turn );
+			PoseidonTrident.Throw( this, from, dir * TridentSpeed, TridentDamage );
+			tridents++; tridentFrom = from; tridentVelocity = dir * TridentSpeed;
+		}
 		if ( AutoTest.Requested ) GD.Print( $"[autotest] poseidon throws a trident from {from} at {aim}" );
 		heldTrident.Visible = false;   // in flight now; another is in his hand when the swing is over
 		GetTree().CreateTimer( 0.9 ).Timeout += () => { if ( IsInstanceValid( heldTrident ) ) heldTrident.Visible = true; };
@@ -320,6 +456,12 @@ void fragment() {
 		var toward = (prey.WorldPosition - start).Flat().SafeNormal();
 		if ( toward == Vector3.Zero ) toward = -GlobalBasis.Z.Flat().SafeNormal();
 		thrown = PoseidonVortex.Throw( this, start + toward * 3f, toward );
+		if ( Phase >= 2 )
+			foreach ( var side in new[] { -0.6f, 0.6f } )
+			{
+				var bent = toward.Rotated( Vector3.Up, side );
+				PoseidonVortex.Throw( this, start + bent * 3f, bent );
+			}
 		Sfx.Play( "whirlpool", GlobalPosition, 0.9f, 1.1f );
 	}
 
@@ -390,7 +532,7 @@ void fragment() {
 			Release();
 			c.Velocity = push * 9f + Vector3.Up * 3f;
 			SetMode( Mode.Swim );
-			nextAttack = BossPace.Next();
+			nextAttack = Rest();
 		}
 	}
 
@@ -533,6 +675,9 @@ public partial class PoseidonTrident : Node3D
 	TimeSince sinceStuck;
 	Node3D thrower;
 
+	/// <summary> How near the line counts as a hit (was 0.8 m; user's ask: he almost never hurt you). </summary>
+	public const float HitRadius = 1.2f;
+
 	public static void Throw( Node3D thrower, Vector3 from, Vector3 velocity, float damage )
 	{
 		var t = new PoseidonTrident { Name = "Poseidon Trident", velocity = velocity, damage = damage, thrower = thrower };
@@ -570,7 +715,7 @@ public partial class PoseidonTrident : Node3D
 			if ( !player.IsAlive ) continue;
 			var chest = player.WorldPosition + Vector3.Up * 1f;
 			var closest = Geometry3D.GetClosestPointToSegment( chest, from, to );
-			if ( closest.DistanceTo( chest ) > 0.8f ) continue;
+			if ( closest.DistanceTo( chest ) > HitRadius ) continue;
 			if ( damage > 0f )   // 0: online, a joiner's copy of the host's trident (the host's one does the hurting)
 			{
 				player.Health?.OnDamage( new DamageInfo { Damage = damage, Attacker = IsInstanceValid( thrower ) ? thrower : this, Position = closest, Origin = from } );
@@ -610,9 +755,9 @@ public partial class PoseidonTrident : Node3D
 /// </summary>
 public partial class PoseidonVortex : Node3D
 {
-	public const float PullRadius = 6f;
-	public const float CatchRadius = 2.4f;
-	public const float Speed = 5.5f;
+	public const float PullRadius = 8f;
+	public const float CatchRadius = 2.8f;
+	public const float Speed = 7.5f;
 	public const float Life = 7f;
 
 	Poseidon owner;
@@ -625,6 +770,14 @@ public partial class PoseidonVortex : Node3D
 	static StandardMaterial3D ringMaterial, coreMaterial;
 
 	public static PoseidonVortex Throw( Poseidon owner, Vector3 at, Vector3 heading ) => Make( owner, at, heading, true, 1f, Life );
+	/// <summary> Online, a joiner's copy of one of his second phase's side whirlpools: it travels the same way but pulls no one (the host's does). </summary>
+	public static PoseidonVortex Ghost( Poseidon owner, Vector3 at, Vector3 heading )
+	{
+		var v = Make( owner, at, heading, true, 1f, Life );
+		if ( v is not null ) v.harmless = true;
+		return v;
+	}
+	bool harmless;
 	/// <summary> Online, a joiner's copy of a thrown one: it sits where the host's copy says (Poseidon moves it). </summary>
 	public static PoseidonVortex Shown( Poseidon owner, Vector3 at ) => Make( owner, at, Vector3.Zero, false, 1f, 60f );
 
@@ -700,6 +853,7 @@ public partial class PoseidonVortex : Node3D
 		var next = GlobalPosition + heading * Speed * dt;
 		next.Y = Sculpt.FloorBelow( this, next + Vector3.Up * 2f, 10f );
 		GlobalPosition = Sculpt.InBounds( next );
+		if ( harmless ) return;
 		foreach ( var player in PlayerSurvivor.All )
 		{
 			if ( !player.IsAlive || player.Controller is not { } c || c.Scripted ) continue;
@@ -707,7 +861,7 @@ public partial class PoseidonVortex : Node3D
 			var d = offset.Length();
 			if ( d > PullRadius ) continue;
 			// Dragged in, harder the closer they are; caught at the middle.
-			NetPlayer.Push( c, offset.SafeNormal() * (1f - d / PullRadius) * 22f * dt );
+			NetPlayer.Push( c, offset.SafeNormal() * (1f - d / PullRadius) * 28f * dt );
 			// Swept up: the whirlpool turns back to Poseidon with the player inside (he moves it from here).
 			if ( d < CatchRadius && MathF.Abs( c.GlobalPosition.Y - GlobalPosition.Y ) < 4f && owner is not null && IsInstanceValid( owner ) && owner.Grab( player, this ) )
 			{

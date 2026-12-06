@@ -27,6 +27,8 @@ public static class Abyss
 	/// <summary> The hole in the roof over the statue. </summary>
 	public const float SkylightRadius = 7f;
 	public const float WallThickness = 3.2f;
+	/// <summary> The maze walls' height over the old 9.5 to 14 m (playtest: players got over them), capped at the roof. </summary>
+	public const float WallRise = 2.5f;
 	/// <summary> Swimmers stay inside this radius and under this height. </summary>
 	public const float SwimRadius = 82f * Scale;
 	public const float SwimCeiling = 20f;
@@ -543,7 +545,9 @@ public static class Abyss
 					var r = at.Length();
 					if ( r > HubRadius - 3f && r < Rings[3] + 2f && FromMainTunnel( at ) < TunnelHalfWidth ) continue;
 					walls.Add( (at - along * 1.6f, at + along * 1.6f) );
-					var height = 9.5f + 3.5f * (lumps.GetNoise2D( at.X * 0.4f, at.Y * 0.4f ) * 0.5f + 0.5f) + (float)random.NextDouble() * 1.2f;
+					var height = (9.5f + 3.5f * (lumps.GetNoise2D( at.X * 0.4f, at.Y * 0.4f ) * 0.5f + 0.5f) + (float)random.NextDouble() * 1.2f) * WallRise;
+					// No higher than a little into the roof (2.5x reaches it nearly everywhere).
+					height = MathF.Min( height, RoofAt( at.X, at.Y ) + 2f - SeaTerrain.HeightAt( at.X, at.Y ) );
 					var size = new Vector3( 2.6f + (float)random.NextDouble() * 0.8f, height * 0.5f, WallThickness * 0.5f * (0.9f + (float)random.NextDouble() * 0.25f) );
 					Boulder( at, along, size, random );
 				}

@@ -27,6 +27,9 @@ public static class AreaTwo
 			var parent = n.GetParent();
 			if ( parent is null ) continue;
 			var kind = Level.Kind( parent );
+			// A prop's collider (VegetationColliders) is its own body beside it: it follows its prop below, not on its own
+			// (moved on its own it stretched less than its cliff and stayed behind as an invisible wall, playtest).
+			if ( n is StaticBody3D && n.HasMeta( "kind" ) && (string)n.GetMeta( "kind" ) == "Solid" ) continue;
 			if ( kind is "Dressing" or "Zombie Spawns" || parent.Name.ToString() == "Sea Dressing" )
 				settled.Add( (n, n.GlobalPosition.Y - SeaTerrain.HeightAt( n.GlobalPosition )) );
 		}
@@ -57,12 +60,16 @@ public static class AreaTwo
 					n.GlobalPosition = off with { Y = SeaTerrain.HeightAt( off ) };
 					continue;
 				}
+				if ( SolidOf( n ) is { } gone ) { gone.GetParent().RemoveChild( gone ); gone.Free(); }
 				n.GetParent().RemoveChild( n );
 				n.Free();
 				cleared++;
 				continue;
 			}
 			n.GlobalPosition = p with { Y = SeaTerrain.HeightAt( p ) + lift };
+			// Its collider goes with it; a grown cliff's is made again at its new size (the shape is in world size).
+			if ( Level.Kind( n ).StartsWith( "Cliff" ) ) VegetationColliders.Remake( n );
+			else if ( SolidOf( n ) is { } solid ) solid.GlobalPosition = n.GlobalPosition;
 		}
 		if ( level.GetNodeOrNull<AlienFloaters>( "Alien Floaters" ) is { } floaters )
 			floaters.Resettle( p => OnPlain( p, 2f ) );
@@ -103,6 +110,9 @@ public static class AreaTwo
 		WaveDirector.Current?.TeleportDone();
 		GD.Print( $"[area2] the wreck site in {watch.ElapsedMilliseconds} ms, {cleared} props cleared off the plain" );
 	}
+
+	static Node3D SolidOf( Node3D prop ) =>
+		prop.HasMeta( VegetationColliders.SolidMeta ) && prop.GetMeta( VegetationColliders.SolidMeta ).AsGodotObject() is Node3D s && GodotObject.IsInstanceValid( s ) ? s : null;
 
 	/// <summary> How far the rim moved out on the wider wreck site (the cliffs stood `HalfSize - 9` in). </summary>
 	static float RimStretch => (SeaTerrain.WreckHalfSize - 9f) / (SeaTerrain.BaseHalfSize - 9f);

@@ -348,7 +348,7 @@ public partial class WaveDirector : Node3D
 	public int LanternWave = 25;
 	public float LanternHealth = 40000f;
 	public int LeviathanWave = 30;
-	public float LeviathanHealth = 52000f;
+	public float LeviathanHealth = 60000f;   // (user's ask with its second phase, was 52000)
 
 	/// <summary> The Mermaid Queen (user's pick): the middle of Atlantis, the wave MC-51 had between the Leviathan and Poseidon. </summary>
 	public int QueenWave = 35;
@@ -358,7 +358,7 @@ public partial class WaveDirector : Node3D
 	/// <summary> The boss wave Poseidon takes from MC61: the last in Atlantis (Atlantis is waves 31 to 40 since the Abyss came in at 21 to 30). </summary>
 	public int PoseidonWave = 40;
 	/// <summary> 25% more than his first 30000 (user's ask, with the move to wave 40). </summary>
-	public float PoseidonHealth = 75000f;
+	public float PoseidonHealth = 90000f;   // (user's ask with his second phase, was 75000)
 	/// <summary> Seahorses (Poseidon's summons): weak, so a hit or two kills one. </summary>
 	public float SeahorseBaseHealth = 20f;
 	public float SeahorseHealthPerWave = 0.5f;

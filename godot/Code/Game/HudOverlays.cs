@@ -363,13 +363,13 @@ public partial class HudOverlays : Control
 		else if ( LanternMother.All.FirstOrDefault( m => !m.IsDead ) is { Health: not null } mother )
 			BossBar( 0f, "THE LANTERN MOTHER", mother.Health.Fraction, MotherGlow, new Color( "f0ffd8" ) );
 		else if ( Leviathan.All.FirstOrDefault( l => !l.IsDead ) is { Health: not null } leviathan )
-			BossBar( 0f, "THE LEVIATHAN", leviathan.Health.Fraction, LeviathanBlue, new Color( "c8f0ff" ) );
+			BossBar( 0f, leviathan.Phase >= 2 ? "THE LEVIATHAN  THE DEEP RAGES" : "THE LEVIATHAN", leviathan.Health.Fraction, LeviathanBlue, new Color( "c8f0ff" ), marks: LeviathanMarks );
 		else if ( MermaidQueen.All.FirstOrDefault( q => !q.IsDead ) is { Health: not null } queen )
 			BossBar( 0f, "THE MERMAID QUEEN", queen.HealthFraction, QueenPink, new Color( "ffd6f6" ) );
 		else if ( DaveyJones.All.FirstOrDefault( g => !g.IsDead ) is { Health: not null } davey )
 			BossBar( 0f, "DAVEY PHONE HOME", davey.HealthFraction, new Color( "5cff6e" ), new Color( "d4ffd0" ) );
 		else if ( Poseidon.All.FirstOrDefault( p => !p.IsDead ) is { Health: not null } poseidon )
-			BossBar( 0f, "POSEIDON", poseidon.HealthFraction, new Color( "2fe0c8" ), new Color( "b8fff4" ) );
+			BossBar( 0f, poseidon.Phase >= 2 ? "POSEIDON  WRATH OF THE SEA" : "POSEIDON", poseidon.HealthFraction, new Color( "2fe0c8" ), new Color( "b8fff4" ), marks: PoseidonMarks );
 		else if ( Kraken.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } kraken )
 		{
 			BossBar( 28f, "KRAKEN", kraken.Health.Fraction, new Color( "3fd84f" ), new Color( "c4ffb0" ), kraken.HelmetOn ? kraken.HelmetFraction : -1f );
@@ -565,6 +565,8 @@ public partial class HudOverlays : Control
 	static readonly Color DiverBrass = new( "f0b44c" );
 	static readonly float[] DiverMarks = { DeepDiver.Phase2At, DeepDiver.Phase3At };
 	static readonly float[] KingMarks = { Stingray.Phase2At };
+	static readonly float[] LeviathanMarks = { Leviathan.Phase2At };
+	static readonly float[] PoseidonMarks = { Poseidon.Phase2At };
 
 	/// <summary>
 	/// The Deep Diver's bar (playtest: hard to follow the phases and what to do): the phase in the title, marks on the bar

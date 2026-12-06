@@ -55,7 +55,7 @@ public partial class Poseidon
 
 		// The beat: faster with speed, a hard kick on the throw and the stab, slow and big while he summons.
 		var thrust = mode == Mode.Stab ? MathX.Clamp( (u - carryTime) / 0.25f, 0f, 1f ) : 0f;
-		var kick = mode switch { Mode.Throw => 2.6f, Mode.WindUp => 0.5f, Mode.Summon => 0.6f, Mode.Stab => thrust > 0f ? 2.6f : 0.8f, _ => 1f };
+		var kick = mode switch { Mode.Throw => 2.6f, Mode.WindUp => 0.5f, Mode.Summon => 0.6f, Mode.Stab => thrust > 0f ? 2.6f : 0.8f, Mode.Slam => 1.8f, _ => 1f };
 		swimPhase += dt * (1.7f + 2.2f * moving) * kick;
 
 		// The body: lean (forward is negative), shoulder twist (positive brings the right, trident shoulder forward),
@@ -79,6 +79,14 @@ public partial class Poseidon
 				wantLean = MathX.Lerp( 0.15f * carry, -0.45f, thrust ); wantTwist = MathX.Lerp( -0.4f * carry, 0.45f, thrust );
 				wantAnger = 1f; wantJaw = MathX.Lerp( 0.3f, 1f, thrust );
 				break;
+			case Mode.Slam:
+			{
+				var lift = Ease( u / SlamWind );
+				var down = Ease( (u - SlamWind - SlamRush * 0.6f) / 0.15f );
+				wantLean = MathX.Lerp( 0.3f * lift, -0.55f, down ); wantRise = MathX.Lerp( 0.6f * lift, -0.3f, down );
+				wantAnger = 1f; wantJaw = MathX.Lerp( 0.5f * lift, 1f, down );
+				break;
+			}
 			case Mode.Vanish:
 				wantLean = 0.1f; wantRise = -0.4f * Ease( u / 0.8f ); wantAnger = 0.6f;
 				break;
@@ -202,6 +210,19 @@ public partial class Poseidon
 				point = point.Lerp( (aim + Vector3.Down * 0.2f).SafeNormal(), MathX.Clamp( u / carryTime, 0f, 1f ) );   // points at the victim
 				if ( thrust > 0f ) snap = 1f - MathF.Exp( -20f * dt );
 				break;
+			case Mode.Slam:
+			{
+				// Overhead in both fists, then driven down into the floor in front of him.
+				var down = Ease( (u - SlamWind - SlamRush * 0.6f) / 0.15f );
+				var up = Ease( u / SlamWind );
+				raiseR = raiseR.Lerp( new Vector3( 0.2f, 0f, 2.9f ), up * (1f - down) ).Lerp( new Vector3( 1.3f, 0f, 0.3f ), down );
+				raiseL = raiseL.Lerp( new Vector3( 0.2f, 0f, -2.9f ), up * (1f - down) ).Lerp( new Vector3( 1.2f, 0f, -0.3f ), down );
+				foreR0 = foreR0.Lerp( new Vector3( 0.3f, 0f, 0f ), up );
+				foreL0 = foreL0.Lerp( new Vector3( 0.3f, 0f, 0f ), up );
+				point = Vector3.Up.Lerp( (Vector3.Down * 1.4f + -GlobalBasis.Z).SafeNormal(), down ).SafeNormal();
+				if ( down > 0f ) snap = 1f - MathF.Exp( -22f * dt );
+				break;
+			}
 			case Mode.Vanish:
 			case Mode.Appear:
 				raiseR = raiseR.Lerp( new Vector3( 0.3f, 0f, 1.5f ), spin );

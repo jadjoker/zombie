@@ -215,6 +215,7 @@ public abstract partial class Creature : Node3D, ICreature
 	void RunSetup()
 	{
 		Setup();
+		MobPace.Apply( this );   // after Setup: some set their speeds there
 		// Its pieces are built while it swims in (a frame at a time), not all at once on the frame it dies.
 		if ( Gibs is { } recipe ) GibKit.Prewarm( recipe );
 	}

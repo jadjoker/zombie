@@ -26,6 +26,7 @@ public partial class Poseidon
 		s.Add( v.HasValue ? 1f : 0f );
 		var at = v ?? Vector3.Zero;
 		s.Add( at.X ); s.Add( at.Y ); s.Add( at.Z );
+		s.Add( Phase );
 	}
 
 	public override void NetRead( ReadOnlySpan<float> s )
@@ -41,9 +42,11 @@ public partial class Poseidon
 				Sfx.Play( "whirlpool", GlobalPosition, 1f, 0.8f );
 			}
 			if ( next == Mode.Appear ) PoseidonVortex.Burst( this, GlobalPosition + Vector3.Down * HoverHeight * 0.8f );
+			if ( next == Mode.Slam ) slammed = false;
 			SetMode( next );
 		}
 		if ( next != Mode.Dead ) NetTimer( ref inMode, s[1], changed );
+		if ( s.Length > 13 && s[13] >= 2f && Phase < 2 ) Phase = 2;
 		var count = (int)s[2];
 		if ( seenTridents >= 0 && count > seenTridents )
 		{
@@ -61,6 +64,11 @@ public partial class Poseidon
 		{
 			shownVortex = PoseidonVortex.Shown( this, vortexAt );
 			Sfx.Play( "whirlpool", GlobalPosition, 0.9f, 1.1f );
+			if ( Phase >= 2 && mode != Mode.Stab )
+			{
+				var toward = (vortexAt - GlobalPosition).Flat().SafeNormal();
+				foreach ( var side in new[] { -0.6f, 0.6f } ) PoseidonVortex.Ghost( this, vortexAt, toward.Rotated( Vector3.Up, side ) );
+			}
 		}
 		else if ( !vortexOut && shownVortex is not null && IsInstanceValid( shownVortex ) ) { shownVortex.Finish(); shownVortex = null; }
 	}
@@ -68,6 +76,8 @@ public partial class Poseidon
 	/// <summary> A joiner's copy, every frame: shrinking into and growing out of his whirlpools, his whirlpool moving. </summary>
 	void PuppetShow( float dt )
 	{
+		// The slam's crash and rings (harmless here; the host's do the hurting).
+		if ( mode == Mode.Slam && !slammed && inMode >= SlamWind + SlamRush ) { slammed = true; SlamStrike(); }
 		var k = MathX.Clamp( (float)inMode / 0.8f, 0f, 1f );
 		shown = mode switch
 		{

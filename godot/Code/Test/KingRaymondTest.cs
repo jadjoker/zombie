@@ -70,6 +70,28 @@ public partial class AutoTest
 			if ( !face.Flat().IsNearlyZero() ) king.GlobalBasis = Shapes.LookAt( face.Flat() );
 		}
 		void Hold() => player.GlobalPosition = player.GlobalPosition with { X = open.X, Z = open.Z };
+		// Left to fight on his own (playtest: on wave 15 he lay on the floor and never carpet bombed): he gets off the sand
+		// and picks his big attacks, the carpet bomb among them.
+		{
+			survivor.Health.Invulnerable = true;
+			var acts = new HashSet<string>();
+			var last = "";
+			var high = 0f;
+			var log = new System.Text.StringBuilder();
+			for ( var t = 0f; t < 60f && !(acts.Contains( "BombRun" ) && high > 2f); t += 0.1f )
+			{
+				Hold();
+				var name = king.ActName;
+				if ( name != last ) { log.Append( $"{t:0.0}s {name} y+{king.GlobalPosition.Y - Sculpt.GroundAt( king.GlobalPosition ):0.0}, " ); last = name; }
+				acts.Add( name );
+				high = MathF.Max( high, king.GlobalPosition.Y - Sculpt.GroundAt( king.GlobalPosition ) );
+				await Wait( 0.1f );
+			}
+			GD.Print( $"[autotest] kingray: on his own: {log}highest {high:0.0} m off the sand" );
+			Check( high > 2f, $"the king never got off the sand on his own ({high:0.0} m)" );
+			Check( acts.Contains( "BombRun" ), "the king never carpet bombed on his own in 60 s" );
+		}
+
 		Place( open + ahead * 9f, -ahead );
 		king.Calm();
 		DevFlags.FreezeEnemies = true;

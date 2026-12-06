@@ -164,16 +164,35 @@ public partial class Stingray
 		var options = new List<Act>( 4 );
 		if ( dist > DiveMin && dist < DiveMax && sinceDive > DiveCooldown && SkyClear( pos, DiveHeight + 1f ) ) options.Add( Act.Climb );
 		if ( dist < RingReach * 0.65f && sinceShock > ShockCooldown && SkyClear( pos, 4f ) ) options.Add( Act.ShockRise );
-		if ( dist > 6f && dist < 26f && sinceBomb > BombCooldown && SkyClear( pos, BombHeight + 2f ) && SkyClear( feet, BombHeight + 2f ) ) options.Add( Act.BombClimb );
+		// Open water over him and over the player or just beside them (playtest: a player by the wreck or under its vines
+		// blocked the bomb for good, and he only did his low moves on the floor).
+		var bombSky = dist > 6f && dist < 26f && sinceBomb > BombCooldown && SkyClear( pos, BombHeight + 2f ) && SkyNear( feet, BombHeight + 2f );
+		if ( bombSky ) options.Add( Act.BombClimb );
 		if ( dist > 7f && sinceBurrow > BurrowCooldown && OpenSand( pos ) && OpenSand( feet ) && OnGround( prey ) ) options.Add( Act.Burrow );
 		if ( dist > 5f && dist < 24f && sinceSpill > SpillCooldown ) options.Add( Act.SpillRun );
 		if ( KingPhase >= 2 && sinceRain > RainCooldown && SkyClear( pos, RainHeight + 2f ) ) options.Add( Act.RainRise );
 		if ( KingPhase >= 2 && sinceCall > CallCooldown && CalledAlive < CallMax ) options.Add( Act.Call );
 		if ( options.Count == 0 ) return;
 		var pick = options[Rng.Int( 0, options.Count - 1 )];
+		if ( bombSky && sinceBomb > BombCooldown * 2f ) pick = Act.BombClimb;   // long overdue: the carpet bomb, now
 		sinceSpecial = 0f;
 		kingWait = Rest();
 		Begin( pick );
+	}
+
+	/// <summary> Open water over the spot or over one of eight spots 4 m round it. </summary>
+	bool SkyNear( Vector3 at, float height )
+	{
+		if ( SkyClear( at, height ) ) return true;
+		for ( var i = 0; i < 8; i++ )
+		{
+			var a = i * MathF.Tau / 8f;
+			var p = at + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * 4f;
+			var g = Sculpt.GroundAt( p );
+			if ( g != float.MinValue ) p.Y = g;
+			if ( SkyClear( p, height ) ) return true;
+		}
+		return false;
 	}
 
 	/// <summary> Sea bed sand here (not Atlantis's paving, not the old flat floor) with nothing standing on it and open water above. </summary>

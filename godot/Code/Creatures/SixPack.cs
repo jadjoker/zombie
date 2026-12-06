@@ -16,7 +16,11 @@ public partial class SixPack : Creature
 	/// <summary> The ring's own health: this share of the pack's, at least `RingMin`. </summary>
 	public const float RingShare = 0.12f, RingMin = 14f;
 	/// <summary> Loop spacing and how far each head pokes out ahead of the ring (m). </summary>
-	public const float Gap = 0.3f, HeadOut = 0.15f;
+	public const float Gap = 0.3f * Size, HeadOut = 0.15f * Size;
+	/// <summary> Playtest: the eels and the plastic 20% bigger, each eel x3 health. </summary>
+	public const float Size = 1.2f, HealthScale = 3f;
+	/// <summary> A hit this big still lands while wrapped (a kill all, a test's kill). </summary>
+	const float KillHit = 100_000f;
 
 	public float MoveSpeed = 140f;        // in/s
 	public float TurnRate = 2.2f;
@@ -56,7 +60,7 @@ public partial class SixPack : Creature
 	public static SixPack Spawn( Node parent, Vector3 position, float maxHealth, bool withEels = true )
 	{
 		var p = new SixPack { Name = "Six Pack", makeEels = withEels };
-		Place( p, parent, position, maxHealth );
+		Place( p, parent, position, maxHealth * HealthScale );
 		return p;
 	}
 
@@ -84,7 +88,7 @@ public partial class SixPack : Creature
 			// A loop: a flat band (a torus stretched along its axis), its axis along the way the eels face.
 			var loop = new MeshInstance3D
 			{
-				Name = "Loop", Mesh = new TorusMesh { InnerRadius = 0.125f, OuterRadius = 0.15f, Rings = 20, RingSegments = 6 },
+				Name = "Loop", Mesh = new TorusMesh { InnerRadius = 0.125f * Size, OuterRadius = 0.15f * Size, Rings = 20, RingSegments = 6 },
 				MaterialOverride = plastic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			};
 			ring.AddChild( loop );
@@ -94,6 +98,8 @@ public partial class SixPack : Creature
 		ringPart = CreaturePart.Create( this, 0, "Six Pack Ring", 0.1f );
 		ringPart.Collider.Shape = new BoxShape3D { Size = new Vector3( Gap * 3f + 0.02f, Gap * 2f + 0.02f, 0.08f ) };
 		AddChild( ringPart );
+		// The plastic takes the first blow (playtest): whatever lands on the pack or a packed eel does no harm and snaps it.
+		health.Absorb = d => Shield( d, lastShotDirection );
 		if ( !makeEels || Puppet || Net.IsClient ) return;
 		var scene = GetTree().CurrentScene;
 		var hue = Rng.Float();
@@ -105,6 +111,7 @@ public partial class SixPack : Creature
 			e.Pack = this;
 			e.Slot = i;
 			e.Hue = (hue + i * 0.07f) % 1f;
+			if ( e.Health is { } eh ) eh.Absorb = d => e.Packed ? Shield( d, (d.Position - d.Origin).SafeNormal() ) : d.Damage;
 			eels.Add( e );
 		}
 	}
@@ -257,12 +264,29 @@ public partial class SixPack : Creature
 		if ( NetCreatures.Intercept( this, index, ref damage, direction, position, origin, shooter, scoreHit ) ) return;
 		if ( IsDead || Broken ) return;
 		NoteShot( direction, position, origin );
-		RingHealth -= damage;
-		flash = 0f;
+		FirstHit( direction, position, shooter, scoreHit );
+	}
+
+	/// <summary> Tests: first hits the plastic took (no damage). </summary>
+	public static int Shielded;
+
+	/// <summary> Host: the first hit on the wrapped pack (its ring or a packed eel): no damage, the plastic snaps, the six scatter. </summary>
+	public void FirstHit( Vector3 direction, Vector3 position, PlayerSurvivor shooter, bool scoreHit )
+	{
+		if ( IsDead || Broken || Puppet || Net.IsClient ) return;
+		Shielded++;
+		RingHealth = 0f;
 		Sfx.Play( "hit_world", position, 0.5f, Rng.Float( 1.6f, 1.9f ) );
-		if ( RingHealth > 0f ) return;
 		shooter?.RewardHit( false, false, scoreHit );
 		Snap( direction );
+	}
+
+	/// <summary> Health's Absorb while wrapped: the blow snaps the plastic instead (a kill-all still lands). </summary>
+	float Shield( DamageInfo d, Vector3 direction )
+	{
+		if ( Broken || d.Damage >= KillHit ) return d.Damage;
+		FirstHit( direction.IsNearlyZero() ? -GlobalBasis.Z : direction, d.Position, null, false );
+		return 0f;
 	}
 
 	/// <summary> Host: the ring snaps and the eels pop out every way, each on its own from now on. </summary>
@@ -348,15 +372,15 @@ public partial class Bloober
 	void MakeSmall()
 	{
 		SegmentCount = 7;
-		HeadRadius = 5.5f;
-		TailRadius = 2.2f;
+		HeadRadius = 5.5f * SixPack.Size;
+		TailRadius = 2.2f * SixPack.Size;
 		MoveSpeed = 185f;
 		BiteRange = 60f;
 		BiteReach = 22f;
 		BiteDamage = 4f;
 		BiteCooldown = 1.6f;
 		LungeSpeed = 520f;
-		SegmentHealth = 9f;
+		SegmentHealth = 9f * SixPack.HealthScale;
 		MinAltitude = 18f;
 		AimHeight = 46f;
 	}

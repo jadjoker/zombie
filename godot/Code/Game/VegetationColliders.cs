@@ -52,6 +52,30 @@ public static class VegetationColliders
 		return Kind.None;
 	}
 
+	static bool Make( Node3D prop, Kind kind )
+	{
+		var shapes = kind == Kind.Stem ? Stem( prop ) : FromMesh( prop, kind );
+		if ( shapes.Count == 0 ) return false;
+		// Beside the prop, at its origin, unrotated: the shape is already in world orientation and size.
+		var body = new StaticBody3D { Name = $"{prop.Name} Solid", CollisionLayer = Layers.Plant, CollisionMask = 0 };
+		body.SetMeta( "kind", "Solid" );
+		if ( kind == Kind.Rock ) body.SetMeta( RockMeta, true );
+		prop.GetParent().AddChild( body );
+		body.GlobalTransform = new Transform3D( Basis.Identity, prop.GlobalPosition );
+		foreach ( var (shape, offset) in shapes ) body.AddChild( new CollisionShape3D { Shape = shape, Position = offset } );
+		prop.SetMeta( SolidMeta, body );   // so whatever removes the plant (the dive crater) can take its collider too
+		return true;
+	}
+
+	/// <summary> A prop that was resized (the wreck site's grown cliffs): its collider made again at its new size, now. </summary>
+	public static void Remake( Node3D prop )
+	{
+		if ( !prop.HasMeta( SolidMeta ) ) return;
+		if ( prop.GetMeta( SolidMeta ).AsGodotObject() is Node old && GodotObject.IsInstanceValid( old ) ) { old.GetParent()?.RemoveChild( old ); old.Free(); }
+		prop.RemoveMeta( SolidMeta );
+		Make( prop, KindOf( prop ) );
+	}
+
 	public static void Add( Node3D level )
 	{
 		var props = level.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>()
@@ -63,17 +87,7 @@ public static class VegetationColliders
 			var kind = KindOf( prop );
 			if ( kind == Kind.None ) continue;
 			if ( spawns.Any( s => s.Flat().DistanceTo( prop.GlobalPosition.Flat() ) < SpawnClearance ) ) { skipped++; continue; }
-			var shapes = kind == Kind.Stem ? Stem( prop ) : FromMesh( prop, kind );
-			if ( shapes.Count == 0 ) continue;
-			// Beside the prop, at its origin, unrotated: the shape is already in world orientation and size.
-			var body = new StaticBody3D { Name = $"{prop.Name} Solid", CollisionLayer = Layers.Plant, CollisionMask = 0 };
-			body.SetMeta( "kind", "Solid" );
-			if ( kind == Kind.Rock ) body.SetMeta( RockMeta, true );
-			prop.GetParent().AddChild( body );
-			body.GlobalTransform = new Transform3D( Basis.Identity, prop.GlobalPosition );
-			foreach ( var (shape, offset) in shapes ) body.AddChild( new CollisionShape3D { Shape = shape, Position = offset } );
-			prop.SetMeta( SolidMeta, body );   // so whatever removes the plant (the dive crater) can take its collider too
-			made++;
+			if ( Make( prop, kind ) ) made++;
 		}
 		GD.Print( $"[vegetation] {made} solid props, {skipped} left soft by spawn points" );
 	}

@@ -254,6 +254,11 @@ line here with every change.
   `Damage` (250) at a full 1 s charge (`PlayerWeapon.ChargeTime`, `ShotDamage`), which is also faster and magical. Every trident goes through the first enemy it hits, then heat seeks the next closest `TridentBolt.SeekNext` (2, plus one per Trident Pierce point) within `SeekRange` (20 m, +2 m per Trident Reach point) at `SeekSpeed` (0.45 of Speed; only enemies stop it while seeking) and goes through them, each taking `PierceFalloff` (12%, user's ask) less than the one before. It steers at the nearest of the target's hit shapes (`AimAt`; aiming at the middle sent it circling open water beside a Rocky Shark). Test: `--tridentseek`. Its sounds (`trident_pierce`,
   `trident_flesh`, `trident_charge`, `bubble_pop`) come from `Tools/godot/make_sounds.py`; trail bubbles pop (`TridentBolt.Pop`). `ShipWreck.Kudzu` grows alien
   vines over the hull, deck and deckhouse.
+  Invisible walls on the hills (issue #66, 12/6 playtest): the wedges filled the space under cliff overhangs, up to 3.5 m
+  out from the rock. Now the player meets the rock's own triangles (`VegetationColliders.Surface`, a concave shape hit
+  from both sides) and the wedges are a `Core` body on `Layers.RockCore` that only the inside-a-rock checks see
+  (`Sculpt.InBounds`, `--rocks`). Test: `--wallprobe` walks a player capsule over the hills and fails on anything that
+  stops it more than 0.5 m from what is drawn.
 - Robot classes (`Player/RobotClass.cs`): each robot has its own weapons and mouse 4 move; both swing the axe.
   Every robot walks and sprints `PlayerMovement.SlowerBy` (0.2 m/s) slower than the old 320/470 units (12/4, user's ask).
   Ram-Bot and Vac-Bot have 175 health (user's ask). Ram-Bot: rifle and shotgun, the charged surge (`Jetpack`). Vac-Bot: the Gore Vac (slot 1) and the Bubble Cannon
@@ -341,7 +346,7 @@ line here with every change.
   statue figure hulls of its pieces (`FigureSolid`); the base steps are wound clockwise and drawn down into the sand (`--statue`: pictures of it from round the hub). After the bake `Nav.KeepConnected` drops navmesh not joined to the
   floor (patches on wall tops and in pockets). `AbyssSolidTest.cs` (in `--abyss`): wall holes, walking into walls and
   props (eye clear of the drawn rock), the statue, navmesh in rock, enemies chasing through the maze.
-- The Abyss's keys (`Game/AbyssKeys.cs`, user's design: nothing drew players out of the hub): `AbyssKeys.Count` 5 golden
+- The Abyss's keys (`Game/AbyssKeys.cs`, user's design: nothing drew players out of the hub): `AbyssKeys.Count` 8 (5 until the 12/6 playtest, issue #68: five in the far ring, three in the middle) golden
   keys (`KeyPickup`) over stone plinths, 3 in the outer ring and 2 in the middle one, off the walls, props and main
   tunnels, spread out (fixed seed 5151, so every machine lays the same), each with a faint beam to the roof. Walk within
   `Reach` 1.8 m to take one: a flash, a bell, a spark arcs to the statue and one of five lamps on its base lights. The
@@ -619,7 +624,7 @@ line here with every change.
   `PinballModels.PoseLauncher` (plunger, spring, ball count lights); the plunger at the back pulls on its
   own as the trigger is held (a hand pulling it was tried and dropped, user's choice). Mouse 4 is the roll
   (`JetpackToys.RollStep` through `PlayerController.MoveOverride`): third person while it lasts, a glass pinball shell,
-  its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); enemies take `RollDamagePer` a m/s, light
+  its own momentum (`JetpackToys.ShellRadius` 1.02 m so the tucked robot stays inside; steer, faster downhill, wall bounces, a hop on jump); held past a full plunger pull it launches on its own and stays a ball while mouse 4 is held (the timer waits, `RollHoldDrain` 8 power a second; issue #67), let go and the roll runs its time; enemies take `RollDamagePer` a m/s, light
   ones fly off as `HumanPinball`s, heavy ones bounce it off. Suit `PlayfieldTexture`. Balance as for Hook: skill
   effects scale with `UpgradeScale`; each test prints hits to kill a crab by wave.
   Sounds `boing`, `pinball_ding`. Test: `--pinballbot`.

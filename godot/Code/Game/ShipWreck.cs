@@ -200,6 +200,7 @@ public static class ShipWreck
 		kit.Commit();
 		Lights();
 		Signs();
+		BuyStation.CreateShipAmmoStation( Root, World( AmmoLocal ), turn * Shapes.LookAt( new Vector3( 0f, 0f, 1f ) ) );   // issue #74
 		GD.Print( $"[ship] {kit.Pieces} pieces in {Root.GetChildCount() - 1} meshes, {kit.Solids} colliders" );
 		return Root;
 	}
@@ -618,6 +619,7 @@ public static class ShipWreck
 		var inner = 8f - Wall - 0.05f;
 		var chairs = new ChairScatter( kit, new Random( 1913 ), floor, x0 + 0.15f, x1 - 0.15f, -inner, inner );
 		foreach ( var t in tables ) chairs.Block( t, 0.84f );
+		chairs.Block( AmmoLocal, 0.7f );   // the ammo station (issue #74)
 		foreach ( var x in new[] { -6f, 4f, 14f, 22f } )
 			foreach ( var z in new[] { -4f, 4f } )
 				chairs.Block( new Vector3( x, floor, z ), 0.45f );
@@ -1452,6 +1454,51 @@ public static class ShipWreck
 
 	/// <summary> A point inside the ship (ship space) in the world. </summary>
 	public static Vector3 World( Vector3 local ) => Frame * local;
+
+	/// <summary> The way in from the sand (ship space): the breach on the low side, on deck B. Paths in and out go through it (Nav.Path). </summary>
+	public static Vector3 Breach => new( 0f, FloorB + 0.6f, 5f );
+
+	/// <summary> Whether a world point is inside the ship: below the main deck in the hull, in the deckhouse or on the bridge. </summary>
+	public static bool Inside( Vector3 world )
+	{
+		if ( !Placed ) return false;
+		var l = Frame.AffineInverse() * world;
+		if ( MathF.Abs( l.X ) > HalfLength || MathF.Abs( l.Z ) > HalfBeam( l.X ) || l.Y < FloorHold - 1f ) return false;
+		if ( l.Y < DeckMain ) return true;
+		if ( l.X > 23.5f && l.X < 29f && MathF.Abs( l.Z ) < 5f ) return l.Y < DeckMain + 3.2f;   // the bridge
+		return l.X > HouseX0 && l.X < HouseX1 && MathF.Abs( l.Z ) < HouseZ && l.Y < DeckMain + HouseWalls;
+	}
+
+	/// <summary>
+	/// Where walkers come out inside the ship (issue #74): the breach and every deck's rooms, deep down to the engine
+	/// room and the hold (the hold only once its doors are open). Not the cabins: some are loot rooms with shut doors.
+	/// </summary>
+	public static readonly string[] SpawnRooms =
+	{
+		"breach", "hallway", "dining", "kitchen", "lounge", "gym", "library", "smoking room", "officers",
+		"bridge", "mess", "crew", "pool", "baggage", "stern room", "engine room", "hold",
+	};
+
+	/// <summary> The spawn spots on the navmesh that are at least `away` from every living player (world, metres). </summary>
+	public static List<Vector3> SpawnSpots( Node3D any, float away )
+	{
+		var spots = new List<Vector3>();
+		if ( !Placed ) return spots;
+		foreach ( var (name, local) in Rooms )
+		{
+			if ( Array.IndexOf( SpawnRooms, name ) < 0 ) continue;
+			if ( name == "hold" && !ShipKeys.Open ) continue;
+			var world = World( local );
+			var on = Nav.Closest( any, world );
+			if ( on.DistanceTo( world ) > 2.5f ) continue;
+			if ( PlayerSurvivor.All.Any( p => p.IsAlive && p.RealPosition.DistanceTo( on ) < away ) ) continue;
+			spots.Add( on );
+		}
+		return spots;
+	}
+
+	/// <summary> The ammo station in the dining saloon, against the high side's wall between two tables (ship space, on the floor). </summary>
+	public static Vector3 AmmoLocal => new( 2.5f, FloorA + Slab * 0.5f, -7.3f );
 
 	/// <summary> Places worth visiting inside (ship space): the hallway, the dining saloon, the kitchen, the breach. </summary>
 	public static readonly (string Name, Vector3 Local)[] Rooms =

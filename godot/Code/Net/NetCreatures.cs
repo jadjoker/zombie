@@ -313,10 +313,13 @@ public static class NetCreatures
 
 	// ---- Snapshots ----
 
+	static readonly List<float> snapList = new();
+
 	/// <summary> Host: where every numbered creature is, its facing and health. </summary>
 	public static float[] Snapshot()
 	{
-		var list = new List<float>( byId.Count * SnapshotHead );
+		var list = snapList;   // reused (30 a second, with every creature)
+		list.Clear();
 		foreach ( var (id, c) in byId )
 		{
 			if ( !GodotObject.IsInstanceValid( c ) || !c.IsInsideTree() ) continue;

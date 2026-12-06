@@ -1267,6 +1267,14 @@ line here with every change.
   `const string` with `ShaderPrep.Shared( Code )`; a `new Shader` made per use is compiled again in play. New enemies or new
   looks: rerun `--spawnlag --warmup --record` in a window (rewrites assets/warmup/materials.tscn). `--spawnlag --warmup`
   with APPDATA set to an empty folder measures every enemy's first appearance from a cold cache.
+  Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
+  `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
+  and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).
+  Once a minute in a wave the log gets a `[perf]` line (median and slowest 1% frame, hosting or not, creatures by type,
+  nodes: `Clock.WatchMinute`), so a host's lag can be read back from godot.log. Found: the six-pack eels (`Bloober`)
+  asked `ResourceLoader.Exists` for their serpent model several times per segment per frame (now asked once: their
+  code went 0.18 to 0.06 ms an eel); eels over `Bloober.FarAway` from every player pose their body every other frame
+  (`--sixpack` checks); the creature snapshot reuses its list.
 
 # Rules and backlog
 

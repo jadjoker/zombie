@@ -91,7 +91,8 @@ line here with every change.
 - Boss pacing (user's ask): every boss rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King R. Rockefeller's `kingWait` (the flick too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), the Lantern Mother's `Done` (0.75 of it Unveiled, her design), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
-  the lamp trail) +5%. The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
+  the lamp trail) +5%. MC-51's (the seahorse's) beam since: `BeamDamagePerSecond` 32, 3.2 a 0.1 s tick (user's ask: 1
+  less a tick, was 42). The Lighthouse Hermit rests `ExtraRest` (0.8 s) more than `BossPace`.
 - The boss pool (user's ask: bosses drawn at random): `WaveDirector.DrawBosses` (the host or offline, at the start of each run) fills
   `BossPicks`: fixed up to 20 (user's ask): MC-51 (shown to players as "Morris the Magnificent": banner, boss bar, model viewer,
   dev menu; code and logs still say MC61/MC-51) on 5, the Lighthouse Hermit on 10, King R. Rockefeller IV (code: KingRaymond) on 15 and 20
@@ -1011,6 +1012,9 @@ line here with every change.
   itself takes its eels. Online: the host runs the pack and eels; a joiner's pack is a ring only (`withEels: false`), the eels
   are Bloober puppets (look flag `Small`), the ring's state is `NetWrite`. The dive's column of Bloobers is unchanged.
   Dev menu: Enemies, Spawn an enemy, Six-pack eels. Test: `--sixpack` (shots need a window).
+  Eel count (user's ask): each pack rolls 3 to 6 eels (`RollEels`, `FewestEels`; tests pin it with `TestEels`) in random
+  loops; the ring always has all six loops, the empty ones bare. Each eel has a sixth of the full pack's health and the
+  pack's health is reset to their total; the surround spots are spread over the eels actually freed.
   Surround (user's ask: surround the player quicker once broken apart): `Snap` gives each freed eel its own spot round
   the nearest player (`Release( push, angle )`, six spots evenly round from the pack's side, `SurroundRing` 3.2 m out); the
   burst off is short, then it races there (`SurroundSpot`: `SurroundBoost` 1.7x speed, 3x turn, little wiggle) for up to

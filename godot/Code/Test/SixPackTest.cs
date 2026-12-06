@@ -26,6 +26,21 @@ public partial class AutoTest
 		var ahead = new Angles( 0f, yaw, 0f ).Forward;
 		void Hold() => player.GlobalPosition = player.GlobalPosition with { X = open.X, Z = open.Z };
 
+		// A pack holds 3 to 6 eels (user's ask), the ring always six loops, a sixth of the full pack's health each.
+		var rolls = Enumerable.Range( 0, 400 ).Select( _ => SixPack.RollEels() ).ToList();
+		GD.Print( $"[autotest] sixpack: eels per pack over 400 rolls {rolls.Min()} to {rolls.Max()}, {rolls.Distinct().Count()} sizes" );
+		Check( rolls.Min() == SixPack.FewestEels && rolls.Max() == SixPack.Count && rolls.Distinct().Count() == SixPack.Count - SixPack.FewestEels + 1, "packs do not hold 3 to 6 eels" );
+		SixPack.TestEels = 3;
+		var small = d.SpawnAt( WaveDirector.EnemyKind.Bloober, open + ahead * 9f, open ) as SixPack;
+		await Wait( 0.4f );
+		var loopsShown = small?.GetNodeOrNull( "Ring" )?.GetChildCount() ?? 0;
+		GD.Print( $"[autotest] sixpack: a 3-eel pack: eels {small?.Eels.Count ?? 0}, packed {small?.Held ?? 0}, loops {loopsShown}, health {small?.Health.Current ?? 0f:0} of {small?.Health.MaxHealth ?? 0f:0}" );
+		Check( small is { Held: 3 } && small.Eels.Count == 3 && loopsShown == SixPack.Count, "a 3-eel pack did not hold 3 eels in a six-loop ring" );
+		Check( small is not null && small.Eels.All( e => MathF.Abs( e.Health.MaxHealth * 3f - small.Health.MaxHealth ) < 0.5f ), "a 3-eel pack's health is not its eels' total" );
+		if ( small is not null ) { foreach ( var e in small.Eels ) if ( IsInstanceValid( e ) ) e.QueueFree(); small.QueueFree(); }
+		await Wait( 0.2f );
+		SixPack.TestEels = SixPack.Count;
+
 		// The wave's Bloober is a six-pack now.
 		var kills = d.Kills;
 		var node = d.SpawnAt( WaveDirector.EnemyKind.Bloober, open + ahead * 9f, open );

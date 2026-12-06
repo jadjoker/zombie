@@ -13,6 +13,11 @@ public partial class SixPack : Creature
 {
 	public static readonly List<SixPack> All = new();
 	public const int Count = 6;
+	/// <summary> Eels in a pack, rolled each spawn (user's ask: 3 to 6; the ring keeps all six loops, some empty). </summary>
+	public const int FewestEels = 3;
+	/// <summary> Tests: every pack gets this many eels instead of a roll. </summary>
+	public static int? TestEels;
+	public static int RollEels() => TestEels ?? Rng.Int( FewestEels, Count );
 	/// <summary> The ring's own health: this share of the pack's, at least `RingMin`. </summary>
 	public const float RingShare = 0.12f, RingMin = 14f;
 	/// <summary> Loop spacing and how far each head pokes out ahead of the ring (m). </summary>
@@ -111,10 +116,16 @@ public partial class SixPack : Creature
 		if ( !makeEels || Puppet || Net.IsClient ) return;
 		var scene = GetTree().CurrentScene;
 		var hue = Rng.Float();
-		for ( var i = 0; i < Count; i++ )
+		// 3 to 6 eels in random loops; the pack's health is theirs, a sixth of the full pack's each.
+		var n = Math.Clamp( RollEels(), 1, Count );
+		var slots = new List<int> { 0, 1, 2, 3, 4, 5 };
+		while ( slots.Count > n ) slots.RemoveAt( Rng.Int( 0, slots.Count - 1 ) );
+		var each = health.MaxHealth / Count;
+		health.ResetTo( each * n );
+		foreach ( var i in slots )
 		{
 			var at = GlobalTransform * (SlotLocal( i ) + Vector3.Forward * HeadOut);
-			var e = Bloober.Spawn( scene, at, health.MaxHealth / Count, -GlobalBasis.Z );
+			var e = Bloober.Spawn( scene, at, each, -GlobalBasis.Z );
 			e.Small = true;
 			e.Pack = this;
 			e.Slot = i;
@@ -305,6 +316,7 @@ public partial class SixPack : Creature
 	void Snap( Vector3 direction )
 	{
 		Broke++;
+		var spots = MathF.Max( 1, Held );   // spots round the player, one per eel still in the plastic
 		BreakLocal( direction );
 		var centre = GlobalPosition;
 		// Each freed eel takes its own spot round the nearest player, spread evenly from the side the pack came in on
@@ -318,7 +330,7 @@ public partial class SixPack : Creature
 			Freed++;
 			var out_ = (e.GlobalPosition - centre).SafeNormal();
 			if ( out_.IsNearlyZero() ) out_ = Rng.InSphere( 1f ).SafeNormal();
-			e.Release( (out_ + Vector3.Up * 0.3f - GlobalBasis.Z * 0.3f).SafeNormal(), from + slot * MathF.Tau / Count );
+			e.Release( (out_ + Vector3.Up * 0.3f - GlobalBasis.Z * 0.3f).SafeNormal(), from + slot * MathF.Tau / spots );
 			slot++;
 		}
 	}

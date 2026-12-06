@@ -453,6 +453,12 @@ line here with every change.
   the level's stations move. Test: `--shipfights`.
   `Nav.Path` into or out of the ship goes by `ShipWreck.Breach` in two searches: one search from the sand to a room ran past
   `SearchPolygons` ("not find the most reachable polygons") and the walker headed straight at the hull.
+  The ship's light (12/6, user's ask: the wreck darker, the ship too dark inside and all one colour): `ShipMood` splits
+  the ship into 16 zones (`ShipMood.Zones`, ship space boxes), each with an interior reflection probe giving its own
+  ambient colour, a fog volume taking out most of the sea's murk (`MurkCut`), a thin haze in its colour and a soft fill
+  light. Ship lamps light the haze at `LampHalo`. `hull_black` went 0.07 to 0.13 (the rooms' walls were black).
+  `AbyssMood.WreckDepth` 0.5 to 0.65. The view model's key and rim lights no longer light the volumetric fog
+  (`LightVolumetricFogEnergy` 0): they made a big glow in front of the camera everywhere in the murk.
   The wreck is built at `ShipWreck.Scale` (1.2, then 1.8x that, 2.16, user's ask: room for loot rooms) through its frame; the sand heaped against it
   grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads

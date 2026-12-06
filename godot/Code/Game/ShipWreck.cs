@@ -126,7 +126,7 @@ public static class ShipWreck
 
 	static readonly Dictionary<string, Material> Materials = new()
 	{
-		["hull_black"] = Mat( new Color( 0.07f, 0.07f, 0.08f ), 0.7f ),
+		["hull_black"] = Mat( new Color( 0.13f, 0.13f, 0.14f ), 0.7f ),   // 0.07: the rooms' walls went black inside (12/6)
 		["hull_red"] = Mat( new Color( 0.42f, 0.09f, 0.06f ), 0.8f ),
 		["rust"] = Mat( new Color( 0.45f, 0.22f, 0.1f ), 0.95f ),
 		["white"] = Mat( new Color( 0.86f, 0.85f, 0.8f ), 0.6f ),
@@ -199,6 +199,7 @@ public static class ShipWreck
 		Kudzu( kit, down );
 		kit.Commit();
 		Lights();
+		ShipMood.Build( Root );   // each room its own ambient colour and haze, the sea's murk thinned inside (12/6)
 		Signs();
 		BuyStation.CreateShipAmmoStation( Root, World( AmmoLocal ), turn * Shapes.LookAt( new Vector3( 0f, 0f, 1f ) ) );   // issue #74
 		GD.Print( $"[ship] {kit.Pieces} pieces in {Root.GetChildCount() - 1} meshes, {kit.Solids} colliders" );
@@ -1420,7 +1421,7 @@ public static class ShipWreck
 	{
 		void Light( Vector3 at, Color c, float energy, float range )
 		{
-			var l = new OmniLight3D { LightColor = c, LightEnergy = energy, OmniRange = range * Scale, ShadowEnabled = false };   // a light's reach ignores the node's scale
+			var l = new OmniLight3D { LightColor = c, LightEnergy = energy, OmniRange = range * Scale, ShadowEnabled = false, LightVolumetricFogEnergy = ShipMood.LampHalo };   // a light's reach ignores the node's scale
 			Root.AddChild( l );
 			l.Position = at;
 		}

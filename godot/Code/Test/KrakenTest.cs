@@ -100,6 +100,43 @@ public partial class AutoTest
 		await Wait( 1f );
 		Clear( a );
 
+		// ---- A slam that kills: smashed into the floor first, the burst goes off down there (user's ask) ----
+		var doomed = Crab( a, a.Spot + a.Ahead * 5f, 800f );
+		await Wait( 0.8f );
+		await Face( a, CrabBody( doomed ) );
+		var smashKills = KrakenFlight.SmashKills;
+		gun.TestLeft = true;
+		for ( var i = 0; i < 60 && !gun.GripHolding; i++ ) await Wait( 0.02f );
+		Check( gun.GripHolding && gun.GripVictim == doomed, "a left hold did not grab the crab to smash" );
+		doomed.Health.ResetTo( 20f );
+		await Wait( 0.7f );
+		gun.TestLeft = false;
+		for ( var i = 0; i < 100 && KrakenFlight.SmashKills == smashKills; i++ ) await Wait( 0.02f );
+		GD.Print( $"[autotest] krakenbot: killing slam, dead {doomed.IsDead}, burst {KrakenFlight.LastSmashHeight:0.00} m off the floor" );
+		Check( KrakenFlight.SmashKills > smashKills && doomed.IsDead, "a killing slam did not smash the crab into the floor and burst it there" );
+		Check( KrakenFlight.LastSmashHeight < 1.2f, $"the killing slam burst {KrakenFlight.LastSmashHeight:0.00} m up, not on the floor" );
+		await Wait( 0.5f );
+		Clear( a );
+
+		// ---- A slammed eel rests up off the floor; one under the map comes back up (playtest: they sank into the sand) ----
+		var pack = SixPack.Spawn( GetTree().CurrentScene, a.Spot + a.Ahead * 5f + Vector3.Up * 2.5f, 600f );
+		await Wait( 0.3f );
+		pack.ForceSnap();
+		await Wait( 0.3f );
+		var slammed = pack.Eels.First( e => IsInstanceValid( e ) && !e.IsDead );
+		var sunkEel = pack.Eels.Last( e => IsInstanceValid( e ) && !e.IsDead );
+		KrakenFlight.Launch( player, gun, slammed, Vector3.Down * 20f );
+		var unstuck = Creature.Unstuck;
+		var under = sunkEel.GlobalPosition with { Y = KrakenFx.Ground( sunkEel, sunkEel.GlobalPosition ).Y - 3f };
+		sunkEel.GlobalPosition = under;
+		await Wait( 1.2f );
+		float Above( Bloober e ) => IsInstanceValid( e ) && !e.IsDead ? e.GlobalPosition.Y - KrakenFx.Ground( e, e.GlobalPosition ).Y : 9f;
+		GD.Print( $"[autotest] krakenbot: slammed eel {Above( slammed ):0.00} m up, sunkEel eel {Above( sunkEel ):0.00} m up, unstuck {Creature.Unstuck - unstuck}" );
+		Check( Above( slammed ) > 0.3f, "a slammed eel sank into the floor" );
+		Check( Above( sunkEel ) > 0.3f && IsInstanceValid( sunkEel ) && sunkEel.GlobalPosition.Y > under.Y + 2f, "an eel under the floor did not come back up" );
+		foreach ( var e in pack.Eels ) if ( IsInstanceValid( e ) ) e.QueueFree();
+		if ( IsInstanceValid( pack ) ) pack.QueueFree();
+
 		// ---- A Cave Warden (not on the throw list) is never grabbed ----
 		var warden = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Warden, Nav.Closest( player, a.Spot + a.Ahead * 5f ), a.Spot ) as Creature;
 		warden?.Health.ResetTo( 5000f );

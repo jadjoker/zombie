@@ -167,6 +167,30 @@ public partial class KrakenFlight : Node3D
 
 	Vector3 Centre => Victim.GlobalPosition + centreOffset;
 
+	float smash;
+	Action<bool> smashed;
+	/// <summary> Tests: slams that killed on the floor, and how high above it the last one burst (m). </summary>
+	public static int SmashKills;
+	public static float LastSmashHeight;
+
+	/// <summary> A killing grip slam: the blow lands when it hits the floor (then `then` hears whether it died). </summary>
+	public void Smash( float damage, Action<bool> then ) { smash = damage; smashed = then; }
+
+	void LandSmash()
+	{
+		if ( smash <= 0f || !GodotObject.IsInstanceValid( Victim ) || Victim.IsDead ) return;
+		var hurt = smash;
+		smash = 0f;
+		var at = Centre;
+		LastSmashHeight = at.Y - KrakenFx.Ground( Victim, at ).Y;
+		SkillFx.HitPart( Victim, hurt, at, owner );
+		Fx.ImpactFlesh( at, Vector3.Up, new Color( 0.9f, 0.3f, 0.2f ) );
+		Fx.ImpactWorld( at, Vector3.Up );
+		SeaStir.SiltRing( at, 0.8f );
+		Sfx.Play( "dive_impact", at, 0.9f, Rng.Float( 0.85f, 1f ) );
+		smashed?.Invoke( Victim.IsDead );
+	}
+
 	public override void _ExitTree()
 	{
 		if ( Victim is not null && active.TryGetValue( Victim, out var f ) && f == this ) active.Remove( Victim );
@@ -201,6 +225,8 @@ public partial class KrakenFlight : Node3D
 		else
 		{
 			Victim.GlobalPosition = tr.HitPosition + tr.Normal * 0.35f - centreOffset;
+			LandSmash();
+			if ( !Alive() ) return;
 			var speed = velocity.Length();
 			if ( speed >= KrakenFx.SlamSpeed && slamCooldown <= 0f ) Slam( tr.HitPosition, tr.Normal, speed );
 			if ( !Alive() ) return;
@@ -250,10 +276,13 @@ public partial class KrakenFlight : Node3D
 
 	void Land()
 	{
+		if ( Alive() ) LandSmash();
 		if ( Alive() )
 		{
+			// A swimmer (an eel, a six-pack) comes to rest a little up off the floor, not in the sand (playtest: they sank
+			// into it, one under the map).
 			var floor = KrakenFx.Ground( Victim, Centre );
-			Victim.GlobalPosition = floor;
+			Victim.GlobalPosition = floor + Vector3.Up * Victim.LandLift;
 			var flat = (restBasis * Vector3.Forward).Flat().SafeNormal();
 			Victim.GlobalBasis = (flat == Vector3.Zero ? restBasis.Orthonormalized() : Shapes.LookAt( flat )) * Basis.FromScale( restBasis.Scale );
 			Victim.Grabbed = false;

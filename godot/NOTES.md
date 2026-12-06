@@ -709,7 +709,9 @@ line here with every change.
   (`GripLift`), rising with the bar up to `GripRaise` 2.4 m more at red (user's ask; the coil goes with it; kept 2 m under
   any roof); the bar falling brings it back down. While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
   `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
-  down onto the floor (`Slam`, `KrakenFlight.Launch` down) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
+  down onto the floor (`Slam`, `KrakenFlight.Launch` down; a slam that would kill, damage x1.5 over its health, lands the
+  blow on the floor instead, `KrakenFlight.Smash`, so it is smashed down and bursts there, user's ask; counted in
+  `SmashKills`, `LastSmashHeight`, tested in `--krakenbot`) for 30 at green to 130 at red (`GripMin`/`GripMax`, Heavy
   Arm +9% a rank; "SLAM!" past `GripRed` 0.85). A tap grabs and slams at once, low. Each grab spends a round from the
   same 3/36 as the stakes (user's ask 12/5: shared ammo; 1.8 s reload when the drum is empty). Mobs on the Whiplash's list (`KrakenFx.Launchable` =
   `HookFx.WhipThrowable`, whatever their health, user's ask; dazed with `KrakenFx.Daze`, since `Creature.Stun` skips
@@ -993,7 +995,16 @@ line here with every change.
   itself takes its eels. Online: the host runs the pack and eels; a joiner's pack is a ring only (`withEels: false`), the eels
   are Bloober puppets (look flag `Small`), the ring's state is `NetWrite`. The dive's column of Bloobers is unchanged.
   Dev menu: Enemies, Spawn an enemy, Six-pack eels. Test: `--sixpack` (shots need a window).
-  Playtest #27: the pack and eels are `Size` 1.5 (1.2, then 25% more, user's asks) with `HealthScale` 3x health; the first hit on the pack or a
+  Surround (user's ask: surround the player quicker once broken apart): `Snap` gives each freed eel its own spot round
+  the nearest player (`Release( push, angle )`, six spots evenly round from the pack's side, `SurroundRing` 3.2 m out); the
+  burst off is short, then it races there (`SurroundSpot`: `SurroundBoost` 1.7x speed, 3x turn, little wiggle) for up to
+  `SurroundTime` 3 s and only bites once there (counted in `Bloober.Surrounded`; the test wants half or more there in 3 s).
+  Out of the floor (playtest: Kraken slams left eels in the sand, one under the map): a thrown-down swimmer comes to rest
+  `LandLift` up (`Creature.LandLift`, Bloober `(MinAltitude*0.6 + HeadRadius)`, six-pack ring too), and every 8th frame
+  (stunned too) a Bloober whose 10 m floor ray misses or starts inside is put back on top (`Creature.OutOfFloor`: the
+  nearest floor above, 4 m then 40 m, unless a roof's underside is between, so a cave swimmer is never put on the roof;
+  counted in `Creature.Unstuck`). The six-pack does the same in its `Move`. Tested in `--krakenbot`.
+  Playtest #27: the pack and eels are `Size` 1.65 (1.2, then 25% more, then 10% more, user's asks) with `HealthScale` 3x health; the first hit on the pack or a
   wrapped eel does no damage and snaps the plastic (`Health.Absorb` -> `Shield` -> `FirstHit`, counted in `Shielded`), so the
   eels scatter; a kill blow (`KillHit`) still goes through. A Pinball-Bot ball hitting a wrapped pack bounces on to another
   mob in range, never that pack's own eels (`PinballFx.PackBounces`). They bite twice as often (user's ask): the pack's

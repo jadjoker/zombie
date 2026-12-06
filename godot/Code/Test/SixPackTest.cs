@@ -69,6 +69,7 @@ public partial class AutoTest
 		var first = pack.Eels[0];
 		var before = pack.Health.Current;
 		var freed = SixPack.Freed;
+		var surrounded = Bloober.Surrounded;
 		var head = CreaturePart.All.FirstOrDefault( p => p.Creature == first && p.Index == 0 );
 		head?.ReceiveShot( 40f, head, Vector3.Forward, head.GlobalPosition, player.GlobalPosition, player, false );
 		await Wait( 0.1f );
@@ -96,7 +97,9 @@ public partial class AutoTest
 		}
 		var biting = false;
 		var apart = 0f;
-		for ( var t = 0f; t < 8f && !biting; t += 0.05f )
+		var ringAt = -1f;
+		var since = 0f;
+		for ( ; since < 8f && !biting; since += 0.05f )
 		{
 			Hold();
 			foreach ( var e in pack.Eels )
@@ -105,9 +108,13 @@ public partial class AutoTest
 				biting |= e.Biting;
 				foreach ( var o in pack.Eels ) if ( IsInstanceValid( o ) && o != e ) apart = MathF.Max( apart, e.GlobalPosition.DistanceTo( o.GlobalPosition ) );
 			}
+			if ( ringAt < 0f && Bloober.Surrounded > surrounded ) ringAt = since;
 			await Wait( 0.05f );
 		}
-		GD.Print( $"[autotest] sixpack: freed eels spread {apart:0.0} m apart, one biting {biting}" );
+		for ( ; since < Bloober.SurroundTime; since += 0.05f ) { Hold(); await Wait( 0.05f ); }
+		var ringed = Bloober.Surrounded - surrounded;
+		GD.Print( $"[autotest] sixpack: freed eels spread {apart:0.0} m apart, one biting {biting}; {ringed} of {SixPack.Count} reached their spot round the player in {Bloober.SurroundTime} s, the first after {ringAt:0.00} s" );
+		Check( ringed >= SixPack.Count / 2, "the freed eels did not race to their spots round the player" );
 		Check( apart > SixPack.Gap * 4f, "the freed eels did not go their own ways" );
 		Check( biting, "no freed eel went for the player" );
 

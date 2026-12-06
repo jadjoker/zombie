@@ -165,6 +165,8 @@ public partial class Bloober : Creature
 		Biting = s[2] > 0.5f;
 	}
 	TimeSince timeSinceBite = 999f;
+	/// <summary> A freed six-pack eel: time left racing to its spot round the player, and that spot's angle. </summary>
+	float surroundLeft, surroundAngle;
 	TimeSince timeSincePuff = 999f;
 	TimeUntil nextPuff;
 	Vector3 heading;
@@ -411,6 +413,13 @@ public partial class Bloober : Creature
 			return;
 		}
 		if ( !Frozen ) { using var perfThink = Perf.Time( "Bloober think" ); Think( (float)delta ); }
+		// Every 8th frame, brain on or off (a stunned one too): one in the sand or under the map goes back on top.
+		if ( !Grabbed && !Puppet && (Engine.GetProcessFrames() + (ulong)GetInstanceId()) % 8 == 0 )
+		{
+			var at = GlobalPosition;
+			var floor = Trace.Ray( this, at, at + Vector3.Down * 10f, Layers.World );
+			if ( !floor.Hit || floor.StartedSolid ) GlobalPosition = OutOfFloor( at, LandLift );
+		}
 		if ( diedLocally ) return;
 
 		var whole = 0;
@@ -578,15 +587,20 @@ public partial class Bloober : Creature
 		{
 			case Mode.Chase:
 			{
-				// Steer round its flank while further off (Flank); the bite still goes by the player itself.
-				var desired = target is null ? toAim.SafeNormal() : (Approach( target ) + Vector3.Up * AimHeight * U.In - GlobalPosition).SafeNormal();
+				// Steer round its flank while further off (Flank); the bite still goes by the player itself. A freed six-pack
+				// eel first races to its own spot round the player.
+				var spot = SurroundSpot( target, dt );
+				var desired = spot is { } s ? (s - GlobalPosition).SafeNormal()
+					: target is null ? toAim.SafeNormal() : (Approach( target ) + Vector3.Up * AimHeight * U.In - GlobalPosition).SafeNormal();
+				if ( spot is not null ) speed *= SurroundBoost;
 				var wiggle = MathF.Sin( now * WiggleRate + wigglePhase );
 				var bob = MathF.Sin( now * WiggleRate * 0.5f + wigglePhase * 1.7f );
-				desired = desired.Rotated( Vector3.Up, MathX.Rad( wiggle * WiggleDegrees ) );
-				desired = (desired + Vector3.Up * bob * 0.25f).SafeNormal();
-				heading = heading.Lerp( desired, MathX.Clamp( TurnRate * dt, 0f, 1f ) ).SafeNormal();
+				var sway = spot is null ? 1f : 0.25f;   // racing to its spot: straight there
+				desired = desired.Rotated( Vector3.Up, MathX.Rad( wiggle * WiggleDegrees * sway ) );
+				desired = (desired + Vector3.Up * bob * 0.25f * sway).SafeNormal();
+				heading = heading.Lerp( desired, MathX.Clamp( TurnRate * (spot is null ? 1f : 3f) * dt, 0f, 1f ) ).SafeNormal();
 				Move( heading * speed, dt );
-				if ( target is not null && toAim.Length() < BiteRange * U.In && timeSinceBite > BiteCooldown )
+				if ( spot is null && target is not null && toAim.Length() < BiteRange * U.In && timeSinceBite > BiteCooldown )
 				{
 					mode = Mode.Lunge;
 					modeTime = 0f;
@@ -631,6 +645,8 @@ public partial class Bloober : Creature
 			GlobalBasis = new Basis( from.SafeSlerp( to, MathX.Clamp( dt * 10f, 0f, 1f ) ) );
 		}
 	}
+
+	public override float LandLift => (MinAltitude * 0.6f + HeadRadius) * U.In;
 
 	void Move( Vector3 velocity, float dt )
 	{

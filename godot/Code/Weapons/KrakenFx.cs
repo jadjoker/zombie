@@ -158,6 +158,11 @@ public partial class KrakenFlight : Node3D
 		var n = 0;
 		foreach ( var p in CreaturePart.All ) if ( GodotObject.IsInstanceValid( p ) && p.Creature == c ) { sum += p.GlobalPosition; n++; }
 		f.centreOffset = n > 0 ? sum / n - c.GlobalPosition : Vector3.Up * 0.4f;
+		// The body's size for the sweep (most of its parts inside it), no deeper than the centre is off its own feet.
+		var reach = 0f;
+		foreach ( var p in CreaturePart.All ) if ( GodotObject.IsInstanceValid( p ) && p.Creature == c ) reach = MathF.Max( reach, p.GlobalPosition.DistanceTo( c.GlobalPosition + f.centreOffset ) );
+		f.body = MathX.Clamp( reach * 0.6f, 0.25f, MathF.Max( 0.25f, MathF.Min( 1f, f.centreOffset.Y - 0.05f ) ) );
+		f.sphere = new SphereShape3D { Radius = f.body };
 		f.spin = Rng.OnSphere() * MathX.Clamp( v.Length() * 0.7f, 3f, 12f );
 		active[c] = f;
 		c.GetTree().CurrentScene.AddChild( f );
@@ -166,11 +171,19 @@ public partial class KrakenFlight : Node3D
 	}
 
 	Vector3 Centre => Victim.GlobalPosition + centreOffset;
+	/// <summary> Flights hit the world and the rocks and plants (rocks are on the plant layer; playtest: the anchor batted mobs into walls). </summary>
+	const uint Solid = Layers.World | Layers.Plant;
+	float body = 0.35f;
+	SphereShape3D sphere;
+	/// <summary> Tests: the body radius of the last flight's sweep. </summary>
+	public float Body => body;
 
 	float smash;
 	Action<bool> smashed;
 	/// <summary> Tests: slams that killed on the floor, and how high above it the last one burst (m). </summary>
 	public static int SmashKills;
+	/// <summary> Tests: landings lifted out of a rock. </summary>
+	public static int Unrocked;
 	public static float LastSmashHeight;
 
 	/// <summary> A killing grip slam: the blow lands when it hits the floor (then `then` hears whether it died). </summary>
@@ -220,11 +233,15 @@ public partial class KrakenFlight : Node3D
 		Bowl( from );
 		if ( !Alive() ) return;
 		if ( exclude.Count == 0 && owner is not null && GodotObject.IsInstanceValid( owner ) ) exclude.Add( owner.GetRid() );
-		var tr = Trace.Ray( Victim, from, from + step + step.SafeNormal() * 0.35f, Layers.World, exclude );
+		// The body swept as a ball (a ray let the far side of a big mob into a wall); one already touching something
+		// (launched off the floor) falls back to the ray.
+		var tr = Trace.Shape( Victim, sphere, from, from + step, Solid, exclude );
+		var swept = tr.Hit && !tr.StartedSolid;
+		if ( !swept ) tr = Trace.Ray( Victim, from, from + step + step.SafeNormal() * 0.35f, Solid, exclude );
 		if ( !tr.Hit ) Victim.GlobalPosition += step;
 		else
 		{
-			Victim.GlobalPosition = tr.HitPosition + tr.Normal * 0.35f - centreOffset;
+			Victim.GlobalPosition = (swept ? tr.EndPosition + tr.Normal * 0.05f : tr.HitPosition + tr.Normal * MathF.Max( 0.35f, body )) - centreOffset;
 			LandSmash();
 			if ( !Alive() ) return;
 			var speed = velocity.Length();
@@ -283,6 +300,9 @@ public partial class KrakenFlight : Node3D
 			// into it, one under the map).
 			var floor = KrakenFx.Ground( Victim, Centre );
 			Victim.GlobalPosition = floor + Vector3.Up * Victim.LandLift;
+			// Never left inside a rock (they are on the plant layer, under the World floor ray): out over its top.
+			var outside = Sculpt.OutOfRock( Centre ) - centreOffset;
+			if ( outside.DistanceSquaredTo( Victim.GlobalPosition ) > 0.0001f ) { Victim.GlobalPosition = outside; Unrocked++; }
 			var flat = (restBasis * Vector3.Forward).Flat().SafeNormal();
 			Victim.GlobalBasis = (flat == Vector3.Zero ? restBasis.Orthonormalized() : Shapes.LookAt( flat )) * Basis.FromScale( restBasis.Scale );
 			Victim.Grabbed = false;

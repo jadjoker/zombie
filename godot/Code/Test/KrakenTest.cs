@@ -151,6 +151,40 @@ public partial class AutoTest
 		Check( SharkUp() > 0.2f, "a shark under the floor did not come back up" );
 		if ( IsInstanceValid( shark ) ) shark.QueueFree();
 
+		// ---- A mob batted at a rock stops at its face, never inside it (playtest: the anchor knocked mobs into walls) ----
+		var rock = GetTree().CurrentScene.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>()
+			.Where( n => n.GetParent() is { } par && Level.Kind( par ) == "Dressing" && Level.Kind( n ) is var k && (k.StartsWith( "Cliff" ) || k.StartsWith( "Reef" )) && n.HasMeta( VegetationColliders.SolidMeta ) )
+			.OrderBy( n => n.GlobalPosition.DistanceSquaredTo( a.Spot ) ).FirstOrDefault();
+		Check( rock is not null, "no rock to bat a mob at" );
+		if ( rock is not null )
+		{
+			var space = player.GetWorld3D().DirectSpaceState;
+			bool InRock( Vector3 p ) => space.IntersectPoint( new PhysicsPointQueryParameters3D { Position = p, CollisionMask = Layers.Plant | Layers.RockCore, CollideWithBodies = true }, 1 ).Count > 0;
+			// Out from the rock's middle along a flat line until clear, then a few metres more.
+			var mid = rock.GlobalPosition;
+			var outDir = (a.Spot - mid).Flat().SafeNormal();
+			if ( outDir == Vector3.Zero ) outDir = Vector3.Right;
+			var stand = mid;
+			for ( var d = 0f; d < 40f; d += 0.5f ) { stand = mid + outDir * d; stand.Y = SeaTerrain.HeightAt( stand.X, stand.Z ); if ( !InRock( stand + Vector3.Up * 0.5f ) ) break; }
+			stand += outDir * 3f;
+			stand.Y = SeaTerrain.HeightAt( stand.X, stand.Z );
+			var crabAtRock = Crab( a, stand, 5000f );
+			await Wait( 0.3f );
+			var hitRock = 0;
+			for ( var shot = 0; shot < 3 && IsInstanceValid( crabAtRock ); shot++ )
+			{
+				var flight = KrakenFlight.Launch( player, gun, crabAtRock, -outDir * 14f + Vector3.Up * 2f );
+				var inside = false;
+				for ( var i = 0; i < 120 && IsInstanceValid( flight ); i++ ) { await Wait( 0.02f ); if ( IsInstanceValid( crabAtRock ) && InRock( CrabBody( crabAtRock ) ) ) inside = true; }
+				if ( inside ) hitRock++;
+				await Wait( 0.2f );
+				if ( IsInstanceValid( crabAtRock ) ) { crabAtRock.GlobalPosition = stand; crabAtRock.Pull( Vector3.Zero ); }
+			}
+			GD.Print( $"[autotest] krakenbot: crab batted at a rock 3 times, inside it {hitRock}, unrocked {KrakenFlight.Unrocked}" );
+			Check( hitRock == 0, $"a batted crab went inside a rock {hitRock} of 3 times" );
+			if ( IsInstanceValid( crabAtRock ) ) crabAtRock.QueueFree();
+		}
+
 		// ---- A Cave Warden (not on the throw list) is never grabbed ----
 		var warden = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Warden, Nav.Closest( player, a.Spot + a.Ahead * 5f ), a.Spot ) as Creature;
 		warden?.Health.ResetTo( 5000f );

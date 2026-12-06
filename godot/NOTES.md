@@ -780,7 +780,9 @@ line here with every change.
   are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
   person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
   middle (`PopKnock`). A swing bats a throwable mob `SwingKnock` 4.5 out and `SwingKnockUp` 2.5 up (12/6: was 7 and 3.5;
-  user's ask, mobs get back to attacking sooner). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
+  user's ask, mobs get back to attacking sooner). Every `KrakenFlight` sweeps the mob's body as a ball (`Body`, from its parts)
+  against the world and the rocks and plants (rocks are on the plant layer: batted mobs went into walls), and a landing
+  inside a rock is lifted out over it (`Sculpt.OutOfRock`, `Unrocked`); tested in `--krakenbot`. The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
   the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
   12/4: it was hard to land in first person, then grown again to match the swing; `SwingBoxBase` 1.15 at the start, +3% a rank by Long Chain to 1.3 at 5 (12/4, `LongChainSwingPer`); it keeps hitting
   through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth
@@ -1177,7 +1179,9 @@ line here with every change.
   snapping claw (part 5) grown round a swallowed battery (part 6): the black and copper cell shows through cracks with neon green
   fluid glowing in them (brighter with heat and charge), a brass terminal, two copper prongs at the tip that spark as it cocks.
   It walks the navmesh keeping 7 to 14 m off. Snap shot: cocks for `DrawTime` with a rising whine (`shrimp_whine`), aim locks
-  `LockBefore`, snaps a `ShrimpBubble` (18); a hit during the draw staggers it and wastes the shot. Rapid snaps (`Act.Fan`):
+  `LockBefore`, snaps a `ShrimpBubble` (18), aimed `LeadShare` 0.75 of the way ahead of a moving player (12/6, user's ask: it
+  missed too often, not OP: a steady strafer is hit, one who turns during the cock still dodges; hit radius 0.7, was 0.6, the
+  bubble drawn to match; fan spread 3 degrees, was 4; tested in `--shrimp`); a hit during the draw staggers it and wastes the shot. Rapid snaps (`Act.Fan`):
   `FanShots` quick snaps. Flash bubble (`Act.Charge`, every `FlashEvery` 3 draws): a 1.3 s charge, then a big slow (13 m/s)
   glowing bubble (12) that can be shot out of the air (`ShrimpBubbleBody`, 25 points) and pops with a flash (`shrimp_flash`):
   each machine flashes its own robot by distance (full inside 3 m, none past 10) and how square on it looks (looking away is a

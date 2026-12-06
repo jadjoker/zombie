@@ -78,7 +78,8 @@ public partial class AutoTest
 		Check( MathF.Abs( pack.Health.Current - before ) < 0.5f, "the first hit on the wrapped pack did damage" );
 		Check( pack.Broken && SixPack.Freed - freed == living && pack.Held == 0, "the first hit did not snap the plastic and free the eels" );
 		Check( !pack.IsDead && living == SixPack.Count, "snapping the ring killed the pack or its eels" );
-		// Out of the plastic a hit lands, and shows in the pack's health.
+		// Out of the plastic (after the snap's grace) a hit lands, and shows in the pack's health.
+		await Wait( SixPack.SnapGrace );
 		before = pack.Health.Current;
 		head?.ReceiveShot( 6f, head, Vector3.Forward, head.GlobalPosition, player.GlobalPosition, player, false );
 		await Wait( 0.1f );
@@ -129,8 +130,12 @@ public partial class AutoTest
 		await Wait( 0.4f );
 		var eels = second?.Eels.ToList() ?? new List<Bloober>();
 		var full = second?.Health.Current ?? 0f;
-		if ( eels.Count > 0 ) eels[1].Health.OnDamage( new DamageInfo { Damage = 50f, Attacker = player, Position = eels[1].GlobalPosition, Origin = player.GlobalPosition } );
+		// One blow on all six at once (an anchor swing, user's ask): it only snaps the plastic, every eel lives.
+		foreach ( var e in eels ) e.Health.OnDamage( new DamageInfo { Damage = 400f, Attacker = player, Position = e.GlobalPosition, Origin = player.GlobalPosition } );
 		await Wait( 0.1f );
+		var survived = eels.Count( e => IsInstanceValid( e ) && !e.IsDead );
+		GD.Print( $"[autotest] sixpack: one blow on all {eels.Count} wrapped eels, {survived} still alive" );
+		Check( eels.Count == SixPack.Count && survived == SixPack.Count, "one blow on all the wrapped eels killed some (it should only snap the plastic)" );
 		GD.Print( $"[autotest] sixpack: a blast on a wrapped eel: broken {second?.Broken}, health {full:0} to {second?.Health.Current ?? 0f:0}, eel health x{SixPack.HealthScale}" );
 		Check( second is { Broken: true } && MathF.Abs( second.Health.Current - full ) < 0.5f, "a blast on the wrapped pack did damage or left the plastic on" );
 		second?.Health.OnDamage( new DamageInfo { Damage = 1_000_000f, Attacker = player } );

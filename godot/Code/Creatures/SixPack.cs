@@ -39,6 +39,14 @@ public partial class SixPack : Creature
 	public override bool IsEnemy => false;
 	public override bool OwnGore => true;
 	public bool Broken { get; private set; }
+	/// <summary>
+	/// For this long after the plastic snaps the rest of that blow is soaked up too (user's ask: one anchor swing snapped
+	/// it on the first eel, then the same swing killed all six; it should only break the plastic).
+	/// </summary>
+	public const float SnapGrace = 0.35f;
+	double snappedAt = -99;
+	/// <summary> Just snapped: hits on the pack or its eels still do nothing. </summary>
+	public bool Guarding => Broken && Clock.Now - snappedAt < SnapGrace;
 	public float RingHealth { get; private set; }
 	public float RingMax { get; private set; }
 	public IReadOnlyList<Bloober> Eels => eels;
@@ -111,7 +119,7 @@ public partial class SixPack : Creature
 			e.Pack = this;
 			e.Slot = i;
 			e.Hue = (hue + i * 0.07f) % 1f;
-			if ( e.Health is { } eh ) eh.Absorb = d => e.Packed ? Shield( d, (d.Position - d.Origin).SafeNormal() ) : d.Damage;
+			if ( e.Health is { } eh ) eh.Absorb = d => e.Packed || Guarding ? Shield( d, (d.Position - d.Origin).SafeNormal() ) : d.Damage;
 			eels.Add( e );
 		}
 	}
@@ -287,7 +295,8 @@ public partial class SixPack : Creature
 	/// <summary> Health's Absorb while wrapped: the blow snaps the plastic instead (a kill-all still lands). </summary>
 	float Shield( DamageInfo d, Vector3 direction )
 	{
-		if ( Broken || d.Damage >= KillHit ) return d.Damage;
+		if ( d.Damage >= KillHit ) return d.Damage;
+		if ( Broken ) { if ( !Guarding ) return d.Damage; Shielded++; return 0f; }
 		FirstHit( direction.IsNearlyZero() ? -GlobalBasis.Z : direction, d.Position, null, false );
 		return 0f;
 	}
@@ -319,6 +328,7 @@ public partial class SixPack : Creature
 	{
 		if ( Broken ) return;
 		Broken = true;
+		snappedAt = Clock.Now;
 		Sfx.Play( "sixpack_snap", GlobalPosition, 1f, Rng.Float( 0.9f, 1.1f ) );
 		if ( IsInstanceValid( ringPart ) ) ringPart.QueueFree();
 		var scene = GetTree()?.CurrentScene as Node3D;

@@ -698,7 +698,7 @@ public partial class Bloober : Creature
 		if ( NetCreatures.Intercept( this, index, ref damage, direction, position, origin, shooter, scoreHit ) ) return;   // online: the host takes the hit and sends it
 		if ( IsDead || segments.Count == 0 ) return;
 		// Still in the six-pack's plastic: the first blow only snaps it (playtest).
-		if ( Packed ) { NoteShot( direction, position, origin ); Pack.FirstHit( direction, position, shooter, scoreHit ); return; }
+		if ( Packed || Pack is { } p && IsInstanceValid( p ) && p.Guarding ) { if ( !Packed ) return; NoteShot( direction, position, origin ); Pack.FirstHit( direction, position, shooter, scoreHit ); return; }
 		if ( index < 0 || index >= segments.Count || segments[index].Gone )
 			index = segments.Where( s => !s.Gone ).OrderBy( s => s.Position.DistanceSquaredTo( position ) ).First().Index;
 

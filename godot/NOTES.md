@@ -1006,7 +1006,9 @@ line here with every change.
   counted in `Creature.Unstuck`). The six-pack does the same in its `Move`. Tested in `--krakenbot`.
   Playtest #27: the pack and eels are `Size` 1.65 (1.2, then 25% more, then 10% more, user's asks) with `HealthScale` 3x health; the first hit on the pack or a
   wrapped eel does no damage and snaps the plastic (`Health.Absorb` -> `Shield` -> `FirstHit`, counted in `Shielded`), so the
-  eels scatter; a kill blow (`KillHit`) still goes through. A Pinball-Bot ball hitting a wrapped pack bounces on to another
+  eels scatter; a kill blow (`KillHit`) still goes through. For `SnapGrace` 0.35 s after the snap (`Guarding`) the rest of
+  that blow is soaked up too (user's ask: one anchor swing snapped it on the first eel, then killed all six); tested in
+  `--sixpack` with one blow on all six at once. A Pinball-Bot ball hitting a wrapped pack bounces on to another
   mob in range, never that pack's own eels (`PinballFx.PackBounces`). They bite twice as often (user's ask): the pack's
   and each small eel's `BiteCooldown` 0.8 s (was 1.6), `RetreatTime` 0.45 / 0.4 s after a lunge (was 0.8 / 0.75).
 - Garden eels (`Creatures/GardenEel.cs`, `GardenEelLook.cs`, user's design after spotted garden eels): scenery, not the round

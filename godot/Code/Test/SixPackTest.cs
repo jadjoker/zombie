@@ -133,6 +133,21 @@ public partial class AutoTest
 		GD.Print( $"[autotest] sixpack: left {SixPack.All.Count} packs, {Bloober.All.Count} eels, {GetTree().CurrentScene.FindChildren( "Ring Bit", "", true, false ).Count} ring bits" );
 		Check( SixPack.All.Count == 0 && Bloober.All.Count == 0, "packs or eels were left after they died" );
 
+		// Far from every player an eel's body is posed every other frame (host performance); near, every frame.
+		var me = player.GlobalPosition;
+		var near = Bloober.Spawn( GetTree().CurrentScene, Nav.Closest( player, me + ahead * 6f ) + Vector3.Up * 0.5f, 500f );
+		var far = Bloober.Spawn( GetTree().CurrentScene, Nav.Closest( player, me + ahead * (Bloober.FarAway + 15f) ) + Vector3.Up * 0.5f, 500f );
+		DevFlags.FreezeEnemies = true;
+		await Wait( 0.5f );
+		var (n0, f0) = (near.Poses, far.Poses);
+		await Wait( 1f );
+		var (nearPoses, farPoses) = (near.Poses - n0, far.Poses - f0);
+		DevFlags.FreezeEnemies = false;
+		var farGap = far.GlobalPosition.DistanceTo( me );
+		GD.Print( $"[autotest] sixpack: body poses in a second: near {nearPoses}, far {farPoses} ({farGap:0} m away)" );
+		Check( farGap < Bloober.FarAway || (nearPoses > 10 && farPoses < nearPoses * 0.7f && farPoses > nearPoses * 0.3f), "a far eel's body was not posed every other frame" );
+		near.QueueFree(); far.QueueFree();
+
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}

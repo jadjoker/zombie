@@ -214,8 +214,9 @@ public partial class Bloober : Creature
 
 	static readonly Dictionary<string, PackedScene> models = new();
 
-	/// <summary> True when the Blender sea serpent parts are present (they replace the old sculpts). </summary>
-	static bool Serpent => ResourceLoader.Exists( "res://assets/models/creatures/bloober/serpent_head.glb" );
+	/// <summary> True when the Blender sea serpent parts are present (they replace the old sculpts). Asked once: it was asked of the resource loader several times per segment per frame, the eels' main cost. </summary>
+	static bool Serpent => serpent ??= ResourceLoader.Exists( "res://assets/models/creatures/bloober/serpent_head.glb" );
+	static bool? serpent;
 
 	static Node3D LoadSerpent( string name )
 	{
@@ -418,7 +419,26 @@ public partial class Bloober : Creature
 
 		puff = MathX.Approach( puff, Puffed ? 1f : 0f, (float)delta * (Puffed ? 6f : 2.5f) );
 		mouthOpen = MathX.Approach( mouthOpen, Biting ? 1f : 0f, (float)delta * (Biting ? 14f : 5f) );
-		UpdateBody( (float)delta );
+		// Far from every player the body is posed every other frame (the eels were the dearest mob on the host, 0.18 ms each).
+		bodyWait += (float)delta;
+		if ( (Engine.GetProcessFrames() + (ulong)GetInstanceId()) % 2 == 0 && segments.Count > 0 && segments[0].Flash > 0.2f && FarFromPlayers() ) return;
+		UpdateBody( bodyWait );
+		bodyWait = 0f;
+		Poses++;
+	}
+
+	/// <summary> Beyond this from every player its body is posed every other frame. </summary>
+	public const float FarAway = 30f;
+	float bodyWait;
+	/// <summary> Tests: times its body was posed (the far ones skip frames). </summary>
+	public int Poses;
+
+	bool FarFromPlayers()
+	{
+		var at = GlobalPosition;
+		foreach ( var p in PlayerSurvivor.All )
+			if ( p.IsAlive && p.Controller is { } c && c.GlobalPosition.DistanceSquaredTo( at ) < FarAway * FarAway ) return false;
+		return true;
 	}
 
 	void UpdateBody( float dt )

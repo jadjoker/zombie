@@ -906,7 +906,7 @@ line here with every change.
   green on a jointed stalk off its brow. Attacks: a lantern swing (wind-up, whip; `SwingRange`), a chomp (jaw wide,
   lunge, snap; `ChompRange`; the two take turns), and the hook (`HookThink`: the jaw gapes, a barbed bone claw on a line
   shoots up to `HookRange` 9.5 m, pierces the player, reels them in at `ReelSpeed` (4.13 m/s, 20%, 30%, then 40% up, user's asks) with `Scripted` set, then bites; shooting off
-  `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window).
+  `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window). A torn fin is skipped in its swim pose once it is a gib (its freed gib threw every frame and froze the angler: the host's late-game stutter, 3,000 errors in one run); `--angler` frees one and checks it keeps posing.
   The angler pass: a deep sea hide (`SkinShader`, user's redesign: navy back to teal flanks and a pale belly, fine
   tone-on-tone scales, dark mottling, purple spots with glowing rims, yellow freckles, slowly pulsing green alien veins,
   photophores down each flank), lips, a red mouth, glowing teeth, warts, back spines, short glowing chin barbels, the
@@ -1277,6 +1277,14 @@ line here with every change.
   `const string` with `ShaderPrep.Shared( Code )`; a `new Shader` made per use is compiled again in play. New enemies or new
   looks: rerun `--spawnlag --warmup --record` in a window (rewrites assets/warmup/materials.tscn). `--spawnlag --warmup`
   with APPDATA set to an empty folder measures every enemy's first appearance from a cold cache.
+  Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
+  `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
+  and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).
+  Once a minute in a wave the log gets a `[perf]` line (median and slowest 1% frame, hosting or not, creatures by type,
+  nodes: `Clock.WatchMinute`), so a host's lag can be read back from godot.log. Found: the six-pack eels (`Bloober`)
+  asked `ResourceLoader.Exists` for their serpent model several times per segment per frame (now asked once: their
+  code went 0.18 to 0.06 ms an eel); eels over `Bloober.FarAway` from every player pose their body every other frame
+  (`--sixpack` checks); the creature snapshot reuses its list.
 
 # Rules and backlog
 

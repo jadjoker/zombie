@@ -15,11 +15,20 @@ public static class ShipMood
 	/// <summary> How much the ship's lamps light the haze (1 is Godot's default: big blurry halos that hid the rooms). </summary>
 	public const float LampHalo = 0.5f;
 	/// <summary> All the rooms' ambient together (the first pass left dark wood and iron near black). </summary>
-	public const float AmbientBoost = 2.6f;
+	public const float AmbientBoost = 2.2f;
 	/// <summary> The room's own haze. </summary>
-	public const float HazeDensity = 0.006f;
+	public const float HazeDensity = 0.005f;
 	/// <summary> A soft light in each room's colour, filling it (the ambient alone leaves the dark hull walls black). </summary>
-	public const float FillEnergy = 0.45f;
+	public const float FillEnergy = 0.38f;
+
+	/// <summary> How much of each room's colour shows (second pass, 12/6: the first was garish, the hallway all orange). </summary>
+	public const float Saturation = 0.55f;
+	/// <summary> A room's colour pulled toward grey by <see cref="Saturation"/>. </summary>
+	public static Color Muted( Color c )
+	{
+		var grey = c.R * 0.3f + c.G * 0.55f + c.B * 0.15f;
+		return new Color( grey, grey, grey ).Lerp( c, Saturation );
+	}
 
 	public readonly record struct Zone( string Name, Vector3 Min, Vector3 Max, Color Colour, float Ambient );
 
@@ -37,7 +46,7 @@ public static class ShipMood
 		new( "baggage", new( 24f, H - 1f, -8f ), new( ShipWreck.ForeHoldEnd, B, 8f ), new( 0.75f, 0.55f, 1f ), 0.45f ),
 		// Deck B: the stern room's rust, the hallway and cabins' old sodium amber, the crew's cold blue.
 		new( "stern room", new( -48f, B, -8f ), new( -33f, A, 8f ), new( 1f, 0.55f, 0.3f ), 0.45f ),
-		new( "hallway", new( -33f, B, -8f ), new( 33f, A, 8f ), new( 1f, 0.8f, 0.6f ), 0.22f ),
+		new( "hallway", new( -33f, B, -8f ), new( 33f, A, 8f ), new( 0.85f, 0.85f, 0.75f ), 0.18f ),
 		new( "crew", new( 33f, B, -8f ), new( 48f, A, 8f ), new( 0.45f, 0.65f, 1f ), 0.8f ),
 		// Deck A: the kitchen's sick fluorescent green, the dining saloon's chandelier gold, the mess's dull cream.
 		new( "kitchen", new( -48f, A, -8f ), new( -12f, D, 8f ), new( 0.6f, 1f, 0.6f ), 0.8f ),
@@ -84,7 +93,7 @@ public static class ShipMood
 				Size = size,
 				Interior = true,
 				AmbientMode = ReflectionProbe.AmbientModeEnum.Color,
-				AmbientColor = z.Colour,
+				AmbientColor = Muted( z.Colour ),
 				AmbientColorEnergy = z.Ambient * AmbientBoost,
 				Intensity = 0.35f,
 				UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
@@ -101,14 +110,14 @@ public static class ShipMood
 			var haze = new FogVolume
 			{
 				Name = $"Haze {z.Name}", TopLevel = true, Size = size, Shape = RenderingServer.FogVolumeShape.Box,
-				Material = new FogMaterial { Density = HazeDensity, Albedo = z.Colour, Emission = z.Colour * 0.004f, EdgeFade = 0.1f },
+				Material = new FogMaterial { Density = HazeDensity, Albedo = Muted( z.Colour ), Emission = Muted( z.Colour ) * 0.003f, EdgeFade = 0.1f },
 			};
 			root.AddChild( haze );
 			haze.GlobalTransform = at;
 			// The fill: in the middle of the room, reaching its far corners, no shadows and no glow in the haze.
 			var fill = new OmniLight3D
 			{
-				Name = $"Fill {z.Name}", TopLevel = true, LightColor = z.Colour, LightEnergy = FillEnergy, OmniRange = size.Length() * 0.55f,
+				Name = $"Fill {z.Name}", TopLevel = true, LightColor = Muted( z.Colour ), LightEnergy = FillEnergy, OmniRange = size.Length() * 0.55f,
 				OmniAttenuation = 0.6f, ShadowEnabled = false, LightVolumetricFogEnergy = 0f, LightSpecular = 0.3f,
 			};
 			root.AddChild( fill );

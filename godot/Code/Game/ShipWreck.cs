@@ -1428,7 +1428,7 @@ public static class ShipWreck
 		var warm = new Color( 1f, 0.8f, 0.5f );
 		foreach ( var x in new[] { -2f, 9f, 18.5f } ) Light( new Vector3( x, DeckMain - 2.2f, 0f ), warm, 1.6f, 11f );
 		Light( new Vector3( -19f, DeckMain - 1.5f, 0f ), new Color( 0.75f, 0.9f, 1f ), 1.2f, 10f );
-		foreach ( var x in new[] { -24f, -6f, 12f } ) Light( new Vector3( x, FloorA - 1.2f, 0f ), new Color( 1f, 0.78f, 0.5f ), 1.1f, 10f );
+		foreach ( var x in new[] { -24f, -6f, 12f } ) Light( new Vector3( x, FloorA - 1.2f, 0f ), new Color( 0.95f, 0.93f, 0.85f ), 0.45f, 10f );   // 1.1 and warm: the narrow cream hallway glowed orange (12/6)
 		Light( new Vector3( 4f, FloorA - 1.4f, 0f ), new Color( 0.4f, 1f, 0.45f ), 0.8f, 8f );
 		Light( new Vector3( 32f, FloorA, 0f ), warm, 1f, 9f );
 		// Issue #72's sections: the engine room orange, the hold teal, the crew blue, the bridge warm.

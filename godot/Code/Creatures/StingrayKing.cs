@@ -159,6 +159,15 @@ public partial class Stingray
 		var chest = feet + Vector3.Up * 1.1f;
 		// A rest after every attack, the zap too (user's ask: 4 to 5.5 s between boss attacks).
 		if ( sinceAct < kingWait ) return;
+		// Long overdue (twice `BombCooldown`): the carpet bomb comes before anything else, the flick too (playtest #27: a
+		// player close to him only ever got flicked, and he never left the floor to bomb).
+		if ( sinceSpecial >= KingGap && sinceBomb > BombCooldown * 2f && dist < 26f && SkyClear( pos, BombHeight + 2f ) && SkyNear( feet, BombHeight + 2f ) )
+		{
+			sinceSpecial = 0f;
+			kingWait = Rest();
+			Begin( Act.BombClimb );
+			return;
+		}
 		if ( free && dist < FlickRange && sinceFlick > FlickCooldown && MathF.Abs( chest.Y - pos.Y ) < 2.6f + Size ) { kingWait = Rest(); Begin( Act.Flick ); return; }
 		if ( sinceSpecial < KingGap ) return;
 		var options = new List<Act>( 4 );
@@ -166,7 +175,7 @@ public partial class Stingray
 		if ( dist < RingReach * 0.65f && sinceShock > ShockCooldown && SkyClear( pos, 4f ) ) options.Add( Act.ShockRise );
 		// Open water over him and over the player or just beside them (playtest: a player by the wreck or under its vines
 		// blocked the bomb for good, and he only did his low moves on the floor).
-		var bombSky = dist > 6f && dist < 26f && sinceBomb > BombCooldown && SkyClear( pos, BombHeight + 2f ) && SkyNear( feet, BombHeight + 2f );
+		var bombSky = dist > 3f && dist < 26f && sinceBomb > BombCooldown && SkyClear( pos, BombHeight + 2f ) && SkyNear( feet, BombHeight + 2f );
 		if ( bombSky ) options.Add( Act.BombClimb );
 		if ( dist > 7f && sinceBurrow > BurrowCooldown && OpenSand( pos ) && OpenSand( feet ) && OnGround( prey ) ) options.Add( Act.Burrow );
 		if ( dist > 5f && dist < 24f && sinceSpill > SpillCooldown ) options.Add( Act.SpillRun );
@@ -174,7 +183,6 @@ public partial class Stingray
 		if ( KingPhase >= 2 && sinceCall > CallCooldown && CalledAlive < CallMax ) options.Add( Act.Call );
 		if ( options.Count == 0 ) return;
 		var pick = options[Rng.Int( 0, options.Count - 1 )];
-		if ( bombSky && sinceBomb > BombCooldown * 2f ) pick = Act.BombClimb;   // long overdue: the carpet bomb, now
 		sinceSpecial = 0f;
 		kingWait = Rest();
 		Begin( pick );

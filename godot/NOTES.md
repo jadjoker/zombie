@@ -968,8 +968,9 @@ line here with every change.
   `--spawnlag --warmup --record` in a window. Test: `--kingray` (every attack, phase 2, caps, cleanup; shots need a window;
   first a free run: left alone for up to 60 s he must get off the sand and carpet bomb on his own). Playtest #27 (wave 15:
   he stayed on the floor and never carpet bombed): the bomb needed open water straight over the player, so a player by the
-  wreck or under its vines blocked it for good; now open water over a spot 4 m round them will do (`SkyNear`), and once the
-  bomb is twice `BombCooldown` overdue it is picked over everything else.
+  wreck or under its vines blocked it for good; now open water over a spot 4 m round them will do (`SkyNear`), it can start
+  from 3 m (was 6: up close he only ever flicked; the climb backs off), and once it is twice `BombCooldown` overdue it
+  comes before anything else, the flick too.
 - Six-pack eels (`Creatures/SixPack.cs`, issue #63, "No Dumping"; user's ask: the floating spotted eel, the Bloober, becomes
   six small ones in a six-pack ring): the wave's `EnemyKind.Bloober` spawner makes a `SixPack` (one wave enemy, Bloober
   health), which makes six `Bloober`s with `Small` (`MakeSmall`: 7 segments, head 5.5, bite 4) each with a sixth of the health,

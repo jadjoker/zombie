@@ -289,6 +289,56 @@ public partial class AutoTest
 		foreach ( var b in PopBumper.Of( player ) ) b.Break();
 		await Wait( 0.3f );
 
+		// Issue #69: a bumper kicks at the nearest enemy it can see, not one behind a wall.
+		{
+			var from = a.Spot + a.Ahead * 4f + Vector3.Up * 1.2f;
+			var hidden = Crab( a, from + a.Ahead * 3f, 600f );
+			var seen = Crab( a, from + a.Side * 6f, 600f );
+			await Wait( 0.8f );
+			var wallAt = (from + CrabBody( hidden )) * 0.5f;
+			var wall = new StaticBody3D { CollisionLayer = Layers.World, CollisionMask = 0 };
+			wall.AddChild( new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3( 4f, 4f, 0.3f ) } } );
+			GetTree().CurrentScene.AddChild( wall );
+			wall.GlobalPosition = wallAt;
+			wall.LookAt( wallAt + a.Ahead, Vector3.Up );
+			await Wait( 0.1f );
+			var lineBlocked = PinballFx.LineBlocked;
+			var picked = PinballFx.NextTarget( from, Vector3.Forward, 12f, null, null, -1f, nearest: true );
+			GD.Print( $"[autotest] pinballbot: wall test: picked {(picked == seen ? "the one in sight" : picked == hidden ? "the one behind the wall" : "none")}, passed over {PinballFx.LineBlocked - lineBlocked}" );
+			Check( picked == seen && PinballFx.LineBlocked > lineBlocked, "the bumper's target pick went for a crab behind a wall" );
+			wall.QueueFree();
+			Clear( a );
+			await Wait( 0.3f );
+		}
+
+		// Issue #69: a big boss is aimed at by its parts, and with no bumper a ball comes back at it.
+		{
+			var crabNow = Crab( a, a.Spot + a.Ahead * 6f, 600f );
+			var kraken = Kraken.Spawn( GetTree().CurrentScene, Nav.Closest( player, a.Spot + a.Ahead * 12f ), 50000f );
+			await Wait( 1.5f );
+			var big = PinballFx.IsBig( kraken );
+			var aim = PinballFx.AimAt( kraken, player.GlobalPosition + Vector3.Up * 1.2f );
+			var nearPart = float.MaxValue;
+			foreach ( var part in PinballFx.PartsOf( kraken ) ?? new() ) nearPart = MathF.Min( nearPart, part.GlobalPosition.DistanceTo( aim ) );
+			GD.Print( $"[autotest] pinballbot: big: kraken {big}, crab {PinballFx.IsBig( crabNow )}; aim {nearPart:0.00} m from a part" );
+			Check( big && !PinballFx.IsBig( crabNow ) && nearPart < 0.05f, "a big boss was not aimed at by its parts" );
+			Clear( a );
+			foreach ( var b in PopBumper.Of( player ) ) b.Break();
+			inventory.Select( launcher, force: true );
+			await Wait( 0.4f );
+			await Face( a, aim );
+			var returned = PinballFx.BossReturned;
+			var bossHits = PinballFx.BallHits;
+			launcher.TestLaunch( 1f );
+			await Wait( 3f );
+			GD.Print( $"[autotest] pinballbot: lone boss, no bumper: returns {PinballFx.BossReturned - returned}, ball hits {PinballFx.BallHits - bossHits}" );
+			Check( PinballFx.BossReturned > returned && PinballFx.BallHits - bossHits >= 2, "a ball did not come back at a lone boss" );
+			foreach ( var b in BotBall.All.ToList() ) b.End();
+			kraken.QueueFree();
+			inventory.Select( bumpers, force: true );
+			await Wait( 0.4f );
+		}
+
 		// A lone crab (a boss stand-in): the ball goes to the bumper and back, again and again.
 		PopBumper.TestNoLure = true;
 		inventory.Select( launcher, force: true );

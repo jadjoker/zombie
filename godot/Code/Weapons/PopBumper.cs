@@ -238,19 +238,12 @@ public partial class PopBumper : Node3D
 	void Kick( Pinball ball )
 	{
 		PinballFx.BumperKicks++;
-		var range = PinballFx.ChainRange * 1.6f;
-		Creature target = null;
-		var best = float.MaxValue;
-		foreach ( var c in Creature.Everyone )
-		{
-			if ( !IsInstanceValid( c ) || !c.IsEnemy || c.IsDead ) continue;
-			var d = SkillFx.NearestPart( c, Top ).DistanceTo( Top );
-			if ( d < range && d < best ) { best = d; target = c; }
-		}
+		// The nearest enemy it can see (issue #69: one behind a rock got the ball, which hit the rock).
+		var target = PinballFx.NextTarget( Top, Vector3.Forward, PinballFx.ChainRange * 1.6f, null, null, -1f, nearest: true );
 		var other = target is null ? Nearest( owner, Top, PinballFx.LaneRange * 1.5f, this ) : null;
 		var speed = MathF.Max( ball.Velocity.Length() * 1.1f, PinballFx.KickSpeed );
 		Vector3 dir;
-		if ( target is not null ) dir = (PinballFx.AimPoint( target ) - Top).SafeNormal();
+		if ( target is not null ) dir = (PinballFx.AimAt( target, Top ) - Top).SafeNormal();
 		else if ( other is not null ) dir = (other.Top - Top).SafeNormal();
 		else dir = (ball.GlobalPosition - Top).Flat().SafeNormal() + Vector3.Up * 0.15f;
 		if ( dir == Vector3.Zero ) dir = Vector3.Forward;

@@ -616,7 +616,12 @@ line here with every change.
   light enemies in (`LureRange`), pops what touches it, and right click pops round every bumper (`ManualPopReach`).
   A ball hitting it is kicked (`Kick`) at the nearest enemy, else at your other bumper, so a lone boss or an empty
   field still rallies (`Pinball.Bumped`, `toBumper`; `BounceOffEnemy` heads to a bumper when no enemy is next). Each kick
-  costs a hit (`BumperHits` 15), and it lasts `BumperLife` 30 s. Skills (Bumper Crop): Hard Kick, Big Bumper, Bright
+  costs a hit (`BumperHits` 15), and it lasts `BumperLife` 30 s. Aim (issue #69, 12/6 playtest: kicks went into walls, balls
+  missed bosses): `PinballFx.NextTarget` skips an enemy with a wall (Layers.World) in the line and tries the next (3
+  tries, `LineBlocked`); a bumper kick takes the nearest seen enemy in any direction (`nearest`). Big enemies (`IsBig`,
+  parts over `BigSpread` 2.5 m from their middle) are aimed at by `AimAt`: the nearest visible weak spot, else the
+  nearest part, not the middle (open water on a Kraken). A lone boss with no bumper gets the ball back `BossReturns` 2
+  times, `BossReturnOut` 0.3 s out (`BossReturned`). Parts per creature are cached once a frame (`PartsOf`). Skills (Bumper Crop): Hard Kick, Big Bumper, Bright
   Lights (lure), Steel Post (life, hits), Rally (faster each kick), Spare Bumper (+1 carried), ULTIMATE Bumper Lane (two
   bumpers zap what crosses between them). The launcher's old Bumper skill is now Kicker. Models: `PinballModels.Bumper`
   (in code, neon skirt, chrome post, star cap), `BumperGun` holds one, posed by `PoseBumper`. Launcher model:

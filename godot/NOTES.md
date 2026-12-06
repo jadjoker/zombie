@@ -427,6 +427,15 @@ line here with every change.
   ahead of the deckhouse. Each section has its own light colour (crew blue, engines orange, hold teal) and `Signs`
   (Label3D) at the turns. `--teleport` walks to every room in `ShipWreck.Rooms` (13 now) and holds the wave 12 suit
   malfunction off while standing in each; with `--shots`, pictures of the new rooms.
+  Bigger and taller (12/6, user's ask: even more massive, more floors filled with stuff; #72): `Scale` 2.5 (from 2.16;
+  the plain, `SeaTerrain.PlainHalf`, grows with it, the site stays `WreckHalfSize`). The deckhouse is three storeys
+  (`Storeys`, `StoreyFloor(k)`, `HouseWalls`; `House`): the lounge (sofas, rugs, a grand piano, a bar, palms), the gym
+  (rowing machines, bikes, a mechanical horse, weights, a punching bag) and library (shelves of books, reading tables,
+  a globe), officers' cabins either side of a hallway and the smoking room (card tables, leather chairs, a fireplace,
+  paintings); stairs inside on the high side; lifeboats in davits on the roof between the funnels. A second orlop at
+  the bow (`ForeHold`, `ForeHoldStart`..`ForeHoldEnd`, down `BowStairTop`..`BowStairBottom` from the crew's quarters):
+  a drained, tiled swimming pool with sand in it and a diving board, and the baggage room (steamer trunks, cases).
+  Captain's keys are 6 now (the smoking room and the pool in place of the kitchen). `--teleport` walks 20 rooms.
   The captain's keys (issue #73, `Game/ShipKeys.cs`): `ShipKeys.Count` 5 keys at `ShipKeys.Spots` (bridge, crew mess, a cabin
   not a loot room, kitchen, engine room) on strongboxes, laid by `AbyssKeys.PlaceShip` after the bake (the same keys,
   mask, net sync and HUD as the Abyss's; `AbyssKeys.OnShip`, `InPlay`, `Count` per area). The hold's doors (`BuildDoors`,

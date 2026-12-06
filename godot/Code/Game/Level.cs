@@ -59,16 +59,19 @@ public partial class Level : Node3D
 		ShipWreck.Clear();
 		// The water level's sea floor is rolling terrain (issue #35): built, and the level fitted to it, before the
 		// dressing and the navmesh.
-		if ( water && !OS.GetCmdlineUserArgs().Contains( "--flat-floor" ) ) { SeaTerrain.Build( this ); SeaTerrain.Fit( this ); }
+		// The dev room (DevRoom) is the old flat floor with none of the dressing.
+		var devRoom = water && DevRoom.Active;
+		if ( water && !devRoom && !OS.GetCmdlineUserArgs().Contains( "--flat-floor" ) ) { SeaTerrain.Build( this ); SeaTerrain.Fit( this ); }
+		else SeaTerrain.Off();
 		// Sea life and landmarks go in before the navmesh (the anchor and the wreck are solid).
-		if ( water ) { SeaDressing.Add( this, taken ); SeaTerrain.Settle( FindChild( "Sea Dressing", false, false ) as Node3D ); }
+		if ( water && !devRoom ) { SeaDressing.Add( this, taken ); SeaTerrain.Settle( FindChild( "Sea Dressing", false, false ) as Node3D ); }
 		// The coral reef round the starting basin and the floating alien plants (issue #35).
 		if ( water && SeaTerrain.Active ) AlienReef.Add( this, taken );
-		if ( water ) DumpingSigns.Place( this, taken );   // the sunken NO DUMPING signs (issue #60)
+		if ( water && !devRoom ) DumpingSigns.Place( this, taken );   // the sunken NO DUMPING signs (issue #60)
 		// Plants and rocks made solid once they are all in place (so the navmesh goes round them too).
 		if ( water ) VegetationColliders.Add( this );
 		// Junk piles (issue #61): solid, so before the navmesh.
-		if ( water ) JunkPile.Lay( this );
+		if ( water && !devRoom ) JunkPile.Lay( this );
 		Nav.Bake( this );
 		if ( water ) Caustics.AddTo( this );
 		if ( water ) AlienBarrel.Clear();   // none on the first stage
@@ -107,6 +110,7 @@ public partial class Level : Node3D
 		if ( WaveDirector.Current is null ) AddChild( new WaveDirector() );
 		// Scripted tests spawn what they need themselves (pass --waves to let the director run as in a real game).
 		if ( AutoTest.Requested && !OS.GetCmdlineUserArgs().Contains( "--waves" ) && WaveDirector.Current is { } d ) d.SpawningPaused = true;
+		if ( devRoom ) AddChild( new DevRoom() );
 		if ( AutoTest.Requested ) AddChild( new AutoTest() );
 	}
 

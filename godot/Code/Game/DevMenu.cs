@@ -437,6 +437,31 @@ public partial class DevMenu : CanvasLayer
 			}
 		}
 
+		if ( Sec( "Enemies", "Bulk spawn", "bulk spawn many horde count number all at once " + string.Join( " ", EnemyKinds.Select( k => k.Name ) ) ) )
+		{
+			Section( "Bulk spawn" );
+			if ( Net.IsClient ) Info( "Only the host spawns enemies online." );
+			else
+			{
+				Info( "Type how many of each (or use - and +), then Spawn all: they come in round you on the navmesh." );
+				Row();
+				Action( $"Spawn all ({BulkTotal})", () => { if ( BulkTotal > 0 ) { SetOpen( false ); _ = SpawnMany( new Dictionary<WaveDirector.EnemyKind, int>( bulkCounts ) ); } } );
+				Action( "Clear counts", () => bulkCounts.Clear() );
+				foreach ( var k in EnemyKinds )
+				{
+					if ( !Show( "Bulk spawn", k.Name + " bulk spawn" ) ) continue;
+					Row( k.Name );
+					var kind = k.Kind;
+					Action( "-", () => SetBulk( kind, BulkCount( kind ) - 1 ) );
+					var field = new LineEdit { Text = BulkCount( kind ).ToString(), CustomMinimumSize = new Vector2( 64, 0 ), Alignment = HorizontalAlignment.Center, FocusMode = Control.FocusModeEnum.Click, MaxLength = 3, SelectAllOnFocus = true };
+					field.TextChanged += t => SetBulk( kind, int.TryParse( t, out var n ) ? n : 0 );
+					row.AddChild( field );
+					Action( "+", () => SetBulk( kind, BulkCount( kind ) + 1 ) );
+					Action( "+5", () => SetBulk( kind, BulkCount( kind ) + 5 ) );
+				}
+			}
+		}
+
 		if ( Sec( "Enemies", "Allies", "ally spider spawn despawn allies friendly" ) )
 		{
 			Section( "Allies" );
@@ -546,7 +571,7 @@ public partial class DevMenu : CanvasLayer
 		// ======== PLAYER
 		var player = Player;
 		var weapons = Controller?.GetChildren().OfType<PlayerWeapon>().ToList() ?? new();
-		if ( Sec( "Player", "Cheats", "god mode infinite ammo heal refill ammo points money +1000 give gore vac vacuum trident weapon" ) )
+		if ( Sec( "Player", "Cheats", "god mode infinite ammo heal refill ammo points money +1000 +10000 test kit freeze give gore vac vacuum trident weapon" ) )
 		{
 			Section( "Cheats" );
 			var god = player?.Health?.Invulnerable ?? false;
@@ -556,6 +581,13 @@ public partial class DevMenu : CanvasLayer
 			if ( Show( "Cheats", "heal health" ) ) Action( "Heal", () => { if ( player?.Health is { } h ) h.Heal( h.MaxHealth ); } );
 			if ( Show( "Cheats", "refill ammo" ) ) Action( "Refill ammo", () => { foreach ( var w in weapons ) w.RefillAmmo(); } );
 			if ( Show( "Cheats", "+1000 points money" ) ) Action( "+1000 points", () => player?.AddPoints( 1000 ) );
+			if ( Show( "Cheats", "+10000 points money" ) ) Action( "+10000 points", () => player?.AddPoints( 10000 ) );
+			if ( Show( "Cheats", "test kit god infinite ammo freeze" ) ) Action( "Test kit (god, infinite ammo, frozen enemies)", () =>
+			{
+				if ( player?.Health is { } h ) h.Invulnerable = true;
+				foreach ( var w in weapons ) w.InfiniteAmmo = true;
+				DevFlags.FreezeEnemies = true;
+			} );
 			if ( Show( "Cheats", "give gore vac weapon vacuum" ) ) Action( "Give Gore Vac", () => { if ( player?.Controller?.GetNodeOrNull<WeaponInventory>( "WeaponInventory" ) is { } inv && !inv.Has( "GoreVac" ) ) inv.Add( PlayerWeapon.GoreVac() ); } );
 			if ( Show( "Cheats", "give trident weapon" ) ) Action( "Give Trident", () => { if ( player?.Controller?.GetNodeOrNull<WeaponInventory>( "WeaponInventory" ) is { } inv && !inv.Has( "Trident" ) ) inv.Add( PlayerWeapon.Trident() ); } );
 		}
@@ -577,8 +609,19 @@ public partial class DevMenu : CanvasLayer
 			Section( "Skill trees" );
 			var skills = PlayerSkills.Of( Controller );
 			if ( Show( "Skill trees", "give 5 tokens" ) ) Action( $"Give 5 tokens ({skills?.Tokens ?? 0} now)", () => skills?.Grant( 5 ) );
-			if ( Show( "Skill trees", "max all skills" ) ) Action( "Max this robot's skills", () => { foreach ( var d in Skills.Of( RobotClass.Current.Id ) ) skills?.Set( d.Id, d.Max ); } );
+			if ( Show( "Skill trees", "max all skills" ) ) Action( "Max this robot's skills", () => MaxTrees( skills, RobotClass.Current.Id, -1, true ) );
+			if ( Show( "Skill trees", "max every robot all robots" ) ) Action( "Max every robot's skills", () => { foreach ( var r in RobotClass.All ) MaxTrees( skills, r.Id, -1, true ); } );
 			if ( Show( "Skill trees", "clear reset" ) ) Action( "Clear skills and tokens", () => skills?.Clear() );
+			var robotId = RobotClass.Current.Id;
+			for ( var t = 0; t < 3; t++ )
+			{
+				var tree = t;
+				var name = Skills.TreeName( robotId, tree );
+				if ( !Show( "Skill trees", $"section max reset {name} {Skills.TreeKitName( robotId, tree )}" ) ) continue;
+				Row( $"{name} ({skills?.TreePoints( robotId, tree ) ?? 0})" );
+				Action( $"Max {name}", () => MaxTrees( skills, robotId, tree, true ) );
+				Action( $"Reset {name}", () => MaxTrees( skills, robotId, tree, false ) );
+			}
 		}
 
 		if ( Sec( "Player", "Robot class", "class robot character ram-bot vac-bot rambot vacbot loadout kit" ) )
@@ -699,7 +742,7 @@ public partial class DevMenu : CanvasLayer
 		}
 
 		// ======== WORLD
-		if ( Sec( "World", "Waves", "wave next +5 boss wave state kills enemies left phase teleport atlantis stage 3 level 21" ) )
+		if ( Sec( "World", "Waves", "wave next +5 go to boss wave state kills enemies left phase teleport wreck abyss atlantis stage 2 3 level 21" ) )
 		{
 			Section( "Waves" );
 			var wave = d?.Wave ?? 0;
@@ -722,6 +765,18 @@ public partial class DevMenu : CanvasLayer
 			if ( d is { OpenWorld: false } ) Action( $"Mermaid Queen wave ({d.QueenWave})", () => d.JumpToWave( d.QueenWave ) );
 			if ( d is { OpenWorld: false } ) Action( $"Poseidon wave ({d.PoseidonWave})", () => d.JumpToWave( d.PoseidonWave ) );
 			if ( d is { OpenWorld: false, NextTeleportWave: > 0 } && SeaTerrain.Active ) Action( $"Clear wave {d.NextTeleportWave} (teleporter)", () => { d.JumpToWave( d.NextTeleportWave ); d.GetTree().CreateTimer( 0.5 ).Timeout += d.SkipWave; } );
+			if ( d is { OpenWorld: false } )
+			{
+				Row( "Go to wave" );
+				var waveField = new LineEdit { Text = goWave.ToString(), CustomMinimumSize = new Vector2( 80, 0 ), Alignment = HorizontalAlignment.Center, FocusMode = Control.FocusModeEnum.Click, MaxLength = 3, SelectAllOnFocus = true };
+				waveField.TextChanged += t => goWave = int.TryParse( t, out var n ) ? Math.Clamp( n, 1, 999 ) : goWave;
+				row.AddChild( waveField );
+				Action( "-5", () => goWave = Math.Max( 1, goWave - 5 ) );
+				Action( "+5", () => goWave = Math.Min( 999, goWave + 5 ) );
+				Action( $"Go to wave {goWave}", () => d.JumpToWave( goWave ) );
+				Row();
+			}
+			if ( d is { OpenWorld: false } && SeaTerrain.Active && SeaTerrain.Area < SeaTerrain.Wreck ) Action( "Teleport to the wreck site (stage 2, wave 11)", () => d.DevGoToArea( Controller, SeaTerrain.Wreck ) );
 			if ( d is { OpenWorld: false } && SeaTerrain.Active && SeaTerrain.Area < SeaTerrain.Caves ) Action( "Teleport to the Abyss (stage 3, wave 21)", () => d.DevGoToArea( Controller, SeaTerrain.Caves ) );
 			if ( d is { OpenWorld: false } && SeaTerrain.Active && SeaTerrain.Area < SeaTerrain.Globe ) Action( "Teleport to Atlantis (stage 4, wave 31)", () => d.DevGoToArea( Controller, SeaTerrain.Globe ) );
 			Info( $"Wave {wave}    Kills {d?.Kills ?? 0}    Enemies left {d?.ZombiesRemaining ?? 0}    Phase {d?.State.ToString() ?? "-"}" );
@@ -731,6 +786,14 @@ public partial class DevMenu : CanvasLayer
 		{
 			Section( "Time" );
 			foreach ( var t in TimeScales ) { var v = t; Pick( v == 0f ? "Stop" : $"{v}x", MathF.Abs( (float)Engine.TimeScale - v ) < 0.01f, () => Engine.TimeScale = MathF.Max( v, 0.0001f ) ); }
+		}
+
+		if ( Sec( "World", "Dev room", "dev room test room flat arena empty sandbox" ) )
+		{
+			Section( "Dev room" );
+			Info( DevRoom.Active ? "In the dev room: flat floor, no waves, god mode on. Spawn from Enemies (Bulk spawn)." : "A flat, empty room with no waves and god mode on (also on the main menu)." );
+			if ( DevRoom.Active ) Action( "Leave the dev room (main menu)", () => { SetOpen( false ); MainMenu.Return( GetTree() ); } );
+			else if ( !Net.Online ) Action( "Go to the dev room", () => { SetOpen( false ); MainMenu.Find( GetTree() )?.GoDevRoom(); } );
 		}
 
 		if ( Sec( "World", "Travel", "travel teleport spawn point save spot go to saved scene level indoor forest water test range" ) )
@@ -840,6 +903,52 @@ public partial class DevMenu : CanvasLayer
 	}
 
 	// ---- actions ----
+
+	int goWave = 10;
+	static readonly Dictionary<WaveDirector.EnemyKind, int> bulkCounts = new();
+	public const int BulkMax = 99;
+	static int BulkCount( WaveDirector.EnemyKind kind ) => bulkCounts.TryGetValue( kind, out var n ) ? n : 0;
+	static int BulkTotal => bulkCounts.Values.Sum();
+	/// <summary> How many of a kind Spawn all makes (dev menu and tests). </summary>
+	public static void SetBulk( WaveDirector.EnemyKind kind, int count )
+	{
+		count = Math.Clamp( count, 0, BulkMax );
+		if ( count == 0 ) bulkCounts.Remove( kind ); else bulkCounts[kind] = count;
+	}
+
+	/// <summary>
+	/// Bulk spawn: every count at once, in a spiral round the player on the navmesh (bosses further out), a few a frame
+	/// so a big batch doesn't stall. Host or offline only (joiners get the host's as puppets). Returns how many came.
+	/// </summary>
+	public static async Task<int> SpawnMany( IReadOnlyDictionary<WaveDirector.EnemyKind, int> counts )
+	{
+		if ( Net.IsClient || Director is not { } d || Controller is not { } c ) return 0;
+		var made = 0;
+		var i = 0;
+		foreach ( var (kind, count) in counts )
+			for ( var n = 0; n < count; n++, i++ )
+			{
+				if ( !IsInstanceValid( d ) || !IsInstanceValid( c ) ) return made;
+				var centre = c.GlobalPosition;
+				var angle = i * 2.39996f;   // the golden angle: an even spread however many there are
+				var radius = (WaveDirector.IsBossKind( kind ) ? 14f : 5f) + 1.1f * MathF.Sqrt( i );
+				var want = centre + new Vector3( MathF.Cos( angle ), 0f, MathF.Sin( angle ) ) * radius;
+				var at = Nav.Closest( c, want );
+				if ( at == Vector3.Zero ) at = want;
+				if ( d.SpawnAt( kind, at + Vector3.Up * 0.05f, centre ) is not null ) made++;
+				if ( i % 3 == 2 ) await d.ToSignal( d.GetTree(), SceneTree.SignalName.ProcessFrame );
+			}
+		GD.Print( $"[devmenu] bulk spawn: {made} of {counts.Values.Sum()}" );
+		return made;
+	}
+
+	/// <summary> Skill trees: one section (tree 0 to 2) or all three (-1) of a robot to the top, or back to nothing. </summary>
+	public static void MaxTrees( PlayerSkills skills, string robot, int tree, bool max )
+	{
+		if ( skills is null ) return;
+		foreach ( var def in Skills.Of( robot ) )
+			if ( tree < 0 || def.Tree == tree ) skills.Set( def.Id, max ? def.Max : 0 );
+	}
 
 	void SpawnAlly()
 	{

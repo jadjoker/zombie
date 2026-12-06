@@ -9,7 +9,7 @@ line here with every change.
 - Engine: `C:/Users/smitt/Projects/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe`.
   Build with `dotnet build` in `godot/`. The navigation map merges edges at `merge_rasterizer_cell_scale` 0.1 (project.godot): at 1.0, crowded edges (the 2.16x wreck) failed to join and split the navmesh. After each bake `Nav.Mend` drops degenerate, duplicate and sliver polygons on edges three or more polygons claim (logged as `[nav] ... crowded edges`; `Nav.BadEdges`, printed in ship space by the `--teleport` stair probe). Path searches go through `Nav.Path` (`SearchPolygons` 60000), tests too: `MapGetPath` keeps Godot's 4096 cap and gave up partway along the wreck's saloon.
 - Tests: `<godot> --headless --path godot res://scenes/water_level.tscn -- --autotest <flag>`. Flags: `--creatures`,
-  `--boss`, `--robot`, `--float`, `--devmenu`, `--stations`, `--playtest1`, `--dive-edge`, `--devclick` and `--pause` (both need a window), and
+  `--boss`, `--robot`, `--float`, `--devmenu`, `--devtools` (and `--devtools --devroom`), `--stations`, `--playtest1`, `--dive-edge`, `--devclick` and `--pause` (both need a window), and
   `--waves --waveflow` (the real start of a run: dive in, enemies must come), `--sea` (the sea floor dressing). `--hitframes` (on `test_range.tscn`)
   and `--flash` need a window, so no `--headless`. `--shots <dir>` saves screenshots.
 - Tests that place the player or a creature wait for the navmesh (`WaitForNav`) and pick open sand with `OpenLane`
@@ -731,7 +731,7 @@ line here with every change.
   the grapple reaches along the line, the Eel-Bot's ride flies superman, the roll tucks into a ball that rolls along the ground. The Pinball-Bot's third person guns
   flip and squash like the ones in view (`PinballParts`). Test: `--moveposes` (shots need a window; it slows time).
 - The main menu (issue 49, `Game/MainMenu.cs`): opens once a launch on the dock (`DockHouse.MenuView`): Single player (the robots),
-  Multiplayer (name, host, join, then the robots), Settings (the pause menu's page), Quit. `ClassPicker.IsOpen` covers it too, so
+  Multiplayer (name, host, join, then the robots), Settings (the pause menu's page), Dev room (see Testing tools), Quit. `ClassPicker.IsOpen` covers it too, so
   everything that waits for the picker waits for it. The picker's Back and the pause menu's Main menu return to it. Test: `--mainmenu`.
   The look (user's ask 12/3, the game to be called NO DUMPING; lore: aliens dumped radioactive garbage in our water, the robots clean
   it up): a close-up NO DUMPING sign (`Game/NoDumpingSign.cs`, built in code: glowing cream enamel, red border and header, "violators
@@ -743,6 +743,16 @@ line here with every change.
   `BuildStamp.g.cs`; CI checks out the full history). CI and `release.sh` push to itch under the same number (Major.Minor read
   from GameVersion.cs, so a milestone is one edit). Logged at start as `[version]`. Online, the joiner's `Hello` carries it; a
   different build is turned away with both numbers on the menu (`Net.Refused`). Test the mismatch with `-- --asversion 0.0.1`.
+- Testing tools (`Game/DevMenu.cs`, user's ask 12/6). Enemies, Bulk spawn: a count per enemy kind (typed, or - + +5, capped
+  at `DevMenu.BulkMax` 99), Spawn all brings them all at once (`DevMenu.SpawnMany`: a golden-angle spiral round the player on the
+  navmesh, bosses from 14 m, three a frame; host or offline only, joiners get puppets). Player, Skill trees: Max or Reset each of the
+  robot's three sections, Max this robot's skills, Max every robot's skills, Clear (`DevMenu.MaxTrees`). Cheats: +10000 points, Test kit
+  (god mode, infinite ammo, frozen enemies). World, Waves: Go to wave N (typed or -5 +5), Teleport to the wreck site (stage 2;
+  `DevGoToArea` now lands on wave 10 for it). The dev room (`Game/DevRoom.cs`): main menu Dev room (only where the dev menu is
+  allowed) or World, Dev room, or `--devroom`: the water level on the old flat floor (no terrain, dressing, reef, signs, junk or mines;
+  `SeaTerrain.Off`), no dive, the player on open sand, wave spawning off, god mode on; the dev menu does the rest. Main menu (pause
+  menu) leaves it. Left for later: a hint on screen, its own lighting and a bigger floor. Test: `--devtools` (headless; with
+  `--devroom` it checks the room first).
 - Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the main menu's Multiplayer page, or
   `-- --host` / `-- --join <address>`. `Net` lives at /root/Clock/Net and carries every message with the sender's peer id.
   Each machine runs its own robot; others are `PlayerFactory.CreateRemote` copies (`PlayerController.IsRemote`, `PeerId`,

@@ -126,6 +126,9 @@ public static class SeaTerrain
 	/// <summary> The height at a world point (metres), for anything placed on the sea floor. </summary>
 	public static float HeightAt( Vector3 at ) => HeightAt( at.X, at.Z );
 
+	/// <summary> A level built with no terrain (the dev room, `--flat-floor`): the last level's terrain is gone. </summary>
+	public static void Off() => Active = false;
+
 	public static void Build( Node3D level )
 	{
 		Init();

@@ -1030,7 +1030,7 @@ public partial class WaveDirector : Node3D
 		if ( OpenWorld || SeaTerrain.Area >= area || !SeaTerrain.Active || GetTree().CurrentScene is not Node3D level ) return;
 		SkipWave();
 		if ( Teleporter.Current is { } pad && IsInstanceValid( pad ) ) { pad.GetParent()?.RemoveChild( pad ); pad.QueueFree(); }
-		Wave = area == SeaTerrain.Globe ? ThirdTeleportAfterWave : SecondTeleportAfterWave;
+		Wave = area == SeaTerrain.Globe ? ThirdTeleportAfterWave : area == SeaTerrain.Caves ? SecondTeleportAfterWave : TeleportAfterWave;
 		State = WaveState.Intermission;
 		WaitingForTeleport = false;
 		while ( SeaTerrain.Area < area ) Areas.Next( level, controller );

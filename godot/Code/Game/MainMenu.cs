@@ -55,6 +55,8 @@ public partial class MainMenu : CanvasLayer
 		single = Item( front, "Single player", () => Go() );
 		multi = Item( front, "Multiplayer", () => Show( true ) );
 		settings = Item( front, "Settings", OpenSettings );
+		// A flat test room with the dev tools to hand (DevRoom); only where the dev menu is allowed.
+		if ( DevMenu.Allowed ) Item( front, "Dev room", GoDevRoom );
 		quit = Item( front, "Quit to desktop", () => { GameSettings.Save(); GetTree().Quit(); } );
 
 		online = Page( column );
@@ -151,6 +153,7 @@ public partial class MainMenu : CanvasLayer
 		GameSettings.Save();
 		Net.Instance?.Leave();
 		passed = false;
+		DevRoom.Active = false;
 		tree.ReloadCurrentScene();
 	}
 
@@ -194,6 +197,16 @@ public partial class MainMenu : CanvasLayer
 		passed = true;
 		SetOpen( false );
 		ClassPicker.Find( GetTree() )?.SetOpen( true );
+	}
+
+	/// <summary> To the dev room: the level is built again, flat and empty, and nothing spawns. </summary>
+	public void GoDevRoom()
+	{
+		GameSettings.Save();
+		passed = true;
+		DevRoom.Active = true;
+		SetOpen( false );
+		GetTree().ReloadCurrentScene();
 	}
 
 	void Host()

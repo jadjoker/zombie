@@ -418,6 +418,20 @@ line here with every change.
   (`Atlantis.cs`: island temple of Poseidon with a gold statue of Poseidon, dry canals a storey down (`CanalFloorY`, a lower floor
   dressed with rocks, coral, kelp and ruins; `SeaTerrain` sinks the ground under them), bridges, 8
   avenues, 116 marble/obsidian/crystal buildings, a turning green crystal heart, the globe on a black and gold base).
+  Walk-in halls and quarters (issue #76, user's pick 12/6 from #71, `Game/AtlantisHalls.cs`): 12 hollow halls (`Halls`,
+  three a quarter) stand in the district rows in place of plots (`UnderHall`): bathhouse, library of scrolls,
+  observatory, market hall, treasury, forge, throne room, armoury, barracks, hall of statues, temple of the tides, map
+  room, each furnished (`Furnish`) and lit inside in its quarter's colour plus a warm light. A door to the street with
+  the name over it (Label3D); a ramp up to the roof through a hatch (no rails, stepped on from its side); a walled roof
+  (gold parapet) to fight from. The four on the outer row are deep (9.1 m) with a balcony floor (`BalconyAt` 4.2 m, a
+  railed ramp up to a landing, `DeepRoof` 8.5); the rest one floor (`ShallowRoof` 5.8). Furniture keeps clear of the
+  ramps' feet (the forge's furnace and the barracks' bunks on the right wall). Colliders match what is seen (racks
+  per shaft, round pedestals and posts: no invisible walls). Quarters (`Quarters`, `QuarterOf`, cut by the 0/90/180/270
+  avenues): Tide (teal, 0-90 degrees), Coral (90-180), Crown (purple, 180-270, the Kraken plaza's side) and
+  Sun (gold, 270-360); each has its roofs, street light, lamps on its middle avenue, banners and the halls' windows in its
+  colour, and signposts (Y-billboard Label3D) on its middle avenue at 56.5 and 34 m listing its halls; at the arrival,
+  "< SUN QUARTER" and "CROWN QUARTER >". `--atlantis` walks to every hall's floor, balcony and roof (`HallPlaces`) and
+  with `--shots` takes `HallViews` (throne, library, bath, armoury: outside, inside, the throne room's roof).
   Buildings use `MeshKit` (shared with `ShipWreck`). Stations stand behind the arrival pad, spawns on the ring street
   at 65 m, the Kraken comes up in the west plaza (`Atlantis.KrakenCentre`). Test: `--atlantis` (shots need a window).
   The whole hull (issue #72, user's picks 12/6: too little inside, hard to find your way; tilt kept): under deck B an

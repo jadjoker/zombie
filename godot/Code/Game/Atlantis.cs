@@ -10,7 +10,7 @@ using Godot;
 /// Built from simple shapes merged into a few meshes (MeshKit) with box and cylinder colliders. Metres; the map's
 /// middle is the city's middle. Angles go round from +X toward +Z: avenue 6 (270 degrees) runs south.
 /// </summary>
-public static class Atlantis
+public static partial class Atlantis
 {
 	// ---- Layout ----
 	public const float GlobeRadius = 100f;
@@ -116,6 +116,10 @@ public static class Atlantis
 		["coral_orange"] = Mat( new Color( 1f, 0.55f, 0.22f ), 0.6f ),
 		["banner_purple"] = Glow( new Color( 0.5f, 0.14f, 0.78f ), 0.45f ),
 		["banner_green"] = Glow( new Color( 0.2f, 0.7f, 0.22f ), 0.45f ),
+		["banner_coral"] = Glow( new Color( 0.85f, 0.35f, 0.25f ), 0.45f ),
+		["banner_gold"] = Glow( new Color( 0.85f, 0.6f, 0.2f ), 0.45f ),
+		["glow_coral"] = Glow( new Color( 1f, 0.5f, 0.38f ), 2.2f ),
+		["glow_gold"] = Glow( new Color( 1f, 0.78f, 0.35f ), 2.2f ),
 		["water"] = Glow( new Color( 0.3f, 0.95f, 0.9f ), 1.2f ),
 		["wood"] = Mat( new Color( 0.5f, 0.32f, 0.18f ), 0.8f ),
 		["wood_dark"] = Mat( new Color( 0.26f, 0.16f, 0.1f ), 0.8f ),
@@ -134,10 +138,8 @@ public static class Atlantis
 		["crystal"] = Crystal( GreenGlow ),
 		["crystal_purple"] = Crystal( PurpleGlow ),
 	};
-	static readonly string[] NoShadow = { "glow_green", "glow_purple", "glow_teal", "crystal", "crystal_purple", "water" };
+	static readonly string[] NoShadow = { "glow_green", "glow_purple", "glow_teal", "glow_coral", "glow_gold", "crystal", "crystal_purple", "water" };
 
-	/// <summary> Each district's roof colour (domes and tower cones), going round the eight sectors. </summary>
-	static readonly string[] DistrictRoofs = { "teal", "roof_coral", "purple", "roof_jade", "teal", "gold", "roof_coral", "roof_jade" };
 	static string roof = "teal";
 
 	// Materials for the rings (their own meshes, not the kit's).
@@ -198,6 +200,8 @@ void fragment() {
 		Crossings( kit );
 		AvenueLamps( kit );
 		Districts( kit, random, R );
+		BuildHalls( kit, random, R );
+		QuarterSigns( kit );
 		Arches( kit );
 		StairStatues( kit );
 		GlobeBase( kit );
@@ -428,7 +432,7 @@ void fragment() {
 	/// A walkway from one point to another (the top surface on the line), with a solid slab, gold step lines and
 	/// marble side walls. Gentle enough to walk on (the steepest is under 20 degrees).
 	/// </summary>
-	static void Ramp( MeshKit kit, Vector3 from, Vector3 to, float width, string key )
+	static void Ramp( MeshKit kit, Vector3 from, Vector3 to, float width, string key, bool walls = true )
 	{
 		var run = to - from;
 		var length = run.Length();
@@ -443,8 +447,9 @@ void fragment() {
 		var steps = (int)(length / 0.5f);
 		for ( var i = 1; i < steps; i++ )
 			kit.Box( "gold", from + run * (i / (float)steps) + y * 0.02f, new Vector3( 0.06f, 0.04f, width * 0.94f ), turn, solid: false );
-		foreach ( var s in new[] { -1f, 1f } )
-			kit.Box( "marble", centre + z * s * (width * 0.5f - 0.15f) + y * (thick * 0.5f + 0.4f), new Vector3( length + 0.3f, 0.8f, 0.3f ), turn );
+		if ( walls )
+			foreach ( var s in new[] { -1f, 1f } )
+				kit.Box( "marble", centre + z * s * (width * 0.5f - 0.15f) + y * (thick * 0.5f + 0.4f), new Vector3( length + 0.3f, 0.8f, 0.3f ), turn );
 	}
 
 	// ---- Avenues: lamps along the eight streets out from the middle ----
@@ -465,7 +470,7 @@ void fragment() {
 					if ( at.Flat().DistanceTo( KrakenCentre.Flat() ) < KrakenPlaza ) continue;
 					kit.Cylinder( "obsidian", at + Vector3.Up * 1.6f, 0.12f, 3.2f, sides: 8 );
 					kit.Cylinder( "gold", at + Vector3.Up * 3.25f, 0.2f, 0.12f, sides: 8 );
-					kit.Sphere( "glow_teal", at + Vector3.Up * 3.55f, 0.3f, 10 );
+					kit.Sphere( k % 2 == 1 ? Quarters[k / 2].Glow : "glow_teal", at + Vector3.Up * 3.55f, 0.3f, 10 );   // a quarter's middle avenue in its colour
 					kit.Solid( new Transform3D( Basis.Identity, at + Vector3.Up * 1.6f ), new Vector3( 0.3f, 3.2f, 0.3f ) );
 				}
 		}
@@ -489,7 +494,7 @@ void fragment() {
 			var margin = (AvenueWidth * 0.5f + 1f) / radius;
 			for ( var k = 0; k < Avenues; k++ )
 			{
-				roof = DistrictRoofs[k];
+				roof = Quarters[k / 2].Roof;   // each quarter its own roofs (#76; was DistrictRoofs, one a sector)
 				var start = MathX.Rad( 45f * k ) + margin;
 				var end = MathX.Rad( 45f * (k + 1) ) - margin;
 				var angle = start;
@@ -500,6 +505,7 @@ void fragment() {
 					if ( angle + span > end ) break;
 					var mid = angle + span * 0.5f;
 					angle += span + 2f / radius;
+					if ( UnderHall( radius, mid, w ) ) continue;   // a walk-in hall stands here (AtlantisHalls.cs)
 					var centre = new Vector3( MathF.Cos( mid ) * radius, Land, MathF.Sin( mid ) * radius );
 					var reach = MathF.Max( w, depth ) * 0.6f + 1f;
 					if ( centre.Flat().DistanceTo( Arrival.Flat() ) < ArrivalPlaza + reach ) continue;
@@ -1367,12 +1373,13 @@ void fragment() {
 		Light( new Vector3( 6f, IslandHeight + 4f, 2f ), GreenGlow, 2.2f, 14f );
 		Light( new Vector3( 0f, IslandHeight + 13f, -6f ), new Color( 1f, 0.85f, 0.55f ), 2.5f, 20f );
 		// Each district its own colour: pools of purple, green and warm gold light over the streets.
-		Color[] pools = { PurpleGlow, GreenGlow, new Color( 1f, 0.7f, 0.35f ), TealGlow };
+		// Each quarter (two sectors) its own colour (#76: the way the wreck's sections are, to find your way).
 		for ( var k = 0; k < Avenues; k++ )
 		{
-			Light( Polar( 36f, 22.5f + 45f * k, Land + 5f ), pools[k % pools.Length], 1.6f, 15f );
-			Light( Polar( 72f, 22.5f + 45f * k, Land + 6f ), pools[(k + 2) % pools.Length], 1.8f, 20f );
+			Light( Polar( 36f, 22.5f + 45f * k, Land + 5f ), Quarters[k / 2].Light, 1.6f, 15f );
+			Light( Polar( 72f, 22.5f + 45f * k, Land + 6f ), Quarters[k / 2].Light, 1.8f, 20f );
 		}
+		HallLights( Light );
 	}
 }
 

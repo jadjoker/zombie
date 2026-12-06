@@ -84,9 +84,13 @@ public static class Sfx
 		return count == 0 ? name : $"{name}_{Rng.Int( 0, count - 1 )}";
 	}
 
+	/// <summary> While true nothing plays (the shader warmup's effects are silent). </summary>
+	public static bool Muted;
+
 	/// <summary> A sound at a point in the world (volume 0-1, pitch 1 = normal). </summary>
 	public static void Play( string name, Vector3 at, float volume = 1f, float pitch = 1f, string bus = null )
 	{
+		if ( Muted ) return;
 		var stream = Track( name );
 		var root = (Engine.GetMainLoop() as SceneTree)?.CurrentScene;
 		if ( stream is null || root is null ) return;
@@ -210,6 +214,7 @@ public static class Sfx
 	/// <summary> A sound for the local player only (UI, own gun, wave banners). </summary>
 	public static void Play2D( string name, float volume = 1f, float pitch = 1f, string bus = null )
 	{
+		if ( Muted ) return;
 		if ( RemoteSource is { } source && GodotObject.IsInstanceValid( source ) ) { Play( name, source.GlobalPosition + Vector3.Up * 1.4f, volume, pitch, bus ); return; }
 		var stream = Track( name );
 		var root = (Engine.GetMainLoop() as SceneTree)?.CurrentScene;

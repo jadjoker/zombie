@@ -11,6 +11,8 @@ public partial class ModelViewer : CanvasLayer
 {
 	public static ModelViewer Instance { get; private set; }
 	public static bool IsOpen => Instance is not null && IsInstanceValid( Instance );
+	/// <summary> The player's buttons do nothing while the viewer is open, except when it presses them for a robot's move. </summary>
+	public static bool HoldsInput => IsOpen && !Instance.robotMove;
 
 	PlayerController player;
 	ModelCatalogue.Stage stage;

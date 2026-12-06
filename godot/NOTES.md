@@ -750,9 +750,12 @@ line here with every change.
   (god mode, infinite ammo, frozen enemies). World, Waves: Go to wave N (typed or -5 +5), Teleport to the wreck site (stage 2;
   `DevGoToArea` now lands on wave 10 for it). The dev room (`Game/DevRoom.cs`): main menu Dev room (only where the dev menu is
   allowed) or World, Dev room, or `--devroom`: the water level on the old flat floor (no terrain, dressing, reef, signs, junk or mines;
-  `SeaTerrain.Off`), no dive, the player on open sand, wave spawning off, god mode on; the dev menu does the rest. Main menu (pause
-  menu) leaves it. Left for later: a hint on screen, its own lighting and a bigger floor. Test: `--devtools` (headless; with
-  `--devroom` it checks the room first).
+  `SeaTerrain.Off`), no dive, the player on open sand, god mode on, and nothing happening on its own (`WaveDirector.Sandbox`:
+  no waves start or clear, no tokens, no area life; World, Dev room, Waves turns it off, and so does any Go to wave); the dev menu
+  does the rest. Main menu (pause menu) leaves it. The shader warmup's effects are silent (`Sfx.Muted`; their booms went off in
+  the player's face in the dev room, user's report 12/6). The model viewer holds the player's buttons (`ModelViewer.HoldsInput`
+  in `LocalInput.Held`): a click to look round with the free camera fired the gun. Left for later: a hint on screen, its own lighting and a bigger floor. Test: `--devtools` (headless; with
+  `--devroom` it checks the room first: no sounds, no waves; it also holds fire in the model viewer).
 - Online co-op (`Code/Net`, up to 4, ENet on UDP `Net.DefaultPort` 24565): host or join on the main menu's Multiplayer page, or
   `-- --host` / `-- --join <address>`. `Net` lives at /root/Clock/Net and carries every message with the sender's peer id.
   Each machine runs its own robot; others are `PlayerFactory.CreateRemote` copies (`PlayerController.IsRemote`, `PeerId`,

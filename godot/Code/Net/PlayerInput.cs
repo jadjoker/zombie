@@ -19,8 +19,11 @@ public abstract class PlayerInput
 public sealed class LocalInput : PlayerInput
 {
 	public static readonly LocalInput Instance = new();
-	/// <summary> Online the game doesn't pause behind a menu, so the robot stands still while one is open. </summary>
-	static bool Held => Net.Online && (PauseMenu.IsOpen || DevMenu.IsOpen || ClassPicker.IsOpen);
+	/// <summary>
+	/// Online the game doesn't pause behind a menu, so the robot stands still while one is open. In the model viewer the
+	/// robot only does what the viewer presses for it (a click to look round fired the gun, user's report 12/6).
+	/// </summary>
+	static bool Held => (Net.Online && (PauseMenu.IsOpen || DevMenu.IsOpen || ClassPicker.IsOpen)) || ModelViewer.HoldsInput;
 	public override bool Pressed( string action ) => !Held && Input.IsActionPressed( action );
 	public override bool JustPressed( string action ) => !Held && Input.IsActionJustPressed( action );
 	public override bool JustReleased( string action ) => Input.IsActionJustReleased( action );

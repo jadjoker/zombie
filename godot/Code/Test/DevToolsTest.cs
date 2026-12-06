@@ -29,6 +29,9 @@ public partial class AutoTest
 			Check( director.SpawningPaused && survivor.Health.Invulnerable, "the dev room spawns waves or has no god mode" );
 			Check( onNav < 1.5f, "the dev room left the player off the floor" );
 			await Wait( 3f );
+			var sounds = Sfx.Requested.Where( kv => kv.Value.Found ).Select( kv => kv.Key ).ToList();
+			Check( sounds.Count == 0, "the dev room made sounds by itself: " + string.Join( ", ", sounds ) );
+			GD.Print( "[autotest] devtools: sounds on arrival: " + string.Join( ", ", Sfx.Requested.Where( kv => kv.Value.Found ).Select( kv => $"{kv.Key} x{kv.Value.Count}" ) ) );
 			Check( CreatureRegistry.Alive().Count() == 0, "something spawned in the dev room by itself" );
 			menu.TestShow( "World" );
 			Check( menu.FindChip( "Leave the dev room" ) is not null, "the dev menu has no way out of the dev room" );
@@ -47,6 +50,9 @@ public partial class AutoTest
 		await Wait( 0.5f );
 
 		// ---- Bulk spawn ----
+		var waveBefore = director.Wave;
+		await Wait( 2f );
+		if ( DevRoom.Active ) Check( director.Wave == waveBefore && director.Sandbox, $"the dev room ran waves by itself ({waveBefore} -> {director.Wave})" );
 		menu.TestShow( "Enemies", "bulk" );
 		await Wait( 0.1f );
 		menu.TestPress( "Clear counts" );
@@ -103,6 +109,27 @@ public partial class AutoTest
 		Check( RobotClass.All.All( r => Enumerable.Range( 0, 3 ).All( t => skills.TreePoints( r.Id, t ) == Skills.Tree( r.Id, t ).Sum( d => d.Max ) ) ), "Max every robot's skills left one short" );
 		menu.TestPress( "Clear skills" );
 		Check( RobotClass.All.All( r => Enumerable.Range( 0, 3 ).All( t => skills.TreePoints( r.Id, t ) == 0 ) ), "Clear skills left points" );
+
+		// ---- The model viewer: a held click (looking round) doesn't fire the gun ----
+		var inventory = player.GetNode<WeaponInventory>( "WeaponInventory" );
+		var gun = inventory.Current;
+		gun?.RefillAmmo();
+		var ammo = gun?.Ammo ?? 0;
+		menu.TestShow( "Enemies", "model viewer" );
+		Check( menu.TestPress( "Open the model viewer" ), "no Open the model viewer button" );
+		await Wait( 0.3f );
+		Input.MouseMode = Input.MouseModeEnum.Captured;   // as when a button is held to look round
+		Input.ActionPress( "attack1" );
+		await Wait( 0.8f );
+		Input.ActionRelease( "attack1" );
+		GD.Print( $"[autotest] devtools: model viewer open {ModelViewer.IsOpen}, {gun?.DisplayName} ammo {ammo} -> {gun?.Ammo} with fire held" );
+		Check( ModelViewer.IsOpen && gun is not null && gun.Ammo == ammo, "the gun fired in the model viewer" );
+		ModelViewer.Instance?.Close();
+		await Wait( 0.3f );
+		Input.ActionPress( "attack1" );
+		await Wait( 0.5f );
+		Input.ActionRelease( "attack1" );
+		Check( gun is null || gun.Ammo < ammo, "the gun did not fire after the model viewer closed" );
 
 		// ---- Test kit ----
 		survivor.Health.Invulnerable = false;

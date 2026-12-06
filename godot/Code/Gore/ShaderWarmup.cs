@@ -27,7 +27,15 @@ public partial class ShaderWarmup : Node
 		QueueFree();
 	}
 
+	/// <summary> The copies make no sound: their booms went off at full volume in the player's face (user's report 12/6). </summary>
 	void Show()
+	{
+		Sfx.Muted = true;
+		try { ShowEffects(); }
+		finally { Sfx.Muted = false; }
+	}
+
+	void ShowEffects()
 	{
 		if ( player?.Camera is not { } camera ) { QueueFree(); return; }
 		var at = camera.GlobalPosition - camera.GlobalBasis.Z * 1.6f;

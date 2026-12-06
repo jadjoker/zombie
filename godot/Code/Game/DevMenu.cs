@@ -32,7 +32,7 @@ public partial class DevMenu : CanvasLayer
 		foreach ( var f in typeof( DevFlags ).GetFields( System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static ) )
 			if ( f.FieldType == typeof( bool ) || f.FieldType == typeof( float ) || f.FieldType == typeof( int ) ) sb.Append( f.GetValue( null ) ).Append( '|' );
 		sb.Append( Engine.TimeScale ).Append( '|' ).Append( CharacterSkins.Current ).Append( '|' ).Append( RifleModels.Current ).Append( '|' ).Append( GameSettings.RobotClass ).Append( '|' ).Append( Kraken.FightRadius ).Append( '|' );
-		if ( WaveDirector.Current is { } d ) sb.Append( d.Wave ).Append( d.State ).Append( d.SpawningPaused ).Append( d.KrakenChanceNext ).Append( d.SpawnKrakenWaves ).Append( '|' );
+		if ( WaveDirector.Current is { } d ) sb.Append( d.Wave ).Append( d.State ).Append( d.SpawningPaused ).Append( d.Sandbox ).Append( d.KrakenChanceNext ).Append( d.SpawnKrakenWaves ).Append( '|' );
 		sb.Append( GlobalStylize.Current?.Style ).Append( '|' ).Append( Level.Current?.LevelName );
 		return sb.ToString();
 	}
@@ -792,6 +792,7 @@ public partial class DevMenu : CanvasLayer
 		{
 			Section( "Dev room" );
 			Info( DevRoom.Active ? "In the dev room: flat floor, no waves, god mode on. Spawn from Enemies (Bulk spawn)." : "A flat, empty room with no waves and god mode on (also on the main menu)." );
+			if ( DevRoom.Active && d is not null ) Chip( d.Sandbox ? "Waves: OFF (nothing happens on its own)" : "Waves: ON", !d.Sandbox, () => { d.Sandbox = !d.Sandbox; d.SpawningPaused = d.Sandbox; } );
 			if ( DevRoom.Active ) Action( "Leave the dev room (main menu)", () => { SetOpen( false ); MainMenu.Return( GetTree() ); } );
 			else if ( !Net.Online ) Action( "Go to the dev room", () => { SetOpen( false ); MainMenu.Find( GetTree() )?.GoDevRoom(); } );
 		}

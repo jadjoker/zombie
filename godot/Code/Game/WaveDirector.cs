@@ -214,6 +214,11 @@ public partial class WaveDirector : Node3D
 
 	// Dev toggles
 	public bool SpawningPaused;
+	/// <summary>
+	/// The dev room: no waves start, nothing spawns or happens on its own (no clears, tokens, area life), only what the
+	/// dev menu does. Going to a wave from the dev menu turns it off.
+	/// </summary>
+	public bool Sandbox;
 	public bool SpawnZombies;
 	public bool SpawnBloobers = true;
 	public bool SpawnSquiliens = true;
@@ -705,7 +710,7 @@ public partial class WaveDirector : Node3D
 	public override void _Process( double delta )
 	{
 		EnemyVoices.Step();
-		AreaLife.Step( this, (float)delta );
+		if ( !Sandbox ) AreaLife.Step( this, (float)delta );
 		if ( !Net.IsClient ) BossShove.Step( (float)delta );   // bosses throw off players who stay in their face
 		// Online, a joiner's director only shows the host's run (ApplyNet); the host's spawns and counts.
 		if ( Net.IsClient )
@@ -729,6 +734,7 @@ public partial class WaveDirector : Node3D
 			return;
 		}
 
+		if ( Sandbox ) return;
 		if ( OpenWorld ) { UpdateOpenWorld( (float)delta ); return; }
 
 		if ( State == WaveState.Intermission )
@@ -1039,6 +1045,7 @@ public partial class WaveDirector : Node3D
 	public void JumpToWave( int wave )
 	{
 		if ( OpenWorld ) return;
+		if ( Sandbox ) { Sandbox = false; SpawningPaused = false; }   // the dev room asked for a real wave
 		SkipWave();
 		Wave = Math.Max( 0, wave - 1 );
 		State = WaveState.Intermission;

@@ -3,7 +3,8 @@ using Godot;
 /// <summary>
 /// The dev room (main menu, Dev room; debug builds and playtest builds with the dev menu): the water level on the old
 /// flat floor with no terrain, reef, signs, junk or mines, no dive (you start on the sand), wave spawning off and god
-/// mode on. Everything else comes from the dev menu (Esc, Dev menu), which opens on its Enemies tab. The main menu's
+/// mode on, and nothing happening on its own (`WaveDirector.Sandbox`: no waves, clears or tokens; the shader warmup is
+/// silent). Everything else comes from the dev menu (Esc, Dev menu), which opens on its Enemies tab. The main menu's
 /// Return (pause menu, Main menu) leaves it. Also `--devroom` on the command line.
 /// </summary>
 public partial class DevRoom : Node
@@ -20,6 +21,8 @@ public partial class DevRoom : Node
 		Ready = false;
 		// Before the class picker looks (it opens while the guns are held on the dock).
 		DockHouse.Current?.SkipDive();
+		// Nothing runs on its own: no waves, clears or tokens (WaveDirector.Sandbox).
+		if ( WaveDirector.Current is { } d ) { d.Sandbox = true; d.SpawningPaused = true; }
 		Setup();
 	}
 
@@ -32,7 +35,6 @@ public partial class DevRoom : Node
 		for ( var waited = 0f; waited < 10f && (NavigationServer3D.MapGetIterationId( Nav.Map( player ) ) == 0 || Nav.Closest( player, player.GlobalPosition ) == Vector3.Zero); waited += 0.1f )
 			await ToSignal( GetTree().CreateTimer( 0.1, true, false, true ), SceneTreeTimer.SignalName.Timeout );
 		if ( !IsInstanceValid( player ) ) return;
-		if ( WaveDirector.Current is { } d ) d.SpawningPaused = true;
 		var (spot, yaw) = ModelViewer.OpenLane( player, 12f );
 		player.GlobalPosition = spot + Vector3.Up * 0.1f;
 		player.EyeAngles = new Angles( 0f, yaw, 0f );

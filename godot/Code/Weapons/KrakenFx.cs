@@ -11,7 +11,7 @@ public static class KrakenFx
 	// ---- Grip (left hold, user's ask 12/5; replaced the Swat): auto aimed at the mob nearest the crosshair within
 	// `GripCone` and `GripRange`, held `GripLift` up while the power bar runs 0 to 1 and back (`GripCycle` s each way),
 	// slammed down on letting go for `GripMin` (green) to `GripMax` (red). ----
-	public const float GripRange = 12f, GripCone = 22f, GripReachSpeed = 45f, GripLift = 1.3f, GripRaise = 2.4f /* more lift as the bar fills to red (user's ask) */, GripCycle = 0.9f, GripMaxHold = 5f;
+	public const float GripRange = 12f, GripCone = 22f, GripReachSpeed = 45f, GripLift = 1.3f, GripRaise = 3.4f /* more lift as the bar fills to red (user's ask; 12/6 was 2.4) */, GripCycle = 0.9f, GripMaxHold = 5f;
 	public const float GripMin = 30f, GripMax = 130f, GripRed = 0.85f, GripSlamSpeed = 18f, GripCooldown = 0.35f, GripRetry = 0.15f, GripBack = 0.2f, SlamSkid = 1.5f;
 	public const float SpikeScale = 1.5f;
 	public const float HeavyArmPer = 0.09f, LongReachPer = 1.5f;
@@ -33,7 +33,7 @@ public static class KrakenFx
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
 	public const float SwingHeadLong = 1.05f, SwingHeadWide = 1.15f, SwingHeadTall = 1.2f, SwingBelow = 1.8f, SwingChainRadius = 0.9f, SwingFollow = 0.2f, SwingBoxBase = 1.15f, LongChainSwingPer = 0.03f, LongChainReachPer = 0.2f;
-	public const float SwingDamage = 83f /* +8 (12/5; 75, 73, 70 before) */, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 7f;
+	public const float SwingDamage = 83f /* +8 (12/5; 75, 73, 70 before) */, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 4.5f /* 12/6: was 7, mobs back in the fight sooner */, SwingKnockUp = 2.5f /* was 3.5 */;
 	public const float CastDamage = 50f, CastBackDamage = 30f, CastRange = 12f, CastOut = 30f, CastBack = 22f, CastThud = 0.15f, CastCooldown = 1.6f, CastRadius = 1f;
 	public const float IronWeightPer = 0.1f, LongChainPer = 1f, BroadsidePer = 4f, BroadsideKnockPer = 0.02f, QuickHaulPer = 0.05f;   // 12/4: smaller ranks
 	public const float BarnaclePer = 6f, BarnacleTime = 3f;

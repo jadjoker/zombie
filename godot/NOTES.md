@@ -206,7 +206,8 @@ line here with every change.
   `Tools/blender/rocky_shark.py` (parts in `godot/assets/models/creatures/rockyshark`). It swims like the Bloober
   serpent with a livelier tail; the green radiation holes and eyes are weak points, the rock plates turn most shots,
   a section shot off drops the tail behind it, and a bite can irradiate. Spawns from wave 2 (18% of the mix); dev menu
-  Enemies, Spawn an enemy, Rocky Shark. Test: `--shark`.
+  Enemies, Spawn an enemy, Rocky Shark. Test: `--shark`. Knocked into the sand (playtest 12/6: anchored sharks glitched into
+  the floor) it lands `LandLift` up and, every 8th frame, `OutOfFloor` puts it back on top (tested in `--krakenbot`).
 - The sea floor is terrain (issue #35): `Code/Game/SeaTerrain.cs` builds a 224 m height map (the old arena was 76 m) with
   hills, valleys and shelves, a flat basin in the middle (radius `FlatRadius` 30 m: stations, dive crater, Kraken ring)
   and a cliff rim at the edge. `SeaTerrain.Fit` removes the old floor and walls, sets the level's props on the ground,
@@ -732,7 +733,7 @@ line here with every change.
   click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
   nearest the crosshair in a 22 degree cone out to `GripRange` 12 m, in sight; Long Reach +1.5 m a rank), wraps it with
   the squeeze's coil (`KrakenSqueeze.Hold`, `Gripping`: no crush, no stretch) and holds it 1.3 m off the floor
-  (`GripLift`), rising with the bar up to `GripRaise` 2.4 m more at red (user's ask; the coil goes with it; kept 2 m under
+  (`GripLift`), rising with the bar up to `GripRaise` 3.4 m more at red (user's ask; 2.4 before 12/6; the coil goes with it; kept 2 m under
   any roof); the bar falling brings it back down. While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
   `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
   down onto the floor (`Slam`, `KrakenFlight.Launch` down; a slam that would kill, damage x1.5 over its health, lands the
@@ -778,7 +779,8 @@ line here with every change.
   (`IdleArm`, first and third person). It no longer shakes as the robot walks (12/4): `KrakenTentacle` and `KrakenFlail`
   are placed every frame, so physics interpolation is off on them (they inherited it from the robot), and the first
   person gun (`ViewModel`, `ProcessPriority` -1) sways before the guns read its muzzle. A pop knocks the rest out of the
-  middle (`PopKnock`). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
+  middle (`PopKnock`). A swing bats a throwable mob `SwingKnock` 4.5 out and `SwingKnockUp` 2.5 up (12/6: was 7 and 3.5;
+  user's ask, mobs get back to attacking sooner). The anchor swing hits where the anchor is (`AnchorSweep`: a diamond round the head plus the whole chain from
   the hand, `SwingChainRadius` 0.9 m, head 1.05 by 1.15 m, both reaching `SwingBelow` 1.8 m down and `SwingHeadTall` 1.2 m up,
   12/4: it was hard to land in first person, then grown again to match the swing; `SwingBoxBase` 1.15 at the start, +3% a rank by Long Chain to 1.3 at 5 (12/4, `LongChainSwingPer`); it keeps hitting
   through the follow-through, `SwingFollow`, as the chain is drawn in), not in front of the robot. The Octopus Gun's mouth

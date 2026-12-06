@@ -137,6 +137,20 @@ public partial class AutoTest
 		foreach ( var e in pack.Eels ) if ( IsInstanceValid( e ) ) e.QueueFree();
 		if ( IsInstanceValid( pack ) ) pack.QueueFree();
 
+		// ---- A shark batted or slammed into the sand comes back up (playtest: anchored sharks glitched into the floor) ----
+		var shark = RockyShark.Spawn( GetTree().CurrentScene, a.Spot + a.Ahead * 6f + Vector3.Up * 2f, 5000f );
+		await Wait( 0.3f );
+		var sharkFlight = KrakenFlight.Launch( player, gun, shark, Vector3.Down * 20f );
+		for ( var i = 0; i < 100 && IsInstanceValid( sharkFlight ); i++ ) await Wait( 0.02f );
+		float SharkUp() => IsInstanceValid( shark ) ? shark.GlobalPosition.Y - KrakenFx.Ground( shark, shark.GlobalPosition ).Y : 9f;
+		var sharkLanded = SharkUp();
+		shark.GlobalPosition = shark.GlobalPosition with { Y = KrakenFx.Ground( shark, shark.GlobalPosition ).Y - 1.5f };
+		await Wait( 0.6f );
+		GD.Print( $"[autotest] krakenbot: slammed shark {sharkLanded:0.00} m up, sunk shark back to {SharkUp():0.00} m" );
+		Check( sharkFlight is not null && sharkLanded > 0.5f, $"a slammed shark landed {sharkLanded:0.00} m up, in the sand" );
+		Check( SharkUp() > 0.2f, "a shark under the floor did not come back up" );
+		if ( IsInstanceValid( shark ) ) shark.QueueFree();
+
 		// ---- A Cave Warden (not on the throw list) is never grabbed ----
 		var warden = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Warden, Nav.Closest( player, a.Spot + a.Ahead * 5f ), a.Spot ) as Creature;
 		warden?.Health.ResetTo( 5000f );

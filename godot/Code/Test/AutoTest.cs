@@ -31,6 +31,11 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--nostyle" ) )
 			foreach ( var n in GetTree().Root.FindChildren( "*", "", true, false ) )
 				if ( n is GlobalStylize gs ) gs.Style = GlobalStylize.Look.Off;
+		// --look <name>: shots in another screen look (Flat, Clean, ...).
+		var li = Array.IndexOf( args, "--look" );
+		if ( li >= 0 && li + 1 < args.Length && Enum.TryParse<GlobalStylize.Look>( args[li + 1], true, out var pick ) )
+			foreach ( var n in GetTree().Root.FindChildren( "*", "", true, false ) )
+				if ( n is GlobalStylize gs ) gs.Style = pick;
 
 		await Wait( 0.5f );
 		player = GetTree().Root.FindChild( "Player", true, false ) as PlayerController;
@@ -4507,7 +4512,7 @@ public partial class AutoTest : Node
 			foreach ( var (name, at, look) in views )
 			{
 				shotAt = new Transform3D( Basis.LookingAt( (look - at).Normalized(), Vector3.Up ), at );
-				await Wait( 0.35f );
+				await Wait( 1.2f );   // the volumetric fog smooths over frames: a shot right after the jump came out streaked
 				await Shot( name );
 			}
 			player.CameraOverride = null;

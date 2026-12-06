@@ -42,7 +42,7 @@ public static class ShipMood
 		// The orlop: the engine room's furnace red, the hold's teal, the pool's aqua, the baggage room's dusty violet.
 		new( "engine room", new( -48f, H - 1f, -8f ), new( ShipWreck.EngineEnd, B, 8f ), new( 1f, 0.42f, 0.18f ), 0.55f ),
 		new( "hold", new( ShipWreck.EngineEnd, H - 1f, -8f ), new( ShipWreck.HoldEnd, B, 8f ), new( 0.3f, 0.95f, 0.8f ), 0.45f ),
-		new( "pool", new( ShipWreck.ForeHoldStart, H - 1f, -8f ), new( 24f, B, 8f ), new( 0.3f, 0.85f, 1f ), 0.5f ),
+		new( "pool", new( ShipWreck.ForeHoldStart, H - 1f, -8f ), new( 24f, B, 8f ), new( 0.75f, 0.85f, 0.8f ), 0.4f ),   // was aqua: with the teal tiles it read as water (12/6)
 		new( "baggage", new( 24f, H - 1f, -8f ), new( ShipWreck.ForeHoldEnd, B, 8f ), new( 0.75f, 0.55f, 1f ), 0.45f ),
 		// Deck B: the stern room's rust, the hallway and cabins' old sodium amber, the crew's cold blue.
 		new( "stern room", new( -48f, B, -8f ), new( -33f, A, 8f ), new( 1f, 0.55f, 0.3f ), 0.45f ),

@@ -461,6 +461,8 @@ void fragment() {
 	/// <summary> Tests: how far the jaw is open (0 shut, 1 wide) and the lantern's swing (back below 0, struck above 0). </summary>
 	public float JawOpen => jawOpen;
 	public float SwingPose => swingPose;
+	/// <summary> Tests: frames it got through its posing (a throw part way stops this). </summary>
+	public int FramesPosed;
 
 	public override void _Process( double delta )
 	{
@@ -483,8 +485,10 @@ void fragment() {
 		body.Position = new Vector3( 0f, MathF.Sin( t * 1.4f ) * 0.06f, 0f );
 		body.Rotation = new Vector3( MathF.Sin( t * 1.4f + 0.8f ) * 0.04f - jawOpen * 0.12f, MathF.Sin( t * 1.1f ) * 0.05f, MathF.Sin( t * 0.9f ) * 0.03f );
 		tailFin.Rotation = new Vector3( 0f, MathF.Sin( t * 3.2f ) * 0.45f, 0f );
+		// A torn-off fin is a gib now (freed later): beating it threw every frame and froze the angler (user's host stutter).
 		for ( var i = 0; i < pectorals.Count; i++ )
-			pectorals[i].Rotation = new Vector3( 0f, 0f, (i == 0 ? 1f : -1f) * MathF.Sin( t * 4.4f + i ) * 0.35f );
+			if ( IsInstanceValid( pectorals[i] ) && pectorals[i].GetParent() == body )
+				pectorals[i].Rotation = new Vector3( 0f, 0f, (i == 0 ? 1f : -1f) * MathF.Sin( t * 4.4f + i ) * 0.35f );
 		if ( !jawGone ) jaw.Rotation = new Vector3( -jawOpen * 0.75f, 0f, 0f );
 		for ( var i = 0; i < barbels.Count; i++ )
 			if ( IsInstanceValid( barbels[i] ) ) barbels[i].Rotation = new Vector3( MathF.Sin( t * 2.1f + i * 0.9f ) * 0.25f + jawOpen * 0.6f, 0f, MathF.Sin( t * 1.6f + i ) * 0.15f );
@@ -505,6 +509,7 @@ void fragment() {
 		var flicker = 1f + 0.08f * MathF.Sin( t * 13f ) + 0.05f * MathF.Sin( t * 29f );
 		lanternLight.LightEnergy = 2.6f * flicker * (act == Act.Swing ? 1.4f : 1f);
 		Posed:
+		FramesPosed++;
 
 		var flash = MathX.Clamp( 1f - (float)sinceHit / 0.1f, 0f, 1f );
 		skin.SetShaderParameter( "flash", flash );

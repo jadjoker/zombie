@@ -896,7 +896,7 @@ line here with every change.
   green on a jointed stalk off its brow. Attacks: a lantern swing (wind-up, whip; `SwingRange`), a chomp (jaw wide,
   lunge, snap; `ChompRange`; the two take turns), and the hook (`HookThink`: the jaw gapes, a barbed bone claw on a line
   shoots up to `HookRange` 9.5 m, pierces the player, reels them in at `ReelSpeed` (4.13 m/s, 20%, 30%, then 40% up, user's asks) with `Scripted` set, then bites; shooting off
-  `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window).
+  `HookBreak` of its health snaps the line). Dev menu: Enemies, Spawn an enemy, Angler. Test: `--angler` (shots need a window). A torn fin is skipped in its swim pose once it is a gib (its freed gib threw every frame and froze the angler: the host's late-game stutter, 3,000 errors in one run); `--angler` frees one and checks it keeps posing.
   The angler pass: a deep sea hide (`SkinShader`, user's redesign: navy back to teal flanks and a pale belly, fine
   tone-on-tone scales, dark mottling, purple spots with glowing rims, yellow freckles, slowly pulsing green alien veins,
   photophores down each flank), lips, a red mouth, glowing teeth, warts, back spines, short glowing chin barbels, the

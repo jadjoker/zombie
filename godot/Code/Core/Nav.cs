@@ -207,6 +207,21 @@ public static class Nav
 	/// <summary> A path over the navmesh from one point to another (as MapGetPath with optimizing on, with a bigger search). </summary>
 	public static Vector3[] Path( Node3D any, Vector3 from, Vector3 to )
 	{
+		// Into or out of the sunken liner: by way of the breach, in two short searches. One search from the sand to a
+		// room (or back) floods the whole seabed's navmesh before it finds the way in, runs past SearchPolygons and
+		// gives up ("not find the most reachable polygons"), and the walker heads straight at a wall.
+		if ( ShipWreck.Placed && ShipWreck.Inside( from ) != ShipWreck.Inside( to ) )
+		{
+			var breach = Closest( any, ShipWreck.World( ShipWreck.Breach ) );
+			var a = Search( any, from, breach );
+			var b = Search( any, breach, to );
+			if ( a.Length > 0 && b.Length > 0 && a[^1].DistanceTo( breach ) < 1.5f ) return a.Concat( b.Skip( 1 ) ).ToArray();
+		}
+		return Search( any, from, to );
+	}
+
+	static Vector3[] Search( Node3D any, Vector3 from, Vector3 to )
+	{
 		query.Map = Map( any );
 		query.StartPosition = from;
 		query.TargetPosition = to;

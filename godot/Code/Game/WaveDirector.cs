@@ -1348,6 +1348,9 @@ public partial class WaveDirector : Node3D
 			var distance = Rng.Float( MinSpawnDistance, MaxSpawnDistance ) * U.In;
 			var at = center + new Vector3( MathF.Cos( angle ), 0f, MathF.Sin( angle ) ) * distance;
 			var down = Trace.Ray( this, at + Vector3.Up * 600f * U.In, at + Vector3.Down * 1200f * U.In, Layers.World );
+			// Not on the wreck for walkers: its roofs and outer decks are cut off from the navmesh (they would stand there,
+			// every path search failing); walkers come out in its rooms instead (above).
+			if ( down.Hit && ShipWalkers.Contains( kind ) && ShipWreck.Root is { } ship && GodotObject.IsInstanceValid( ship ) && down.Node is { } hit && ship.IsAncestorOf( hit ) ) continue;
 			if ( down.Hit && down.Normal.Y > 0.6f ) { position = down.HitPosition; return true; }
 		}
 		position = default;

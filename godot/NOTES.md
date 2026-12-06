@@ -451,6 +451,8 @@ line here with every change.
   staircase). An ammo station (`BuyStation.CreateShipAmmoStation`, 250, brass) stands in the dining saloon against the high
   side (`ShipWreck.AmmoLocal`), leaning with the ship; it is not in the "buy_station" group, so it stays with the ship when
   the level's stations move. Test: `--shipfights`.
+  `Nav.Path` into or out of the ship goes by `ShipWreck.Breach` in two searches: one search from the sand to a room ran past
+  `SearchPolygons` ("not find the most reachable polygons") and the walker headed straight at the hull.
   The wreck is built at `ShipWreck.Scale` (1.2, then 1.8x that, 2.16, user's ask: room for loot rooms) through its frame; the sand heaped against it
   grows with it (`Grown`). The wreck site is wider for it (`SeaTerrain.HalfSize` is per area: `WreckHalfSize` 165 m there, `BaseHalfSize` 112
   elsewhere), the plain (`PlainCentre`, `PlainHalf`) grew with the ship, and `AreaTwo.Go` moves the rim cliffs out (grown, `RimStretch`) and spreads

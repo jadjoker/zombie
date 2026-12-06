@@ -1455,6 +1455,9 @@ public static class ShipWreck
 	/// <summary> A point inside the ship (ship space) in the world. </summary>
 	public static Vector3 World( Vector3 local ) => Frame * local;
 
+	/// <summary> The way in from the sand (ship space): the breach on the low side, on deck B. Paths in and out go through it (Nav.Path). </summary>
+	public static Vector3 Breach => new( 0f, FloorB + 0.6f, 5f );
+
 	/// <summary> Whether a world point is inside the ship: below the main deck in the hull, in the deckhouse or on the bridge. </summary>
 	public static bool Inside( Vector3 world )
 	{

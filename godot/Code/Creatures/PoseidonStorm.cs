@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// Poseidon's third phase, "Lord of the Deep" (user's ask 12/7), at <see cref="Poseidon.Phase3At"/>: he roars, a storm
 /// breaks over the sea (green lightning flashes in the distance) and he gains four moves:
-/// - Trident Lightning: glowing circles on the sand where players stand and are heading; each is struck a moment later.
+/// - Trident Lightning: glowing circles on the floor where players stand and are heading; each is struck a moment later.
 /// - Riptide: a current sweeps across the arena and drags everyone while he throws tridents.
 /// - Maelstrom: one giant whirlpool round him pulls everyone in; its middle hurts; two seahorses come up.
 /// - Last Stand, at <see cref="Poseidon.LastStandAt"/>: he rises and charges a blast in a crystal on his trident (part
@@ -11,7 +11,7 @@ using Godot;
 /// </summary>
 public partial class Poseidon
 {
-	public const float Phase3At = 0.2f, LastStandAt = 0.05f;
+	public const float Phase3At = 0.25f, LastStandAt = 0.06f;   // user's ask 12/7
 	// Trident Lightning.
 	public float LightningRadius = 2.6f, LightningDamage = 32f;
 	public const float LightningWarn = 1.2f, LightningGap = 0.3f, LightningRaise = 0.7f;
@@ -42,17 +42,60 @@ public partial class Poseidon
 	readonly Vector3[] boltAt = new Vector3[6];
 	int boltCount, boltCasts;
 
-	/// <summary> The pose his body takes: the new moves borrow the summon (both arms up, roaring). </summary>
-	Mode Pose => mode switch
-	{
-		Mode.Lightning or Mode.Riptide or Mode.Maelstrom or Mode.LastStand => Mode.Summon,
-		Mode.Stunned => Mode.Swim,
-		_ => mode,
-	};
 
 	public bool RiptideLive => riptide is not null && IsInstanceValid( riptide ) && riptide.Live;
 	public float CrystalFraction => crystalHealth / MathF.Max( 1f, LastStandShare * (health?.MaxHealth ?? 1f) );
 	public bool InLastStand => mode == Mode.LastStand;
+	/// <summary> Tests: in the middle of a move (not swimming between them). </summary>
+	public bool Busy => mode is not Mode.Swim and not Mode.Dead;
+
+	// ---- Atlantis: buildings, roofs and arches (user's ask 12/7: nothing of his may clip through them) ----
+
+	/// <summary> Nothing of the world (roof, arch, the globe) within `height` over a floor spot. </summary>
+	bool OpenAbove( Vector3 floor, float height ) => !Trace.Ray( this, floor + Vector3.Up * 0.3f, floor + Vector3.Up * height, Layers.World ).Hit;
+
+	/// <summary> No wall within `clear` of a floor spot, at chest height. </summary>
+	bool WallsClear( Vector3 floor, float clear )
+	{
+		if ( clear <= 0f ) return true;
+		var chest = floor + Vector3.Up * 1.2f;
+		for ( var i = 0; i < 8; i++ )
+		{
+			var a = i * MathF.Tau / 8f;
+			if ( Trace.Ray( this, chest, chest + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * clear, Layers.World ).Hit ) return false;
+		}
+		return true;
+	}
+
+	/// <summary>
+	/// The nearest floor spot to `want` (within `search`) open to `height` overhead and `clear` from walls: the floor under it
+	/// (the walkable floor, not a roof), or null if there is none (under cover: the move leaves that spot out).
+	/// </summary>
+	public Vector3? OpenSpot( Vector3 want, float height, float clear, float search )
+	{
+		for ( var ring = 0f; ring <= search + 0.01f; ring += 1.5f )
+		{
+			var tries = ring == 0f ? 1 : 8;
+			for ( var i = 0; i < tries; i++ )
+			{
+				var a = i * MathF.Tau / tries;
+				var at = Sculpt.InBounds( want + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * ring );
+				var floor = Nav.Closest( this, at );
+				if ( floor == Vector3.Zero || floor.Flat().DistanceTo( at.Flat() ) > 1.2f ) continue;
+				if ( OpenAbove( floor, height ) && WallsClear( floor, clear ) ) return floor;
+			}
+		}
+		return null;
+	}
+
+	/// <summary> Where a bolt from above starts over a floor spot: high up, or just under whatever is over it. </summary>
+	Vector3 SkyOver( Vector3 floor, float height )
+	{
+		var hit = Trace.Ray( this, floor + Vector3.Up * 0.3f, floor + Vector3.Up * height, Layers.World );
+		return hit.Hit ? hit.HitPosition + Vector3.Down * 0.3f : floor + Vector3.Up * height;
+	}
+
+	public const float BoltSky = 14f, TentacleSky = 6.5f, TentacleClear = 1.1f;
 
 	/// <summary> His third phase: a roar, a ring of lightning and whirlpools, and from now on faster and closer still. </summary>
 	void Storm()
@@ -62,7 +105,7 @@ public partial class Poseidon
 		Storms++;
 		afterWindUp = null;
 		SwimSpeed = 8f; KeepAway = 10f; Volley = 5; MaxSeahorses = 8;
-		riptideReady = 4f; maelstromReady = 8f; lastStandReady = 0f;
+		riptideReady = 4f; maelstromReady = 8f; krakenReady = 6f; lastStandReady = 0f;
 		Sfx.Play2D( "boss_spawn", 1f, 0.6f );
 		Sfx.Play2D( "eel_thunder", 0.9f, 0.7f );
 		var floor = Sculpt.FloorBelow( this, GlobalPosition, 80f );
@@ -81,11 +124,12 @@ public partial class Poseidon
 	/// <summary> Phase 3's moves, chosen first when he is ready for one; false to let the older moves be picked. </summary>
 	bool StormAttack()
 	{
-		if ( RiptideLive ) { WindUp( Mode.WindUp, ThrowTrident ); return true; }   // tridents while the current drags them
+		if ( RiptideLive || HeldVictim is not null ) { WindUp( Mode.WindUp, ThrowTrident ); return true; }   // tridents while the current drags them or a tentacle holds one
 		var roll = Rng.Float();
 		if ( roll < 0.25f ) { StartStorm( Mode.Lightning ); return true; }
 		if ( roll < 0.4f && riptideReady <= 0f ) { StartStorm( Mode.Riptide ); return true; }
 		if ( roll < 0.52f && maelstromReady <= 0f ) { StartStorm( Mode.Maelstrom ); return true; }
+		if ( roll < 0.66f && krakenReady <= 0f ) { StartStorm( Mode.KrakenCall ); return true; }
 		return false;
 	}
 
@@ -161,13 +205,14 @@ public partial class Poseidon
 		// The first two would land on top of each other for a player standing still: spread them.
 		if ( v.Length() < 1f ) spots[1] = prey.WorldPosition + Vector3.Up.Cross( (prey.WorldPosition - GlobalPosition).Flat().SafeNormal() ) * 4f;
 		if ( v.Length() < 1f ) spots[2] = prey.WorldPosition - Vector3.Up.Cross( (prey.WorldPosition - GlobalPosition).Flat().SafeNormal() ) * 4f;
-		boltCount = count;
+		// Only on open floor: a roof over a spot (a hall, an arch) shelters it; the circle moves out from under it or is left out.
+		boltCount = 0;
 		for ( var i = 0; i < count; i++ )
 		{
-			var at = Sculpt.InBounds( spots[i] );
-			at.Y = Sculpt.FloorBelow( this, at + Vector3.Up * 3f, 30f );
-			boltAt[i] = at;
-			StormMark.Place( this, at, LightningRadius, LightningWarn + i * LightningGap, Puppet ? 0f : LightningDamage );
+			if ( OpenSpot( spots[i], BoltSky, 0f, 3f ) is not { } at ) continue;
+			boltAt[boltCount] = at;
+			StormMark.Place( this, at, LightningRadius, LightningWarn + boltCount * LightningGap, Puppet ? 0f : LightningDamage );
+			boltCount++;
 		}
 		boltCasts++;
 		Sfx.Play2D( "eel_storm", 0.8f, 0.7f );
@@ -254,9 +299,11 @@ public partial class Poseidon
 
 	void LastStand( PlayerSurvivor prey, float u, float dt )
 	{
-		// Rises high over the sand, turning to face them, the crystal blazing brighter.
+		// Rises high over the floor, turning to face them, the crystal blazing brighter.
 		velocity = Vector3.Zero;
 		var high = floorY + HoverHeight + 3f;
+		var roof = Trace.Ray( this, GlobalPosition, GlobalPosition with { Y = high + 4f }, Layers.World );
+		if ( roof.Hit ) high = MathF.Min( high, roof.HitPosition.Y - 4f );   // never up into an arch or a roof
 		GlobalPosition = GlobalPosition with { Y = MathX.Lerp( GlobalPosition.Y, high, 1f - MathF.Exp( -1.5f * dt ) ) };
 		if ( prey is not null ) Face( prey.WorldPosition - GlobalPosition, 2f, dt );
 		ShowCrystal( u );
@@ -361,7 +408,7 @@ public partial class Poseidon
 
 	// ---- The storm overhead ----
 
-	/// <summary> Phase 3, host and joiners: now and then green lightning strikes the sand far off, with thunder. </summary>
+	/// <summary> Phase 3, host and joiners: now and then green lightning strikes the floor far off, with thunder. </summary>
 	void StormTick( float dt )
 	{
 		if ( nextFlash > 0f ) return;
@@ -372,7 +419,7 @@ public partial class Poseidon
 		var at = Sculpt.InBounds( near.WorldPosition + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * Rng.Float( 18f, 35f ) );
 		at.Y = Sculpt.FloorBelow( this, at + Vector3.Up * 10f, 60f );
 		var scene = GetTree().CurrentScene;
-		RayBolt.Arc( scene, at + Vector3.Up * 45f, at, 0.18f, 10f, false );
+		RayBolt.Arc( scene, SkyOver( at, 45f ), at, 0.18f, 10f, false );
 		var flash = new OmniLight3D { Name = "Storm Flash", LightColor = new Color( 0.6f, 1f, 0.75f ), LightEnergy = 6f, OmniRange = 70f, ShadowEnabled = false };
 		scene.AddChild( flash );
 		flash.GlobalPosition = at + Vector3.Up * 20f;
@@ -388,6 +435,7 @@ public partial class Poseidon
 		if ( maelstrom is not null && IsInstanceValid( maelstrom ) ) maelstrom.Finish();
 		maelstrom = null;
 		DropCrystal();
+		EndKraken();
 	}
 
 	// ---- Online ----
@@ -400,6 +448,7 @@ public partial class Poseidon
 		s.Add( live ? 1f : 0f );
 		s.Add( live ? riptide.Heading.X : 0f ); s.Add( live ? riptide.Heading.Z : 0f );
 		s.Add( crystalHealth );
+		KrakenWrite( s );
 	}
 
 	int seenBolts = -1;
@@ -421,6 +470,7 @@ public partial class Poseidon
 		if ( live && !RiptideLive ) riptide = Riptide.Start( this, new Vector3( r[21], 0f, r[22] ), RiptideTime, 0f );
 		else if ( !live && RiptideLive ) { riptide.Finish(); riptide = null; }
 		crystalHealth = r[23];
+		KrakenRead( s );
 	}
 
 	/// <summary> A joiner's copy changing move: the maelstrom shows, the crystal appears, shatters or blasts (harmless here). </summary>
@@ -439,7 +489,7 @@ public partial class Poseidon
 }
 
 /// <summary>
-/// A circle of Poseidon's lightning on the sand: a ring with a filling disc of green light, then a bolt from the sky that
+/// A circle of Poseidon's lightning on the floor: a ring with a filling disc of green light, then a bolt from the sky that
 /// hurts players inside it. A joiner's copy (damage 0) only shows.
 /// </summary>
 public partial class StormMark : Node3D
@@ -451,6 +501,7 @@ public partial class StormMark : Node3D
 	MeshInstance3D ring, fill;
 	StandardMaterial3D ringPaint, fillPaint;
 	public static int Live;
+	public static readonly List<StormMark> All = new();
 
 	public static void Place( Node3D owner, Vector3 at, float radius, float warn, float damage )
 	{
@@ -476,6 +527,7 @@ public partial class StormMark : Node3D
 	public override void _Ready()
 	{
 		Live++;
+		All.Add( this );
 		age = 0f;
 		ringPaint = Paint( 0.9f );
 		fillPaint = Paint( 0.35f );
@@ -487,7 +539,7 @@ public partial class StormMark : Node3D
 		AddChild( fill );
 	}
 
-	public override void _ExitTree() => Live--;
+	public override void _ExitTree() { Live--; All.Remove( this ); }
 
 	public override void _Process( double delta )
 	{
@@ -512,8 +564,10 @@ public partial class StormMark : Node3D
 		Poseidon.Bolts++;
 		var at = GlobalPosition;
 		var scene = GetTree().CurrentScene;
-		RayBolt.Arc( scene, at + Vector3.Up * 40f + Rng.InSphere( 3f ), at, 0.22f, 9f, true );
-		RayBolt.Arc( scene, at + Vector3.Up * 40f, at, 0.16f, 4f, false );
+		var top = Trace.Ray( this, at + Vector3.Up * 0.3f, at + Vector3.Up * 40f, Layers.World );
+		var sky = top.Hit ? top.HitPosition + Vector3.Down * 0.3f : at + Vector3.Up * 40f;
+		RayBolt.Arc( scene, sky, at, 0.22f, 9f, true );
+		RayBolt.Arc( scene, sky, at, 0.16f, 4f, false );
 		SeaStir.Blast( at, 0.6f );
 		Sfx.Play( "eel_thunder", at, 1f, Rng.Float( 0.8f, 1f ) );
 		if ( damage <= 0f ) return;
@@ -607,5 +661,142 @@ public partial class Riptide : Node3D
 			if ( !p.IsAlive || p.Controller is not { } c || c.Scripted ) continue;
 			NetPlayer.Push( c, heading * accel * ramp * dt );
 		}
+	}
+}
+
+/// <summary>
+/// Poseidon's big moments, drawn on the host and on joiners alike from his move and its timer (user's ask 12/7: every move
+/// should look jaw dropping): his eyes blaze brighter each phase; the sky answers his raised trident; the riptide stroke
+/// throws a sheet of spray; Kraken's Call cracks the floor; the Last Stand pulls lightning into the crystal.
+/// </summary>
+public partial class Poseidon
+{
+	Mode fxMode = Mode.Dead;
+	bool fxA, fxB;
+	OmniLight3D eyeLight;
+	TimeSince fxTick;
+
+	Vector3 TridentTip => heldTrident is not null && IsInstanceValid( heldTrident ) ? heldTrident.GlobalTransform * new Vector3( 0f, 0f, -0.5f ) : HandAt;
+
+	void MoveFx( float dt )
+	{
+		if ( mode == Mode.Dead ) { if ( eyeLight is not null && IsInstanceValid( eyeLight ) ) eyeLight.Visible = false; return; }
+		if ( mode != fxMode ) { fxMode = mode; fxA = fxB = false; }
+		var u = (float)inMode;
+		var scene = GetTree().CurrentScene;
+		var tip = TridentTip;
+		Eyes( dt );
+		switch ( mode )
+		{
+			case Mode.Lightning:
+				// Sparks climb the raised trident; at the cast the sky strikes it.
+				if ( fxTick > 0.06f && u < LightningRaise ) { fxTick = 0f; RayBolt.Arc( scene, tip, tip + Rng.OnSphere() * Rng.Float( 1f, 3f ) + Vector3.Up * 1.5f, 0.07f, 3f, false ); }
+				if ( !fxA && u >= LightningRaise ) { fxA = true; SkyStrike( tip, 1.6f ); }
+				break;
+			case Mode.Riptide:
+				// The stroke throws a sheet of spray off the prongs and a wall of bubbles along its path.
+				if ( u >= RiptideRaise - 0.1f && u < RiptideRaise + 0.25f )
+				{
+					for ( var i = 0; i < 6; i++ ) WaterBubble.Create( tip + Rng.InSphere( 1.2f ), Rng.Float( 0.3f, 0.8f ), 0f, Rng.Float( 0.6f, 1.3f ) );
+					if ( !fxA ) { fxA = true; SeaStir.Blast( tip, 1f ); Sfx.Play( "queen_wave", tip, 1.1f, 0.6f ); }
+				}
+				break;
+			case Mode.Maelstrom:
+				// Bubbles spiral up round him; now and then a bolt cracks across the whirlpool.
+				if ( fxTick > 0.05f )
+				{
+					fxTick = 0f;
+					var a = u * 4f + Rng.Float( 0f, 0.6f );
+					var r = Rng.Float( 3f, 12f );
+					WaterBubble.Create( MaelstromCentre + new Vector3( MathF.Cos( a ), 0.3f, MathF.Sin( a ) ) * r + Vector3.Up * Rng.Float( 0f, 5f ), Rng.Float( 0.3f, 0.7f ), 0f, 1f );
+					if ( Rng.Float() < 0.08f ) RayBolt.Arc( scene, tip, MaelstromCentre + Rng.InSphere( 10f ).Flat() + Vector3.Up * 0.3f, 0.12f, 5f, true );
+				}
+				break;
+			case Mode.KrakenCall:
+				// The trident hits the floor: a burst, a ring and a crack of green light running out.
+				if ( !fxA && u >= KrakenSlamAt )
+				{
+					fxA = true;
+					var at = tip with { Y = Sculpt.FloorBelow( this, tip + Vector3.Up * 2f, 30f ) };
+					SeaStir.Blast( at, 1.3f );
+					SeaStir.SiltRing( at, 1.5f );
+					ShockRing.Send( scene, at, 16f, 18f, 0f, 0f, this );
+					for ( var i = 0; i < 6; i++ ) RayBolt.Arc( scene, at + Vector3.Up * 0.2f, at + new Vector3( Rng.Float( -9f, 9f ), 0.2f, Rng.Float( -9f, 9f ) ), 0.25f, 5f, i == 0 );
+					foreach ( var p in PlayerSurvivor.All ) if ( p.IsAlive ) p.Juice?.Shake( 0.7f );
+				}
+				break;
+			case Mode.LastStand:
+				// Lightning pulled down into the crystal from above, faster and faster.
+				var k = MathX.Clamp( u / LastStandCharge, 0f, 1f );
+				if ( fxTick > MathX.Lerp( 0.7f, 0.12f, k ) ) { fxTick = 0f; SkyStrike( tip, 0.6f + k ); }
+				break;
+			case Mode.Summon:
+				if ( Phase >= 3 && !fxA && u < 0.3f && Storms > 0 ) { fxA = true; SkyStrike( tip, 2f ); }   // his storm roar
+				// A column of bubbles boils up round him while he calls; a ring bursts out as he roars.
+				if ( fxTick > 0.04f )
+				{
+					fxTick = 0f;
+					var a = Rng.Float( 0f, MathF.Tau );
+					WaterBubble.Create( GlobalPosition + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * Rng.Float( 2f, 4.5f ) + Vector3.Down * Rng.Float( 0f, HoverHeight ), Rng.Float( 0.3f, 0.7f ), 0f, 1.2f );
+				}
+				if ( !fxB && u >= 0.5f ) { fxB = true; SeaStir.Blast( GlobalPosition, 0.8f + Phase * 0.2f ); }
+				break;
+			case Mode.Throw:
+				// The release: spray off the fist, and from his second phase green sparks crack along the arm.
+				if ( !fxA )
+				{
+					fxA = true;
+					for ( var i = 0; i < 8; i++ ) WaterBubble.Create( HandAt + Rng.InSphere( 0.8f ), Rng.Float( 0.2f, 0.5f ), 0f, 0.8f );
+					if ( Phase >= 2 ) for ( var i = 0; i < 3; i++ ) RayBolt.Arc( scene, HandAt, HandAt + Rng.OnSphere() * Rng.Float( 1.5f, 3f ), 0.1f, 3f, i == 0 );
+				}
+				break;
+			case Mode.Slam:
+				// The strike: from his second phase cracks of light run out across the floor; in his third the sky answers.
+				if ( !fxA && u >= SlamWind + SlamRush )
+				{
+					fxA = true;
+					var at = tip with { Y = Sculpt.FloorBelow( this, tip + Vector3.Up * 2f, 30f ) };
+					if ( Phase >= 2 ) for ( var i = 0; i < 5; i++ ) RayBolt.Arc( scene, at + Vector3.Up * 0.2f, at + new Vector3( Rng.Float( -8f, 8f ), 0.2f, Rng.Float( -8f, 8f ) ), 0.2f, 4f, i == 0 );
+					if ( Phase >= 3 ) SkyStrike( at, 1.2f );
+				}
+				break;
+			case Mode.Stab:
+				if ( !fxA && u >= carryTime + 0.25f ) { fxA = true; SeaStir.Blast( tip, 0.7f ); for ( var i = 0; i < 10; i++ ) WaterBubble.Create( tip + Rng.InSphere( 1f ), Rng.Float( 0.2f, 0.5f ), 0f, 0.8f ); }
+				break;
+			case Mode.Appear:
+				// He bursts out of the whirlpool in a rush of bubbles (a flash of green in his last phase).
+				if ( !fxA ) { fxA = true; for ( var i = 0; i < 20; i++ ) WaterBubble.Create( GlobalPosition + Rng.InSphere( 3f ), Rng.Float( 0.3f, 0.8f ), Rng.Float( 0f, 0.4f ), 1.2f ); if ( Phase >= 3 ) SkyStrike( GlobalPosition, 1f ); }
+				break;
+		}
+	}
+
+	/// <summary> A bolt from above into a point, a flash and thunder. </summary>
+	void SkyStrike( Vector3 at, float size )
+	{
+		var scene = GetTree().CurrentScene;
+		var top = SkyOver( at, 40f );
+		RayBolt.Arc( scene, top, at, 0.2f, 6f * size, false );
+		RayBolt.Arc( scene, top + Rng.InSphere( 2f ), at, 0.14f, 3f * size, false );
+		var flash = new OmniLight3D { Name = "Strike Flash", LightColor = new Color( 0.6f, 1f, 0.7f ), LightEnergy = 4f * size, OmniRange = 25f * size, ShadowEnabled = false };
+		scene.AddChild( flash );
+		flash.GlobalPosition = at + Vector3.Up * 2f;
+		Fx.Expire( flash, 0.12f );
+		Sfx.Play( "eel_thunder", at, MathX.Clamp( 0.5f + size * 0.25f, 0.5f, 1f ), Rng.Float( 0.6f, 0.8f ) );
+	}
+
+	/// <summary> A green light in his eyes: none in phase 1, a glow in phase 2, blazing in phase 3 and in his big moves. </summary>
+	void Eyes( float dt )
+	{
+		if ( Phase < 2 || head is null ) return;
+		if ( eyeLight is null || !IsInstanceValid( eyeLight ) )
+		{
+			eyeLight = new OmniLight3D { Name = "Eye Glow", LightColor = new Color( 0.4f, 1f, 0.4f ), OmniRange = 5f, ShadowEnabled = false, Position = new Vector3( 0f, 0.3f, -0.45f ) };
+			head.AddChild( eyeLight );
+		}
+		var big = mode is Mode.Lightning or Mode.Maelstrom or Mode.KrakenCall or Mode.LastStand or Mode.Riptide;
+		var want = Phase >= 3 ? (big ? 4f : 2.2f) : 1f;
+		if ( mode == Mode.Stunned ) want = 0.2f + Rng.Float() * 0.6f;
+		eyeLight.LightEnergy = MathX.Lerp( eyeLight.LightEnergy, want, 1f - MathF.Exp( -6f * dt ) );
+		eyeLight.OmniRange = 4f + Phase * 2f;
 	}
 }

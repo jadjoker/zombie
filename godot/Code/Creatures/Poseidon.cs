@@ -59,7 +59,7 @@ public partial class Poseidon : Creature
 	static readonly Color GooColor = new( 0.3f, 0.95f, 0.85f );
 	public override GibRecipe Gibs => GibRecipes.Poseidon( GooColor, Skin, Scales, Armour );
 
-	enum Mode { Swim, WindUp, Throw, Summon, Vanish, Appear, Stab, Dead, Slam, Lightning, Riptide, Maelstrom, LastStand, Stunned }
+	enum Mode { Swim, WindUp, Throw, Summon, Vanish, Appear, Stab, Dead, Slam, Lightning, Riptide, Maelstrom, LastStand, Stunned, KrakenCall }
 
 	Node3D body, chest, head, armR, foreR, armL, foreL, hand, heldTrident;
 	readonly List<Node3D> tail = new();
@@ -159,6 +159,9 @@ void fragment() {
 
 	void SetMode( Mode m )
 	{
+		// Cut short (a forced move, a phase change): the maelstrom dies away, the crystal goes.
+		if ( mode == Mode.Maelstrom && m != Mode.Maelstrom && maelstrom is not null && IsInstanceValid( maelstrom ) ) { maelstrom.Finish(); maelstrom = null; }
+		if ( mode == Mode.LastStand && m is not Mode.LastStand and not Mode.Stunned ) DropCrystal();
 		mode = m;
 		inMode = 0f;
 	}
@@ -173,6 +176,7 @@ void fragment() {
 		Animate( t, dt );
 		if ( mode == Mode.Dead ) { Sink( dt ); return; }
 		if ( Phase >= 3 ) StormTick( dt );
+		MoveFx( dt );
 		if ( Puppet ) { PuppetShow( dt ); return; }   // online, a joiner's copy follows the host's (PoseidonNet)
 		if ( DevFlags.FreezeEnemies && mode is not Mode.Appear and not Mode.Vanish ) return;
 		if ( sinceFloor > 0.3f ) { sinceFloor = 0f; floorY = Sculpt.FloorBelow( this, GlobalPosition, 80f ); }
@@ -188,6 +192,9 @@ void fragment() {
 			case Mode.LastStand:
 			case Mode.Stunned:
 				StormMove( prey, dt );
+				break;
+			case Mode.KrakenCall:
+				KrakenMove( prey, dt );
 				break;
 			case Mode.Slam:
 				Slam( prey, dt );
@@ -256,6 +263,7 @@ void fragment() {
 			case "riptide": StartStorm( Mode.Riptide ); break;
 			case "maelstrom": StartStorm( Mode.Maelstrom ); break;
 			case "laststand": StartLastStand(); break;
+			case "kraken": StartStorm( Mode.KrakenCall ); break;
 		}
 	}
 
@@ -443,7 +451,7 @@ void fragment() {
 
 	void ThrowTrident()
 	{
-		var prey = Target;
+		var prey = HeldVictim ?? Target;   // one held by his tentacle first
 		if ( prey is null ) return;
 		var from = HandAt + Vector3.Up * 1.2f;
 		var aim = prey.WorldPosition + Vector3.Up * 1.1f;
@@ -569,6 +577,11 @@ void fragment() {
 		if ( IsDead ) return;
 		NoteShot( direction, position, origin );
 		sinceHit = 0f;
+		if ( index >= TentacleIndex )
+		{
+			ShootTentacle( index - TentacleIndex, damage, shooter, scoreHit );
+			return;
+		}
 		if ( index == CrystalIndex )
 		{
 			// The Last Stand's crystal takes the shot instead of him.

@@ -76,6 +76,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--shipkeys" ) ) { await ShipKeysTest(); return; }
 		if ( args.Contains( "--shipfights" ) ) { await ShipFightsTest(); return; }
 		if ( args.Contains( "--crew" ) ) { await CrewTest(); return; }
+		if ( args.Contains( "--poseidonatlantis" ) ) { await PoseidonAtlantisTest(); return; }
 		if ( args.Contains( "--poseidon" ) ) { await PoseidonTest(); return; }
 		if ( args.Contains( "--davey" ) ) { await DaveyTest(); return; }
 		if ( args.Contains( "--mermaids" ) ) { await MermaidTest(); return; }
@@ -4213,7 +4214,7 @@ public partial class AutoTest : Node
 		{
 			player.GlobalPosition = home;
 			player.Velocity = Vector3.Zero;
-			survivor.Health.Heal( 999f );
+			survivor.Health.ResetTo( 5000f );   // the maelstrom can kill a player who stands still in it
 			await Wait( 0.6f );
 		}
 		await Settle();
@@ -4248,6 +4249,40 @@ public partial class AutoTest : Node
 		GD.Print( $"[autotest] poseidon maelstrom: pulled from {gap:0.0} m to {gapAfter:0.0} m, {Poseidon.MaelstromHits} bites, health {survivor.Health.Current:0}" );
 		Check( Poseidon.Maelstroms == 1 && gapAfter < gap - 3f, "Poseidon's maelstrom did not pull a player standing still toward him" );
 		foreach ( var h in Seahorse.All.ToList() ) h.Health.OnDamage( new DamageInfo { Damage = 1000f } );
+
+		// Kraken's Call: a tentacle bursts up under them, holds and squeezes; shot or mashed free; a spare one lashes.
+		await Settle();
+		p.ForceAttack( "kraken" );
+		await Wait( Poseidon.KrakenSlamAt + 1.1f + 0.6f );
+		var held = p.TentacleHolding( survivor );
+		Check( held is not null && player.Scripted, "Poseidon's tentacle did not catch a player standing over the cracks" );
+		before = survivor.Health.Current;
+		await Wait( 1.2f );
+		var squeezed = before - survivor.Health.Current;
+		if ( held is not null ) p.ReceiveShot( held.PartIndex, p.Health.MaxHealth, Vector3.Forward, held.GlobalPosition, home, survivor, true );
+		await Wait( 0.4f );
+		GD.Print( $"[autotest] poseidon kraken: {Poseidon.KrakenCalls} calls, {PoseidonTentacle.Raised} tentacles, grabs {PoseidonTentacle.Grabs}, squeezed {squeezed:0}, shot free {PoseidonTentacle.CutFree}, held {player.Scripted}" );
+		Check( squeezed > 0f && PoseidonTentacle.CutFree == 1 && !player.Scripted, "shooting the tentacle's sucker did not free the player" );
+		await Wait( 1f );
+		await Settle();
+		p.ForceAttack( "kraken" );
+		await Wait( Poseidon.KrakenSlamAt + 1.1f + 0.6f );
+		held = p.TentacleHolding( survivor );
+		for ( var i = 0; i < 12 && held is not null && IsInstanceValid( held ) && held.State == PoseidonTentacle.Holding; i++ ) { held.Mash(); await Wait( 0.05f ); }
+		await Wait( 0.3f );
+		var spare = PoseidonTentacle.All.FirstOrDefault( t => t.State == PoseidonTentacle.Up );
+		GD.Print( $"[autotest] poseidon kraken mashed free {PoseidonTentacle.MashFree}, held {player.Scripted}, a spare tentacle up {spare is not null}" );
+		Check( PoseidonTentacle.MashFree == 1 && !player.Scripted, "mashing jump did not free the player from Poseidon's tentacle" );
+		if ( spare is not null )
+		{
+			var by = Nav.Closest( p, spare.GlobalPosition + (home - spare.GlobalPosition).Flat().SafeNormal() * 2.5f );
+			if ( by != Vector3.Zero ) { player.GlobalPosition = by + Vector3.Up * 0.2f; player.Velocity = Vector3.Zero; }
+			survivor.Health.Heal( 999f );
+			await Wait( 2.5f );
+			GD.Print( $"[autotest] poseidon spare tentacle: {PoseidonTentacle.Swipes} lashes, {PoseidonTentacle.SwipeHits} hits" );
+			Check( PoseidonTentacle.SwipeHits > 0, "Poseidon's spare tentacle did not lash a player next to it" );
+		}
+		await Wait( 4f );
 
 		// Last Stand: the crystal shot to pieces stuns him; left alone, the blast fills the arena.
 		await Settle();

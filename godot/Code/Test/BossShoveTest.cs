@@ -43,7 +43,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] bossshove: blasted after {blastAt:0.0} s close, thrown {BossShove.Thrown}, the robot went from {startGap:0.0} to {gap:0.0} m off its body" );
 		Check( blastAt > 0, "MC-51 never blasted a robot that stood in its face" );
 		Check( blastAt < 0 || blastAt >= BossShove.CloseFor + BossShove.WindUp - 0.2f, $"MC-51 blasted too soon ({blastAt:0.0} s)" );
-		Check( BossShove.Thrown >= 1 && gap > startGap + 2f, "the blast did not throw the robot back" );
+		Check( BossShove.Thrown >= 1 && gap > startGap + 6f, "the blast did not throw the robot well back (12/6: was 2.5 m, now about 11)" );
 		if ( IsInstanceValid( boss ) ) boss.QueueFree();
 		Done();
 	}

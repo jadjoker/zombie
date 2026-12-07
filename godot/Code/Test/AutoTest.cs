@@ -82,6 +82,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--crab" ) ) { await CrabTest(); return; }
 		if ( args.Contains( "--mc51" ) ) { await Mc51LookTest(); return; }
 		if ( args.Contains( "--bossshove" ) ) { await BossShoveTest(); return; }
+		if ( args.Contains( "--saucer" ) ) { await SaucerTest(); return; }
 		if ( args.Contains( "--tridentbot" ) ) { await TridentBotTest(); return; }
 		if ( args.Contains( "--pickups" ) ) { await PickupTest(); return; }
 		if ( args.Contains( "--mainmenu" ) ) { await MainMenuTest(); return; }
@@ -4264,7 +4265,7 @@ public partial class AutoTest : Node
 			Check( spawn.GlobalPosition.Flat().Length() < Atlantis.BaseInner - 3f, $"a spawn point is outside the city ({spawn.GlobalPosition})" );
 
 		var from = player.GlobalPosition;
-		foreach ( var (name, want) in Atlantis.Places )
+		foreach ( var (name, want) in Atlantis.Places.Concat( Atlantis.HallPlaces ) )   // the halls' floors, balconies and roofs too (#76)
 		{
 			var got = Nav.Closest( player, want );
 			var path = Nav.Path( player, from, got );
@@ -4296,6 +4297,7 @@ public partial class AutoTest : Node
 			Check( player.IsOnGround && player.GlobalPosition.Y > porchTop.Y - 0.3f, "the player cannot stand on a villa's porch roof" );
 		}
 		Check( Atlantis.Fronts.Count > 10, $"Atlantis built only {Atlantis.Fronts.Count} villas" );
+		Check( Atlantis.HallPlaces.Count >= Atlantis.Halls.Length * 2, $"Atlantis built {Atlantis.HallPlaces.Count} hall places for {Atlantis.Halls.Length} halls" );
 
 		if ( shots is not null )
 		{
@@ -4314,7 +4316,11 @@ public partial class AutoTest : Node
 				("atlantis_globe_outside", new Vector3( 0f, 25f, -108f ), new Vector3( 0f, 25f, 0f )),
 				("atlantis_street", Atlantis.Polar( 35f, 45f, Atlantis.Land + 1.3f ), Atlantis.Polar( 44f, 45f, Atlantis.Land )),
 				("atlantis_vent", Atlantis.VentSpots[0] + new Vector3( 2.6f, 1.6f, 2.6f ), Atlantis.VentSpots[0] + Vector3.Up * 0.9f),
+				("atlantis_arrival_signs", arrival + new Vector3( 0f, 2f, -3f ), arrival + new Vector3( 0f, 2.5f, 6f )),
+				("atlantis_arch_under", Atlantis.Polar( 31.5f, 45f, Atlantis.Land + 1.7f ) + Atlantis.Polar( 4f, 135f, 0f ), Atlantis.Polar( 31.5f, 45f, Atlantis.Land + 7f )),
+				("atlantis_quarter_sign", Atlantis.Polar( 50f, 45f, Atlantis.Land + 2f ), Atlantis.Polar( 57f, 45f, Atlantis.Land + 3f )),
 			};
+			views = views.Concat( Atlantis.HallViews.Select( v => (v.Name, v.Eye, v.Look) ) ).ToArray();
 			if ( Atlantis.Fronts.Count > 0 )
 			{
 				// The villa nearest the arrival, from its street: doorstep, scallop, planters, the porch lantern.

@@ -60,10 +60,14 @@ public partial class Level : Node3D
 		// The water level's sea floor is rolling terrain (issue #35): built, and the level fitted to it, before the
 		// dressing and the navmesh.
 		if ( water && !OS.GetCmdlineUserArgs().Contains( "--flat-floor" ) ) { SeaTerrain.Build( this ); SeaTerrain.Fit( this ); }
+		// The crashed saucer (issue #75): on level ground, before the dressing (which keeps off it) and the navmesh.
+		if ( water && SeaTerrain.Active ) AlienSaucer.Build( this, taken );
 		// Sea life and landmarks go in before the navmesh (the anchor and the wreck are solid).
 		if ( water ) { SeaDressing.Add( this, taken ); SeaTerrain.Settle( FindChild( "Sea Dressing", false, false ) as Node3D ); }
 		// The coral reef round the starting basin and the floating alien plants (issue #35).
 		if ( water && SeaTerrain.Active ) AlienReef.Add( this, taken );
+		if ( AlienSaucer.Placed && GetNodeOrNull<AlienFloaters>( "Alien Floaters" ) is { } floaters )
+			floaters.Resettle( AlienSaucer.Covers );   // no floaters bobbing inside the hull
 		if ( water ) DumpingSigns.Place( this, taken );   // the sunken NO DUMPING signs (issue #60)
 		// Plants and rocks made solid once they are all in place (so the navmesh goes round them too).
 		if ( water ) VegetationColliders.Add( this );

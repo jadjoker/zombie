@@ -87,7 +87,7 @@ line here with every change.
   Stage 5 is in (`WaveDirector.RollKraken`, `KrakenSpot`): 10% on wave 7, then odds that climb with the rounds
   since it last came (0, 5, 15, 25, 45, 75, 100%), never on an MC61 wave, coming up near the map centre clear of
   the buy stations. Dev menu (World, waves): Kraken next wave, Wave 7; (Enemies, Wave spawning): Kraken waves.
-- Boss shove (`Creatures/BossShove.cs`, user's ask 12/4: melee robots stood in a boss hitting it forever): any boss with a player within `CloseRange` 4.5 m of its body for `CloseFor` 6 s (user, 12/4, was 3; time away counts back down) winds up 0.6 s (`boss_shove_warn`, a small ring), then blasts (`boss_shove`, a fast ring): every player within 7 m takes 20 and is thrown 14 m/s out and 5 up; then rests 7 s. Host side, stepped by `WaveDirector`; joiners are thrown through their velocity, and the host sends the wind-up and blast (`Net.SendBossShove`) so their puppet boss plays the same sounds and rings (look only). `--nettest` checks both show on the joiner (`BossShove.Force`). Off under `--autotest` except `--bossshove` (MC-51, robot held 2 m off).
+- Boss shove (`Creatures/BossShove.cs`, user's ask 12/4: melee robots stood in a boss hitting it forever): any boss with a player within `CloseRange` 5.5 m of its body for `CloseFor` 4 s (12/6, user's ask: easier to proc and more pronounced; was 4.5 m and 6 s; time away counts back down at `AwayDrain` half speed) winds up 0.9 s (`boss_shove_warn`, louder, a ring spreading out to the reach and a quick one inside it, the screen of a robot in reach rumbles), then blasts (`boss_shove`, louder, a fast ring and a sand shockwave, a big shake and FOV kick): every player within 8 m takes 20 and is thrown 22 m/s out and 8 up, lifted off the sand with `DeepDiver.Knock` and any speed into the boss cancelled first (ground friction used to eat it: 2.5 m, now about 11 m); then rests 7 s. Host side, stepped by `WaveDirector`; joiners are thrown through their velocity, and the host sends the wind-up and blast (`Net.SendBossShove`) so their puppet boss plays the same sounds and rings (look only). `--nettest` checks both show on the joiner (`BossShove.Force`). Off under `--autotest` except `--bossshove` (MC-51, robot held 2 m off).
 - Boss pacing (user's ask): every boss rests `BossPace` (4 to 5.5 s, `Creatures/BossPace.cs`) between the end of one attack and the start of the next: MC-51's `AttackGap`, the Kraken's `AttackGapMin`/`Max`, King R. Rockefeller's `kingWait` (the flick too), the Hermit's and the Queen's `Done` (no quicker enraged or ascended), the Lantern Mother's `Done` (0.75 of it Unveiled, her design), Davey and Poseidon at each move's end, the Leviathan's `Act.Wait` between its two moves and its withdraw. Leviathan acid is 8.4 a second and running out of time inside costs `FailedEscapeDamage` (10.5) more.
   Boss damage, playtest 11/30: close attacks (rams, sand ambushes, slams, bites, stabs, swipes, zaps, dives) +20%, shock and
   sound waves (rings, the clap, the whale song, riptide) +10%, projectiles +15%, damage over time (acid, sinking, beams,
@@ -418,6 +418,20 @@ line here with every change.
   (`Atlantis.cs`: island temple of Poseidon with a gold statue of Poseidon, dry canals a storey down (`CanalFloorY`, a lower floor
   dressed with rocks, coral, kelp and ruins; `SeaTerrain` sinks the ground under them), bridges, 8
   avenues, 116 marble/obsidian/crystal buildings, a turning green crystal heart, the globe on a black and gold base).
+  Walk-in halls and quarters (issue #76, user's pick 12/6 from #71, `Game/AtlantisHalls.cs`): 12 hollow halls (`Halls`,
+  three a quarter) stand in the district rows in place of plots (`UnderHall`): bathhouse, library of scrolls,
+  observatory, market hall, treasury, forge, throne room, armoury, barracks, hall of statues, temple of the tides, map
+  room, each furnished (`Furnish`) and lit inside in its quarter's colour plus a warm light. A door to the street with
+  the name over it (Label3D); a ramp up to the roof through a hatch (no rails, stepped on from its side); a walled roof
+  (gold parapet) to fight from. The four on the outer row are deep (9.1 m) with a balcony floor (`BalconyAt` 4.2 m, a
+  railed ramp up to a landing, `DeepRoof` 8.5); the rest one floor (`ShallowRoof` 5.8). Furniture keeps clear of the
+  ramps' feet (the forge's furnace and the barracks' bunks on the right wall). Colliders match what is seen (racks
+  per shaft, round pedestals and posts: no invisible walls). Quarters (`Quarters`, `QuarterOf`, cut by the 0/90/180/270
+  avenues): Tide (teal, 0-90 degrees), Coral (90-180), Crown (purple, 180-270, the Kraken plaza's side) and
+  Sun (gold, 270-360); each has its roofs, street light, lamps on its middle avenue, banners and the halls' windows in its
+  colour, and signposts (Y-billboard Label3D) on its middle avenue at 56.5 and 34 m listing its halls; at the arrival,
+  "< SUN QUARTER" and "CROWN QUARTER >". `--atlantis` walks to every hall's floor, balcony and roof (`HallPlaces`) and
+  with `--shots` takes `HallViews` (throne, library, bath, armoury: outside, inside, the throne room's roof).
   Buildings use `MeshKit` (shared with `ShipWreck`). Stations stand behind the arrival pad, spawns on the ring street
   at 65 m, the Kraken comes up in the west plaza (`Atlantis.KrakenCentre`). Test: `--atlantis` (shots need a window).
   The whole hull (issue #72, user's picks 12/6: too little inside, hard to find your way; tilt kept): under deck B an
@@ -487,7 +501,7 @@ line here with every change.
   each machine rolls and keeps its own robot's), at most 2; with two held the chest asks: tap use to pick which to give up, hold to
   swap (the one given up stays on the chest). A new run clears them. Test: `--lootrooms` (shots need a window).
   The island statue is Poseidon's own rig in gold (`Poseidon.BuildRig`, `BuildStatue`); the globe glass is a fresnel shader. Districts have their own roof colours, vines, banners, coral gardens and plazas
-  (fountains, broken columns); arches span the avenues; `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
+  (fountains, broken columns); arches span the avenues (the purple strip under each lintel hangs 8 cm below it: flush, it flickered, #27); `AtlantisFish` schools swim through. The canal floor has two market stands (one sells cheese), barrels and
   sacks of gold (`MarketStand`, `Barrel`, `GoldBag`). Dev menu: World, Waves, Teleport to Atlantis (stage 4).
 - Poseidon (wave 40 boss, `WaveDirector.PoseidonWave`, the last wave in Atlantis, health `PoseidonHealth` 90000 (75000 in the boss health pass, #64, then more with his second phase, playtest #27) (+25% with
   the move from wave 30, then +10%, then about +25% rounded to 1000s, user's asks), takes MC61's place that wave) and the seahorse: built in code
@@ -1315,6 +1329,15 @@ line here with every change.
   `axe_hit`, `warden_clap` and `spot_spider` were reworked.
 - Sea floor props come from `Tools/blender/sea_props.py` and are placed by `godot/Code/Game/SeaDressing.cs`
   (fixed seed). Dock wood textures: `python Tools/blender/wood_textures.py`.
+- Crashed alien saucer (issue #75, user's pick 12/6, `Game/AlienSaucer.cs`): the shore's landmark (area 1 only, built in
+  `Level` before the dressing and navmesh; `AreaTwo.Go` clears it). Picks the flattest spot 26 to 52 m out (fixed seed),
+  away from spawns, stations, the landing and teleporter, scoring the level's own rocks/kelp/cliffs against a spot; what is
+  left of them inside the rim is removed (before `VegetationColliders`), floaters there resettle (`Covers`), junk and mines
+  keep off. A 13 m half-buried disc, breach turned to the landing: a walk-in hull (floor 10.3 m, inner wall 10, 3.3 m
+  inside), a hub ring round the reactor, three rooms behind bulkheads (BRIDGE, SPECIMEN LAB with tanks, ENGINE BAY via a
+  rear hatch), a top deck under the glass dome reached by a sand berm and a fallen panel. Colliders follow the drawn
+  shapes (cylinders for floor, ceiling and dome; `--wallprobe` checks). Test `--saucer` (in CI): placed, nothing of the
+  level inside the hull, every room and the deck reached on foot and stood on, shots from `Views` with `--shots`.
 - Model viewer (dev menu, Enemies, Model viewer; `Game/ModelViewer.cs`): every model in `Game/ModelCatalogue.cs` (each entry's
   variants and moves, shared with `--modelboard`) on a clear lane of sand in the game's own light, a free noclip fly camera by
   default (user's ask: drag to look, WASD fly, Q/E or Ctrl/Space down/up, Shift fast, wheel speed; "Orbit" for the old drag/wheel/pan

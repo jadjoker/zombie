@@ -42,6 +42,7 @@ public static class AreaTwo
 	{
 		if ( Active || level is null ) return;
 		var watch = System.Diagnostics.Stopwatch.StartNew();
+		AlienSaucer.Clear();   // the shore's crashed saucer (#75) stays behind
 		// What stands on the sea floor, and how high above the ground (measured on the old ground).
 		var settled = new List<(Node3D Node, float Lift)>();
 		foreach ( var n in level.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>() )

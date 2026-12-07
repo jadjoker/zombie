@@ -53,7 +53,7 @@ public partial class Stingray : Creature
 	/// <summary> Tests: Flint Flicks, dives that landed, oil splashes and hides, lowest clearance over the ground seen. </summary>
 	public static int Flicks, DiveHits, Dives, Splashes, Hides;
 	public static float LowestClearance = 99f;
-	public static string LowestWhen = "";
+	public static string LowestWhen = "", LowestWhere = "";
 	public static bool TrackClearance;   // tests: measure it every frame (five rays a frame)
 
 	// The king's own acts come after the sting ray's (sent online by number).
@@ -68,6 +68,10 @@ public partial class Stingray : Creature
 	// The ground under it: the highest of its samples, and the slope (pitch, roll) it tilts to.
 	float groundMax, groundPitch, groundRoll;
 	float rayGround = float.MinValue;
+	/// <summary> In the ship (looked at with the rays): its floor rays start at the body's height, not a raised nose's. </summary>
+	bool inShip;
+	/// <summary> In the ship: the floor straight under its middle and the ceiling over it (from the last rays). </summary>
+	float shipFloor, shipCeiling = float.MaxValue;
 
 	public static Stingray Spawn( Node parent, Vector3 position, float maxHealth ) =>
 		Place( new Stingray { Name = "Stingray" }, parent, position, maxHealth );
@@ -102,6 +106,14 @@ public partial class Stingray : Creature
 	/// Tests: the lowest point of the disc (its belly or a wing tip, with the most the wings dip as they wave) over the
 	/// ground under it.
 	/// </summary>
+	/// <summary> In the ship: the deck's height under a point, on the heeled plane through the floor under its middle. </summary>
+	float DeckAt( Vector3 w )
+	{
+		var n = ShipWreck.Turn * Vector3.Up;
+		var p = GlobalPosition;
+		return shipFloor - (n.X * (w.X - p.X) + n.Z * (w.Z - p.Z)) / MathF.Max( n.Y, 0.2f );
+	}
+
 	public float Clearance
 	{
 		get
@@ -111,7 +123,8 @@ public partial class Stingray : Creature
 			foreach ( var (p, d) in new[] { (new Vector3( 0f, -0.06f, 0f ), 0f), (new Vector3( -HalfSpan, 0f, 0.12f ), dip), (new Vector3( HalfSpan, 0f, 0.12f ), dip), (new Vector3( 0f, 0f, -HalfLength ), 0f), (new Vector3( 0f, 0f, HalfLength ), 0f) } )
 			{
 				var w = body.GlobalTransform * p;
-				lowest = MathF.Min( lowest, w.Y - d * ModelScale - Ground( w ) );
+				// In the ship against its deck: its wings may brush the saloon's tables (kept clear of them it was lifted out through the roof).
+				lowest = MathF.Min( lowest, w.Y - d * ModelScale - (inShip ? DeckAt( w ) : Ground( w )) );
 			}
 			return lowest;
 		}
@@ -123,6 +136,8 @@ public partial class Stingray : Creature
 	float Ground( Vector3 at, bool ray = true )
 	{
 		var g = Sculpt.GroundAt( at );
+		// In the heeled ship the worked out ground is its deck's plane (the sand under the hull let a banked wing into the deck between rays).
+		if ( inShip ) g = MathF.Max( g, DeckAt( at ) );
 		if ( ray ) g = MathF.Max( g, Sculpt.FloorBelow( this, at + Vector3.Up * 0.6f, 30f ) );
 		return g == float.MinValue ? at.Y - 30f : g;
 	}
@@ -138,14 +153,27 @@ public partial class Stingray : Creature
 		var pose = body is not null && IsInstanceValid( body ) ? body.GlobalTransform : GlobalTransform.ScaledLocal( Vector3.One * ModelScale );
 		var dip = (0.11f * 1.6f + 0.16f * MathF.Abs( bankV ) + 0.34f * droop + 0.42f * MathF.Abs( stroke )) * ModelScale;
 		var rays = sinceGround > 0.1f;
-		if ( rays ) sinceGround = 0f;
+		if ( rays )
+		{
+			sinceGround = 0f;
+			inShip = ShipWreck.Placed && ShipWreck.Inside( p );
+			if ( inShip )
+			{
+				shipFloor = Sculpt.FloorBelow( this, p, 30f );
+				var up = Trace.Ray( this, p, p + Vector3.Up * 30f, Layers.World );
+				shipCeiling = up.Hit ? up.HitPosition.Y : float.MaxValue;
+			}
+		}
 		var need = float.MinValue;
 		float Need( Vector3 local, float extra )
 		{
 			var w = pose * local;
-			var g = Ground( w with { Y = MathF.Max( w.Y, p.Y ) }, rays );
+			// Under a ceiling (the ship, 12/7) a nose pitched up through it found the deck above as its ground, and the
+			// king was lifted out through the roof: there the rays start at the body's height.
+			var from = inShip ? p.Y : MathF.Max( w.Y, p.Y );
+			var g = Ground( w with { Y = from }, rays );
 			// Where this point will be in a moment too (a wing tip swinging onto a rock between rays).
-			if ( rays && velocity.LengthSquared() > 0.25f ) g = MathF.Max( g, Ground( (w + velocity.Flat() * 0.3f) with { Y = MathF.Max( w.Y, p.Y ) }, true ) );
+			if ( rays && velocity.LengthSquared() > 0.25f ) g = MathF.Max( g, Ground( (w + velocity.Flat() * 0.3f) with { Y = from }, true ) );
 			// The middle has to be this high for this point to clear its ground.
 			need = MathF.Max( need, g - (w.Y - pose.Origin.Y) + extra );
 			return g;
@@ -159,6 +187,9 @@ public partial class Stingray : Creature
 		if ( rays ) rayGround = need;
 		// Between rays: the analytic heights, never below what the last rays saw near here.
 		groundMax = rays ? need : MathF.Max( need, rayGround - 0.05f );
+		// In the ship (12/7): tables and chandeliers under a wing tip ratcheted it up until its nose found the deck above
+		// and it was lifted out through the roof. There its ground is at most a little over the floor under its middle.
+		if ( inShip ) groundMax = MathF.Min( groundMax, shipFloor + 1.2f * Size );
 		var s = ModelScale;
 		groundPitch = MathX.Clamp( MathF.Atan2( hN - hT, 2f * HalfLength * s ), -0.45f, 0.45f );
 		groundRoll = MathX.Clamp( MathF.Atan2( hR - hL, 2f * HalfSpan * s ), -0.45f, 0.45f );
@@ -177,7 +208,7 @@ public partial class Stingray : Creature
 		OilFrame( dt );
 		if ( King ) KingFrame( dt );
 		GoreFrame( dt );
-		if ( TrackClearance && !IsDead && !Puppet && !Underground && Clearance is var clear && clear < LowestClearance ) { LowestClearance = clear; LowestWhen = $"{act}{(watched ? " watched" : "")} at {(float)sinceAct:0.00} s"; }
+		if ( TrackClearance && !IsDead && !Puppet && !Underground && Clearance is var clear && clear < LowestClearance ) { LowestClearance = clear; LowestWhen = $"{act}{(watched ? " watched" : "")} at {(float)sinceAct:0.00} s"; LowestWhere = inShip ? "in the ship" : "outside"; }
 	}
 
 	/// <summary>
@@ -188,6 +219,14 @@ public partial class Stingray : Creature
 	{
 		if ( IsDead || Puppet || Underground || body is null ) return;
 		SampleGround();
+		// Under the ship's ceilings, never up through them.
+		var over = GlobalPosition.Y - (shipCeiling - 0.6f * Size);
+		if ( inShip && over > 0f )
+		{
+			GlobalPosition += Vector3.Down * over;
+			body.GlobalPosition += Vector3.Down * over;
+			ySpeed = MathF.Min( ySpeed, 0f );
+		}
 		var lift = groundMax + Clear - GlobalPosition.Y;
 		if ( lift <= 0f ) return;
 		GlobalPosition += Vector3.Up * lift;

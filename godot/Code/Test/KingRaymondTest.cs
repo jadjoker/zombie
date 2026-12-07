@@ -69,29 +69,45 @@ public partial class AutoTest
 			king.GlobalPosition = at with { Y = Sculpt.GroundAt( at ) + king.CruiseHeight };
 			if ( !face.Flat().IsNearlyZero() ) king.GlobalBasis = Shapes.LookAt( face.Flat() );
 		}
-		void Hold() => player.GlobalPosition = player.GlobalPosition with { X = open.X, Z = open.Z };
+		var stand = open;
+		void Hold() => player.GlobalPosition = player.GlobalPosition with { X = stand.X, Z = stand.Z };
 		// Left to fight on his own (playtest: on wave 15 he lay on the floor and never carpet bombed): he gets off the sand
 		// and picks his big attacks, the carpet bomb among them.
 		{
 			survivor.Health.Invulnerable = true;
+			// The ship stage (issue #77): he comes in the dining saloon, so the player stands there with him.
+			if ( AreaTwo.ShipLevel && ShipWreck.Placed )
+			{
+				stand = ShipWreck.World( ShipWreck.Rooms.First( r => r.Name == "dining" ).Local );
+				player.GlobalPosition = stand;
+				player.Velocity = Vector3.Zero;
+			}
 			var acts = new HashSet<string>();
+			var bombsWere = KingRaymond.BombsDropped;
 			var last = "";
 			var high = 0f;
 			var log = new System.Text.StringBuilder();
-			for ( var t = 0f; t < 60f && !(acts.Contains( "BombRun" ) && high > 2f); t += 0.1f )
+			// Off the floor under him: the sand, or the ship's deck in the ship stage.
+			float Up() { var p = king.GlobalPosition; return p.Y - (ShipWreck.Placed && ShipWreck.Inside( p ) ? Sculpt.FloorBelow( king, p, 30f ) : Sculpt.GroundAt( p )); }
+			// A run cut short by the saloon's pillars can be over between two looks: the bombs it dropped count too.
+			bool Bombed() => acts.Contains( "BombRun" ) || KingRaymond.BombsDropped > bombsWere;
+			for ( var t = 0f; t < 60f && !(Bombed() && high > 2f); t += 0.1f )
 			{
 				Hold();
 				var name = king.ActName;
-				if ( name != last ) { log.Append( $"{t:0.0}s {name} y+{king.GlobalPosition.Y - Sculpt.GroundAt( king.GlobalPosition ):0.0}, " ); last = name; }
+				if ( name != last ) { log.Append( $"{t:0.0}s {name} y+{Up():0.0} in {ShipWreck.Inside( king.GlobalPosition )} at {ShipWreck.Frame.AffineInverse() * king.GlobalPosition:0.0}, " ); last = name; }
 				acts.Add( name );
-				high = MathF.Max( high, king.GlobalPosition.Y - Sculpt.GroundAt( king.GlobalPosition ) );
+				high = MathF.Max( high, Up() );
 				await Wait( 0.1f );
 			}
-			GD.Print( $"[autotest] kingray: on his own: {log}highest {high:0.0} m off the sand" );
+			GD.Print( $"[autotest] kingray: on his own: {log}highest {high:0.0} m off the floor, {king.GlobalPosition.DistanceTo( player.GlobalPosition ):0.0} m from the player at the end" );
 			Check( high > 2f, $"the king never got off the sand on his own ({high:0.0} m)" );
-			Check( acts.Contains( "BombRun" ), "the king never carpet bombed on his own in 60 s" );
+			Check( Bombed(), "the king never carpet bombed on his own in 60 s" );
 		}
 
+		stand = open;
+		player.GlobalPosition = open + Vector3.Up * 0.1f;
+		player.Velocity = Vector3.Zero;
 		Place( open + ahead * 9f, -ahead );
 		king.Calm();
 		DevFlags.FreezeEnemies = true;
@@ -422,7 +438,7 @@ public partial class AutoTest
 		}
 
 		// The ground: nothing of him went into it (except while buried).
-		GD.Print( $"[autotest] kingray: lowest clearance over the ground {Stingray.LowestClearance:0.00} m ({Stingray.LowestWhen})" );
+		GD.Print( $"[autotest] kingray: lowest clearance over the ground {Stingray.LowestClearance:0.00} m ({Stingray.LowestWhen}, {Stingray.LowestWhere})" );
 		Check( Stingray.LowestClearance > 0f, $"part of King Raymond went into the ground ({Stingray.LowestClearance:0.00} m)" );
 
 		// He dies: crown and all come apart, and nothing of his attacks stays.

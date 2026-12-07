@@ -1054,6 +1054,12 @@ line here with every change.
   wreck or under its vines blocked it for good; now open water over a spot 4 m round them will do (`SkyNear`), it can start
   from 3 m (was 6: up close he only ever flicked; the climb backs off), and once it is twice `BombCooldown` overdue it
   comes before anything else, the flick too.
+  In the ship (12/7, issue #77: wave 15 is in the dining saloon and he never carpet bombed, his checks wanted 11 m of open
+  water): `BombRoom` lets him bomb under a ceiling from as high as it allows (`IndoorBombMin` 3.5 m over the player's floor),
+  the marks land on the deck (`CueGround`), not the sand under the hull. Sting rays in the ship (`Stingray.inShip`) ray
+  for the floor from their body's height, keep their ground within 1.2 x size of the floor under their middle (tables and
+  chandeliers under a wing had ratcheted him up through the roof and out of the ship), stay under the ceiling, and take
+  the heeled deck's plane as their worked out ground (`DeckAt`). `--kingray` stands the player in the saloon for "on his own".
 - Six-pack eels (`Creatures/SixPack.cs`, issue #63, "No Dumping"; user's ask: the floating spotted eel, the Bloober, becomes
   six small ones in a six-pack ring): the wave's `EnemyKind.Bloober` spawner makes a `SixPack` (one wave enemy, Bloober
   health), which makes six `Bloober`s with `Small` (`MakeSmall`: 7 segments, head 5.5, bite 4) each with a sixth of the health,

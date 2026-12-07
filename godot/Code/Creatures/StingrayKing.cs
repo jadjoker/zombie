@@ -73,6 +73,11 @@ public partial class Stingray
 	public float BombDamage = 30f;
 	public float BombRadius = 2.6f;
 	public float BombCooldown = 13f;
+	/// <summary> Inside the ship (issue #77, wave 15 in the dining saloon) he bombs from as high as the room lets him, if
+	/// that is at least this much over the player's floor. </summary>
+	public const float IndoorBombMin = 3.5f;
+	/// <summary> How high over the player's floor this carpet bomb flies (`BombHeight` outside, less under a ceiling). </summary>
+	float bombLift = 9f;
 	// The sand ambush.
 	public const float BurrowTime = 0.9f, BuriedMax = 5.5f, EruptCue = 0.85f, EruptRise = 0.35f;
 	public float BuriedSpeed = 6.5f;
@@ -161,7 +166,7 @@ public partial class Stingray
 		if ( sinceAct < kingWait ) return;
 		// Long overdue (twice `BombCooldown`): the carpet bomb comes before anything else, the flick too (playtest #27: a
 		// player close to him only ever got flicked, and he never left the floor to bomb).
-		if ( sinceSpecial >= KingGap && sinceBomb > BombCooldown * 2f && dist < 26f && SkyClear( pos, BombHeight + 2f ) && SkyNear( feet, BombHeight + 2f ) )
+		if ( sinceSpecial >= KingGap && sinceBomb > BombCooldown * 2f && dist < 26f && BombRoom( pos, feet ) )
 		{
 			sinceSpecial = 0f;
 			kingWait = Rest();
@@ -175,7 +180,7 @@ public partial class Stingray
 		if ( dist < RingReach * 0.65f && sinceShock > ShockCooldown && SkyClear( pos, 4f ) ) options.Add( Act.ShockRise );
 		// Open water over him and over the player or just beside them (playtest: a player by the wreck or under its vines
 		// blocked the bomb for good, and he only did his low moves on the floor).
-		var bombSky = dist > 3f && dist < 26f && sinceBomb > BombCooldown && SkyClear( pos, BombHeight + 2f ) && SkyNear( feet, BombHeight + 2f );
+		var bombSky = dist > 3f && dist < 26f && sinceBomb > BombCooldown && BombRoom( pos, feet );
 		if ( bombSky ) options.Add( Act.BombClimb );
 		if ( dist > 7f && sinceBurrow > BurrowCooldown && OpenSand( pos ) && OpenSand( feet ) && OnGround( prey ) ) options.Add( Act.Burrow );
 		if ( dist > 5f && dist < 24f && sinceSpill > SpillCooldown ) options.Add( Act.SpillRun );
@@ -186,6 +191,27 @@ public partial class Stingray
 		sinceSpecial = 0f;
 		kingWait = Rest();
 		Begin( pick );
+	}
+
+	/// <summary> In the ship (its floors, not the sand under it). </summary>
+	bool Indoors( Vector3 at ) => ShipWreck.Placed && ShipWreck.Inside( at );
+
+	/// <summary>
+	/// Room for the carpet bomb. Outside: open water over him and over (or beside) the player, at `BombHeight`. Inside the
+	/// ship (12/7: on wave 15 in the saloon he never bombed, the ceiling blocked it): as high as the ceiling over the
+	/// player allows, if that is at least `IndoorBombMin`. Sets `bombLift`.
+	/// </summary>
+	bool BombRoom( Vector3 pos, Vector3 feet )
+	{
+		if ( !Indoors( pos ) && !Indoors( feet ) )
+		{
+			bombLift = BombHeight;
+			return SkyClear( pos, BombHeight + 2f ) && SkyNear( feet, BombHeight + 2f );
+		}
+		var roof = Trace.Ray( this, feet + Vector3.Up * 0.5f, feet + Vector3.Up * (BombHeight + 2f), Layers.World );
+		var room = roof.Hit ? roof.HitPosition.Y - feet.Y : BombHeight + 2f;
+		bombLift = MathF.Min( BombHeight, room - 1.2f * Size );
+		return bombLift >= IndoorBombMin;
 	}
 
 	/// <summary> Open water over the spot or over one of eight spots 4 m round it. </summary>
@@ -224,6 +250,7 @@ public partial class Stingray
 	/// <summary> The ground under a point for his cues and rings: the sand where there is some, else the first floor below. </summary>
 	float CueGround( Vector3 at )
 	{
+		if ( Indoors( at ) ) return Sculpt.FloorBelow( this, at, 30f );   // the ship's floor, not the sand under the hull
 		var g = Sculpt.GroundAt( at );
 		return g != float.MinValue ? g : Sculpt.FloorBelow( this, at, 30f );
 	}
@@ -253,7 +280,7 @@ public partial class Stingray
 				// Up high, keeping some way off.
 				Face( dir, 2f, dt );
 				var floor = MathF.Max( Ground( feet, false ), groundMax );
-				wantY = floor + BombHeight;
+				wantY = floor + bombLift;
 				wish = dist < 7f ? -dir * 3f : dist > 12f ? dir * 3f : Vector3.Zero;
 				var roof = Trace.Ray( this, pos, pos + Vector3.Up * 1.2f * Size, Layers.World ).Hit;
 				if ( (pos.Y > wantY - 0.6f && a > 0.8f) || a > 3f || roof ) { Begin( Act.BombMark ); AimLine( feet, pos ); }

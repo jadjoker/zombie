@@ -4433,13 +4433,18 @@ public partial class AutoTest : Node
 			GD.Print( $"[autotest] breach: at {tp.GlobalPosition}, {tp.GlobalPosition.Flat().Length():0.0} m from the middle, hull {(drop is null ? -1f : drop.Position.Y):0.0} m up, landed {tp.Landed}" );
 			if ( shots is not null && !tp.Landed )
 			{
-				var lookUp = tp.GlobalPosition + Vector3.Up * 40f;
-				var camFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 3f, 45f );
+				// The whole liner coming down, seen from well back across the basin.
+				var lookUp = tp.GlobalPosition + Vector3.Up * 70f;
+				var camFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 20f, 175f );
 				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (lookUp - camFrom).Normalized(), Vector3.Up ), camFrom );
+				await Wait( 2.2f );
 				await Shot( "breach_falling" );
+				for ( var i = 0; i < 100 && !tp.Landed && drop is not null && drop.Position.Y > 60f; i++ ) await Wait( 0.02f );
+				lookUp = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 20f, -14f );
+				await Shot( "breach_diving" );
 				player.CameraOverride = null;
 			}
-			for ( var i = 0; i < 100 && !tp.Landed; i++ ) await Wait( 0.05f );
+			for ( var i = 0; i < 200 && !tp.Landed; i++ ) await Wait( 0.05f );
 			if ( shots is not null )
 			{
 				await Wait( 0.35f );
@@ -4447,6 +4452,11 @@ public partial class AutoTest : Node
 				var camFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 18f, 6f, 40f );
 				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (at - camFrom).Normalized(), Vector3.Up ), camFrom );
 				await Shot( "breach_impact" );
+				var wideAt = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 18f, -14f );
+				var wideFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( -30f, 30f, 160f );
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (wideAt - wideFrom).Normalized(), Vector3.Up ), wideFrom );
+				await Wait( 1.5f );
+				await Shot( "breach_wreck_wide" );
 				player.CameraOverride = null;
 			}
 			await Wait( 1.5f );

@@ -113,9 +113,11 @@ public static partial class PinballFx
 	public static Vector3 AimPoint( Creature c )
 	{
 		if ( PartsOf( c ) is not { } parts ) return c.GlobalPosition + Vector3.Up * 0.4f;
+		// A part shot off this frame is already gone (a crewman's arm, a shrimp's claw).
 		var sum = Vector3.Zero;
-		foreach ( var p in parts ) sum += p.GlobalPosition;
-		return sum / parts.Count;
+		var n = 0;
+		foreach ( var p in parts ) if ( GodotObject.IsInstanceValid( p ) ) { sum += p.GlobalPosition; n++; }
+		return n > 0 ? sum / n : c.GlobalPosition + Vector3.Up * 0.4f;
 	}
 
 	/// <summary> Parts spread further than this from their middle: a big one (a boss), aimed at part by part. </summary>
@@ -126,7 +128,7 @@ public static partial class PinballFx
 	{
 		if ( PartsOf( c ) is not { } parts ) return false;
 		var middle = AimPoint( c );
-		foreach ( var p in parts ) if ( p.GlobalPosition.DistanceSquaredTo( middle ) > BigSpread * BigSpread ) return true;
+		foreach ( var p in parts ) if ( GodotObject.IsInstanceValid( p ) && p.GlobalPosition.DistanceSquaredTo( middle ) > BigSpread * BigSpread ) return true;
 		return false;
 	}
 
@@ -143,6 +145,7 @@ public static partial class PinballFx
 		float weakD = float.MaxValue, anyD = float.MaxValue;
 		foreach ( var p in parts )
 		{
+			if ( !GodotObject.IsInstanceValid( p ) ) continue;
 			var d = p.GlobalPosition.DistanceSquaredTo( from );
 			if ( c.WeakSpot( p.Index ) && d < weakD ) { weakD = d; weak = p; }
 			if ( d < anyD ) { anyD = d; any = p; }

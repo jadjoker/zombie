@@ -20,12 +20,24 @@ public partial class Teleporter : Node3D
 	/// <summary> On the shore when the ship is the second stage (issue #77): the way on is a breach in the liner's hull, not a pad. </summary>
 	public bool Breach { get; private set; }
 	public const float BreachReach = 2.2f;
-	/// <summary> The hull comes down out of the sky first (user's ask): it falls this far over `BreachFall` seconds and hits. </summary>
-	public const float BreachHeight = 160f, BreachFall = 3.2f;
+	/// <summary>
+	/// The whole liner comes down out of the sky first (user's ask): it dives bow first from this high over `BreachFall`
+	/// seconds, coming in from astern; the bow strikes, then the rest of it slams down over `SlamTime`.
+	/// </summary>
+	public const float BreachHeight = 280f, BreachFall = 4.6f, SlamTime = 0.6f, BowPitch = 0.14f, ComeIn = 80f;
 	/// <summary> How far the hit throws players and stuns creatures (metres). </summary>
 	public const float BlastReach = 45f;
 	Node3D drop, look;
 	MeshInstance3D shadow;
+	Transform3D shipPlace;
+	LinerShell.Parts liner;
+	float slam = -1f;
+	// After the hit: the forward funnel and foremast topple, the hull rocks and settles, silt rains down.
+	float topple = -1f, settle = -1f, rain = -1f;
+	bool funnelDown, mastDown;
+	// The murk thins while it falls so the whole ship can be seen coming, and thickens again after.
+	Godot.Environment murk;
+	float murkEnd, murkDensity, murkBack = -1f;
 	bool landed;
 	public bool Landed => landed;
 	float aftershock;
@@ -133,7 +145,19 @@ public partial class Teleporter : Node3D
 		}
 	}
 
-	public override void _ExitTree() { if ( Current == this ) Current = null; }
+	public override void _ExitTree()
+	{
+		if ( Current == this ) Current = null;
+		if ( murk is not null && murkBack < 1f ) Murk( 0f );
+	}
+
+	/// <summary> How clear the water is for the fall: 0 the level's own murk, 1 clear enough to see the whole liner. </summary>
+	void Murk( float clear )
+	{
+		if ( murk is null || !IsInstanceValid( murk ) ) return;
+		murk.FogDepthEnd = Mathf.Lerp( murkEnd, MathF.Max( murkEnd, 420f ), clear );
+		murk.VolumetricFogDensity = Mathf.Lerp( murkDensity, murkDensity * 0.15f, clear );
+	}
 
 	static StandardMaterial3D Glow( Color c, float e, float alpha = 1f ) => new()
 	{
@@ -266,7 +290,16 @@ public partial class Teleporter : Node3D
 		// Face the basin's middle; clear the sea props from where the hull stands.
 		var toMiddle = (-GlobalPosition).Flat();
 		if ( toMiddle.LengthSquared() > 0.01f ) GlobalBasis = new Basis( Vector3.Up, MathF.Atan2( toMiddle.X, toMiddle.Z ) );
-		if ( GetParent() is Node3D level ) AreaTwo.ClearAround( level, new List<Vector3> { GlobalPosition, GlobalPosition + GlobalBasis * new Vector3( -10f, 0f, -2f ), GlobalPosition + GlobalBasis * new Vector3( 10f, 0f, -2f ) }, 9f );
+		if ( GetParent() is Node3D level )
+		{
+			var along = new List<Vector3>();
+			for ( var x = -LinerShell.Half; x <= LinerShell.Half; x += 12f )
+				// Behind it where the hull lies, and a strip in front so it can be seen from across the basin.
+				foreach ( var z in new[] { 18f, 8f, -2f, -14f, -26f } ) along.Add( GlobalPosition + GlobalBasis * new Vector3( x, 0f, z ) );
+			AreaTwo.ClearAround( level, along, 10f );
+		}
+		murk = GetTree().CurrentScene?.FindChildren( "*", "WorldEnvironment", true, false ).OfType<WorldEnvironment>().FirstOrDefault()?.Environment;
+		if ( murk is not null ) { murkEnd = murk.FogDepthEnd; murkDensity = murk.VolumetricFogDensity; }
 		var red = ShipTextures.Scanned( ShipTextures.Paint, new Color( 0.72f, 0.2f, 0.14f ), 3f );
 		var black = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.62f, 0.62f, 0.66f ), 4f );
 		var white = ShipTextures.Scanned( ShipTextures.Paint, Colors.White, 3f );
@@ -281,11 +314,14 @@ public partial class Teleporter : Node3D
 		look = new Node3D { Name = "Look" };
 		drop.AddChild( look );
 		// Its shadow on the sand, growing and darkening as it comes.
-		shadow = new MeshInstance3D { Name = "Shadow", Mesh = new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 0.05f, RadialSegments = 32 }, Position = new Vector3( 0f, 0.08f, -4f ), Scale = new Vector3( 4f, 1f, 2f ),
+		shadow = new MeshInstance3D { Name = "Shadow", Mesh = new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 0.05f, RadialSegments = 32 }, Position = new Vector3( 0f, 0.08f, -13f ), Scale = new Vector3( 20f, 1f, 6f ),
 			MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color( 0f, 0f, 0f, 0.15f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } };
 		AddChild( shadow );
 		// The hull leans back (the ship lies heeled over); `Plate` puts a box on its face.
 		var lean = new Basis( Vector3.Right, -0.38f );
+		// The rest of the liner, bow to stern, round this section.
+		shipPlace = new Transform3D( lean, new Vector3( 0f, 0f, -1.2f ) );
+		liner = LinerShell.Build( look, body, shipPlace );
 		void Plate( Material m, Vector3 centre, Vector3 size, bool solid = true )
 		{
 			var at = lean * centre + new Vector3( 0f, 0f, -1.2f );
@@ -366,31 +402,56 @@ public partial class Teleporter : Node3D
 		var t = (float)born;
 		if ( !landed )
 		{
-			// Falling, faster and faster, with a slow roll that settles as it lands; the ground trembles more as it nears.
-			var k = Mathf.Clamp( t / BreachFall, 0f, 1f );
-			drop.Position = new Vector3( 0f, BreachHeight * (1f - k * k), 0f );
-			drop.Rotation = new Vector3( 0.25f * (1f - k), 0f, 0.12f * (1f - k) * MathF.Sin( t * 1.7f ) );
-			shadow.Scale = new Vector3( Mathf.Lerp( 4f, 26f, k ), 1f, Mathf.Lerp( 2f, 9f, k ) );
-			((StandardMaterial3D)shadow.MaterialOverride).AlbedoColor = new Color( 0f, 0f, 0f, Mathf.Lerp( 0.1f, 0.7f, k ) );
-			foreach ( var p in PlayerSurvivor.All ) p.Juice?.Shake( dt * 0.5f * k * k );
-			// A wake of bubbles streaming off its top edge as it plunges, thicker the faster it goes.
-			for ( var i = 0; i < (int)(dt * 120f * k) + 1; i++ )
-				WaterBubble.Create( drop.GlobalPosition + GlobalBasis * new Vector3( Rng.Float( -22f, 22f ), Rng.Float( 18f, 24f ), Rng.Float( -3f, 1f ) ), Rng.Float( 0.3f, 1.2f ), 0f, Rng.Float( 1f, 2.5f ) );
-			if ( k >= 1f ) Land();
+			// Falling bow first, faster and faster, coming in from astern with a slow roll; the bow strikes, then the
+			// stern slams down (the bow's foot stays put as it pivots).
+			float pitch;
+			if ( slam < 0f )
+			{
+				var k = Mathf.Clamp( t / BreachFall, 0f, 1f );
+				pitch = Mathf.Lerp( 0.42f, BowPitch, k );
+				drop.Position = new Vector3( LinerShell.Half * (1f - MathF.Cos( pitch )) - ComeIn * (1f - k), LinerShell.Half * MathF.Sin( pitch ) + BreachHeight * (1f - k * k), 0f );
+				drop.Rotation = new Vector3( 0.22f * (1f - k), 0f, -pitch + 0.04f * (1f - k) * MathF.Sin( t * 1.3f ) );
+				shadow.Scale = new Vector3( Mathf.Lerp( 30f, 125f, k ), 1f, Mathf.Lerp( 8f, 18f, k ) );
+				shadow.Position = new Vector3( -ComeIn * (1f - k), 0.08f, -13f );
+				((StandardMaterial3D)shadow.MaterialOverride).AlbedoColor = new Color( 0f, 0f, 0f, Mathf.Lerp( 0.1f, 0.7f, k ) );
+				foreach ( var p in PlayerSurvivor.All ) p.Juice?.Shake( dt * 0.6f * k * k );
+				Murk( Mathf.Clamp( t / 0.8f, 0f, 1f ) );
+				// A wake of bubbles streaming off its whole length as it plunges, thicker the faster it goes.
+				for ( var i = 0; i < (int)(dt * 260f * k) + 1; i++ )
+					WaterBubble.Create( look.GlobalTransform * (shipPlace * new Vector3( Rng.Float( -LinerShell.Half, LinerShell.Half ), Rng.Float( LinerShell.Deck, LinerShell.Deck + 14f ), Rng.Float( -LinerShell.Beam, 0f ) )), Rng.Float( 0.4f, 1.6f ), 0f, Rng.Float( 1f, 2.5f ) );
+				// Silt and old sea pouring off its bottom, left hanging behind as it drops: long trails up into the murk.
+				for ( var i = 0; i < (int)(dt * 90f) + 1; i++ )
+					GpuFx.SandPuff( ShipPoint( Rng.Float( -LinerShell.Half + 5f, LinerShell.Half - 10f ), LinerShell.Keel + Rng.Float( 0f, 3f ), Rng.Float( -LinerShell.Beam, 0f ) ), Rng.InSphere( 1f ) * 1.5f, new Color( 0.5f, 0.46f, 0.38f ), Rng.Float( 3f, 7f ), Rng.Float( 2f, 3.5f ) );
+				foreach ( var f in liner.Funnels )
+					if ( Rng.Float() < dt * 12f ) WaterBubble.Create( f.GlobalTransform * new Vector3( Rng.Float( -2f, 2f ), 18.5f, Rng.Float( -2f, 2f ) ), Rng.Float( 0.5f, 1.5f ), 0f, Rng.Float( 1.5f, 3f ) );
+				if ( k >= 1f ) { slam = 0f; BowHit(); }
+				return;
+			}
+			slam += dt;
+			var sl = Mathf.Clamp( slam / SlamTime, 0f, 1f );
+			pitch = BowPitch * (1f - sl * sl);
+			drop.Position = new Vector3( LinerShell.Half * (1f - MathF.Cos( pitch )), LinerShell.Half * MathF.Sin( pitch ), 0f );
+			drop.Rotation = new Vector3( 0f, 0f, -pitch );
+			foreach ( var p in PlayerSurvivor.All ) p.Juice?.Shake( dt * 1.5f );
+			// The hull ploughs in from the bow aft as it comes down: sand thrown up where it touches.
+			var touch = LinerShell.Half - (LinerShell.Half * 2f) * sl;
+			for ( var i = 0; i < 6; i++ )
+				GpuFx.SandPuff( GlobalPosition + GlobalBasis * new Vector3( touch + Rng.Float( -10f, 30f ), 0.5f, Rng.Float( 0f, 4f ) ), GlobalBasis * new Vector3( Rng.Float( -2f, 2f ), Rng.Float( 6f, 14f ), Rng.Float( 3f, 9f ) ), new Color( 0.62f, 0.56f, 0.44f ), Rng.Float( 3f, 6f ), Rng.Float( 1.5f, 2.5f ) );
+			if ( sl >= 1f ) Land();
 			return;
 		}
 		// The rebound: up a couple of metres, down, a smaller hop, settled; each touch down another jolt.
 		if ( bounce >= 0f )
 		{
 			bounce += dt;
-			var h = bounce < 0.55f ? 2.2f * MathF.Sin( bounce / 0.55f * MathF.PI ) : bounce < 0.85f ? 0.5f * MathF.Sin( (bounce - 0.55f) / 0.3f * MathF.PI ) : 0f;
+			var h = bounce < 0.55f ? 3f * MathF.Sin( bounce / 0.55f * MathF.PI ) : bounce < 0.85f ? 0.5f * MathF.Sin( (bounce - 0.55f) / 0.3f * MathF.PI ) : 0f;
 			drop.Position = new Vector3( 0f, h, 0f );
-			drop.Rotation = new Vector3( 0.04f * h, 0f, 0.02f * h );
+			drop.Rotation = new Vector3( 0.01f * h, 0f, 0.004f * h );
 			// Squash on the hit, springing back: wider and lower, then a little taller, then still.
-			var sq = 0.09f * MathF.Exp( -bounce * 5f ) * MathF.Cos( bounce * 26f );
+			var sq = 0.02f * MathF.Exp( -bounce * 5f ) * MathF.Cos( bounce * 26f );
 			look.Scale = new Vector3( 1f + sq, 1f - sq * 1.4f, 1f + sq * 0.5f );
 			if ( bounce >= 0.55f && bounce - dt < 0.55f ) Thud( 0.7f );
-			if ( bounce >= 0.85f ) { bounce = -1f; drop.Position = Vector3.Zero; drop.Rotation = Vector3.Zero; look.Scale = Vector3.One; Thud( 0.4f ); }
+			if ( bounce >= 0.85f ) { bounce = -1f; drop.Position = Vector3.Zero; drop.Rotation = Vector3.Zero; look.Scale = Vector3.One; Thud( 0.4f ); settle = 0f; Sfx.Play( "hull_groan", GlobalPosition, 1f, 0.6f ); }
 		}
 		// Aftershocks, long and rolling, with a couple of late jolts.
 		if ( aftershock > 0f )
@@ -400,6 +461,8 @@ public partial class Teleporter : Node3D
 			if ( aftershock < 2.4f && aftershock + dt >= 2.4f ) Thud( 0.5f );
 			if ( aftershock < 1.2f && aftershock + dt >= 1.2f ) Thud( 0.3f );
 		}
+		if ( murkBack >= 0f && murkBack < 1f ) { murkBack = MathF.Min( 1f, murkBack + dt / 7f ); Murk( 1f - murkBack ); }
+		AfterHit( dt );
 		glow.LightEnergy = 1f + 0.35f * MathF.Sin( t * 1.3f );
 		if ( Rng.Float() < dt * 3f ) WaterBubble.Create( GlobalPosition + GlobalBasis * new Vector3( Rng.Float( -2.5f, 2.5f ), Rng.Float( 0.5f, 4f ), -1f ), Rng.Float( 0.2f, 0.5f ), 0f, Rng.Float( 1f, 2f ) );
 		if ( PlayerSurvivor.Local is { IsAlive: true } me && me.Controller is { } c && InReach( c ) ) Take( c );
@@ -415,6 +478,7 @@ public partial class Teleporter : Node3D
 		drop.Position = Vector3.Zero;
 		drop.Rotation = Vector3.Zero;
 		shadow.QueueFree();
+		murkBack = 0f;
 		born = 1.5f;
 		aftershock = 4.5f;
 		bounce = 0f;
@@ -440,9 +504,9 @@ public partial class Teleporter : Node3D
 			{
 				// Right under it: out from under first. Then the blast throws everyone near off their feet, away from it.
 				var local = GlobalBasis.Inverse() * (c.GlobalPosition - at);
-				if ( MathF.Abs( local.X ) < 24f && local.Z < 3f && local.Z > -14f )
+				if ( MathF.Abs( local.X ) < LinerShell.Half && local.Z < 3f && local.Z > -32f )
 					c.GlobalPosition = Nav.Closest( this, at + GlobalBasis * new Vector3( local.X, 0f, 6f ) ) + Vector3.Up * 0.3f;
-				var away = (c.GlobalPosition - at).Flat();
+				var away = (c.GlobalPosition - HullPoint( c.GlobalPosition )).Flat();
 				var d = away.Length();
 				if ( d < BlastReach )
 				{
@@ -457,10 +521,11 @@ public partial class Teleporter : Node3D
 		{
 			if ( !IsInstanceValid( cr ) ) continue;
 			var local = GlobalBasis.Inverse() * (cr.GlobalPosition - at);
-			if ( MathF.Abs( local.X ) < 23f && local.Z < 2f && local.Z > -14f && local.Y < 24f )
+			var near = cr.GlobalPosition.DistanceTo( HullPoint( cr.GlobalPosition ) );
+			if ( MathF.Abs( local.X ) < LinerShell.Half && local.Z < 2f && local.Z > -30f && local.Y < 40f )
 				cr.ReceiveShot( 0, 1_000_000f, Vector3.Down, cr.GlobalPosition, at + Vector3.Up * 20f, null, false );
-			else if ( cr.GlobalPosition.DistanceTo( at ) < BlastReach )
-				cr.Stun( 2.5f * (1f - cr.GlobalPosition.DistanceTo( at ) / BlastReach) + 0.5f );
+			else if ( near < BlastReach )
+				cr.Stun( 2.5f * (1f - near / BlastReach) + 0.5f );
 		}
 		// The loose plates tear off and tumble away.
 		if ( GetTree().CurrentScene is Node3D root )
@@ -479,16 +544,40 @@ public partial class Teleporter : Node3D
 				Fx.Expire( chunk, 14f );
 			}
 		loose.Clear();
+		// Every other lifeboat is torn out of its davits and flung.
+		if ( GetTree().CurrentScene is Node3D root2 )
+			for ( var i = 0; i < liner.Boats.Count; i += 2 )
+			{
+				var boat = liner.Boats[i];
+				if ( !IsInstanceValid( boat ) ) continue;
+				var where = boat.GlobalTransform;
+				boat.GetParent().RemoveChild( boat );
+				var chunk = new DebrisChunk { Name = "Torn Lifeboat", Size = 60f, Trail = true };
+				root2.AddChild( chunk );
+				chunk.GlobalTransform = new Transform3D( Basis.Identity, where.Origin );
+				boat.Transform = new Transform3D( where.Basis, Vector3.Zero );
+				chunk.AddChild( boat );
+				chunk.Velocity = (GlobalBasis * new Vector3( Rng.Float( -0.4f, 0.4f ), 0f, 1f )).Normalized() * Rng.Float( 400f, 900f ) + Vector3.Up * Rng.Float( 900f, 1600f );
+				chunk.Spin = Rng.InSphere( 1f ) * Rng.Float( 2f, 5f );
+				Fx.Expire( chunk, 16f );
+			}
+		topple = 0f;
+		rain = 0f;
+		// A curtain of sand thrown up the whole length of the hull, rolling out toward the basin.
+		for ( var i = 0; i < 260; i++ )
+			GpuFx.SandPuff( GlobalPosition + GlobalBasis * new Vector3( Rng.Float( -LinerShell.Half, LinerShell.Half ), Rng.Float( 0f, 2f ), Rng.Float( 0f, 5f ) ),
+				GlobalBasis * new Vector3( Rng.Float( -3f, 3f ), Rng.Float( 6f, 24f ), Rng.Float( 4f, 16f ) ), new Color( 0.62f, 0.56f, 0.44f ).Lerp( new Color( 0.35f, 0.32f, 0.27f ), Rng.Float() ), Rng.Float( 3f, 7f ), Rng.Float( 2f, 4f ) );
 		if ( GetTree().CurrentScene is { } scene )
-			foreach ( var (speed, reach) in new[] { (40f, 110f), (26f, 80f), (14f, 45f) } )
-				ShockRing.Send( scene, at + GlobalBasis * new Vector3( 0f, 0f, 2f ), speed, reach, 0f, 0f, this, sand: true );
-		var flash = new OmniLight3D { LightColor = new Color( 1f, 0.85f, 0.6f ), LightEnergy = 16f, OmniRange = 70f, ShadowEnabled = false, Position = new Vector3( 0f, 4f, 4f ) };
+			foreach ( var x in new[] { -80f, 0f, 80f } )
+				foreach ( var (speed, reach) in new[] { (40f, 110f), (24f, 70f) } )
+					ShockRing.Send( scene, at + GlobalBasis * new Vector3( x, 0f, 2f ), speed, reach, 0f, 0f, this, sand: true );
+		var flash = new OmniLight3D { LightColor = new Color( 1f, 0.85f, 0.6f ), LightEnergy = 16f, OmniRange = 120f, ShadowEnabled = false, Position = new Vector3( 0f, 4f, 4f ) };
 		AddChild( flash );
 		var fade = flash.CreateTween();
 		fade.TweenProperty( flash, "light_energy", 0f, 1.4f );
 		fade.TweenCallback( Callable.From( flash.QueueFree ) );
-		for ( var i = 0; i < 160; i++ )
-			WaterBubble.Create( at + GlobalBasis * new Vector3( Rng.Float( -26f, 26f ), Rng.Float( 0f, 6f ), Rng.Float( -3f, 10f ) ), Rng.Float( 0.4f, 1.6f ), Rng.Float( 0f, 0.6f ), Rng.Float( 2f, 5f ) );
+		for ( var i = 0; i < 260; i++ )
+			WaterBubble.Create( at + GlobalBasis * new Vector3( Rng.Float( -LinerShell.Half, LinerShell.Half ), Rng.Float( 0f, 6f ), Rng.Float( -3f, 10f ) ), Rng.Float( 0.4f, 1.6f ), Rng.Float( 0f, 0.6f ), Rng.Float( 2f, 5f ) );
 		Crater( at );
 	}
 
@@ -497,26 +586,33 @@ public partial class Teleporter : Node3D
 	{
 		var sceneRoot = GetTree().CurrentScene as Node3D;
 		if ( sceneRoot is null ) return;
-		foreach ( var x in new[] { -16f, 0f, 16f } )
+		// The ground gives way along the hull bow to stern, a beat apart, each with its own boom.
+		foreach ( var x in new[] { 100f, 60f, 20f, -20f, -60f, -100f } )
 		{
 			var spot = at + GlobalBasis * new Vector3( x, 0f, 2.5f );
-			DiveCrater.Build( this, spot, 1f );
-			var cloud = new SandCloud { Name = "Hull Cloud", Radius = 420f, Power = 1f };
-			sceneRoot.AddChild( cloud );
-			cloud.GlobalPosition = spot;
-			Fx.Expire( cloud, 9f );
+			var delay = (LinerShell.Half - x) / (LinerShell.Half * 2f) * 0.45f;
+			GetTree().CreateTimer( delay, false ).Timeout += () =>
+			{
+				if ( !IsInstanceValid( this ) || !IsInstanceValid( sceneRoot ) ) return;
+				DiveCrater.Build( this, spot, 1f );
+				Sfx.Play( "rock_crumble", spot, 1f, Rng.Float( 0.5f, 0.7f ) );
+				var cloud = new SandCloud { Name = "Hull Cloud", Radius = 420f, Power = 1f };
+				sceneRoot.AddChild( cloud );
+				cloud.GlobalPosition = spot;
+				Fx.Expire( cloud, 9f );
+			};
 		}
 		var rock = ShipTextures.Scanned( ShipTextures.Rock, new Color( 0.85f, 0.8f, 0.7f ), 0.6f );
 		var mud = ShipTextures.Scanned( ShipTextures.Mud, Colors.White, 0.6f );
 		var shard = ShipTextures.Scanned( ShipTextures.Rust, Colors.White, 0.8f, 0.6f );
-		for ( var i = 0; i < 140; i++ )
+		for ( var i = 0; i < 180; i++ )
 		{
 			var big = i % 5 == 0;
 			var size = big ? Rng.Float( 18f, 40f ) : Rng.Float( 5f, 14f );
 			var outward = (GlobalBasis * new Vector3( Rng.Float( -0.8f, 0.8f ), 0f, 1f )).Normalized();
 			var chunk = new DebrisChunk { Name = "Hull Debris", Size = size, Trail = big };
 			sceneRoot.AddChild( chunk );
-			chunk.GlobalPosition = at + GlobalBasis * new Vector3( Rng.Float( -24f, 24f ), Rng.Float( 0.5f, 3f ), Rng.Float( 1f, 5f ) );
+			chunk.GlobalPosition = at + GlobalBasis * new Vector3( Rng.Float( -LinerShell.Half, LinerShell.Half ), Rng.Float( 0.5f, 3f ), Rng.Float( 1f, 5f ) );
 			chunk.Rotation = Rng.InSphere( 3f );
 			var tint = new Color( 0.62f, 0.55f, 0.43f ).Lerp( new Color( 0.3f, 0.27f, 0.24f ), Rng.Float() );
 			if ( big ) chunk.AddChild( DiveCrater.Boulder( size / 110f, tint ) );
@@ -526,6 +622,100 @@ public partial class Teleporter : Node3D
 			chunk.Spin = Rng.InSphere( 1f ) * Rng.Float( 5f, 16f );
 			Fx.Expire( chunk, Rng.Float( 9f, 14f ) );
 		}
+	}
+
+	/// <summary> A point in the liner's own space, in the world (as it is now, falling or settled). </summary>
+	Vector3 ShipPoint( float x, float y, float z ) => look.GlobalTransform * (shipPlace * new Vector3( x, y, z ));
+
+	/// <summary>
+	/// After the hit: the forward funnel tears off its base and topples (a crash where it lands), the foremast snaps,
+	/// the hull rocks a while and settles with a groan, and silt rains back down over it.
+	/// </summary>
+	void AfterHit( float dt )
+	{
+		if ( topple >= 0f )
+		{
+			topple += dt;
+			// The funnel leans, slowly then all at once, over to the low side; the mast goes a moment later.
+			var fa = MathF.Min( 1.35f, 0.5f * MathF.Max( 0f, topple - 0.3f ) * MathF.Max( 0f, topple - 0.3f ) * 1.6f );
+			if ( liner.Funnels.Count > 0 ) liner.Funnels[0].Rotation = new Vector3( -fa, 0f, -fa * 0.25f );
+			if ( fa >= 1.35f && !funnelDown )
+			{
+				funnelDown = true;
+				var top = ShipPoint( LinerShell.Funnels[0] - 4f, LinerShell.Deck + 4f, -LinerShell.Beam - 4f );
+				Sfx.Play( "leviathan_crash", top, 1f, 0.75f );
+				Sfx.Play( "chariot_crash", top, 1f, 0.5f );
+				foreach ( var p in PlayerSurvivor.All ) p.Juice?.Shake( 0.45f );
+				for ( var i = 0; i < 40; i++ ) GpuFx.SandPuff( top + Rng.InSphere( 6f ), Rng.InSphere( 1f ) * 6f + Vector3.Up * 4f, new Color( 0.3f, 0.28f, 0.25f ), Rng.Float( 2f, 5f ), Rng.Float( 1.5f, 2.5f ) );
+				for ( var i = 0; i < 40; i++ ) WaterBubble.Create( top + Rng.InSphere( 6f ), Rng.Float( 0.4f, 1.2f ), 0f, Rng.Float( 1.5f, 3f ) );
+			}
+			var ma = MathF.Min( 1.2f, 0.5f * MathF.Max( 0f, topple - 1.1f ) * MathF.Max( 0f, topple - 1.1f ) * 1.3f );
+			if ( liner.Masts.Count > 0 ) liner.Masts[0].Rotation = new Vector3( -ma * 0.7f, 0f, -ma * 0.5f );
+			if ( ma >= 1.2f && !mastDown )
+			{
+				mastDown = true;
+				Sfx.Play( "anchor_slam", ShipPoint( 100f, LinerShell.Deck, -LinerShell.Beam ), 1f, 0.6f );
+				foreach ( var p in PlayerSurvivor.All ) p.Juice?.Shake( 0.25f );
+			}
+			if ( funnelDown && mastDown ) topple = -1f;
+		}
+		// Rocking on its keel, less and less, the plates groaning.
+		if ( settle >= 0f )
+		{
+			settle += dt;
+			var roll = 0.025f * MathF.Exp( -settle * 0.9f ) * MathF.Sin( settle * 2.4f );
+			drop.Rotation = new Vector3( roll, 0f, roll * 0.15f );
+			if ( settle > 1.6f && settle - dt <= 1.6f ) Sfx.Play( "hull_groan", GlobalPosition, 0.8f, 0.5f );
+			if ( settle > 5f ) { settle = -1f; drop.Rotation = Vector3.Zero; }
+		}
+		// What was thrown up comes back down over it.
+		if ( rain >= 0f )
+		{
+			rain += dt;
+			for ( var i = 0; i < (int)(dt * 50f) + 1; i++ )
+				GpuFx.SandPuff( GlobalPosition + GlobalBasis * new Vector3( Rng.Float( -LinerShell.Half, LinerShell.Half ), Rng.Float( 25f, 55f ), Rng.Float( -30f, 25f ) ), Vector3.Down * Rng.Float( 2f, 5f ), new Color( 0.55f, 0.5f, 0.4f ), Rng.Float( 1.5f, 3.5f ), Rng.Float( 3f, 5f ) );
+			if ( rain > 5f ) rain = -1f;
+		}
+	}
+
+	/// <summary> The nearest point on the hull's foot (the line along its near side) to a spot. </summary>
+	Vector3 HullPoint( Vector3 at )
+	{
+		var local = GlobalBasis.Inverse() * (at - GlobalPosition);
+		return GlobalPosition + GlobalBasis * new Vector3( Mathf.Clamp( local.X, -LinerShell.Half, LinerShell.Half ), 0f, 0f );
+	}
+
+	/// <summary> The bow strikes first: a deep boom, a jolt, a crater and a spray of rock where the stem digs in. </summary>
+	void BowHit()
+	{
+		var bow = GlobalPosition + GlobalBasis * new Vector3( LinerShell.Half - 8f, 0f, -10f );
+		Sfx.Play( "leviathan_crash", bow, 1f, 0.5f );
+		Sfx.Play( "dive_impact", bow, 1f, 0.35f );
+		Sfx.Play( "anchor_slam", bow, 1f, 0.45f );
+		foreach ( var p in PlayerSurvivor.All ) { p.Juice?.Shake( 0.75f ); p.Juice?.KickFov( 6f ); }
+		DiveCrater.Build( this, bow, 1f );
+		if ( GetTree().CurrentScene is not Node3D root ) return;
+		ShockRing.Send( root, bow, 30f, 70f, 0f, 0f, this, sand: true );
+		var cloud = new SandCloud { Name = "Bow Cloud", Radius = 480f, Power = 1f };
+		root.AddChild( cloud );
+		cloud.GlobalPosition = bow;
+		Fx.Expire( cloud, 9f );
+		foreach ( var cr in Creature.Everyone.ToList() )
+			if ( IsInstanceValid( cr ) && cr.GlobalPosition.DistanceTo( bow ) < 14f ) cr.ReceiveShot( 0, 1_000_000f, Vector3.Down, cr.GlobalPosition, bow + Vector3.Up * 20f, null, false );
+		var rock = ShipTextures.Scanned( ShipTextures.Rock, new Color( 0.85f, 0.8f, 0.7f ), 0.6f );
+		for ( var i = 0; i < 50; i++ )
+		{
+			var size = i % 4 == 0 ? Rng.Float( 18f, 36f ) : Rng.Float( 5f, 14f );
+			var chunk = new DebrisChunk { Name = "Bow Debris", Size = size, Trail = i % 4 == 0 };
+			root.AddChild( chunk );
+			chunk.GlobalPosition = bow + Rng.InSphere( 6f ).Flat() + Vector3.Up;
+			chunk.AddChild( i % 4 == 0 ? DiveCrater.Boulder( size / 110f, new Color( 0.55f, 0.5f, 0.4f ) ) : new MeshInstance3D { Mesh = Shapes.Box, Scale = Vector3.One * size * U.In, MaterialOverride = rock } );
+			chunk.Velocity = (Rng.InSphere( 1f ).Flat() * Rng.Float( 300f, 1000f )) + Vector3.Up * Rng.Float( 1200f, 2600f );
+			chunk.Spin = Rng.InSphere( 1f ) * Rng.Float( 5f, 14f );
+			Fx.Expire( chunk, Rng.Float( 8f, 12f ) );
+		}
+		for ( var i = 0; i < 80; i++ )
+			WaterBubble.Create( bow + Rng.InSphere( 10f ).Flat() + Vector3.Up * Rng.Float( 0f, 8f ), Rng.Float( 0.4f, 1.4f ), 0f, Rng.Float( 2f, 4f ) );
 	}
 
 	/// <summary> A touch down after the hit: a boom, a jolt for everyone, a sand ring, a puff of bubbles. </summary>

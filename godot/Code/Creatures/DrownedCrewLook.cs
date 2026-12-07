@@ -14,7 +14,7 @@ public partial class DrownedCrew
 
 	Node3D body, pelvis, spine, chest, head, jaw, armL, armR, elbowL, elbowR, handL, handR, hipL, hipR, kneeL, kneeR, weapon;
 	StandardMaterial3D eyes;
-	OmniLight3D eyeLight, coalLight;
+	OmniLight3D coalLight;
 	float hunch, tilt, gait, fold, foldVel, swing, swingVel, lift, liftVel;
 	bool noJaw, noForearm;
 
@@ -105,8 +105,6 @@ public partial class DrownedCrew
 			SmoothKit.Ball( jaw, new Vector3( 0f, -0.035f, -0.07f ), new Vector3( 0.13f, 0.045f, 0.1f ), boneDark, null, "Jawbone" );
 			for ( var k = 0; k < 5; k++ ) Sculpt.Block( jaw, new Vector3( (k - 2f) * 0.017f, -0.012f, -0.105f ), new Vector3( 0.013f, 0.018f, 0.01f ), bone, name: "Tooth" );
 		}
-		eyeLight = new OmniLight3D { Name = "Eye Glow", LightColor = GlowCyan, LightEnergy = 0.6f, OmniRange = 2.2f, ShadowEnabled = false, Position = new Vector3( 0f, 0.07f, -0.2f ) };
-		head.AddChild( eyeLight );
 
 		// Arms: shoulder, upper arm, elbow, forearm, a bony hand.
 		(armL, elbowL, handL) = Arm( -1f, noForearm );
@@ -117,6 +115,8 @@ public partial class DrownedCrew
 
 		Dress( r );
 		Grown( r );
+		// Over a hundred little bones, rags and barnacles: one mesh per material on each joint, or a ship full of them lags.
+		Merge( body );
 
 		// What can be shot: the skull (0, the weak spot), the chest (1), the hips (2), the arms (3, 4), the knees (5).
 		Hitbox( head, Skull, "Crew Skull", 0.15f, new Vector3( 0f, 0.07f, -0.02f ) );
@@ -126,6 +126,31 @@ public partial class DrownedCrew
 		Hitbox( elbowR, RightArm, "Crew Right Arm", 0.11f, new Vector3( 0f, -0.1f, 0f ) );
 		Hitbox( kneeL, Legs, "Crew Left Leg", 0.12f, new Vector3( 0f, 0.1f, 0f ) );
 		Hitbox( kneeR, Legs, "Crew Right Leg", 0.12f, new Vector3( 0f, 0.1f, 0f ) );
+	}
+
+	/// <summary> A joint's own meshes made into one per material (they move together anyway), all the way down the tree. </summary>
+	static void Merge( Node3D node )
+	{
+		var groups = new Dictionary<Material, List<MeshInstance3D>>();
+		foreach ( var child in node.GetChildren() )
+		{
+			if ( child is MeshInstance3D mi && mi.GetChildCount() == 0 && mi.Mesh is { } mesh && mesh.GetSurfaceCount() == 1 && mi.Visible
+				&& (mi.MaterialOverride ?? mi.GetActiveMaterial( 0 )) is { } material )
+			{
+				if ( !groups.TryGetValue( material, out var list ) ) groups[material] = list = new();
+				list.Add( mi );
+			}
+			else if ( child is Node3D n and not CreaturePart ) Merge( n );
+		}
+		foreach ( var (material, list) in groups )
+		{
+			if ( list.Count < 2 ) continue;
+			var st = new SurfaceTool();
+			st.Begin( Mesh.PrimitiveType.Triangles );
+			foreach ( var mi in list ) st.AppendFrom( mi.Mesh, 0, mi.Transform );
+			node.AddChild( new MeshInstance3D { Name = list[0].Name, Mesh = st.Commit(), MaterialOverride = material } );
+			foreach ( var mi in list ) { node.RemoveChild( mi ); mi.QueueFree(); }
+		}
 	}
 
 	void Hitbox( Node3D on, int index, string name, float radius, Vector3 at )
@@ -409,8 +434,6 @@ public partial class DrownedCrew
 		eyes.Emission = colour;
 		eyes.AlbedoColor = colour;
 		eyes.EmissionEnergyMultiplier = glow;
-		eyeLight.LightColor = colour;
-		eyeLight.LightEnergy = glow * 0.15f;
 		if ( coalLight is not null ) coalLight.LightEnergy = 1.2f + 0.5f * MathF.Sin( t * 2.3f + Seed ) + (act == Act.Slam ? 1.5f : 0f);
 	}
 

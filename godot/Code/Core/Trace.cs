@@ -23,9 +23,12 @@ public static class Trace
 {
 	static PhysicsDirectSpaceState3D Space( Node3D from ) => from.GetWorld3D().DirectSpaceState;
 
+	// One empty exclude list for every ray that has none (a new one per ray was garbage every frame for every walker).
+	static readonly Array<Rid> none = new();
+
 	public static TraceResult Ray( Node3D context, Vector3 from, Vector3 to, uint mask = Layers.World, Array<Rid> exclude = null )
 	{
-		var query = PhysicsRayQueryParameters3D.Create( from, to, mask, exclude ?? new Array<Rid>() );
+		var query = PhysicsRayQueryParameters3D.Create( from, to, mask, exclude ?? none );
 		query.HitFromInside = true;
 		var hit = Space( context ).IntersectRay( query );
 		var result = new TraceResult { StartPosition = from, EndPosition = to, Fraction = 1f, Distance = from.DistanceTo( to ) };

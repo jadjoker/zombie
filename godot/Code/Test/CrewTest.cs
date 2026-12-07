@@ -128,9 +128,13 @@ public partial class AutoTest
 		DrownedCrew.NextRank = DrownedCrew.Rank.Steward;
 		var stew2 = director.SpawnAt( WaveDirector.EnemyKind.Crew, Nav.Closest( player, me + ahead * 7f + side * 2f ), me ) as DrownedCrew;
 		await Wait( 1.5f );
-		cook2?.Force( DrownedCrew.Act.Throw );
-		stew2?.Force( DrownedCrew.Act.Throw );
-		await Wait( 2f );
+		// A table or a pillar can be in the way from where they rose: a few goes, as a fight would give them.
+		for ( var go = 0; go < 3 && DrownedCrew.ThrowHits < 2; go++ )
+		{
+			cook2?.Force( DrownedCrew.Act.Throw );
+			stew2?.Force( DrownedCrew.Act.Throw );
+			await Wait( 2f );
+		}
 		GD.Print( $"[autotest] crew: throws hit {DrownedCrew.ThrowHits}" );
 		Check( DrownedCrew.ThrowHits >= 2, "the cook's and the steward's throws did not hit" );
 		// The stoker's slam, up close.

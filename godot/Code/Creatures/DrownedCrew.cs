@@ -98,13 +98,15 @@ public partial class DrownedCrew : Creature
 	public override void _Process( double delta )
 	{
 		if ( health is null || body is null ) return;
+		using var perfAll = Perf.Time( "DrownedCrew total" );
 		var dt = MathF.Min( (float)delta, 0.1f );
-		Pose( (float)Clock.Now, dt );
+		{ using var perfPose = Perf.Time( "DrownedCrew pose" ); Pose( (float)Clock.Now, dt ); }
 		if ( IsDead || Puppet ) return;
 		// Bones pull themselves together even while the rest of it is held (a stun, a bubble, frozen enemies).
 		if ( act == Act.Collapsed && sinceAct >= ReformTime ) Begin( Act.Reform );
 		else if ( act == Act.Reform && sinceAct >= ReformDuration ) Begin( Act.Walk );
 		if ( Frozen ) return;
+		using var perfThink = Perf.Time( "DrownedCrew think" );
 		Think( dt );
 	}
 
@@ -142,7 +144,7 @@ public partial class DrownedCrew : Creature
 				var keep = Kind is Rank.Steward or Rank.Bandleader && !ArmGone;
 				var (near, far) = Kind == Rank.Bandleader ? (10f, 16f) : (6f, 12f);
 				if ( !keep || d > far || !Sees( chest ) ) agent.MoveTo( Approach( prey ) );
-				else if ( d < near ) agent.MoveTo( Nav.Closest( this, GlobalPosition - to.SafeNormal() * 3f ) );
+				else if ( d < near ) agent.MoveTo( GlobalPosition - to.SafeNormal() * 3f );
 				else agent.Stop();
 				break;
 			}
@@ -215,7 +217,7 @@ public partial class DrownedCrew : Creature
 				if ( sinceRally > 9f && All.Any( c => c != this && !c.IsDead && !c.Down && c.GlobalPosition.DistanceTo( GlobalPosition ) < RallyReach ) ) return Act.Whistle;
 				return d > 2f && d < 5f ? Act.Lunge : null;
 			case Rank.Bandleader:
-				return All.Any( c => c != this && !c.IsDead && c.GlobalPosition.DistanceTo( GlobalPosition ) < PlayReach && (c.Down || c.health.Current < c.health.MaxHealth * 0.8f) ) ? Act.Play : null;
+				return All.Any( c => c != this && !c.IsDead && c.GlobalPosition.DistanceTo( GlobalPosition ) < PlayReach && c.IsSetUp && (c.Down || c.health.Current < c.health.MaxHealth * 0.8f) ) ? Act.Play : null;
 		}
 		return null;
 	}
@@ -321,7 +323,7 @@ public partial class DrownedCrew : Creature
 	{
 		foreach ( var c in All )
 		{
-			if ( c == this || c.IsDead || c.GlobalPosition.DistanceTo( GlobalPosition ) > PlayReach ) continue;
+			if ( c == this || !c.IsSetUp || c.IsDead || c.GlobalPosition.DistanceTo( GlobalPosition ) > PlayReach ) continue;
 			if ( c.act == Act.Collapsed ) c.Begin( Act.Reform );
 			else if ( !c.Down ) c.health.Heal( c.health.MaxHealth * 0.08f * dt );
 		}

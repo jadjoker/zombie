@@ -204,7 +204,10 @@ line here with every change.
   while any boss with a health bar lives (`HudOverlays.BossUp`, the same bosses as the bars, looked at 4 times a second)
   the radio fades out (`Radio.RadioOut` 1 s) and pauses in place, and the boss song fades in (`BossIn` 1.5 s) on a loop.
   When the boss dies it fades out (`BossOut` 3 s), then the radio fades back in from where it was (`RadioIn` 2.5 s). Dying
-  cuts both; a respawn mid fight brings the boss song back. Test: `--bossmusic`.
+  cuts both; a respawn mid fight brings the boss song back. Each boss phase past the first plays it `PhaseSpeedUp` 10%
+  faster and so higher (12/7, user's pick: phase 2 1.1x, the Deep Diver's phase 3 1.2x; `HudOverlays.BossPhase` reads
+  King Raymond, the Leviathan, Poseidon and the Diver), blended over `PitchBlend` 1.5 s, back to 1x for the next fight.
+  Test: `--bossmusic`.
 - A dead player has no gun, HUD or input: `PlayerSurvivor.LocalDead` gates them, and `PlayerRig.DeathCamera` (through
   `PlayerController.CameraOverride`) watches the ragdoll. Test for board items #31 to #40: `--board1` (needs a window).
 - Rocky Shark (issue #29): a stone-plated serpent in `Code/Creatures/RockyShark.cs`, model from

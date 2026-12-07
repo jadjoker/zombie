@@ -2,7 +2,8 @@ using Godot;
 
 /// <summary>
 /// The boss song (--bossmusic, the user's 12/7 ask): a boss fight fades the radio out and the boss song in, looping;
-/// when the boss dies the boss song fades out and the radio fades back in where it left off; dying cuts it.
+/// when the boss dies the boss song fades out and the radio fades back in where it left off; dying cuts it; each boss
+/// phase past the first plays it 10% faster.
 /// </summary>
 public partial class AutoTest
 {
@@ -52,6 +53,22 @@ public partial class AutoTest
 		await Wait( 2.5f );
 		Check( radio.BossSongPlaying && radio.BossMix > 0.99f, "the boss song did not come back with the respawn" );
 		boss.Health.Kill();
+
+		// Phases: King Raymond's second phase plays it 10% faster (and so higher), blended in.
+		await Wait( Radio.BossOut + 0.5f );
+		var king = KingRaymond.Spawn( GetTree().CurrentScene, open + ahead * 10f + Vector3.Up * 1.5f, 50000f );
+		await Wait( 2.5f );
+		var before = radio.BossPitch;
+		king.ForceBreak();
+		await Wait( 0.5f );
+		var blending = radio.BossPitch;
+		await Wait( Radio.PitchBlend + 0.5f );
+		var after = radio.BossPitch;
+		GD.Print( $"[autotest] bossmusic: king phase {king.KingPhase}, speed {before:0.00} then {blending:0.00} half a second in, {after:0.00}" );
+		Check( MathF.Abs( before - 1f ) < 0.01f && blending > 1.005f && blending < 1.095f && MathF.Abs( after - 1.1f ) < 0.01f, "the boss song did not speed up 10% in the second phase" );
+		king.Health.Kill();
+		await Wait( Radio.BossOut + 0.5f );
+		Check( MathF.Abs( radio.BossPitch - 1f ) < 0.01f, "the boss song did not go back to normal speed after the fight" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}

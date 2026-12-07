@@ -123,6 +123,22 @@ public partial class HudOverlays : Control
 		|| Alive( LanternMother.All ) || Alive( Leviathan.All ) || Alive( MermaidQueen.All ) || Alive( DaveyJones.All ) || Alive( Poseidon.All )
 		|| Alive( Kraken.All );
 
+	/// <summary> The furthest phase of any living boss (1 for one with no phases): the boss song plays faster in each. </summary>
+	public static int BossPhase
+	{
+		get
+		{
+			var phase = 1;
+			foreach ( var k in KingRaymond.All ) if ( Up( k ) ) phase = Math.Max( phase, k.KingPhase );
+			foreach ( var l in Leviathan.All ) if ( Up( l ) ) phase = Math.Max( phase, l.Phase );
+			foreach ( var p in Poseidon.All ) if ( Up( p ) ) phase = Math.Max( phase, p.Phase );
+			foreach ( var d in DeepDiver.All ) if ( Up( d ) ) phase = Math.Max( phase, d.Phase );
+			return phase;
+		}
+	}
+
+	static bool Up( Creature c ) => GodotObject.IsInstanceValid( c ) && !c.IsDead;
+
 	static bool Alive<T>( List<T> list ) where T : Creature
 	{
 		foreach ( var c in list ) if ( GodotObject.IsInstanceValid( c ) && !c.IsDead && c.Health is not null ) return true;

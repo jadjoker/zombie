@@ -36,6 +36,13 @@ public partial class Radio : Node
 	float bossGain, radioMix = 1f;
 	TimeSince sinceBossLook = 999f;
 	bool bossUp;
+	/// <summary> Each boss phase past the first plays the boss song this much faster (and so higher), blended in over
+	/// `PitchBlend` seconds (12/7, user's pick: phase 2 10% faster, phase 3 20%). </summary>
+	public const float PhaseSpeedUp = 0.1f, PitchBlend = 1.5f;
+	int bossPhase = 1;
+	float bossPitch = 1f;
+	/// <summary> How fast the boss song plays now (1 normal). </summary>
+	public float BossPitch => bossPitch;
 	/// <summary> The boss song is playing (fading in, looping or fading out). </summary>
 	public bool BossSongPlaying => bossPlayer is { Playing: true };
 	/// <summary> How loud the boss song and the radio are now, 0 to 1 (tests). </summary>
@@ -158,7 +165,12 @@ public partial class Radio : Node
 	void WatchBoss( float dt )
 	{
 		if ( bossPlayer is null ) return;
-		if ( sinceBossLook > 0.25f ) { sinceBossLook = 0f; bossUp = HudOverlays.BossUp && !PlayerSurvivor.LocalDead; }
+		if ( sinceBossLook > 0.25f )
+		{
+			sinceBossLook = 0f;
+			bossUp = HudOverlays.BossUp && !PlayerSurvivor.LocalDead;
+			if ( bossUp ) bossPhase = Math.Clamp( HudOverlays.BossPhase, 1, 3 );
+		}
 		if ( bossUp )
 		{
 			if ( !bossPlayer.Playing ) bossPlayer.Play();
@@ -175,6 +187,10 @@ public partial class Radio : Node
 		var hush = radioMix <= 0f && bossUp;
 		if ( (player.Playing || player.StreamPaused) && player.StreamPaused != hush ) player.StreamPaused = hush;
 		bossPlayer.VolumeDb = Mathf.LinearToDb( MathF.Max( bossGain, 0.0001f ) );
+		// Faster in each phase; back to normal for the next fight once it has stopped.
+		if ( !bossPlayer.Playing ) { bossPhase = 1; bossPitch = 1f; }
+		else bossPitch = MathX.Approach( bossPitch, 1f + PhaseSpeedUp * (bossPhase - 1), dt * PhaseSpeedUp / PitchBlend );
+		bossPlayer.PitchScale = bossPitch;
 	}
 
 	public override void _Process( double delta )

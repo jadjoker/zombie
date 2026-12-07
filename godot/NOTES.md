@@ -1421,3 +1421,4 @@ line here with every change.
 ## Scanned textures beyond the ship (12/6)
 - `ShipTextures.Scanned` works on any mesh (object space triplanar, `size` in the mesh's own units, metres outside the ship).
 - Junk piles (`JunkPile.Mat` by key: wood, crates, cans, hubs, the sludge mound), treasure chests (planks and rusty iron), the dock house (`DockHouse.Surface` by colour: the three woods and the roof), Abyss props (brass, rust, planks, the rowing boat). Plastic bags, tyres, goo, glass and glows stay plain.
+- Atlantis (`Atlantis.Scan`, keeps the city's rim light): marble Marble021, obsidian Marble016, rock Rock063, roofs and terracotta RoofingTiles013A, gold Metal038 (still emissive), wood, sacks. Cheese, coral, domes, banners and glows stay plain.

@@ -556,6 +556,7 @@ line here with every change.
   (`PoseidonMotion.cs`); `MoveFx` (end of `PoseidonStorm.cs`) adds sparks, sky strikes, spray, bubble columns and floor
   bolts to every move (summon, throw, slam, stab, appear grow from phase 2); `Eyes` lights his face from phase 2.
   Frames: `--poseidongallery --storm --shots <dir>` (needs a window).
+  He holds the trident low on the shaft, just above the butt cap (`GripLow` 0.27 in `HoldTrident`, user's ask 12/7).
   Smooth pass (like the mermaids, on `SmoothKit`): `PoseidonLook.cs` builds him from a lofted torso, round-ended limbs,
   smooth balls and fans; a stern sea god's face (white eyes with glowing green irises and lids, brow ridge, nose, fin
   ears, knitting brows on pivots, moustache, a beard on a `Jaw` that drops when he roars), skinned hair and beard locks,

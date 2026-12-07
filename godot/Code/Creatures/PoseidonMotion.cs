@@ -404,9 +404,11 @@ public partial class Poseidon
 	}
 
 	/// <summary>
-	/// The trident in his fist, gripped at the middle of the shaft, swinging smoothly to where it should point, and
+	/// The trident in his fist, gripped low on the shaft near the butt, swinging smoothly to where it should point, and
 	/// never through his own arm: when it would lie along the forearm it is leant away (the lower end outward).
 	/// </summary>
+	const float GripLow = 0.27f;   // model units from the shaft's middle toward the butt (the butt cap is at 0.45)
+
 	void HoldTrident( Vector3 point, float dt )
 	{
 		// Lerp then normalise: a slerp between opposite directions (the Riptide's sweep, a trident driven down from overhead)
@@ -427,6 +429,8 @@ public partial class Poseidon
 		palm = (palm - forearm * palm.Dot( forearm )).SafeNormal();
 		if ( palm == Vector3.Zero ) palm = outward;
 		var grip = HandAt + palm * 0.14f * Size * MathF.Max( 0.02f, shown );
-		heldTrident.GlobalTransform = new Transform3D( Shapes.LookAt( held, GlobalBasis.Z ).Scaled( Vector3.One * 3.2f * Size * MathF.Max( 0.02f, shown ) ), grip );
+		var scale = 3.2f * Size * MathF.Max( 0.02f, shown );
+		// Held low on the shaft, just above the butt cap (user's ask 12/7): the model's origin sits GripLow ahead of the fist.
+		heldTrident.GlobalTransform = new Transform3D( Shapes.LookAt( held, GlobalBasis.Z ).Scaled( Vector3.One * scale ), grip + held * GripLow * scale );
 	}
 }

@@ -33,6 +33,7 @@ public static class Nav
 		level.AddChild( Region );
 		Region.BakeNavigationMesh( false );
 		Mend();
+		islands = null;
 	}
 
 	/// <summary> Where the last bake had edges shared by three or more polygons (world, edge middles), for tests. </summary>
@@ -126,6 +127,7 @@ public static class Nav
 		if ( dropped == 0 ) return 0;
 		mesh.ClearPolygons();
 		for ( var i = 0; i < count; i++ ) if ( keep[i] ) mesh.AddPolygon( polys[i] );
+		islands = null;
 		Region.NavigationMesh = null;
 		Region.NavigationMesh = mesh;
 		return dropped;
@@ -135,27 +137,88 @@ public static class Nav
 	public static bool SameIsland( Vector3 a, Vector3 b )
 	{
 		if ( Region?.NavigationMesh is not { } mesh ) return false;
-		var keep = Joined( mesh, a, out var polys );
-		var verts = mesh.GetVertices();
-		var best = -1;
-		var d0 = float.MaxValue;
-		for ( var i = 0; i < polys.Length; i++ )
-		{
-			var c = Vector3.Zero;
-			foreach ( var k in polys[i] ) c += verts[k];
-			var d = (c / polys[i].Length).DistanceSquaredTo( b );
-			if ( d < d0 ) { d0 = d; best = i; }
-		}
+		var keep = Joined( mesh, a, out _ );
+		var best = Nearest( islands, b );
 		return keep is not null && best >= 0 && keep[best];
 	}
 
-	/// <summary> The baked polygons joined by shared edges (centimetre keys) to the one nearest `seed`. </summary>
-	static bool[] Joined( NavigationMesh mesh, Vector3 seed, out int[][] polys )
+	/// <summary>
+	/// A random walkable spot joined to the one nearest `seed` (a polygon's middle, picked by its area seen from above, so
+	/// rough corners cut into many small polygons and steep slopes don't get more than their share), or null if there is no navmesh.
+	/// </summary>
+	public static Vector3? RandomIslandSpot( Vector3 seed )
 	{
+		if ( Region?.NavigationMesh is not { } mesh || Joined( mesh, seed, out _ ) is not { } keep ) return null;
+		var g = islands;
+		if ( g.KeepCentres is null )
+		{
+			var spots = new List<Vector3>();
+			var running = new List<float>();
+			var total = 0f;
+			for ( var i = 0; i < keep.Length; i++ )
+			{
+				if ( !keep[i] || g.Areas[i] <= 0f ) continue;
+				total += g.Areas[i];
+				spots.Add( g.Centres[i] );
+				running.Add( total );
+			}
+			(g.KeepCentres, g.KeepRunning) = (spots.ToArray(), running.ToArray());
+		}
+		if ( g.KeepCentres.Length == 0 ) return null;
+		var at = System.Array.BinarySearch( g.KeepRunning, Rng.Float( 0f, g.KeepRunning[^1] ) );
+		if ( at < 0 ) at = ~at;
+		return g.KeepCentres[Math.Min( at, g.KeepCentres.Length - 1 )];
+	}
+
+	/// <summary>
+	/// The baked navmesh read once (its points, polygons and which share edges) and the last island found on it. The egg
+	/// asks "same island?" for up to 160 spots at a time: reading a whole wreck's navmesh out again for each one made
+	/// gigabytes of garbage in a frame (a 160 ms hitch and hundreds of collections, in the ship).
+	/// </summary>
+	sealed class Islands
+	{
+		public NavigationMesh Mesh;
+		public int[][] Polys;
+		public Vector3[] Centres;
+		public float[] Areas;
+		public List<int>[] Near;
+		public int KeepStart = -1;
+		public bool[] Keep;
+		public Vector3[] KeepCentres;
+		public float[] KeepRunning;   // running total of the kept polygons' floor areas, to pick by area
+	}
+	static Islands islands;
+
+	static int Nearest( Islands g, Vector3 at )
+	{
+		var best = -1;
+		var d0 = float.MaxValue;
+		for ( var i = 0; i < g.Centres.Length; i++ )
+		{
+			var d = g.Centres[i].DistanceSquaredTo( at );
+			if ( d < d0 ) { d0 = d; best = i; }
+		}
+		return best;
+	}
+
+	static Islands IslandsOf( NavigationMesh mesh )
+	{
+		if ( islands is { } known && known.Mesh == mesh ) return known;
 		var verts = mesh.GetVertices();
 		var count = mesh.GetPolygonCount();
-		polys = new int[count][];
-		for ( var i = 0; i < count; i++ ) polys[i] = mesh.GetPolygon( i );
+		var polys = new int[count][];
+		var centres = new Vector3[count];
+		var areas = new float[count];
+		for ( var i = 0; i < count; i++ )
+		{
+			polys[i] = mesh.GetPolygon( i );
+			var c = Vector3.Zero;
+			foreach ( var k in polys[i] ) c += verts[k];
+			centres[i] = c / polys[i].Length;
+			var n = Vector3.Zero;
+			for ( var j = 1; j + 1 < polys[i].Length; j++ ) n += (verts[polys[i][j]] - verts[polys[i][0]]).Cross( verts[polys[i][j + 1]] - verts[polys[i][0]] );
+			areas[i] = MathF.Abs( n.Y ) * 0.5f;   // seen from above: steep slopes count for little
+		}
 		(long, long, long) Key( Vector3 v ) => ((long)MathF.Round( v.X * 100f ), (long)MathF.Round( v.Y * 100f ), (long)MathF.Round( v.Z * 100f ));
 		var byEdge = new Dictionary<((long, long, long), (long, long, long)), List<int>>();
 		for ( var i = 0; i < count; i++ )
@@ -172,23 +235,25 @@ public static class Nav
 		foreach ( var list in byEdge.Values )
 			for ( var x = 0; x < list.Count; x++ )
 				for ( var y = x + 1; y < list.Count; y++ ) { near[list[x]].Add( list[y] ); near[list[y]].Add( list[x] ); }
-		var start = -1;
-		var best = float.MaxValue;
-		for ( var i = 0; i < count; i++ )
-		{
-			var c = Vector3.Zero;
-			foreach ( var k in polys[i] ) c += verts[k];
-			var d = (c / polys[i].Length).DistanceSquaredTo( seed );
-			if ( d < best ) { best = d; start = i; }
-		}
+		return islands = new Islands { Mesh = mesh, Polys = polys, Centres = centres, Areas = areas, Near = near };
+	}
+
+	/// <summary> The baked polygons joined by shared edges (centimetre keys) to the one nearest `seed`. </summary>
+	static bool[] Joined( NavigationMesh mesh, Vector3 seed, out int[][] polys )
+	{
+		var g = IslandsOf( mesh );
+		polys = g.Polys;
+		var start = Nearest( g, seed );
 		if ( start < 0 ) return null;
-		var keep = new bool[count];
+		if ( g.KeepStart == start ) return g.Keep;
+		var keep = new bool[polys.Length];
 		var queue = new Queue<int>();
 		keep[start] = true;
 		queue.Enqueue( start );
 		while ( queue.Count > 0 )
-			foreach ( var n in near[queue.Dequeue()] )
+			foreach ( var n in g.Near[queue.Dequeue()] )
 				if ( !keep[n] ) { keep[n] = true; queue.Enqueue( n ); }
+		(g.KeepStart, g.Keep, g.KeepCentres, g.KeepRunning) = (start, keep, null, null);
 		return keep;
 	}
 

@@ -4501,6 +4501,11 @@ public partial class AutoTest : Node
 				("ship_crew", f * new Vector3( 35.5f, 6.8f, 3.5f ), f * new Vector3( 44f, 5f, 0f )),
 				("ship_mess", f * new Vector3( 37.6f, 11.2f, 0f ), f * new Vector3( 44f, 9.6f, 0f )),
 				("ship_bridge", f * new Vector3( 23.8f, 15.9f, 0.5f ), f * new Vector3( 29f, 14.6f, 0f )),
+				// 12/6: looking down the heel at what slid to the low side.
+				("ship_dining_low", f * new Vector3( 4f, 10.8f, -5.5f ), f * new Vector3( 7f, 8.8f, 6.5f )),
+				("ship_lounge_low", f * new Vector3( 2f, ShipWreck.StoreyFloor( 0 ) + 2.6f, -4.6f ), f * new Vector3( 3f, ShipWreck.StoreyFloor( 0 ) + 0.4f, 5f )),
+				("ship_library_low", f * new Vector3( 9f, ShipWreck.StoreyFloor( 1 ) + 2.6f, -1f ), f * new Vector3( 10f, ShipWreck.StoreyFloor( 1 ) + 0.4f, 5f )),
+				("ship_smoking_low", f * new Vector3( 7f, ShipWreck.StoreyFloor( 2 ) + 2.6f, -4.5f ), f * new Vector3( 8f, ShipWreck.StoreyFloor( 2 ) + 0.4f, 5f )),
 				("ship_wheel", f * new Vector3( 26.1f, 14.9f, 0.9f ), f * new Vector3( 27.2f, 14.47f, 0f )),
 				// 12/6: the deckhouse's storeys, the pool, the whole ship from off its bow quarter.
 				("ship_lounge", f * new Vector3( -8f, ShipWreck.StoreyFloor( 0 ) + 2.2f, 2f ), f * new Vector3( 14f, ShipWreck.StoreyFloor( 0 ) + 0.8f, -1f )),

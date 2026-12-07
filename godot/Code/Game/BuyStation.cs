@@ -130,7 +130,7 @@ public partial class BuyStation : Node
 		station.AddChild( body );
 		body.Transform = new Transform3D( Basis.FromScale( new Vector3( 1.2f, 1.2f, 0.8f ) ), new Vector3( 0f, 0.762f, 0f ) );
 		var cube = Vector3.One * 50f * U.In;
-		body.AddChild( new MeshInstance3D { Mesh = new BoxMesh { Size = cube }, MaterialOverride = new StandardMaterial3D { AlbedoColor = ShipAmmoTint.Darkened( 0.3f ) } } );
+		body.AddChild( new MeshInstance3D { Mesh = new BoxMesh { Size = cube }, MaterialOverride = ShipTextures.Scanned( ShipTextures.Paint, ShipAmmoTint.Darkened( 0.15f ), 0.8f ) } );   // a painted locker, flaking like the ship
 		var solid = new StaticBody3D { CollisionLayer = Layers.World, CollisionMask = 0 };
 		body.AddChild( solid );
 		solid.AddChild( new CollisionShape3D { Shape = new BoxShape3D { Size = cube } } );

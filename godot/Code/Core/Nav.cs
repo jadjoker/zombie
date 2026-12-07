@@ -222,6 +222,7 @@ public static class Nav
 
 	static Vector3[] Search( Node3D any, Vector3 from, Vector3 to )
 	{
+		using var perf = Perf.Time( "nav path" );
 		query.Map = Map( any );
 		query.StartPosition = from;
 		query.TargetPosition = to;
@@ -230,7 +231,11 @@ public static class Nav
 	}
 
 	/// <summary> The closest point on the navmesh. </summary>
-	public static Vector3 Closest( Node3D any, Vector3 point ) => NavigationServer3D.MapGetClosestPoint( Map( any ), point );
+	public static Vector3 Closest( Node3D any, Vector3 point )
+	{
+		using var perf = Perf.Time( "nav closest" );
+		return NavigationServer3D.MapGetClosestPoint( Map( any ), point );
+	}
 
 	/// <summary> A random point on the navmesh near a spot (s&box NavMesh.GetRandomPoint). </summary>
 	public static Vector3? RandomPoint( Node3D any, Vector3 around, float radius )
@@ -271,6 +276,12 @@ public sealed class NavAgent
 	public const float RepathEvery = 0.3f;
 	/// <summary> ...or as soon as the goal has moved this far (metres). </summary>
 	public const float RepathMove = 1.5f;
+	/// <summary> ...but only this often (seconds) while the goal is more than 20 m off. </summary>
+	public const float RepathFar = 1f;
+	/// <summary> Paths planned in one frame, all agents together. </summary>
+	public const int PlansPerFrame = 1;
+	static ulong budgetFrame;
+	static int plansThisFrame;
 	/// <summary> Tests: paths planned. </summary>
 	public static int Planned;
 
@@ -283,11 +294,24 @@ public sealed class NavAgent
 	{
 		goal = target;
 		var now = Clock.Now;
-		if ( !force && pathAt >= 0 && path.Length > 0 && now - pathAt < RepathEvery && target.DistanceSquaredTo( pathGoal ) < RepathMove * RepathMove )
+		// Far off, the way there changes little: plan less often (a search costs milliseconds on the ship's navmesh).
+		var every = owner.GlobalPosition.DistanceSquaredTo( target ) > 20f * 20f ? RepathFar : RepathEvery;
+		if ( !force && pathAt >= 0 && path.Length > 0 && now - pathAt < every && target.DistanceSquaredTo( pathGoal ) < RepathMove * RepathMove )
 		{
 			path[^1] = target;
 			return;
 		}
+		// A few plans a frame at most (a search toward somewhere it can't reach floods the whole ship and seabed): the
+		// rest keep their old path, or head straight for the goal, and plan on a later frame.
+		var frame = Engine.GetProcessFrames();
+		if ( frame != budgetFrame ) { budgetFrame = frame; plansThisFrame = 0; }
+		if ( !force && plansThisFrame >= PlansPerFrame )
+		{
+			if ( path.Length > 0 ) path[^1] = target;
+			else { path = new[] { owner.GlobalPosition, target }; index = 0; pathAt = -1; }
+			return;
+		}
+		plansThisFrame++;
 		// Spread the planning of a crowd over frames: each agent's next plan comes a little early or late.
 		pathAt = now - Rng.Float( 0f, RepathEvery * 0.3f );
 		pathGoal = target;
@@ -314,7 +338,11 @@ public sealed class NavAgent
 	public void SetPuppetVelocity( Vector3 velocity ) => Velocity = velocity;
 
 	/// <summary> How often (seconds) an agent is put back on the navmesh exactly. </summary>
-	public const float SnapEvery = 0.25f;
+	public const float SnapEvery = 0.6f;
+	/// <summary> Snaps onto the navmesh in one frame, all agents together (each costs a couple of ms in the ship). </summary>
+	public const int SnapsPerFrame = 1;
+	static ulong snapFrame;
+	static int snapsThisFrame;
 	float snapIn = Rng.Float( 0f, SnapEvery );
 	float lift;
 	bool liftKnown;
@@ -377,7 +405,15 @@ public sealed class NavAgent
 		// big sea floor (it was most of every crab's and spider's frame), so it is only asked a few times a second;
 		// between, a short ray down keeps the feet on the floor while the path keeps it on the mesh.
 		snapIn -= dt;
-		if ( snapIn <= 0f || Velocity.LengthSquared() < 0.0001f && snapIn < SnapEvery * 0.5f )
+		var snapNow = snapIn <= 0f || Velocity.LengthSquared() < 0.0001f && snapIn < SnapEvery * 0.5f;
+		if ( snapNow )
+		{
+			var frame = Engine.GetProcessFrames();
+			if ( frame != snapFrame ) { snapFrame = frame; snapsThisFrame = 0; }
+			if ( snapsThisFrame >= SnapsPerFrame ) snapNow = false;   // a later frame; the floor ray holds it meanwhile
+			else snapsThisFrame++;
+		}
+		if ( snapNow )
 		{
 			snapIn = SnapEvery * Rng.Float( 0.8f, 1.2f );
 			var snapped = Nav.Closest( owner, next );

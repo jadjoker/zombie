@@ -75,6 +75,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--abysskeys" ) ) { await AbyssKeysTest(); return; }
 		if ( args.Contains( "--shipkeys" ) ) { await ShipKeysTest(); return; }
 		if ( args.Contains( "--shipfights" ) ) { await ShipFightsTest(); return; }
+		if ( args.Contains( "--crew" ) ) { await CrewTest(); return; }
 		if ( args.Contains( "--poseidon" ) ) { await PoseidonTest(); return; }
 		if ( args.Contains( "--davey" ) ) { await DaveyTest(); return; }
 		if ( args.Contains( "--mermaids" ) ) { await MermaidTest(); return; }
@@ -4424,17 +4425,58 @@ public partial class AutoTest : Node
 		Check( tp is not null, "no teleporter after wave 10" );
 		if ( tp is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
 		var level = GetTree().CurrentScene as Node3D;
-		var nearest = Teleporter.Obstacles( level ).Min( o => o.Flat().DistanceTo( tp.GlobalPosition.Flat() ) );
-		var landing = DockHouse.Current.BoardTip.Flat().DistanceTo( tp.GlobalPosition.Flat() );
-		GD.Print( $"[autotest] teleporter: at {tp.GlobalPosition}, {landing:0.0} m from the landing spot, nearest prop or station {nearest:0.0} m" );
-		Check( nearest >= Teleporter.Clearance && landing < 16f, "the teleporter is not near the landing spot on clear ground" );
+		var shipStage = AreaTwo.ShipLevel;
+		if ( shipStage )
+		{
+			// Issue #77: the liner's hull drops out of the sky onto the shore's rim, and its breach is the way on.
+			Check( tp.Breach, "the way on from the shore is not the ship's hull breach" );
+			var drop = tp.GetNodeOrNull<Node3D>( "Drop" );
+			GD.Print( $"[autotest] breach: at {tp.GlobalPosition}, {tp.GlobalPosition.Flat().Length():0.0} m from the middle, hull {(drop is null ? -1f : drop.Position.Y):0.0} m up, landed {tp.Landed}" );
+			if ( shots is not null && !tp.Landed )
+			{
+				// The whole liner coming down, seen from well back across the basin.
+				var lookUp = tp.GlobalPosition + Vector3.Up * 70f;
+				var camFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 20f, 175f );
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (lookUp - camFrom).Normalized(), Vector3.Up ), camFrom );
+				await Wait( 2.2f );
+				await Shot( "breach_falling" );
+				for ( var i = 0; i < 100 && !tp.Landed && drop is not null && drop.Position.Y > 60f; i++ ) await Wait( 0.02f );
+				lookUp = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 20f, -14f );
+				await Shot( "breach_diving" );
+				player.CameraOverride = null;
+			}
+			for ( var i = 0; i < 200 && !tp.Landed; i++ ) await Wait( 0.05f );
+			if ( shots is not null )
+			{
+				await Wait( 0.35f );
+				var at = tp.GlobalPosition + Vector3.Up * 6f;
+				var camFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 18f, 6f, 40f );
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (at - camFrom).Normalized(), Vector3.Up ), camFrom );
+				await Shot( "breach_impact" );
+				var wideAt = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 18f, -14f );
+				var wideFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( -30f, 30f, 160f );
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (wideAt - wideFrom).Normalized(), Vector3.Up ), wideFrom );
+				await Wait( 1.5f );
+				await Shot( "breach_wreck_wide" );
+				player.CameraOverride = null;
+			}
+			await Wait( 1.5f );
+			Check( tp.Landed && (drop is null || drop.Position.Y < 0.01f), "the hull did not land" );
+		}
+		else
+		{
+			var nearest = Teleporter.Obstacles( level ).Min( o => o.Flat().DistanceTo( tp.GlobalPosition.Flat() ) );
+			var landing = DockHouse.Current.BoardTip.Flat().DistanceTo( tp.GlobalPosition.Flat() );
+			GD.Print( $"[autotest] teleporter: at {tp.GlobalPosition}, {landing:0.0} m from the landing spot, nearest prop or station {nearest:0.0} m" );
+			Check( nearest >= Teleporter.Clearance && landing < 16f, "the teleporter is not near the landing spot on clear ground" );
+		}
 		await Wait( 12f );
 		GD.Print( $"[autotest] teleporter: 12 s later wave {director.Wave}, {director.State}, waiting {director.WaitingForTeleport}" );
 		Check( director.Wave == 10 && director.State == WaveState.Intermission && director.WaitingForTeleport, "wave 11 did not wait for the teleporter" );
 		if ( shots is not null )
 		{
-			var look = tp.GlobalPosition + Vector3.Up * 1.4f;
-			var camAt = tp.GlobalPosition + new Vector3( 5f, 2.2f, 5f );
+			var look = tp.GlobalPosition + Vector3.Up * (shipStage ? 8f : 1.4f);
+			var camAt = shipStage ? tp.GlobalPosition + tp.GlobalBasis * new Vector3( 12f, 4f, 26f ) : tp.GlobalPosition + new Vector3( 5f, 2.2f, 5f );
 			var shotTp = new Transform3D( Basis.LookingAt( (look - camAt).Normalized(), Vector3.Up ), camAt );
 			player.CameraOverride = _ => shotTp;
 			await Wait( 0.3f );
@@ -4442,16 +4484,31 @@ public partial class AutoTest : Node
 			player.CameraOverride = null;
 		}
 
-		player.GlobalPosition = Nav.Closest( player, tp.GlobalPosition + new Vector3( 0.6f, 0f, 0.3f ) ) + Vector3.Up * 0.1f;
-		player.Velocity = Vector3.Zero;
-		await Wait( 0.4f );
-		Check( use.AtTeleporter, "standing on the teleporter does not offer it" );
-		use.PressUse();
-		await Wait( 2.5f );
+		if ( shipStage )
+		{
+			// Walk into the breach's mouth: no button, it takes you in.
+			player.GlobalPosition = Nav.Closest( player, tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 0f, 3f ) ) + Vector3.Up * 0.1f;
+			player.Velocity = Vector3.Zero;
+			for ( var i = 0; i < 20 && SeaTerrain.Area != 2; i++ )
+			{
+				player.GlobalPosition = player.GlobalPosition.MoveToward( tp.GlobalPosition + Vector3.Up * 0.3f, 0.3f );
+				await Wait( 0.05f );
+			}
+			await Wait( 2.5f );
+		}
+		else
+		{
+			player.GlobalPosition = Nav.Closest( player, tp.GlobalPosition + new Vector3( 0.6f, 0f, 0.3f ) ) + Vector3.Up * 0.1f;
+			player.Velocity = Vector3.Zero;
+			await Wait( 0.4f );
+			Check( use.AtTeleporter, "standing on the teleporter does not offer it" );
+			use.PressUse();
+			await Wait( 2.5f );
+		}
 		Check( SeaTerrain.Area == 2 && ShipWreck.Placed, "the teleporter did not take the player to the wreck site" );
-		var arrival = AreaTwo.ArrivalFlat;
-		GD.Print( $"[autotest] wreck site: player at {player.GlobalPosition}, {player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ):0.0} m from the arrival pad" );
-		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive at the arrival pad" );
+		var arrival = shipStage ? ShipWreck.World( ShipWreck.ArriveLocal ) : AreaTwo.ArrivalFlat;
+		GD.Print( $"[autotest] wreck site: player at {player.GlobalPosition}, {player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ):0.0} m from {(shipStage ? "the arrival inside the ship" : "the arrival pad")}" );
+		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive where they should" );
 		await Wait( 6f );
 		GD.Print( $"[autotest] wreck site: wave {director.Wave}, {director.State}" );
 		Check( director.Wave == 11 && director.State == WaveState.Fighting, "wave 11 did not begin on the far side" );
@@ -4508,6 +4565,12 @@ public partial class AutoTest : Node
 				("ship_crew", f * new Vector3( 35.5f, 6.8f, 3.5f ), f * new Vector3( 44f, 5f, 0f )),
 				("ship_mess", f * new Vector3( 37.6f, 11.2f, 0f ), f * new Vector3( 44f, 9.6f, 0f )),
 				("ship_bridge", f * new Vector3( 23.8f, 15.9f, 0.5f ), f * new Vector3( 29f, 14.6f, 0f )),
+				// 12/6: looking down the heel at what slid to the low side.
+				("ship_dining_low", f * new Vector3( 4f, 10.8f, -5.5f ), f * new Vector3( 7f, 8.8f, 6.5f )),
+				("ship_lounge_low", f * new Vector3( 2f, ShipWreck.StoreyFloor( 0 ) + 2.6f, -4.6f ), f * new Vector3( 3f, ShipWreck.StoreyFloor( 0 ) + 0.4f, 5f )),
+				("ship_library_low", f * new Vector3( 9f, ShipWreck.StoreyFloor( 1 ) + 2.6f, -1f ), f * new Vector3( 10f, ShipWreck.StoreyFloor( 1 ) + 0.4f, 5f )),
+				("ship_smoking_low", f * new Vector3( 7f, ShipWreck.StoreyFloor( 2 ) + 2.6f, -4.5f ), f * new Vector3( 8f, ShipWreck.StoreyFloor( 2 ) + 0.4f, 5f )),
+				("ship_wheel", f * new Vector3( 26.1f, 14.9f, 0.9f ), f * new Vector3( 27.2f, 14.47f, 0f )),
 				// 12/6: the deckhouse's storeys, the pool, the whole ship from off its bow quarter.
 				("ship_lounge", f * new Vector3( -8f, ShipWreck.StoreyFloor( 0 ) + 2.2f, 2f ), f * new Vector3( 14f, ShipWreck.StoreyFloor( 0 ) + 0.8f, -1f )),
 				("ship_library", f * new Vector3( 0.5f, ShipWreck.StoreyFloor( 1 ) + 2.2f, -1f ), f * new Vector3( 20f, ShipWreck.StoreyFloor( 1 ) + 1f, 3f )),

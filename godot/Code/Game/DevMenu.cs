@@ -520,6 +520,10 @@ public partial class DevMenu : CanvasLayer
 			Action( "King R. Rockefeller IV: to phase 2 (Crude Awakening)", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceBreak(); } );
 			foreach ( var move in new[] { CaveWarden.Act.Charge, CaveWarden.Act.Clap, CaveWarden.Act.Flick, CaveWarden.Act.ShellUp } )
 				Action( $"Warden: {move}", () => { foreach ( var w in CaveWarden.All ) if ( !w.IsDead ) w.Force( move, PlayerSurvivor.Local?.RealPosition ); } );
+			foreach ( var rank in Enum.GetValues<DrownedCrew.Rank>() )
+				Action( $"Drowned crew: spawn a {rank.ToString().ToLower()}", () => { DrownedCrew.NextRank = rank; if ( WaveDirector.Current is { } wd && PlayerSurvivor.Local is { } me ) wd.SpawnAt( WaveDirector.EnemyKind.Crew, Nav.Closest( wd, me.RealPosition + (me.Controller?.GlobalBasis.Z ?? Vector3.Back) * -6f ), me.RealPosition ); } );
+			foreach ( var move in new[] { DrownedCrew.Act.Swipe, DrownedCrew.Act.Throw, DrownedCrew.Act.Slam, DrownedCrew.Act.Lunge, DrownedCrew.Act.Whistle, DrownedCrew.Act.Play, DrownedCrew.Act.Collapsed } )
+				Action( $"Drowned crew: {move}", () => { foreach ( var c in DrownedCrew.All ) if ( !c.IsDead ) c.Force( move ); } );
 			foreach ( var move in new[] { PistolShrimp.Act.Draw, PistolShrimp.Act.Fan, PistolShrimp.Act.Charge, PistolShrimp.Act.Overheat, PistolShrimp.Act.Blast } )
 				Action( $"Pistol shrimp: {move}", () => { foreach ( var s in PistolShrimp.All ) if ( !s.IsDead ) s.Force( move ); } );
 			foreach ( var move in new[] { MantisShrimp.Act.Combo, MantisShrimp.Act.Haymaker, MantisShrimp.Act.Guard, MantisShrimp.Act.Taunt, MantisShrimp.Act.Burrowed } )
@@ -699,7 +703,7 @@ public partial class DevMenu : CanvasLayer
 		}
 
 		// ======== WORLD
-		if ( Sec( "World", "Waves", "wave next +5 boss wave state kills enemies left phase teleport atlantis stage 3 level 21" ) )
+		if ( Sec( "World", "Waves", "wave next +5 boss wave state kills enemies left phase teleport atlantis stage 3 level 21 drop the ship crash" ) )
 		{
 			Section( "Waves" );
 			var wave = d?.Wave ?? 0;
@@ -721,7 +725,7 @@ public partial class DevMenu : CanvasLayer
 			}
 			if ( d is { OpenWorld: false } ) Action( $"Mermaid Queen wave ({d.QueenWave})", () => d.JumpToWave( d.QueenWave ) );
 			if ( d is { OpenWorld: false } ) Action( $"Poseidon wave ({d.PoseidonWave})", () => d.JumpToWave( d.PoseidonWave ) );
-			if ( d is { OpenWorld: false, NextTeleportWave: > 0 } && SeaTerrain.Active ) Action( $"Clear wave {d.NextTeleportWave} (teleporter)", () => { d.JumpToWave( d.NextTeleportWave ); d.GetTree().CreateTimer( 0.5 ).Timeout += d.SkipWave; } );
+			if ( d is { OpenWorld: false, NextTeleportWave: > 0 } && SeaTerrain.Active ) Action( SeaTerrain.Area == SeaTerrain.Shore && AreaTwo.ShipLevel ? $"Drop the ship (clear wave {d.NextTeleportWave})" : $"Clear wave {d.NextTeleportWave} (teleporter)", () => { d.JumpToWave( d.NextTeleportWave ); d.GetTree().CreateTimer( 0.5 ).Timeout += d.SkipWave; } );
 			if ( AbyssKeys.InPlay && !AbyssKeys.AllFound ) Action( AbyssKeys.OnShip ? "Find every captain's key (opens the hold)" : "Find every Abyss key", AbyssKeys.TakeAll );
 			if ( d is { OpenWorld: false } && SeaTerrain.Active && SeaTerrain.Area < SeaTerrain.Caves ) Action( "Teleport to the Abyss (stage 3, wave 21)", () => d.DevGoToArea( Controller, SeaTerrain.Caves ) );
 			if ( d is { OpenWorld: false } && SeaTerrain.Active && SeaTerrain.Area < SeaTerrain.Globe ) Action( "Teleport to Atlantis (stage 4, wave 31)", () => d.DevGoToArea( Controller, SeaTerrain.Globe ) );

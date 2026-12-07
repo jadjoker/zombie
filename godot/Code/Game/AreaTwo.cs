@@ -16,6 +16,28 @@ public static class AreaTwo
 
 	public static bool Active => SeaTerrain.Area == 2;
 
+	/// <summary>
+	/// Issue #77: the ship's insides are the whole second stage. The way there is a breach in a stretch of the liner's
+	/// hull showing through the shore's rim (in place of the teleporter); you come out inside it, the sand fallen in
+	/// behind you, and every wave from 11 to 20 is fought indoors. False: the old wreck site, ship and sand both.
+	/// </summary>
+	public static bool ShipLevel = true;
+
+	/// <summary>
+	/// Where the hull with the breach shows on the shore (issue #77): on the wreck's side (-Z, where the wreck site
+	/// puts it), out across the basin to just short of where the hills start to climb. The breach's mouth, on the ground.
+	/// </summary>
+	public static Vector3 ShoreBreachSpot( Node3D level )
+	{
+		var floor = SeaTerrain.HeightAt( new Vector3( 0f, 0f, -55f ) );
+		var z = -55f;
+		while ( z > -SeaTerrain.BaseHalfSize + 12f && SeaTerrain.HeightAt( new Vector3( 0f, 0f, z - 1f ) ) - floor < 2f ) z -= 1f;
+		var at = new Vector3( 0f, 0f, z + 4f );
+		at.Y = SeaTerrain.HeightAt( at );
+		var on = Nav.Closest( level, at );
+		return on == Vector3.Zero || on.DistanceTo( at ) > 3f ? at : on;
+	}
+
 	public static void Go( Node3D level, PlayerController controller )
 	{
 		if ( Active || level is null ) return;
@@ -81,7 +103,7 @@ public static class AreaTwo
 		Caustics.AddTo( level );
 		// Deeper than the shore: half way to the Abyss's darkness (user's ask).
 		AbyssMood.Darken( level, AbyssMood.WreckDepth );
-		PlaceStations( level, new Dictionary<BuyStationKind, Vector3>
+		if ( !ShipLevel ) PlaceStations( level, new Dictionary<BuyStationKind, Vector3>
 		{
 			[BuyStationKind.Ammo] = new( -6f, 0f, -27f ),
 			[BuyStationKind.Health] = new( -2.2f, 0f, -25f ),
@@ -96,6 +118,21 @@ public static class AreaTwo
 		SeaMine.Lay( level );
 		EelBed.Lay( level );
 
+		if ( ShipLevel )
+		{
+			// Inside, just in from the breach (the sand fell in behind), looking into the ship. No pad: the way in was the breach.
+			if ( controller is not null )
+			{
+				var inside = Nav.Closest( controller, ShipWreck.World( ShipWreck.ArriveLocal ) );
+				controller.GlobalPosition = (inside == Vector3.Zero ? ShipWreck.World( ShipWreck.ArriveLocal ) : inside) + Vector3.Up * 0.1f;
+				controller.Velocity = Vector3.Zero;
+				var look = (ShipWreck.Turn * new Vector3( -1f, 0f, -0.6f )).Flat().Normalized();
+				controller.EyeAngles = new Angles( 0f, MathX.Deg( MathF.Atan2( -look.X, -look.Z ) ), 0f );
+			}
+			WaveDirector.Current?.TeleportDone();
+			GD.Print( $"[area2] inside the wreck in {watch.ElapsedMilliseconds} ms, {cleared} props cleared off the plain" );
+			return;
+		}
 		// The arrival pad, and the player on it looking at the wreck.
 		var arrive = ArrivalFlat with { Y = SeaTerrain.HeightAt( ArrivalFlat ) };
 		var pad = new Teleporter { Name = "Arrival Pad", Arrival = true };
@@ -154,14 +191,14 @@ public static class AreaTwo
 	}
 
 	/// <summary> Clears what grows or lies within 2.8 m of each spot (plants, their solid shapes, rocks and the sea props). </summary>
-	public static int ClearAround( Node3D level, List<Vector3> used )
+	public static int ClearAround( Node3D level, List<Vector3> used, float radius = 2.8f )
 	{
 		var cleared = 0;
 		foreach ( var n in level.FindChildren( "*", "Node3D", true, false ).OfType<Node3D>().ToList() )
 		{
 			if ( !GodotObject.IsInstanceValid( n ) || n.GetParent() is not { } parent ) continue;
 			if ( !(Level.Kind( parent ) == "Dressing" || parent.Name.ToString() == "Sea Dressing") ) continue;
-			if ( !used.Any( u => u.Flat().DistanceTo( n.GlobalPosition.Flat() ) < 2.8f ) ) continue;
+			if ( !used.Any( u => u.Flat().DistanceTo( n.GlobalPosition.Flat() ) < radius ) ) continue;
 			parent.RemoveChild( n );
 			n.Free();
 			cleared++;

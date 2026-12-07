@@ -1437,4 +1437,16 @@ line here with every change.
 
 ## Screen look setting (Flat, Flat + detail, Clean)
 - Pause menu "Screen look" button cycles Flat, Flat + detail, Clean. Saved as video/look in the settings file; empty keeps the level's own (Flat). `game/look` in project settings still wins for dev runs.
-- Flat + detail (`Look.FlatDetail`, style 13): Flat's bands on a blurred copy so they follow the light, then the texture put back as sharp/blurred ratio (80%), saturation 1.4. Scanned textures keep their grain without Flat's streaks.
+- Flat + detail (`Look.FlatDetail`, style 13): Flat's bands on the brightness of a blurred copy, applied as a brightness scale (0.6 to 1.5) on the sharp image, saturation 1.15. Textures keep their own colour and grain. The first version (colour bands times a detail ratio) blew dark rooms out to pure red and green; its first shots hid that because the .glsl had not been reimported (run `--headless --import` after editing a compute shader, or shots show the old one).
+- Ship texture pass (12/6): cloth and bedding Fabric019, brass and silver Metal038 tinted, silt Ground054, books dyed Leather037, funnels (buff) and hazard stripes and the ammo locker PaintedMetal013 tinted, hold doors MetalPlates006. Left smooth on purpose: china, glass, glows, kudzu. Small props need a small repeat: the bridge wheel uses `helm_wood` (0.35) and brass is 0.15, since a 1.5 m wood repeat across a 5 cm spoke shows as flat colour. The wheel is now an open rim with spokes and handles (it was a solid disc).
+
+## Loose furniture slid down the heel (12/6)
+- User's catch: the ship lies at 27 degrees, so anything not bolted down should have slid to the low side (+Z).
+- Bolted, left in place: dining tables, about 18% of saloon chairs, cabin tables, bunks, wardrobes, shelves, the bar, gym machines, kitchen counters, the crew mess tables and benches, the fireplace.
+- Slid: the other saloon chairs and cabin chairs (`ChairScatter.Settle`: from where they stood, +Z in 5 cm steps until blocked, mostly fallen), lounge sofas (slewed, some on their backs), low tables, piano, palms, library tables, stools and globe, smoking-room card tables and armchairs, officers' desks, suitcases (`Slide`: pieces slid lowest first, each stopping at the low wall or the piece below; bolted things are `Stop`s).
+- Shots: `ship_*_low` views look down the heel at the piles.
+
+## Scanned textures beyond the ship (12/6)
+- `ShipTextures.Scanned` works on any mesh (object space triplanar, `size` in the mesh's own units, metres outside the ship).
+- Junk piles (`JunkPile.Mat` by key: wood, crates, cans, hubs, the sludge mound), treasure chests (planks and rusty iron), the dock house (`DockHouse.Surface` by colour: the three woods and the roof), Abyss props (brass, rust, planks, the rowing boat). Plastic bags, tyres, goo, glass and glows stay plain.
+- Atlantis (`Atlantis.Scan`, keeps the city's rim light): marble Marble021, obsidian Marble016, rock Rock063, roofs and terracotta RoofingTiles013A, gold Metal038 (still emissive), wood, sacks. Cheese, coral, domes, banners and glows stay plain.

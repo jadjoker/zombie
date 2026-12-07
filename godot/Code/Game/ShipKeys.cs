@@ -46,8 +46,8 @@ public static class ShipKeys
 	{
 		Open = false;
 		if ( ShipWreck.Root is not { } root || !GodotObject.IsInstanceValid( root ) ) return;
-		var steel = new StandardMaterial3D { AlbedoColor = new Color( 0.38f, 0.36f, 0.33f ), Metallic = 0.7f, Roughness = 0.45f };
-		var stripe = new StandardMaterial3D { AlbedoColor = new Color( 0.85f, 0.6f, 0.15f ), Roughness = 0.6f };
+		var steel = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.7f, 0.68f, 0.64f ), 1.2f, metal: 0.4f );
+		var stripe = ShipTextures.Scanned( ShipTextures.Paint, new Color( 1f, 0.72f, 0.2f ), 0.6f );   // hazard paint, flaking
 		doors = new StaticBody3D { Name = "Hold Doors", CollisionLayer = Layers.World, CollisionMask = 0 };
 		root.AddChild( doors );
 		var x = ShipWreck.EngineEnd - 0.2f;

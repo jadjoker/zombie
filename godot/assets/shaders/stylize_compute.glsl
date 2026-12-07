@@ -230,25 +230,22 @@ void main()
 
 	else if ( style == 13 )
 	{
-		// Flat + detail: Flat's bands on a blurred copy (so they follow the lighting, not the texture grain), then the
-		// texture laid back over them as a ratio of the sharp image to the blurred one, softened so it never streaks.
+		// Flat + detail: Flat's bands on the brightness of a blurred copy (so they follow the lighting, not the texture
+		// grain), applied as a brightness scale on the sharp image, so every texture keeps its own colour and detail.
 		float levels = max( p.bands, 2.0 ) + 1.0;
 		vec3 blur = c * 2.0;
-		float wsum = 2.0;
 		for ( int i = 0; i < 8; i++ )
 		{
 			float a = float( i ) * 0.7853982;
-			vec2 d = vec2( cos( a ), sin( a ) ) * t;
-			blur += fetch( uv + d * 2.5 ) + fetch( uv + d * 5.5 ) * 0.7;
-			wsum += 1.7;
+			blur += fetch( uv + vec2( cos( a ), sin( a ) ) * t * 3.0 );
 		}
-		blur /= wsum;
-		vec3 g = pow( clamp( blur, 0.0, 1.0 ), vec3( 0.5 ) ) * levels;
-		g = ( floor( g ) + smoothstep( vec3( 0.3 ), vec3( 0.7 ), fract( g ) ) ) / levels;
-		vec3 o = g * g;
-		o = mix( vec3( luma( o ) ), o, 1.4 );
-		vec3 detail = clamp( ( c + 0.02 ) / ( blur + 0.02 ), vec3( 0.55 ), vec3( 1.6 ) );
-		o *= mix( vec3( 1.0 ), detail, 0.8 );
+		blur /= 10.0;
+		float l = luma( clamp( blur, 0.0, 1.0 ) );
+		float q = sqrt( l ) * levels;
+		q = ( floor( q ) + smoothstep( 0.3, 0.7, fract( q ) ) ) / levels;
+		q *= q;
+		vec3 o = clamp( c, 0.0, 1.0 ) * clamp( ( q + 0.01 ) / ( l + 0.01 ), 0.6, 1.5 );
+		o = mix( vec3( luma( o ) ), o, 1.15 );
 		c = mix( o, ink, depth_edge( uv, t ) * outline );
 	}
 

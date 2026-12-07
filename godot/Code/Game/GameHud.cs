@@ -227,7 +227,7 @@ public partial class GameHud : Control
 				WaveState.Intermission when d.Wave == 0 => $"Enemies incoming in {MathF.Ceiling( d.SecondsUntilNextWave )}",
 				WaveState.Intermission when d.WaitingForTeleport && AbyssArea.Active => AbyssKeys.AllFound ? "Jump into the hole under the statue" : $"Find the keys to open the statue ({AbyssKeys.Found}/{AbyssKeys.Count})",
 				WaveState.Intermission when d.WaitingForTeleport && AreaTwo.Active && AbyssKeys.OnShip => AbyssKeys.AllFound ? "The way on is in the cargo hold" : $"Find the captain's keys to open the hold ({AbyssKeys.Found}/{AbyssKeys.Count})",
-				WaveState.Intermission when d.WaitingForTeleport => "Find the teleporter",
+				WaveState.Intermission when d.WaitingForTeleport => Teleporter.Current is { Breach: true } ? "Get into the wreck" : "Find the teleporter",
 				WaveState.Intermission => $"Next wave in {MathF.Ceiling( d.SecondsUntilNextWave )}{KeysNote}",
 				WaveState.Fighting => $"{d.ZombiesRemaining} enemies left{KeysNote}",
 				_ => "",

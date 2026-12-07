@@ -235,6 +235,23 @@ public partial class DockHouse : Node3D
 	static readonly Color Roof = new( 0.62f, 0.2f, 0.16f );
 	static readonly Color Rope = new( 0.82f, 0.72f, 0.5f );
 
+	/// <summary>
+	/// A box's material (12/6, the ship's texture pass carried over): the dock's woods are scanned planks, the roof
+	/// painted metal, anything else its plain colour. One material per colour.
+	/// </summary>
+	static Material Surface( Color color )
+	{
+		if ( surfaces.TryGetValue( color, out var m ) && IsInstanceValid( m ) ) return m;
+		m = color == Wood ? ShipTextures.Scanned( ShipTextures.Planks, new Color( 1f, 0.86f, 0.72f ), 1f )
+			: color == WoodDark ? ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 0.9f, 0.75f, 0.62f ), 0.8f )
+			: color == WoodPale ? ShipTextures.Scanned( ShipTextures.Planks, new Color( 1.1f, 1f, 0.9f ), 1f )
+			: color == Roof ? ShipTextures.Scanned( ShipTextures.Paint, Roof.Lightened( 0.2f ), 1.2f )
+			: new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f };
+		surfaces[color] = m;
+		return m;
+	}
+	static readonly Dictionary<Color, Material> surfaces = new();
+
 	public override void _Ready()
 	{
 		Name = "DockHouse";
@@ -261,7 +278,7 @@ public partial class DockHouse : Node3D
 		root.AddChild( go );
 		go.Transform = new Transform3D( (rotation ?? default).ToBasis(), U.Sbox( center ) );
 		var godotSize = new Vector3( size.Y, size.Z, size.X ) * U.In;
-		var mesh = new MeshInstance3D { Mesh = new BoxMesh { Size = godotSize }, MaterialOverride = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f } };
+		var mesh = new MeshInstance3D { Mesh = new BoxMesh { Size = godotSize }, MaterialOverride = Surface( color ) };
 		go.AddChild( mesh );
 		boxMeshes.Add( mesh );
 		if ( solid )

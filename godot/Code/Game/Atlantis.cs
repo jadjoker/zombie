@@ -71,9 +71,16 @@ public static partial class Atlantis
 
 	static StandardMaterial3D Mat( Color c, float rough = 0.6f, float metal = 0f ) =>
 		new() { AlbedoColor = c, Roughness = rough, Metallic = metal, RimEnabled = true, Rim = 0.2f, RimTint = 0.5f };
+	/// <summary> A scanned set (12/6, the ship's texture pass carried over), with the city's rim light. `size`: metres a repeat. </summary>
+	static StandardMaterial3D Scan( string set, Color tint, float size, float metal = 0f )
+	{
+		var m = ShipTextures.Scanned( set, tint, size, metal );
+		m.RimEnabled = true; m.Rim = 0.2f; m.RimTint = 0.5f;
+		return m;
+	}
 	static StandardMaterial3D Shine( Color c, float glow )
 	{
-		var m = Mat( c, 0.25f, 0.8f );
+		var m = Scan( ShipTextures.Scratched, c, 1.5f, 0.8f );   // orichalcum, worn smooth in places
 		m.EmissionEnabled = true;
 		m.Emission = c;
 		m.EmissionEnergyMultiplier = glow;
@@ -102,13 +109,13 @@ public static partial class Atlantis
 
 	static readonly Dictionary<string, Material> Materials = new()
 	{
-		["marble"] = Mat( new Color( 0.94f, 0.86f, 0.72f ), 0.5f ),       // warm, honey-veined
-		["marble_dark"] = Mat( new Color( 0.56f, 0.45f, 0.38f ), 0.6f ),
+		["marble"] = Scan( ShipTextures.Marble, new Color( 1f, 0.92f, 0.78f ), 3f ),       // warm, honey-veined
+		["marble_dark"] = Scan( ShipTextures.Marble, new Color( 0.6f, 0.49f, 0.41f ), 3f ),
 		["gold"] = Shine( new Color( 0.98f, 0.74f, 0.3f ), 0.12f ),   // orichalcum, a little lit so it reads in the murk
 		["gold_bright"] = Shine( new Color( 1f, 0.8f, 0.36f ), 0.4f ),   // the temple's
-		["roof_coral"] = Mat( new Color( 0.86f, 0.4f, 0.34f ), 0.5f ),
-		["roof_jade"] = Mat( new Color( 0.22f, 0.62f, 0.42f ), 0.4f, 0.2f ),
-		["terracotta"] = Mat( new Color( 0.72f, 0.36f, 0.2f ), 0.7f ),
+		["roof_coral"] = Scan( ShipTextures.RoofTiles, new Color( 1f, 0.62f, 0.56f ), 2f ),
+		["roof_jade"] = Scan( ShipTextures.RoofTiles, new Color( 0.42f, 1f, 0.68f ), 2f, 0.2f ),
+		["terracotta"] = Scan( ShipTextures.RoofTiles, new Color( 1f, 0.72f, 0.55f ), 1.5f ),
 		["vine"] = Mat( new Color( 0.1f, 0.3f, 0.1f ), 0.8f ),
 		["vine_purple"] = Mat( new Color( 0.28f, 0.08f, 0.38f ), 0.8f ),
 		["leaf"] = Mat( new Color( 0.24f, 0.62f, 0.16f ), 0.7f ),
@@ -121,16 +128,16 @@ public static partial class Atlantis
 		["glow_coral"] = Glow( new Color( 1f, 0.5f, 0.38f ), 2.2f ),
 		["glow_gold"] = Glow( new Color( 1f, 0.78f, 0.35f ), 2.2f ),
 		["water"] = Glow( new Color( 0.3f, 0.95f, 0.9f ), 1.2f ),
-		["wood"] = Mat( new Color( 0.5f, 0.32f, 0.18f ), 0.8f ),
-		["wood_dark"] = Mat( new Color( 0.26f, 0.16f, 0.1f ), 0.8f ),
+		["wood"] = Scan( ShipTextures.Planks, new Color( 0.95f, 0.78f, 0.62f ), 1f ),
+		["wood_dark"] = Scan( ShipTextures.DarkWood, new Color( 0.6f, 0.45f, 0.36f ), 1f ),
 		["cheese"] = Mat( new Color( 1f, 0.8f, 0.22f ), 0.6f ),
 		["cheese_rind"] = Mat( new Color( 0.85f, 0.45f, 0.12f ), 0.7f ),
 		["cheese_blue"] = Mat( new Color( 0.82f, 0.86f, 0.78f ), 0.7f ),
-		["sack"] = Mat( new Color( 0.66f, 0.54f, 0.36f ), 0.95f ),
-		["rock"] = Mat( new Color( 0.45f, 0.42f, 0.38f ), 0.9f ),
-		["rock_dark"] = Mat( new Color( 0.24f, 0.22f, 0.24f ), 0.9f ),
+		["sack"] = Scan( ShipTextures.Linen, new Color( 0.75f, 0.62f, 0.44f ), 0.5f ),
+		["rock"] = Scan( ShipTextures.Rock, new Color( 0.85f, 0.8f, 0.74f ), 3f ),
+		["rock_dark"] = Scan( ShipTextures.Rock, new Color( 0.45f, 0.42f, 0.46f ), 3f ),
 		["teal"] = Mat( new Color( 0.16f, 0.55f, 0.56f ), 0.3f, 0.3f ),    // sea-glass domes
-		["obsidian"] = Mat( new Color( 0.05f, 0.05f, 0.07f ), 0.25f, 0.2f ),
+		["obsidian"] = Scan( ShipTextures.BlackMarble, new Color( 0.55f, 0.52f, 0.62f ), 3f, 0.2f ),
 		["purple"] = Mat( new Color( 0.34f, 0.1f, 0.52f ), 0.4f ),
 		["glow_green"] = Glow( GreenGlow, 2.6f ),
 		["glow_purple"] = Glow( PurpleGlow, 2.4f ),

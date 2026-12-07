@@ -133,15 +133,16 @@ public static class ShipWreck
 		["deck_wood"] = ShipTextures.Scanned( ShipTextures.Planks, Colors.White, 0.8f ),
 		["panel"] = ShipTextures.Scanned( ShipTextures.Wallpaper, new Color( 0.88f, 0.8f, 0.64f ), 1f ),   // cream wallpaper, damaged
 		["dark_wood"] = ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 0.72f, 0.56f, 0.46f ), 0.6f ),
+		["helm_wood"] = ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 1f, 0.82f, 0.66f ), 0.35f ),   // the wheel: fine grain, varnished (the plain dark wood repeat is wider than a spoke)
 		["carpet"] = ShipTextures.Scanned( ShipTextures.Carpet, Colors.White, 0.6f ),
-		["cloth"] = Mat( new Color( 0.92f, 0.9f, 0.85f ), 0.9f ),
+		["cloth"] = ShipTextures.Scanned( ShipTextures.Linen, new Color( 0.95f, 0.93f, 0.87f ), 0.3f ),   // woven tablecloths
 		["china"] = Mat( new Color( 0.96f, 0.95f, 0.92f ), 0.25f ),
-		["silver"] = Mat( new Color( 0.78f, 0.79f, 0.82f ), 0.2f, 0.9f ),
-		["brass"] = Mat( new Color( 0.85f, 0.64f, 0.26f ), 0.3f, 0.85f ),
+		["silver"] = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 0.95f, 0.96f, 1f ), 0.15f, metal: 0.9f ),
+		["brass"] = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 1f, 0.74f, 0.36f ), 0.15f, metal: 0.85f ),   // scratched, tarnished
 		["steel"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 1f, 1f, 1f ), 0.6f, metal: 0.3f ),
 		["iron"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.6f, 0.58f, 0.56f ), 0.6f, metal: 0.2f ),
-		["buff"] = Mat( new Color( 0.84f, 0.6f, 0.3f ), 0.7f ),
-		["bedding"] = Mat( new Color( 0.75f, 0.72f, 0.66f ), 0.95f ),
+		["buff"] = ShipTextures.Scanned( ShipTextures.Paint, new Color( 0.92f, 0.66f, 0.34f ), 1.2f ),   // buff paint (funnels), flaking
+		["bedding"] = ShipTextures.Scanned( ShipTextures.Linen, new Color( 0.78f, 0.75f, 0.68f ), 0.3f ),
 		["glass"] = new StandardMaterial3D { AlbedoColor = new Color( 0.2f, 0.45f, 0.55f, 0.35f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
 		["glow_warm"] = Glow( new Color( 1f, 0.82f, 0.5f ), 2.4f ),
 		["glow_green"] = Glow( new Color( 0.3f, 1f, 0.28f ), 2.6f ),
@@ -155,10 +156,10 @@ public static class ShipWreck
 		["tile_dark"] = ShipTextures.Scanned( ShipTextures.Tiles, new Color( 0.36f, 0.56f, 0.6f ), 0.6f ),
 		// The drained pool's floor (12/6: the dark teal read as water): pale tiles gone grey-green with silt.
 		["tile_silt"] = ShipTextures.Scanned( ShipTextures.Tiles, new Color( 0.62f, 0.62f, 0.52f ), 0.6f ),
-		["silt"] = Mat( new Color( 0.5f, 0.44f, 0.32f ), 0.95f ),
+		["silt"] = ShipTextures.Scanned( ShipTextures.Mud, new Color( 0.85f, 0.8f, 0.66f ), 1.2f ),
 		["leather"] = ShipTextures.Scanned( ShipTextures.Leather, Colors.White, 0.4f ),
-		["book_green"] = Mat( new Color( 0.12f, 0.35f, 0.18f ), 0.8f ),
-		["book_blue"] = Mat( new Color( 0.12f, 0.2f, 0.45f ), 0.8f ),
+		["book_green"] = ShipTextures.Scanned( ShipTextures.Leather, new Color( 0.4f, 0.85f, 0.5f ), 0.25f ),   // leather bindings, dyed
+		["book_blue"] = ShipTextures.Scanned( ShipTextures.Leather, new Color( 0.4f, 0.55f, 1f ), 0.25f ),
 		// Alien kudzu: near-black vines, leaves in neon green, deep green and purple (the reef's alien colours).
 		["vine"] = Mat( new Color( 0.05f, 0.09f, 0.04f ), 0.7f ),
 		["kudzu_green"] = new StandardMaterial3D { AlbedoColor = new Color( 0.3f, 0.85f, 0.22f ), Roughness = 0.55f, EmissionEnabled = true, Emission = new Color( 0.3f, 0.9f, 0.2f ), EmissionEnergyMultiplier = 0.25f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
@@ -200,13 +201,75 @@ public static class ShipWreck
 			kit.Sphere( random.NextDouble() < 0.7 ? "glow_green" : "glow_purple", new Vector3( x, y, s * (HalfBeam( x ) + 0.12f) ), R( 0.06f, 0.18f ), 8 );
 		}
 		Kudzu( kit, down );
+		if ( AreaTwo.ShipLevel ) Seal( kit, random, R );
 		kit.Commit();
 		Lights();
 		ShipMood.Build( Root );   // each room its own ambient colour and haze, the sea's murk thinned inside (12/6)
 		Signs();
 		BuyStation.CreateShipAmmoStation( Root, World( AmmoLocal ), turn * Shapes.LookAt( new Vector3( 0f, 0f, 1f ) ) );   // issue #74
+		if ( AreaTwo.ShipLevel ) PlaceStations( level );
 		GD.Print( $"[ship] {kit.Pieces} pieces in {Root.GetChildCount() - 1} meshes, {kit.Solids} colliders" );
 		return Root;
+	}
+
+	// ---- The ship as the whole stage (issue #77) ----
+
+	/// <summary>
+	/// The level's buy stations when the ship is the whole stage (issue #77): in the dining saloon along the high side's
+	/// wall between the tables, like the ammo locker (ship space, on the floor).
+	/// </summary>
+	public static readonly (BuyStationKind Kind, Vector3 Local)[] StationLocals =
+	{
+		(BuyStationKind.Health, new Vector3( -5.25f, FloorA + Slab * 0.5f, -7.3f )),
+		(BuyStationKind.Damage, new Vector3( 14f, FloorA + Slab * 0.5f, -7.3f )),
+		(BuyStationKind.Ammo, new Vector3( 20.5f, FloorA + Slab * 0.5f, -7.3f )),
+	};
+
+	/// <summary> Where the players come in (ship space): on deck B just inside the breach, the sand fallen in behind them. </summary>
+	public static Vector3 ArriveLocal => new( 0f, FloorB + 0.6f, 3.2f );
+
+	/// <summary> Moves the level's three buy stations (and what was bought at them) onto their spots in the saloon, standing on the heeled floor. </summary>
+	static void PlaceStations( Node3D level )
+	{
+		var placed = 0;
+		foreach ( var body in level.GetTree().GetNodesInGroup( "buy_station" ).OfType<Node3D>().ToList() )
+		{
+			if ( body.GetNodeOrNull<BuyStation>( "BuyStation" ) is not { } station || body.GetParent() is not Node3D node ) continue;
+			var spot = StationLocals.FirstOrDefault( s => s.Kind == station.Kind );
+			if ( spot.Local == Vector3.Zero ) continue;
+			node.GlobalTransform = new Transform3D( turn * Shapes.LookAt( new Vector3( 0f, 0f, 1f ) ), World( spot.Local ) );
+			placed++;
+		}
+		GD.Print( $"[ship] {placed} buy stations in the dining saloon" );
+	}
+
+	/// <summary>
+	/// Closes the ship in (issue #77: its insides are the whole stage): an unseen wall along the hull's line from deck
+	/// B's floor to well over the deckhouse roof, round the bow and the stern, so nobody leaves by a broken window, the
+	/// breach or over the rail. Sand slumped in through the breach from outside closes it to the eye.
+	/// </summary>
+	static void Seal( Kit kit, Random random, Func<float, float, float> R )
+	{
+		const float y0 = FloorB - 0.2f, y1 = DeckMain + 14f, seg = 1f;
+		for ( var x = -48.6f; x < 48.6f; x += seg )
+		{
+			var (w0, w1) = (HalfBeam( x ), HalfBeam( x + seg ));
+			foreach ( var s in new[] { -1f, 1f } )
+			{
+				var dw = (w1 - w0) * s;
+				var len = MathF.Sqrt( seg * seg + dw * dw ) + 0.1f;
+				var turn = new Basis( Vector3.Up, -MathF.Asin( dw / len ) );
+				kit.Solid( new Transform3D( turn, new Vector3( x + seg * 0.5f, (y0 + y1) * 0.5f, s * ((w0 + w1) * 0.5f + 0.1f) ) ), new Vector3( len, y1 - y0, 0.3f ) );
+			}
+		}
+		foreach ( var x in new[] { -49f, 48.9f } ) kit.Solid( new Transform3D( Basis.Identity, new Vector3( x, (y0 + y1) * 0.5f, 0f ) ), new Vector3( 0.4f, y1 - y0, 2f ) );
+		// The sand fallen into the breach: heaped up against its opening and spilling a little way onto deck B.
+		for ( var i = 0; i < 9; i++ )
+		{
+			var x = -5f + i * 1.25f + R( -0.4f, 0.4f );
+			kit.Sphere( "silt", new Vector3( x, FloorB + R( 0.5f, 3.5f ), 8.6f + R( 0f, 1.2f ) ), R( 2.2f, 3.2f ), 12 );
+		}
+		for ( var i = 0; i < 6; i++ ) kit.Sphere( "silt", new Vector3( R( -5f, 5f ), FloorB - 0.6f, R( 6.4f, 7.4f ) ), R( 1f, 1.6f ), 10 );
 	}
 
 	// ---- The hull: sides in bands with rows of windows, a bottom, a breach on the low side ----
@@ -553,14 +616,15 @@ public static class ShipWreck
 				cabin.Block( tableAt, 0.25f );
 				if ( random.NextDouble() < 0.6 )
 				{
-					var suitcase = tableAt + new Vector3( R( 0.5f, 1.2f ), 0.25f, s * R( 0.5f, 1.5f ) );
+					// Slid down the heel to the cabin's low side (against the bed on the hull side, the wall on the hallway side).
+					var suitcase = new Vector3( tableAt.X + R( 0.5f, 1.2f ), floor + 0.25f, (s > 0f ? 6.25f : -(half + 0.1f)) - 0.24f );
 					kit.Box( "rust", suitcase, new Vector3( 0.7f, 0.45f, 0.4f ), new Basis( Vector3.Up, R( 0f, 3f ) ), solid: false );
 					cabin.Block( suitcase, 0.42f );
 				}
 				var chairRoll = cabin.R( 0f, 1f );
-				if ( chairRoll < 0.35f )
+				if ( chairRoll < 0.15f )
 				{
-					// Still at the table, facing it.
+					// Still at the (bolted) table, facing it: caught on its leg.
 					for ( var k = 0; k < 6; k++ )
 					{
 						var b = cabin.R( 0f, MathF.Tau );
@@ -568,8 +632,8 @@ public static class ShipWreck
 						if ( cabin.Place( () => tableAt + away * 0.62f, 1, BackToward( away.X, away.Z ), ChairPose.Upright ) ) break;
 					}
 				}
-				else if ( chairRoll < 0.85f )
-					cabin.Place( () => tableAt + new Vector3( cabin.R( -1.2f, 1.2f ), 0f, s * cabin.R( 0.5f, 1.8f ) ), 8, cabin.R( 0f, MathF.Tau ), cabin.Fallen() );
+				else if ( chairRoll < 0.9f )
+					cabin.Settle( tableAt + new Vector3( cabin.R( -1.2f, 1.2f ), 0f, -0.7f ), cabin.R( 0f, MathF.Tau ), cabin.Chance( 0.3 ) ? ChairPose.Upright : cabin.Fallen() );
 			}
 		}
 		// The hallway: a runner of carpet and dim wall lamps.
@@ -624,6 +688,7 @@ public static class ShipWreck
 		var chairs = new ChairScatter( kit, new Random( 1913 ), floor, x0 + 0.15f, x1 - 0.15f, -inner, inner );
 		foreach ( var t in tables ) chairs.Block( t, 0.84f );
 		chairs.Block( AmmoLocal, 0.7f );   // the ammo station (issue #74)
+		foreach ( var (_, local) in StationLocals ) chairs.Block( local, 0.7f );   // the level's stations (issue #77)
 		foreach ( var x in new[] { -6f, 4f, 14f, 22f } )
 			foreach ( var z in new[] { -4f, 4f } )
 				chairs.Block( new Vector3( x, floor, z ), 0.45f );
@@ -641,37 +706,27 @@ public static class ShipWreck
 				seats.Add( (t, a) );
 			}
 		}
-		// About a third of the chairs still stand at their places (first, so they get their spots), a few more stand
-		// shoved away and turned, and the rest have fallen over, mostly slid toward the low side.
-		var standing = new List<(Vector3 Table, float Angle)>();
-		var shoved = new List<(Vector3 Table, float Angle)>();
-		var fallen = new List<(Vector3 Table, float Angle)>();
+		// The tables are bolted to the deck, and so are a few chairs (a liner's saloon chairs were): those still stand
+		// at their places. The rest broke loose and slid down the heel from their places, lowest first, each until it
+		// met the low wall, a table or a chair already lying there (12/6: everything stood about as if the ship were
+		// level). Most went over on the way.
+		var loose = new List<(Vector3 Table, float Angle)>();
 		foreach ( var seat in seats )
 		{
-			var roll = chairs.R( 0f, 1f );
-			(roll < 0.3f ? standing : roll < 0.45f ? shoved : fallen).Add( seat );
-		}
-		foreach ( var (t, a) in standing )
-		{
-			var outward = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
-			chairs.Place( () => t + outward * chairs.R( 1.18f, 1.3f ), 3, BackToward( outward.X, outward.Z ) + chairs.R( -0.25f, 0.25f ), ChairPose.Upright );
-		}
-		foreach ( var (t, a) in shoved )
-		{
-			chairs.Place( () =>
+			if ( chairs.R( 0f, 1f ) < 0.18f )
 			{
-				var b = a + chairs.R( -0.5f, 0.5f );
-				return t + new Vector3( MathF.Cos( b ), 0f, MathF.Sin( b ) ) * chairs.R( 1.5f, 2.4f );
-			}, 8, chairs.R( 0f, MathF.Tau ), ChairPose.Upright );
+				var (t, a) = seat;
+				var outward = new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) );
+				chairs.Place( () => t + outward * chairs.R( 1.18f, 1.3f ), 3, BackToward( outward.X, outward.Z ) + chairs.R( -0.25f, 0.25f ), ChairPose.Upright );
+			}
+			else loose.Add( seat );
 		}
-		foreach ( var (t, a) in fallen )
+		foreach ( var (t, a) in loose.OrderByDescending( l => l.Table.Z + MathF.Sin( l.Angle ) ) )
 		{
-			var from = t + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * 1.3f;
-			chairs.Place( () => from + new Vector3( chairs.R( -1.4f, 1.4f ), 0f, chairs.R( -0.4f, 2.6f ) ), 10, chairs.R( 0f, MathF.Tau ), chairs.Fallen() );
+			var stood = t + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * 1.3f + new Vector3( chairs.R( -0.3f, 0.3f ), 0f, 0f );
+			chairs.Settle( stood, chairs.R( 0f, MathF.Tau ), chairs.Chance( 0.25 ) ? ChairPose.Upright : chairs.Fallen() );
 		}
-		// More chairs slid down against the low side, then plates and cutlery spilled round them (not under them).
-		for ( var i = 0; i < 12; i++ )
-			chairs.Place( () => new Vector3( chairs.R( x0 + 1f, x1 - 1f ), floor, chairs.R( 5.2f, inner ) ), 10, chairs.R( 0f, MathF.Tau ), chairs.Fallen() );
+		// Plates and cutlery spilled down round them (not under them).
 		for ( var i = 0; i < 60; i++ )
 		{
 			var at = new Vector3( R( x0 + 1f, x1 - 1f ), floor + 0.02f, R( 5.4f, 7.4f ) );
@@ -773,6 +828,40 @@ public static class ShipWreck
 		/// </summary>
 		public bool Place( Func<Vector3> spot, int tries, float facing, ChairPose pose )
 		{
+			var (basis, lowY, middle, radius) = Prepare( pose );
+			for ( var i = 0; i < tries; i++ )
+			{
+				var at = spot() with { Y = floor };
+				if ( !Free( at, radius ) ) continue;
+				Put( at, facing, basis, lowY, middle, radius );
+				return true;
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// A loose chair on the heeled deck: it starts where it stood and slides down the heel (+Z) until the next step
+		/// would hit something (the low wall, a bolted table, a chair that slid first). False if its start is taken.
+		/// </summary>
+		public bool Settle( Vector3 stood, float facing, ChairPose pose )
+		{
+			var (basis, lowY, middle, radius) = Prepare( pose );
+			var at = stood with { Y = floor };
+			at.X = Math.Clamp( at.X, minX + radius, maxX - radius );
+			at.Z = MathF.Max( at.Z, minZ + radius );
+			for ( var i = 1; i < 12 && !Free( at, radius ); i++ )
+			{
+				var x = stood.X + (i % 2 == 0 ? 1f : -1f) * ((i + 1) / 2) * 0.15f;
+				if ( x - radius >= minX && x + radius <= maxX ) at.X = x;
+			}
+			if ( !Free( at, radius ) ) return false;
+			while ( Free( at + new Vector3( 0f, 0f, 0.05f ), radius ) ) at.Z += 0.05f;
+			Put( at, facing, basis, lowY, middle, radius );
+			return true;
+		}
+
+		(Basis Basis, float LowY, Vector3 Middle, float Radius) Prepare( ChairPose pose )
+		{
 			var basis = pose switch
 			{
 				ChairPose.OnBack => new Basis( Vector3.Right, MathF.PI * 0.5f ),
@@ -792,19 +881,58 @@ public static class ShipWreck
 					lowZ = MathF.Min( lowZ, p.Z ); highZ = MathF.Max( highZ, p.Z );
 				}
 			var middle = new Vector3( (lowX + highX) * 0.5f, 0f, (lowZ + highZ) * 0.5f );
-			var radius = 0.5f * new Vector2( highX - lowX, highZ - lowZ ).Length();
-			for ( var i = 0; i < tries; i++ )
+			return (basis, lowY, middle, 0.5f * new Vector2( highX - lowX, highZ - lowZ ).Length());
+		}
+
+		void Put( Vector3 at, float facing, Basis basis, float lowY, Vector3 middle, float radius )
+		{
+			Block( at, radius );
+			var yaw = new Basis( Vector3.Up, facing );
+			var turn = yaw * basis;
+			foreach ( var (key, centre, size) in ChairParts )
+				kit.Box( key, at + new Vector3( 0f, -lowY, 0f ) + yaw * (basis * centre - middle), size, turn, solid: false );
+		}
+	}
+
+	/// <summary>
+	/// Loose furniture on the heeled deck (12/6, user's catch: the ship lies on its side, so anything not bolted down
+	/// has slid). Pieces are queued where they stood, then slid down the heel (+Z) lowest first, each stopping at the
+	/// room's low wall or against whatever is already lying below it (bolted things are added as stops). Footprints
+	/// are boxes on the floor: half widths along X and Z.
+	/// </summary>
+	sealed class Slide
+	{
+		readonly float wall;
+		readonly List<(float X0, float X1, float Z0)> stops = new();
+		readonly List<(Vector3 From, float Hx, float Hz, Action<Vector3> Draw)> loose = new();
+
+		public Slide( float wall ) => this.wall = wall;
+
+		/// <summary> Something bolted down: loose pieces above it come to rest against it. </summary>
+		public void Stop( Vector3 centre, float hx, float hz ) => stops.Add( (centre.X - hx, centre.X + hx, centre.Z - hz) );
+
+		public void Add( Vector3 from, float hx, float hz, Action<Vector3> draw ) => loose.Add( (from, hx, hz, draw) );
+
+		/// <summary> A piece `width` by `depth` turned `yaw` on the floor: its footprint is the box round the turned one. </summary>
+		public void Add( Vector3 from, float width, float depth, float yaw, Action<Vector3> draw )
+		{
+			var (c, sn) = (MathF.Abs( MathF.Cos( yaw ) ), MathF.Abs( MathF.Sin( yaw ) ));
+			Add( from, 0.5f * (width * c + depth * sn), 0.5f * (width * sn + depth * c), draw );
+		}
+
+		/// <summary> Slides everything queued and draws each piece where it came to rest. </summary>
+		public void Settle()
+		{
+			foreach ( var (start, hx, hz, draw) in loose.OrderByDescending( l => l.From.Z ) )
 			{
-				var at = spot() with { Y = floor };
-				if ( !Free( at, radius ) ) continue;
-				Block( at, radius );
-				var yaw = new Basis( Vector3.Up, facing );
-				var turn = yaw * basis;
-				foreach ( var (key, centre, size) in ChairParts )
-					kit.Box( key, at + new Vector3( 0f, -lowY, 0f ) + yaw * (basis * centre - middle), size, turn, solid: false );
-				return true;
+				var limit = wall;
+				foreach ( var (x0, x1, z0) in stops )
+					if ( x1 > start.X - hx && x0 < start.X + hx && z0 > start.Z ) limit = MathF.Min( limit, z0 );
+				var at = start with { Z = MathF.Max( start.Z, limit - hz - 0.03f ) };
+				Stop( at, hx, hz );
+				draw( at );
 			}
-			return false;
+			loose.Clear();
 		}
 	}
 
@@ -981,7 +1109,7 @@ public static class ShipWreck
 			foreach ( var dz in new[] { -0.3f, 0.3f } ) kit.Cylinder( "brass", new Vector3( x + dz, fy + rim + 0.4f, pz0 + 0.1f ), 0.04f, 0.8f, sides: 6 );
 		kit.Box( "white", new Vector3( px1 + 0.9f, fy + 0.5f, -2.5f ), new Vector3( 0.8f, 1f, 0.8f ) );
 		kit.Box( "dark_wood", new Vector3( px1 - 0.4f, fy + 1.05f, -2.5f ), new Vector3( 3f, 0.1f, 0.6f ), solid: false );
-		for ( var i = 0; i < 6; i++ ) kit.Sphere( "buff", new Vector3( R( px0 + 1f, px1 - 1f ), fy - 0.25f, R( 1f, pz1 - 0.6f ) ), R( 0.5f, 1.1f ), 8 );
+		for ( var i = 0; i < 6; i++ ) kit.Sphere( "silt", new Vector3( R( px0 + 1f, px1 - 1f ), fy - 0.25f, R( 1f, pz1 - 0.6f ) ), R( 0.5f, 1.1f ), 8 );
 		// More silt: low drifts across the basin floor, heaped toward the low side (+Z), so it reads drained.
 		for ( var i = 0; i < 14; i++ )
 		{
@@ -1046,19 +1174,22 @@ public static class ShipWreck
 			kit.Box( "brass", new Vector3( h0 - 0.06f, railY + 0.5f, stairZ ), new Vector3( 0.08f, 0.08f, stairW + 0.3f ), solid: false );
 			for ( var x = h0 + 0.5f; x < h1 - 0.5f; x += 1.5f ) kit.Cylinder( "brass", new Vector3( x, railY, zLo + 0.06f ), 0.04f, 1.1f, sides: 6 );
 		}
-		void Sofa( Vector3 at, float facing, float width = 2.2f )
+		void Sofa( Vector3 at, float facing, float width = 2.2f, bool tipped = false )
 		{
-			var turn = new Basis( Vector3.Up, facing );
+			// Tipped: lying on its back (rolled back about its length), lifted so the back rests on the floor.
+			var turn = new Basis( Vector3.Up, facing ) * (tipped ? new Basis( Vector3.Right, -MathF.PI * 0.5f ) : Basis.Identity);
+			if ( tipped ) at += new Vector3( 0f, 0.43f, 0f ) + new Basis( Vector3.Up, facing ) * new Vector3( 0f, 0f, -0.45f );
 			kit.Box( "carpet", at + turn * new Vector3( 0f, 0.25f, 0f ), new Vector3( width, 0.45f, 0.85f ), turn );
 			kit.Box( "carpet", at + turn * new Vector3( 0f, 0.75f, -0.35f ), new Vector3( width, 0.6f, 0.2f ), turn, solid: false );
 			foreach ( var s in new[] { -1f, 1f } ) kit.Box( "dark_wood", at + turn * new Vector3( s * (width * 0.5f + 0.08f), 0.4f, 0f ), new Vector3( 0.16f, 0.6f, 0.85f ), turn, solid: false );
 		}
-		void Table( Vector3 at, Vector3 size, string top = "dark_wood" )
+		void Table( Vector3 at, Vector3 size, string top = "dark_wood", float yaw = 0f )
 		{
-			kit.Box( top, at + new Vector3( 0f, size.Y - 0.04f, 0f ), new Vector3( size.X, 0.08f, size.Z ), solid: false );
+			var turn = new Basis( Vector3.Up, yaw );
+			kit.Box( top, at + new Vector3( 0f, size.Y - 0.04f, 0f ), new Vector3( size.X, 0.08f, size.Z ), turn, solid: false );
 			foreach ( var (dx, dz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) } )
-				kit.Box( "dark_wood", at + new Vector3( dx * (size.X * 0.5f - 0.08f), size.Y * 0.5f, dz * (size.Z * 0.5f - 0.08f) ), new Vector3( 0.07f, size.Y, 0.07f ), solid: false );
-			kit.Solid( new Transform3D( Basis.Identity, at + new Vector3( 0f, size.Y * 0.5f, 0f ) ), size );
+				kit.Box( "dark_wood", at + turn * new Vector3( dx * (size.X * 0.5f - 0.08f), size.Y * 0.5f, dz * (size.Z * 0.5f - 0.08f) ), new Vector3( 0.07f, size.Y, 0.07f ), turn, solid: false );
+			kit.Solid( new Transform3D( turn, at + new Vector3( 0f, size.Y * 0.5f, 0f ) ), size );
 		}
 		void Palm( Vector3 at )
 		{
@@ -1076,29 +1207,36 @@ public static class ShipWreck
 		// Storey 0, the lounge: rugs, sofas facing in round low tables, a grand piano, a bar at the bow end, palms.
 		var y0 = StoreyFloor( 0 );
 		foreach ( var x in new[] { -3f, 6f } ) kit.Box( "carpet", new Vector3( x, y0 + 0.02f, 0f ), new Vector3( 5f, 0.03f, 7f ), solid: false );
-		foreach ( var x in new[] { -5f, 1f, 7f } )
+		// Nothing in the lounge was bolted down but the bar: sofas, low tables, the piano and the palms all slid down
+		// the heel and lie heaped against the low wall, the piano on top of the pile's high edge (12/6).
+		var lounge = new Slide( inner );
+		lounge.Stop( new Vector3( 20f, y0, 4.1f ), 1.55f, 0.4f );   // the bar
+		// Slewed round as they went, one or two over on their backs.
+		foreach ( var (x, z, facing) in new[] { (-5f, 4.3f, MathF.PI), (1f, 4.3f, MathF.PI), (7f, 4.3f, MathF.PI), (-3f, -4.3f, 0f), (4f, -4.3f, 0f) } )
 		{
-			Sofa( new Vector3( x, y0, 4.3f ), MathF.PI );
-			Table( new Vector3( x, y0, 2.9f ), new Vector3( 1f, 0.45f, 0.6f ) );
+			var yaw = facing + R( -0.55f, 0.55f );
+			var tipped = random.NextDouble() < 0.35;
+			lounge.Add( new Vector3( x + R( -0.8f, 0.8f ), y0, z ), 2.5f, tipped ? 1.3f : 0.96f, yaw, at => Sofa( at, yaw, tipped: tipped ) );
+			var tableYaw = R( -0.8f, 0.8f );
+			lounge.Add( new Vector3( x + R( -1f, 1f ), y0, z * 0.67f ), 1f, 0.6f, tableYaw, at => Table( at, new Vector3( 1f, 0.45f, 0.6f ), yaw: tableYaw ) );
 		}
-		foreach ( var x in new[] { -3f, 4f } )
+		lounge.Add( new Vector3( 12.5f, y0, -2.8f ), 1.9f, 0.78f, piano =>
 		{
-			Sofa( new Vector3( x, y0, -4.3f ), 0f );
-			Table( new Vector3( x, y0, -2.9f ), new Vector3( 1f, 0.45f, 0.6f ) );
-		}
-		var piano = new Vector3( 12.5f, y0, -2.8f );
-		kit.Box( "hull_black", piano + new Vector3( 0f, 0.85f, 0f ), new Vector3( 2.2f, 0.32f, 1.5f ) );
-		kit.Box( "hull_black", piano + new Vector3( 0.2f, 1.45f, 0.3f ), new Vector3( 1.8f, 0.04f, 1.2f ), new Basis( Vector3.Right, -0.6f ), solid: false );
-		kit.Box( "china", piano + new Vector3( -1.12f, 0.98f, 0f ), new Vector3( 0.15f, 0.04f, 1.3f ), solid: false );
-		foreach ( var (dx, dz) in new[] { (-0.9f, 0.6f), (-0.9f, -0.6f), (0.9f, 0f) } ) kit.Cylinder( "hull_black", piano + new Vector3( dx, 0.35f, dz ), 0.07f, 0.7f, sides: 6 );
-		kit.Solid( new Transform3D( Basis.Identity, piano + new Vector3( 0f, 0.5f, 0f ) ), new Vector3( 2.2f, 1f, 1.5f ) );
-		kit.Box( "leather", piano + new Vector3( -1.7f, 0.25f, 0f ), new Vector3( 0.4f, 0.5f, 0.9f ) );
+			kit.Box( "hull_black", piano + new Vector3( 0f, 0.85f, 0f ), new Vector3( 2.2f, 0.32f, 1.5f ) );
+			kit.Box( "hull_black", piano + new Vector3( 0.2f, 1.45f, 0.3f ), new Vector3( 1.8f, 0.04f, 1.2f ), new Basis( Vector3.Right, -0.6f ), solid: false );
+			kit.Box( "china", piano + new Vector3( -1.12f, 0.98f, 0f ), new Vector3( 0.15f, 0.04f, 1.3f ), solid: false );
+			foreach ( var (dx, dz) in new[] { (-0.9f, 0.6f), (-0.9f, -0.6f), (0.9f, 0f) } ) kit.Cylinder( "hull_black", piano + new Vector3( dx, 0.35f, dz ), 0.07f, 0.7f, sides: 6 );
+			kit.Solid( new Transform3D( Basis.Identity, piano + new Vector3( 0f, 0.5f, 0f ) ), new Vector3( 2.2f, 1f, 1.5f ) );
+		} );
+		lounge.Add( new Vector3( 10.8f, y0, -2.8f ), 0.2f, 0.45f, at => kit.Box( "leather", at + new Vector3( 0f, 0.25f, 0f ), new Vector3( 0.4f, 0.5f, 0.9f ) ) );   // the piano stool
 		kit.Box( "dark_wood", new Vector3( 20f, y0 + 0.55f, 4.1f ), new Vector3( 3f, 1.1f, 0.7f ) );
 		kit.Box( "brass", new Vector3( 20f, y0 + 1.12f, 4.1f ), new Vector3( 3.1f, 0.04f, 0.8f ), solid: false );
 		for ( var i = 0; i < 12; i++ )
 			kit.Cylinder( random.NextDouble() < 0.5 ? "glass" : "book_green", new Vector3( 18.7f + i * 0.23f, y0 + 1.9f, 5.05f ), 0.07f, R( 0.3f, 0.45f ), sides: 8 );
 		kit.Box( "dark_wood", new Vector3( 20f, y0 + 1.65f, 5.1f ), new Vector3( 3f, 0.06f, 0.4f ), solid: false );
-		foreach ( var at in new[] { new Vector3( -23f, y0, 4.5f ), new Vector3( -23f, y0, -4.6f ), new Vector3( 21.2f, y0, -4.6f ), new Vector3( 10f, y0, 4.6f ) } ) Palm( at );
+		foreach ( var at in new[] { new Vector3( -23f, y0, 4.5f ), new Vector3( -23f, y0, -4.6f ), new Vector3( 21.2f, y0, -4.6f ), new Vector3( 10f, y0, 4.6f ) } )
+			lounge.Add( at, 0.45f, 0.45f, Palm );
+		lounge.Settle();
 		foreach ( var x in new[] { -3f, 6f, 14f } ) Lamp( new Vector3( x, y0 + StoreyWall - 0.5f, 0f ) );
 
 		// Storey 1: the gym (stern half) and the library (bow half), a wall between with a wide doorway.
@@ -1146,14 +1284,30 @@ public static class ShipWreck
 		}
 		for ( var x = 0.5f; x < hx1 - 1f; x += 2.2f ) Shelf( new Vector3( x, y1, inner - 0.3f ), MathF.PI );
 		foreach ( var z in new[] { -2f, 2.6f } ) Shelf( new Vector3( hx1 - 0.45f, y1, z ), -MathF.PI * 0.5f );
+		// The shelves are fixed to the walls; the reading tables, their stools and the globe slid down against them.
+		var library = new Slide( inner );
+		library.Stop( new Vector3( (0.5f + hx1) * 0.5f - 0.5f, y1, inner - 0.3f ), (hx1 - 0.5f) * 0.5f, 0.27f );
+		foreach ( var z in new[] { -2f, 2.6f } ) library.Stop( new Vector3( hx1 - 0.45f, y1, z ), 0.27f, 1f );
 		foreach ( var x in new[] { 3f, 9.5f, 15.5f } )
 		{
-			Table( new Vector3( x, y1, 2.2f ), new Vector3( 1.8f, 0.78f, 1f ) );
-			foreach ( var s in new[] { -1f, 1f } ) kit.Box( "leather", new Vector3( x + s * 0.5f, y1 + 0.25f, 1.35f ), new Vector3( 0.5f, 0.5f, 0.5f ), new Basis( Vector3.Up, R( -0.4f, 0.4f ) ) );
-			kit.Box( "glow_warm", new Vector3( x, y1 + 0.9f, 2.2f ), new Vector3( 0.15f, 0.2f, 0.15f ), solid: false );
+			var tableYaw = R( -0.5f, 0.5f );
+			library.Add( new Vector3( x, y1, 2.2f ), 1.8f, 1f, tableYaw, at =>
+			{
+				Table( at, new Vector3( 1.8f, 0.78f, 1f ), yaw: tableYaw );
+				kit.Box( "glow_warm", at + new Vector3( R( -0.3f, 0.3f ), 0.9f, 0f ), new Vector3( 0.15f, 0.2f, 0.15f ), solid: false );
+			} );
+			foreach ( var s in new[] { -1f, 1f } )
+			{
+				var yaw = new Basis( Vector3.Up, R( -0.4f, 0.4f ) );
+				library.Add( new Vector3( x + s * 0.5f, y1, 1.35f ), 0.3f, 0.3f, at => kit.Box( "leather", at + new Vector3( 0f, 0.25f, 0f ), new Vector3( 0.5f, 0.5f, 0.5f ), yaw ) );
+			}
 		}
-		kit.Cylinder( "brass", new Vector3( 19.8f, y1 + 0.45f, 0.4f ), 0.06f, 0.9f, sides: 6 );
-		kit.Sphere( "buff", new Vector3( 19.8f, y1 + 1.2f, 0.4f ), 0.4f, 12 );
+		library.Add( new Vector3( 19.2f, y1, 0.4f ), 0.42f, 0.42f, at =>
+		{
+			kit.Cylinder( "brass", at + new Vector3( 0f, 0.45f, 0f ), 0.06f, 0.9f, sides: 6 );
+			kit.Sphere( "buff", at + new Vector3( 0f, 1.2f, 0f ), 0.4f, 12 );
+		} );
+		library.Settle();
 		for ( var i = 0; i < 25; i++ )
 			kit.Box( books[random.Next( books.Length )], new Vector3( R( 0f, hx1 - 1.5f ), y1 + 0.04f, R( 3.2f, 4.6f ) ), new Vector3( 0.36f, 0.06f, 0.26f ), new Basis( Vector3.Up, R( 0f, 3f ) ), solid: false );
 
@@ -1176,26 +1330,38 @@ public static class ShipWreck
 				var cx = x + w * 0.5f;
 				kit.Box( "dark_wood", new Vector3( cx + 0.6f, y2 + 0.3f, s * (inner - 0.6f) ), new Vector3( 2f, 0.6f, 1f ) );
 				kit.Box( "bedding", new Vector3( cx + 0.6f, y2 + 0.65f, s * (inner - 0.6f) ), new Vector3( 1.9f, 0.12f, 0.95f ), solid: false );
-				Table( new Vector3( cx - 1.4f, y2, s * (half + 1.2f) ), new Vector3( 1.1f, 0.78f, 0.6f ) );
-				kit.Box( "china", new Vector3( cx - 1.4f, y2 + 0.82f, s * (half + 1.2f) ), new Vector3( 0.3f, 0.02f, 0.4f ), new Basis( Vector3.Up, R( -0.5f, 0.5f ) ), solid: false );
+				// The desk slid to the cabin's low side: the hull on the low side, the hallway wall on the high side.
+				var desk = new Vector3( cx - 1.4f, y2, s > 0f ? inner - 0.33f : -half - 0.4f );
+				Table( desk, new Vector3( 1.1f, 0.78f, 0.6f ) );
+				kit.Box( "china", new Vector3( desk.X + R( -0.6f, 0.6f ), y2 + 0.02f, desk.Z - R( 0.4f, 0.9f ) ), new Vector3( 0.3f, 0.02f, 0.4f ), new Basis( Vector3.Up, R( -0.5f, 0.5f ) ), solid: false );
 			}
 		kit.Box( "carpet", new Vector3( (hx0 - 4f) * 0.5f, y2 + 0.02f, 0f ), new Vector3( -4f - hx0, 0.03f, 2.2f ), solid: false );
 		// The smoking room: leather armchairs round card tables, a fireplace at the bow end, paintings on the low side.
-		foreach ( var at in new[] { new Vector3( 1.5f, y2, 2.4f ), new Vector3( 8.5f, y2, 2.4f ), new Vector3( 14.5f, y2, 2.6f ) } )
+		// The card tables and armchairs slid down the heel into a heap on the low side; the fireplace is built in.
+		var smoking = new Slide( inner );
+		smoking.Stop( new Vector3( hx1 - 0.45f, y2, 3f ), 0.4f, 1.15f );
+		foreach ( var table in new[] { new Vector3( 1.5f, y2, 2.4f ), new Vector3( 8.5f, y2, 2.4f ), new Vector3( 14.5f, y2, 2.6f ) } )
 		{
-			kit.Cylinder( "book_green", at + new Vector3( 0f, 0.74f, 0f ), 0.6f, 0.06f, sides: 14 );
-			kit.Cylinder( "dark_wood", at + new Vector3( 0f, 0.36f, 0f ), 0.08f, 0.72f, sides: 6 );
-			kit.Solid( new Transform3D( Basis.Identity, at + new Vector3( 0f, 0.38f, 0f ) ), new Vector3( 1.1f, 0.76f, 1.1f ) );
+			smoking.Add( table, 0.62f, 0.62f, at =>
+			{
+				kit.Cylinder( "book_green", at + new Vector3( 0f, 0.74f, 0f ), 0.6f, 0.06f, sides: 14 );
+				kit.Cylinder( "dark_wood", at + new Vector3( 0f, 0.36f, 0f ), 0.08f, 0.72f, sides: 6 );
+				kit.Solid( new Transform3D( Basis.Identity, at + new Vector3( 0f, 0.38f, 0f ) ), new Vector3( 1.1f, 0.76f, 1.1f ) );
+				// The cards slid off and lie on the floor below it.
+				for ( var i = 0; i < 5; i++ ) kit.Box( "china", at + new Vector3( R( -0.6f, 0.6f ), 0.02f, R( 0.65f, 1.1f ) ), new Vector3( 0.09f, 0.01f, 0.13f ), new Basis( Vector3.Up, R( 0f, 3f ) ), solid: false );
+			} );
 			for ( var i = 0; i < 4; i++ )
 			{
 				var a = i / 4f * MathF.Tau + 0.4f;
-				var chair = at + new Vector3( MathF.Cos( a ) * 1.15f, 0f, MathF.Sin( a ) * 1.15f * 0.8f );
-				var turn = new Basis( Vector3.Up, -a - MathF.PI * 0.5f );
-				kit.Box( "leather", chair + new Vector3( 0f, 0.25f, 0f ), new Vector3( 0.7f, 0.5f, 0.7f ), turn );
-				kit.Box( "leather", chair + turn * new Vector3( 0f, 0.7f, -0.3f ), new Vector3( 0.7f, 0.5f, 0.15f ), turn, solid: false );
+				var turn = new Basis( Vector3.Up, -a - MathF.PI * 0.5f + R( -0.5f, 0.5f ) );
+				smoking.Add( table + new Vector3( MathF.Cos( a ) * 1.15f, 0f, MathF.Sin( a ) * 1.15f * 0.8f ), 0.45f, 0.45f, chair =>
+				{
+					kit.Box( "leather", chair + new Vector3( 0f, 0.25f, 0f ), new Vector3( 0.7f, 0.5f, 0.7f ), turn );
+					kit.Box( "leather", chair + turn * new Vector3( 0f, 0.7f, -0.3f ), new Vector3( 0.7f, 0.5f, 0.15f ), turn, solid: false );
+				} );
 			}
-			for ( var i = 0; i < 5; i++ ) kit.Box( "china", at + new Vector3( R( -0.4f, 0.4f ), 0.78f, R( -0.4f, 0.4f ) ), new Vector3( 0.09f, 0.01f, 0.13f ), new Basis( Vector3.Up, R( 0f, 3f ) ), solid: false );
 		}
+		smoking.Settle();
 		var fire = new Vector3( hx1 - 0.45f, y2, 3f );
 		kit.Box( "white", fire + new Vector3( 0f, 0.8f, 0f ), new Vector3( 0.6f, 1.6f, 2f ) );
 		kit.Box( "glow_orange", fire + new Vector3( -0.31f, 0.45f, 0f ), new Vector3( 0.02f, 0.6f, 0.9f ), solid: false );
@@ -1303,14 +1469,26 @@ public static class ShipWreck
 		kit.Box( "white", new Vector3( (x0 + x1) * 0.5f, deck + hh + 0.15f, 0f ), new Vector3( x1 - x0 + 0.5f, 0.3f, 2f * hz + 0.5f ) );
 		// The wheel on its stand, the engine telegraph, the chart table, the compass.
 		var wheel = new Vector3( 27.5f, deck, 0f );
-		kit.Box( "dark_wood", wheel + new Vector3( 0f, 0.55f, 0f ), new Vector3( 0.4f, 1.1f, 0.4f ) );
+		kit.Box( "helm_wood", wheel + new Vector3( 0f, 0.55f, 0f ), new Vector3( 0.4f, 1.1f, 0.4f ) );
 		var face = new Basis( Vector3.Back, MathF.PI * 0.5f );
-		kit.Cylinder( "dark_wood", wheel + new Vector3( -0.3f, 1.3f, 0f ), 0.55f, 0.06f, face, 20 );
-		kit.Cylinder( "brass", wheel + new Vector3( -0.32f, 1.3f, 0f ), 0.1f, 0.1f, face, 10 );
+		// A ship's wheel (12/6: it was a solid disc and read as a blob): an open rim of short segments, a hub, and eight
+		// spokes running out past the rim into handles.
+		var hub = wheel + new Vector3( -0.3f, 1.3f, 0f );
+		const float rim = 0.48f;
+		for ( var i = 0; i < 20; i++ )
+		{
+			var a = (i + 0.5f) / 20f * MathF.Tau;
+			kit.Cylinder( "helm_wood", hub + new Vector3( 0f, MathF.Sin( a ) * rim, MathF.Cos( a ) * rim ), 0.035f, 2f * rim * MathF.Sin( MathF.PI / 20f ) + 0.02f, new Basis( Vector3.Right, -a ), 6 );
+		}
+		kit.Cylinder( "helm_wood", hub, 0.14f, 0.1f, face, 14 );
+		kit.Cylinder( "brass", hub + new Vector3( -0.04f, 0f, 0f ), 0.08f, 0.12f, face, 10 );
 		for ( var i = 0; i < 8; i++ )
 		{
 			var a = i / 8f * MathF.Tau;
-			kit.Cylinder( "dark_wood", wheel + new Vector3( -0.3f, 1.3f + MathF.Sin( a ) * 0.4f, MathF.Cos( a ) * 0.4f ), 0.025f, 0.8f, new Basis( Vector3.Right, -a + MathF.PI * 0.5f ), 5 );
+			var along = new Basis( Vector3.Right, -a + MathF.PI * 0.5f );
+			var dir = new Vector3( 0f, MathF.Sin( a ), MathF.Cos( a ) );
+			kit.Cylinder( "helm_wood", hub + dir * (rim * 0.5f + 0.05f), 0.022f, rim - 0.06f, along, 6 );
+			kit.Cylinder( "helm_wood", hub + dir * (rim + 0.13f), 0.032f, 0.22f, along, 6, topRadius: 0.024f );
 		}
 		kit.Cylinder( "brass", new Vector3( 27.8f, deck + 0.55f, 2f ), 0.12f, 1.1f, sides: 10 );
 		kit.Cylinder( "brass", new Vector3( 27.8f, deck + 1.25f, 2f ), 0.3f, 0.2f, new Basis( Vector3.Back, MathF.PI * 0.5f ), 16 );
@@ -1507,6 +1685,20 @@ public static class ShipWreck
 			spots.Add( on );
 		}
 		return spots;
+	}
+
+	/// <summary> One named room's spot on the navmesh (world), or null when the ship is not placed or the room is off it. </summary>
+	public static Vector3? SpawnSpot( Node3D any, string room )
+	{
+		if ( !Placed ) return null;
+		foreach ( var (name, local) in Rooms )
+		{
+			if ( name != room ) continue;
+			var world = World( local );
+			var on = Nav.Closest( any, world );
+			return on.DistanceTo( world ) > 2.5f ? null : on;
+		}
+		return null;
 	}
 
 	/// <summary> The ammo station in the dining saloon, against the high side's wall between two tables (ship space, on the floor). </summary>

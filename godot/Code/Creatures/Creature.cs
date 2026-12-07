@@ -59,7 +59,7 @@ public abstract partial class Creature : Node3D, ICreature
 	/// close up; either way moved off its neighbours (<see cref="Crowd"/>). </summary>
 	public Vector3 Approach( PlayerSurvivor p ) => Scared ? fleeTo : Flank.Point( this, p ) + Crowd.Offset( this );
 	/// <summary> Walks the navmesh itself (its agent finds the way round walls; the Abyss's route map is for the rest). </summary>
-	public bool PathsOnNav => this is JunkCrab or SeaSpider or PistolShrimp or MantisShrimp;
+	public bool PathsOnNav => this is JunkCrab or SeaSpider or PistolShrimp or MantisShrimp or DrownedCrew;
 	/// <summary>
 	/// In the Abyss a chaser far round the maze from its player hunts faster, up to <see cref="HuntBoostMax"/> times its speed
 	/// from 60 m of route on (user's ask: players out after the keys should feel hunted, not left alone).

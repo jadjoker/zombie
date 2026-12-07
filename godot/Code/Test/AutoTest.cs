@@ -4501,6 +4501,7 @@ public partial class AutoTest : Node
 				("ship_crew", f * new Vector3( 35.5f, 6.8f, 3.5f ), f * new Vector3( 44f, 5f, 0f )),
 				("ship_mess", f * new Vector3( 37.6f, 11.2f, 0f ), f * new Vector3( 44f, 9.6f, 0f )),
 				("ship_bridge", f * new Vector3( 23.8f, 15.9f, 0.5f ), f * new Vector3( 29f, 14.6f, 0f )),
+				("ship_wheel", f * new Vector3( 26.1f, 14.9f, 0.9f ), f * new Vector3( 27.2f, 14.47f, 0f )),
 				// 12/6: the deckhouse's storeys, the pool, the whole ship from off its bow quarter.
 				("ship_lounge", f * new Vector3( -8f, ShipWreck.StoreyFloor( 0 ) + 2.2f, 2f ), f * new Vector3( 14f, ShipWreck.StoreyFloor( 0 ) + 0.8f, -1f )),
 				("ship_library", f * new Vector3( 0.5f, ShipWreck.StoreyFloor( 1 ) + 2.2f, -1f ), f * new Vector3( 20f, ShipWreck.StoreyFloor( 1 ) + 1f, 3f )),

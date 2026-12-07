@@ -133,11 +133,12 @@ public static class ShipWreck
 		["deck_wood"] = ShipTextures.Scanned( ShipTextures.Planks, Colors.White, 0.8f ),
 		["panel"] = ShipTextures.Scanned( ShipTextures.Wallpaper, new Color( 0.88f, 0.8f, 0.64f ), 1f ),   // cream wallpaper, damaged
 		["dark_wood"] = ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 0.72f, 0.56f, 0.46f ), 0.6f ),
+		["helm_wood"] = ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 1f, 0.82f, 0.66f ), 0.35f ),   // the wheel: fine grain, varnished (the plain dark wood repeat is wider than a spoke)
 		["carpet"] = ShipTextures.Scanned( ShipTextures.Carpet, Colors.White, 0.6f ),
 		["cloth"] = ShipTextures.Scanned( ShipTextures.Linen, new Color( 0.95f, 0.93f, 0.87f ), 0.3f ),   // woven tablecloths
 		["china"] = Mat( new Color( 0.96f, 0.95f, 0.92f ), 0.25f ),
 		["silver"] = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 0.95f, 0.96f, 1f ), 0.15f, metal: 0.9f ),
-		["brass"] = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 1f, 0.74f, 0.36f ), 0.4f, metal: 0.85f ),   // scratched, tarnished
+		["brass"] = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 1f, 0.74f, 0.36f ), 0.15f, metal: 0.85f ),   // scratched, tarnished
 		["steel"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 1f, 1f, 1f ), 0.6f, metal: 0.3f ),
 		["iron"] = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.6f, 0.58f, 0.56f ), 0.6f, metal: 0.2f ),
 		["buff"] = ShipTextures.Scanned( ShipTextures.Paint, new Color( 0.92f, 0.66f, 0.34f ), 1.2f ),   // buff paint (funnels), flaking
@@ -1303,14 +1304,26 @@ public static class ShipWreck
 		kit.Box( "white", new Vector3( (x0 + x1) * 0.5f, deck + hh + 0.15f, 0f ), new Vector3( x1 - x0 + 0.5f, 0.3f, 2f * hz + 0.5f ) );
 		// The wheel on its stand, the engine telegraph, the chart table, the compass.
 		var wheel = new Vector3( 27.5f, deck, 0f );
-		kit.Box( "dark_wood", wheel + new Vector3( 0f, 0.55f, 0f ), new Vector3( 0.4f, 1.1f, 0.4f ) );
+		kit.Box( "helm_wood", wheel + new Vector3( 0f, 0.55f, 0f ), new Vector3( 0.4f, 1.1f, 0.4f ) );
 		var face = new Basis( Vector3.Back, MathF.PI * 0.5f );
-		kit.Cylinder( "dark_wood", wheel + new Vector3( -0.3f, 1.3f, 0f ), 0.55f, 0.06f, face, 20 );
-		kit.Cylinder( "brass", wheel + new Vector3( -0.32f, 1.3f, 0f ), 0.1f, 0.1f, face, 10 );
+		// A ship's wheel (12/6: it was a solid disc and read as a blob): an open rim of short segments, a hub, and eight
+		// spokes running out past the rim into handles.
+		var hub = wheel + new Vector3( -0.3f, 1.3f, 0f );
+		const float rim = 0.48f;
+		for ( var i = 0; i < 20; i++ )
+		{
+			var a = (i + 0.5f) / 20f * MathF.Tau;
+			kit.Cylinder( "helm_wood", hub + new Vector3( 0f, MathF.Sin( a ) * rim, MathF.Cos( a ) * rim ), 0.035f, 2f * rim * MathF.Sin( MathF.PI / 20f ) + 0.02f, new Basis( Vector3.Right, -a ), 6 );
+		}
+		kit.Cylinder( "helm_wood", hub, 0.14f, 0.1f, face, 14 );
+		kit.Cylinder( "brass", hub + new Vector3( -0.04f, 0f, 0f ), 0.08f, 0.12f, face, 10 );
 		for ( var i = 0; i < 8; i++ )
 		{
 			var a = i / 8f * MathF.Tau;
-			kit.Cylinder( "dark_wood", wheel + new Vector3( -0.3f, 1.3f + MathF.Sin( a ) * 0.4f, MathF.Cos( a ) * 0.4f ), 0.025f, 0.8f, new Basis( Vector3.Right, -a + MathF.PI * 0.5f ), 5 );
+			var along = new Basis( Vector3.Right, -a + MathF.PI * 0.5f );
+			var dir = new Vector3( 0f, MathF.Sin( a ), MathF.Cos( a ) );
+			kit.Cylinder( "helm_wood", hub + dir * (rim * 0.5f + 0.05f), 0.022f, rim - 0.06f, along, 6 );
+			kit.Cylinder( "helm_wood", hub + dir * (rim + 0.13f), 0.032f, 0.22f, along, 6, topRadius: 0.024f );
 		}
 		kit.Cylinder( "brass", new Vector3( 27.8f, deck + 0.55f, 2f ), 0.12f, 1.1f, sides: 10 );
 		kit.Cylinder( "brass", new Vector3( 27.8f, deck + 1.25f, 2f ), 0.3f, 0.2f, new Basis( Vector3.Back, MathF.PI * 0.5f ), 16 );

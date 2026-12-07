@@ -2273,6 +2273,14 @@ public partial class AutoTest : Node
 		for ( var waited = 0f; waited < 10f && Nav.Closest( player, player.GlobalPosition ) == Vector3.Zero; waited += 0.2f ) await Wait( 0.2f );
 	}
 
+	/// <summary> Waits (up to 30 s) until the ship's rooms are on the navmesh: it bakes after the ship stage starts. </summary>
+	async Task WaitForShipNav()
+	{
+		var waited = 0f;
+		for ( ; waited < 30f && ShipWreck.SpawnSpots( player, 0f ).Count < ShipWreck.SpawnRooms.Length - 1; waited += 0.25f ) await Wait( 0.25f );
+		GD.Print( $"[autotest] ship navmesh: {ShipWreck.SpawnSpots( player, 0f ).Count} rooms on it after {waited:0.0} s" );
+	}
+
 	(Vector3 Spot, float Yaw) OpenLane( float length ) => ModelViewer.OpenLane( player, length );
 
 	async Task PadTest()

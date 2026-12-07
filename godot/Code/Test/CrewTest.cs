@@ -20,6 +20,7 @@ public partial class AutoTest
 		var level = GetTree().CurrentScene as Node3D;
 		AreaTwo.Go( level, player );
 		await Wait( 1.5f );
+		await WaitForShipNav();
 		director.FloatRound = false;
 		Check( AreaTwo.ShipLevel && SeaTerrain.Area == SeaTerrain.Wreck, "not in the ship stage" );
 

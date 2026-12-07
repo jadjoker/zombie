@@ -27,6 +27,21 @@ public partial class Radio : Node
 	AudioStreamPlayer player;
 	float gain = 1f;
 
+	/// <summary> The boss song (assets/boss_music, the user's 12/7 ask): it loops while a boss is alive, then fades out and
+	/// the radio fades back in where it left off. Dying cuts it like the radio. </summary>
+	public const string BossSongPath = "res://assets/boss_music/boss_song.mp3";
+	/// <summary> Seconds to fade the radio out as a fight starts, the boss song in, the boss song out at the end, the radio back in. </summary>
+	public const float RadioOut = 1f, BossIn = 1.5f, BossOut = 3f, RadioIn = 2.5f;
+	AudioStreamPlayer bossPlayer;
+	float bossGain, radioMix = 1f;
+	TimeSince sinceBossLook = 999f;
+	bool bossUp;
+	/// <summary> The boss song is playing (fading in, looping or fading out). </summary>
+	public bool BossSongPlaying => bossPlayer is { Playing: true };
+	/// <summary> How loud the boss song and the radio are now, 0 to 1 (tests). </summary>
+	public float BossMix => bossGain;
+	public float RadioMix => radioMix;
+
 	public bool Playing => player is { Playing: true };
 	public int TrackCount => tracks.Count;
 	public IEnumerable<string> Titles => tracks.Select( t => t.Title );
@@ -56,6 +71,13 @@ public partial class Radio : Node
 		player = new AudioStreamPlayer { Bus = MusicBus };
 		AddChild( player );
 		player.Finished += Next;
+		if ( ResourceLoader.Exists( BossSongPath ) && GD.Load<AudioStream>( BossSongPath ) is { } song )
+		{
+			if ( song is AudioStreamMP3 mp3 ) mp3.Loop = true;
+			else if ( song is AudioStreamOggVorbis ogg ) ogg.Loop = true;
+			bossPlayer = new AudioStreamPlayer { Bus = MusicBus, Stream = song, VolumeDb = -80f };
+			AddChild( bossPlayer );
+		}
 		GameSettings.Apply();
 	}
 
@@ -119,7 +141,10 @@ public partial class Radio : Node
 		{
 			Sfx.Play2D( "death_womp", 0.9f );
 			DeathSounds++;
-			if ( Playing ) { player.Stop(); cutForDeath = true; }
+			if ( Playing || player.StreamPaused ) { player.StreamPaused = false; player.Stop(); cutForDeath = true; }
+			bossPlayer?.Stop();
+			bossGain = 0f;
+			radioMix = 1f;
 		}
 		else if ( cutForDeath )
 		{
@@ -128,14 +153,39 @@ public partial class Radio : Node
 		}
 	}
 
+	/// <summary> Boss fights: fade the radio out and the looping boss song in; when the boss dies, the boss song fades out,
+	/// then the radio fades back in. </summary>
+	void WatchBoss( float dt )
+	{
+		if ( bossPlayer is null ) return;
+		if ( sinceBossLook > 0.25f ) { sinceBossLook = 0f; bossUp = HudOverlays.BossUp && !PlayerSurvivor.LocalDead; }
+		if ( bossUp )
+		{
+			if ( !bossPlayer.Playing ) bossPlayer.Play();
+			radioMix = MathX.Approach( radioMix, 0f, dt / RadioOut );
+			bossGain = MathX.Approach( bossGain, 1f, dt / BossIn );
+		}
+		else if ( bossPlayer.Playing )
+		{
+			bossGain = MathX.Approach( bossGain, 0f, dt / BossOut );
+			if ( bossGain <= 0f ) bossPlayer.Stop();
+		}
+		else radioMix = MathX.Approach( radioMix, 1f, dt / RadioIn );
+		// The radio holds its place while it is silent and carries on from there.
+		var hush = radioMix <= 0f && bossUp;
+		if ( (player.Playing || player.StreamPaused) && player.StreamPaused != hush ) player.StreamPaused = hush;
+		bossPlayer.VolumeDb = Mathf.LinearToDb( MathF.Max( bossGain, 0.0001f ) );
+	}
+
 	public override void _Process( double delta )
 	{
 		WatchDeath();
+		WatchBoss( (float)delta );
 		// Up on the dock it fades with distance from the radio; after the dive it is steady.
 		var target = 1f;
 		if ( DockHouse.WeaponsHeld && Spot is { } spot && PlayerSurvivor.Local is { } p )
 			target = MathX.Lerp( 0.3f, 1f, 1f - MathX.Clamp( p.RealPosition.DistanceTo( spot ) / 16f, 0f, 1f ) );
 		gain = MathX.Approach( gain, target, (float)delta * 1.5f );
-		player.VolumeDb = Mathf.LinearToDb( MathF.Max( gain, 0.0001f ) );
+		player.VolumeDb = Mathf.LinearToDb( MathF.Max( gain * radioMix, 0.0001f ) );
 	}
 }

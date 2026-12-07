@@ -118,6 +118,17 @@ public partial class HudOverlays : Control
 	Jetpack Jet => player?.Controller?.GetNodeOrNull<Jetpack>( "Jetpack" );
 	static MC61 Boss => MC61.All.FirstOrDefault( b => !b.IsDead );
 
+	/// <summary> A boss with a health bar is alive (the same list as the bars below); the boss song plays while it is. </summary>
+	public static bool BossUp => Alive( MC61.All ) || Alive( DeepDiver.All ) || Alive( LighthouseHermit.All ) || Alive( KingRaymond.All )
+		|| Alive( LanternMother.All ) || Alive( Leviathan.All ) || Alive( MermaidQueen.All ) || Alive( DaveyJones.All ) || Alive( Poseidon.All )
+		|| Alive( Kraken.All );
+
+	static bool Alive<T>( List<T> list ) where T : Creature
+	{
+		foreach ( var c in list ) if ( GodotObject.IsInstanceValid( c ) && !c.IsDead && c.Health is not null ) return true;
+		return false;
+	}
+
 	static void Show( ColorRect rect, float opacity )
 	{
 		rect.Visible = opacity > 0.001f;

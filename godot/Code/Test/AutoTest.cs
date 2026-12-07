@@ -66,6 +66,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--round11" ) ) { await Round11Test(); return; }
 		if ( args.Contains( "--pad" ) ) { await PadTest(); return; }
 		if ( args.Contains( "--radio" ) ) { await RadioTest(); return; }
+		if ( args.Contains( "--bossmusic" ) ) { await BossMusicTest(); return; }
 		if ( args.Contains( "--terrain" ) ) { await TerrainTest(); return; }
 		if ( args.Contains( "--teleport" ) ) { await TeleportTest(); return; }
 		if ( args.Contains( "--atlantis" ) ) { await AtlantisTest(); return; }

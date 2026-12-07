@@ -200,6 +200,11 @@ line here with every change.
   (drop more .mp3 or .ogg files in and they join; playtest 12/3: the three old songs are gone, the user's own
   `dock_song.mp3` is the only one and repeats when it ends; replaced by the user's new version 12/4), on its own `Music` bus with the pause menu's Music volume slider (0 to 50%, `GameSettings.MusicMax`; 12/4, the old 100% was too loud, so the old 50% is now the top; default 35%); the
   dock builds the radio model (`Tools/blender/dock_props.py`, `DOCK_ONLY=radio`) on the hut table and starts it. Test: `--radio`.
+  Boss song (12/7, the user's track `assets/boss_music/boss_song.mp3`, kept out of `assets/music` so it never shuffles in):
+  while any boss with a health bar lives (`HudOverlays.BossUp`, the same bosses as the bars, looked at 4 times a second)
+  the radio fades out (`Radio.RadioOut` 1 s) and pauses in place, and the boss song fades in (`BossIn` 1.5 s) on a loop.
+  When the boss dies it fades out (`BossOut` 3 s), then the radio fades back in from where it was (`RadioIn` 2.5 s). Dying
+  cuts both; a respawn mid fight brings the boss song back. Test: `--bossmusic`.
 - A dead player has no gun, HUD or input: `PlayerSurvivor.LocalDead` gates them, and `PlayerRig.DeathCamera` (through
   `PlayerController.CameraOverride`) watches the ragdoll. Test for board items #31 to #40: `--board1` (needs a window).
 - Rocky Shark (issue #29): a stone-plated serpent in `Code/Creatures/RockyShark.cs`, model from

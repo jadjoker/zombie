@@ -240,8 +240,13 @@ public abstract partial class Creature : Node3D, ICreature
 		Cleanup();
 	}
 
+	/// <summary> Creatures set up since the last frame (for the hitch line). </summary>
+	public static int SpawnedThisFrame;
+
 	void RunSetup()
 	{
+		SpawnedThisFrame++;
+		using var _ = Perf.Time( "setup " + GetType().Name );
 		Setup();
 		MobPace.Apply( this );   // after Setup: some set their speeds there
 		// Its pieces are built while it swims in (a frame at a time), not all at once on the frame it dies.

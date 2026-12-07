@@ -46,7 +46,83 @@ public partial class DrownedCrew
 		return m;
 	}
 
+	/// <summary> A built look to copy: its bones, where the joints are in it, and the build's random picks. </summary>
+	sealed class Look
+	{
+		public Node3D Body;
+		public NodePath[] Joints;
+		public StandardMaterial3D Eyes;
+		public float Hunch, Tilt;
+		public bool NoJaw, NoForearm;
+	}
+	// A few looks per rank, each sculpted once: sculpting and merging one costs 20 to 75 ms, a copy about 1 ms, and
+	// building a fresh one for every crewman that rose in the ship was a lag spike each time.
+	const int Variants = 5;
+	static readonly Dictionary<(Rank, int), Look> looks = new();
+
+	Node3D[] JointFields() => new[] { pelvis, spine, chest, head, jaw, armL, armR, elbowL, elbowR, handL, handR, hipL, hipR, kneeL, kneeR, weapon, coalLight };
+
+	static Look MakeLook( Rank kind, int variant )
+	{
+		var maker = new DrownedCrew { Kind = kind, Seed = (int)kind * 7919 + variant * 104729 + 17 };
+		maker.Sculpted();
+		var look = new Look { Body = maker.body, Eyes = maker.eyes, Hunch = maker.hunch, Tilt = maker.tilt, NoJaw = maker.noJaw, NoForearm = maker.noForearm };
+		// Joints that clashed with a sibling's name got a made-up one that a copy does not keep: give them their own.
+		var joints = maker.JointFields();
+		for ( var i = 0; i < joints.Length; i++ )
+			if ( joints[i] is { } j && j.Name.ToString().Contains( '@' ) ) j.Name = $"Joint {i}";
+		look.Joints = joints.Select( j => j is null ? null : maker.body.GetPathTo( j ) ).ToArray();
+		maker.RemoveChild( maker.body );
+		maker.Free();
+		return look;
+	}
+
+	/// <summary> Builds this crewman's look ahead of time (the ship stage warms them up while it loads). </summary>
+	public static void Prepare( Rank kind, int variant )
+	{
+		Materials();
+		if ( !looks.ContainsKey( (kind, variant) ) ) looks[(kind, variant)] = MakeLook( kind, variant );
+	}
+
+	/// <summary> Every look not built yet, one per call (false once they all are). </summary>
+	public static bool PrepareNext()
+	{
+		foreach ( var kind in Enum.GetValues<Rank>() )
+			for ( var v = 0; v < Variants; v++ )
+				if ( !looks.ContainsKey( (kind, v) ) ) { Prepare( kind, v ); return true; }
+		return false;
+	}
+
 	void Build()
+	{
+		var variant = (int)((uint)Seed % Variants);
+		Prepare( Kind, variant );
+		var look = looks[(Kind, variant)];
+		body = (Node3D)look.Body.Duplicate();
+		body.Scale = Vector3.One * Size;
+		AddChild( body );
+		Node3D J( int i ) => look.Joints[i] is { } path ? body.GetNode<Node3D>( path ) : null;
+		(pelvis, spine, chest, head, jaw) = (J( 0 ), J( 1 ), J( 2 ), J( 3 ), J( 4 ));
+		(armL, armR, elbowL, elbowR, handL, handR) = (J( 5 ), J( 6 ), J( 7 ), J( 8 ), J( 9 ), J( 10 ));
+		(hipL, hipR, kneeL, kneeR, weapon) = (J( 11 ), J( 12 ), J( 13 ), J( 14 ), J( 15 ));
+		coalLight = J( 16 ) as OmniLight3D;
+		(hunch, tilt, noJaw, noForearm) = (look.Hunch, look.Tilt, look.NoJaw, look.NoForearm);
+		// Its own eyes (they turn red when it is rallied): the copy shares the look's glow material until swapped.
+		eyes = Sculpt.Glow( GlowCyan, 4f );
+		foreach ( var mi in head.FindChildren( "*", nameof( MeshInstance3D ), true, false ).OfType<MeshInstance3D>() )
+			if ( mi.MaterialOverride == look.Eyes ) mi.MaterialOverride = eyes;
+
+		// What can be shot: the skull (0, the weak spot), the chest (1), the hips (2), the arms (3, 4), the knees (5).
+		Hitbox( head, Skull, "Crew Skull", 0.15f, new Vector3( 0f, 0.07f, -0.02f ) );
+		Hitbox( chest, Chest, "Crew Ribs", 0.22f, new Vector3( 0f, -0.06f, -0.02f ) );
+		Hitbox( pelvis, Hips, "Crew Hips", 0.18f, Vector3.Zero );
+		Hitbox( elbowL, LeftArm, "Crew Left Arm", 0.1f, Vector3.Zero );
+		Hitbox( elbowR, RightArm, "Crew Right Arm", 0.11f, new Vector3( 0f, -0.1f, 0f ) );
+		Hitbox( kneeL, Legs, "Crew Left Leg", 0.12f, new Vector3( 0f, 0.1f, 0f ) );
+		Hitbox( kneeR, Legs, "Crew Right Leg", 0.12f, new Vector3( 0f, 0.1f, 0f ) );
+	}
+
+	void Sculpted()
 	{
 		Materials();
 		var r = new Random( Seed );
@@ -58,7 +134,7 @@ public partial class DrownedCrew
 		eyes = Sculpt.Glow( GlowCyan, 4f );
 
 		// A touch down: the navmesh it stands on sits a little over the floor.
-		body = new Node3D { Name = "Body", Scale = Vector3.One * Size, Position = new Vector3( 0f, -0.09f, 0f ) };
+		body = new Node3D { Name = "Body", Position = new Vector3( 0f, -0.09f, 0f ) };
 		AddChild( body );
 		pelvis = Sculpt.Joint( body, new Vector3( 0f, 0.98f, 0f ), "Pelvis" );
 		SmoothKit.Ball( pelvis, new Vector3( 0f, 0f, 0f ), new Vector3( 0.3f, 0.14f, 0.16f ), bone, null, "Pelvis Bone" );
@@ -117,15 +193,6 @@ public partial class DrownedCrew
 		Grown( r );
 		// Over a hundred little bones, rags and barnacles: one mesh per material on each joint, or a ship full of them lags.
 		Merge( body );
-
-		// What can be shot: the skull (0, the weak spot), the chest (1), the hips (2), the arms (3, 4), the knees (5).
-		Hitbox( head, Skull, "Crew Skull", 0.15f, new Vector3( 0f, 0.07f, -0.02f ) );
-		Hitbox( chest, Chest, "Crew Ribs", 0.22f, new Vector3( 0f, -0.06f, -0.02f ) );
-		Hitbox( pelvis, Hips, "Crew Hips", 0.18f, Vector3.Zero );
-		Hitbox( elbowL, LeftArm, "Crew Left Arm", 0.1f, Vector3.Zero );
-		Hitbox( elbowR, RightArm, "Crew Right Arm", 0.11f, new Vector3( 0f, -0.1f, 0f ) );
-		Hitbox( kneeL, Legs, "Crew Left Leg", 0.12f, new Vector3( 0f, 0.1f, 0f ) );
-		Hitbox( kneeR, Legs, "Crew Right Leg", 0.12f, new Vector3( 0f, 0.1f, 0f ) );
 	}
 
 	/// <summary> A joint's own meshes made into one per material (they move together anyway), all the way down the tree. </summary>

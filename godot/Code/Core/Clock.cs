@@ -54,14 +54,18 @@ public partial class Clock : Node
 		if ( delta > 0.07 && Real > 8.0 && !ShaderPrep.Active && Real - lastHitchLog > 0.5 && !AutoTest.Requested )
 		{
 			lastHitchLog = Real;
-			GD.Print( $"[hitch] {delta * 1000:0} ms: gc {gc0 - hitchGc0} (full {gc2 - hitchGc2}), shaders built {pipes - hitchPipes:0}, enemies {Creature.Everyone.Count}, wave {WaveDirector.Current?.Wave ?? 0}, fps {Engine.GetFramesPerSecond():0}, graphics {(GameSettings.FullGraphics ? "full" : "light")}, machine memory {MemoryLoad()}" );
+			GD.Print( $"[hitch] {delta * 1000:0} ms: gc {gc0 - hitchGc0} (full {gc2 - hitchGc2}), shaders built {pipes - hitchPipes:0}, script {Performance.GetMonitor( Performance.Monitor.TimeProcess ) * 1000:0} physics {Performance.GetMonitor( Performance.Monitor.TimePhysicsProcess ) * 1000:0} nav {Performance.GetMonitor( Performance.Monitor.TimeNavigationProcess ) * 1000:0} ms, busy: {Perf.FrameTop( 4 )}, spawned {Creature.SpawnedThisFrame}, enemies {Creature.Everyone.Count}, wave {WaveDirector.Current?.Wave ?? 0}, fps {Engine.GetFramesPerSecond():0}, graphics {(GameSettings.FullGraphics ? "full" : "light")}, machine memory {MemoryLoad()}" );
 		}
 		// A storm of collections in one frame (something made a mountain of garbage at once): logged in tests too, with
 		// how much this thread allocated that frame.
 		var allocated = GC.GetAllocatedBytesForCurrentThread();
-		if ( gc0 - hitchGc0 >= 20 ) GD.Print( $"[gc storm] {gc0 - hitchGc0} collections (full {gc2 - hitchGc2}) in a {delta * 1000:0} ms frame, {(allocated - hitchBytes) / 1e6:0} MB allocated, wave {WaveDirector.Current?.Wave ?? 0}, enemies {Creature.Everyone.Count}" );
+		if ( gc0 - hitchGc0 >= 20 ) GD.Print( $"[gc storm] {gc0 - hitchGc0} collections (full {gc2 - hitchGc2}) in a {delta * 1000:0} ms frame, {(allocated - hitchBytes) / 1e6:0} MB allocated, busy: {Perf.FrameTop( 4 )}, wave {WaveDirector.Current?.Wave ?? 0}, enemies {Creature.Everyone.Count}" );
 		hitchBytes = allocated;
 		hitchGc0 = gc0; hitchGc2 = gc2; hitchPipes = pipes;
+		Perf.Watch = true;
+		Perf.MainThread = System.Environment.CurrentManagedThreadId;
+		Perf.Frame.Clear();
+		Creature.SpawnedThisFrame = 0;
 	}
 
 	/// <summary> How full the whole machine's memory is, and where the garbage collector starts to panic. </summary>
@@ -93,7 +97,7 @@ public partial class Clock : Node
 		var types = string.Join( ", ", Creature.Everyone.GroupBy( c => c.GetType().Name ).OrderByDescending( g => g.Count() ).Take( 8 ).Select( g => $"{g.Key} {g.Count()}" ) );
 		var role = Net.IsHost ? $"hosting {Net.Peers.Count()}" : Net.IsClient ? "joined" : "solo";
 		var mem = GC.GetGCMemoryInfo();
-		GD.Print( $"[memory] process {System.Environment.WorkingSet / 1e9:0.00} GB, managed heap {GC.GetTotalMemory( false ) / 1e6:0} MB, Godot {OS.GetStaticMemoryUsage() / 1e6:0} MB, machine load {mem.MemoryLoadBytes / 1e9:0.0} of {mem.TotalAvailableMemoryBytes / 1e9:0.0} GB (GC gets aggressive past {mem.HighMemoryLoadThresholdBytes / 1e9:0.0})" );
+		GD.Print( $"[memory] process {System.Environment.WorkingSet / 1e9:0.00} GB, managed heap {GC.GetTotalMemory( false ) / 1e6:0} MB, Godot {OS.GetStaticMemoryUsage() / 1e6:0} MB, video {Performance.GetMonitor( Performance.Monitor.RenderVideoMemUsed ) / 1e9:0.00} GB, machine load {mem.MemoryLoadBytes / 1e9:0.0} of {mem.TotalAvailableMemoryBytes / 1e9:0.0} GB (GC gets aggressive past {mem.HighMemoryLoadThresholdBytes / 1e9:0.0})" );
 		GD.Print( $"[perf] wave {director.Wave}, {role}: frames {frames.Length}, median {frames[frames.Length / 2]:0.0} ms, slowest 1% {frames[(int)(frames.Length * 0.99)]:0.0} ms, creatures {Creature.Everyone.Count} ({types}), nodes {Performance.GetMonitor( Performance.Monitor.ObjectNodeCount ):0}" );
 	}
 

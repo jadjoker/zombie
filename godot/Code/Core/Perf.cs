@@ -9,6 +9,11 @@ public static class Perf
 {
 	public static bool Enabled;
 	public static readonly Dictionary<string, (double Ms, int Calls)> Totals = new();
+	/// <summary> On in play: this frame's timings, so a hitch line can say what took the time (cleared every frame). </summary>
+	public static bool Watch;
+	/// <summary> Only the main thread writes `Frame` (a worker's timing would race it). </summary>
+	public static int MainThread = -1;
+	public static readonly Dictionary<string, double> Frame = new();
 
 	public readonly struct Scope : IDisposable
 	{
@@ -19,11 +24,12 @@ public static class Perf
 		{
 			if ( label is null ) return;
 			var ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-			Totals[label] = Totals.TryGetValue( label, out var t ) ? (t.Ms + ms, t.Calls + 1) : (ms, 1);
+			if ( Enabled ) Totals[label] = Totals.TryGetValue( label, out var t ) ? (t.Ms + ms, t.Calls + 1) : (ms, 1);
+			if ( Watch && System.Environment.CurrentManagedThreadId == MainThread ) Frame[label] = Frame.GetValueOrDefault( label ) + ms;
 		}
 	}
 
-	public static Scope Time( string label ) => Enabled ? new Scope( label ) : default;
+	public static Scope Time( string label ) => Enabled || Watch ? new Scope( label ) : default;
 
 	static long markAt;
 	static string markLabel;
@@ -41,4 +47,11 @@ public static class Perf
 		markAt = now;
 	}
 	public static void Clear() => Totals.Clear();
+
+	/// <summary> The frame's biggest costs, "label ms, ..." (for a hitch line). </summary>
+	public static string FrameTop( int count )
+	{
+		if ( Frame.Count == 0 ) return "none timed";
+		return string.Join( ", ", Frame.OrderByDescending( kv => kv.Value ).Take( count ).Select( kv => $"{kv.Key} {kv.Value:0}" ) );
+	}
 }

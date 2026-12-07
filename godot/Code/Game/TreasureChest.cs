@@ -24,8 +24,9 @@ public partial class TreasureChest : Node3D
 	static void Paints()
 	{
 		if ( wood is not null ) return;
-		wood = new StandardMaterial3D { AlbedoColor = new Color( 0.32f, 0.2f, 0.11f ), Roughness = 0.9f };
-		iron = new StandardMaterial3D { AlbedoColor = new Color( 0.22f, 0.2f, 0.19f ), Roughness = 0.6f, Metallic = 0.7f };
+		// Scanned sets (12/6): old planks banded with rusty riveted iron.
+		wood = ShipTextures.Scanned( ShipTextures.Planks, new Color( 0.7f, 0.52f, 0.4f ), 0.5f );
+		iron = ShipTextures.Scanned( ShipTextures.Rust, new Color( 0.55f, 0.5f, 0.48f ), 0.4f, metal: 0.5f );
 		gold = new StandardMaterial3D { AlbedoColor = new Color( 1f, 0.78f, 0.25f ), Roughness = 0.3f, Metallic = 1f, EmissionEnabled = true, Emission = new Color( 0.6f, 0.4f, 0.08f ), EmissionEnergyMultiplier = 0.6f };
 		goldGlow = new StandardMaterial3D { AlbedoColor = new Color( 1f, 0.8f, 0.3f ), EmissionEnabled = true, Emission = new Color( 1f, 0.72f, 0.2f ), EmissionEnergyMultiplier = 2.5f, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
 	}

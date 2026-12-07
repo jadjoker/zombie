@@ -1417,3 +1417,7 @@ line here with every change.
 - Bolted, left in place: dining tables, about 18% of saloon chairs, cabin tables, bunks, wardrobes, shelves, the bar, gym machines, kitchen counters, the crew mess tables and benches, the fireplace.
 - Slid: the other saloon chairs and cabin chairs (`ChairScatter.Settle`: from where they stood, +Z in 5 cm steps until blocked, mostly fallen), lounge sofas (slewed, some on their backs), low tables, piano, palms, library tables, stools and globe, smoking-room card tables and armchairs, officers' desks, suitcases (`Slide`: pieces slid lowest first, each stopping at the low wall or the piece below; bolted things are `Stop`s).
 - Shots: `ship_*_low` views look down the heel at the piles.
+
+## Scanned textures beyond the ship (12/6)
+- `ShipTextures.Scanned` works on any mesh (object space triplanar, `size` in the mesh's own units, metres outside the ship).
+- Junk piles (`JunkPile.Mat` by key: wood, crates, cans, hubs, the sludge mound), treasure chests (planks and rusty iron), the dock house (`DockHouse.Surface` by colour: the three woods and the roof), Abyss props (brass, rust, planks, the rowing boat). Plastic bags, tyres, goo, glass and glows stay plain.

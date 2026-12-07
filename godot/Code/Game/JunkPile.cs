@@ -119,7 +119,18 @@ public partial class JunkPile : StaticBody3D, IShootable
 	static StandardMaterial3D Mat( string key, Color c, float rough = 0.85f, float metal = 0f, float glow = 0f )
 	{
 		if ( mats.TryGetValue( key, out var m ) && IsInstanceValid( m ) ) return m;
-		m = new StandardMaterial3D
+		// The scanned sets (12/6, the ship's texture pass carried over): wood and crates, tin, steel, the sludge.
+		m = key switch
+		{
+			"wood" => ShipTextures.Scanned( ShipTextures.Planks, new Color( 1f, 0.85f, 0.7f ), 0.6f ),
+			"wood_dark" => ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 0.85f, 0.7f, 0.6f ), 0.5f ),
+			"alien_crate" => ShipTextures.Scanned( ShipTextures.Plates, AlienCrate.Lightened( 0.3f ), 0.6f, metal: 0.5f ),
+			"hub" => ShipTextures.Scanned( ShipTextures.Scratched, Colors.White, 0.3f, metal: 0.7f ),
+			"sludge" => ShipTextures.Scanned( ShipTextures.Mud, new Color( 0.55f, 0.52f, 0.42f ), 1.5f ),
+			_ when key.StartsWith( "can" ) => ShipTextures.Scanned( ShipTextures.Scratched, c.Lightened( 0.2f ), 0.25f, metal: 0.6f ),
+			_ => null,
+		};
+		m ??= new StandardMaterial3D
 		{
 			AlbedoColor = c, Roughness = rough, Metallic = metal,
 			EmissionEnabled = glow > 0f, Emission = c, EmissionEnergyMultiplier = glow,

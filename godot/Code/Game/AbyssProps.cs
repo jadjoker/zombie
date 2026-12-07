@@ -24,10 +24,11 @@ public static class AbyssProps
 		Solids.Clear();
 		MossLamps.Clear();
 		bone = new StandardMaterial3D { AlbedoColor = new Color( 0.82f, 0.78f, 0.66f ), Roughness = 0.8f };
-		brass = new StandardMaterial3D { AlbedoColor = new Color( 0.62f, 0.45f, 0.2f ), Roughness = 0.45f, Metallic = 0.8f };
+		// Scanned sets (12/6, the ship's texture pass carried over): tarnished brass, rust, sodden planks.
+		brass = ShipTextures.Scanned( ShipTextures.Scratched, new Color( 0.9f, 0.66f, 0.32f ), 0.3f, metal: 0.8f );
 		glassDark = new StandardMaterial3D { AlbedoColor = new Color( 0.05f, 0.08f, 0.08f ), Roughness = 0.1f, Metallic = 0.3f };
-		rust = new StandardMaterial3D { AlbedoColor = new Color( 0.36f, 0.2f, 0.12f ), Roughness = 0.85f, Metallic = 0.3f };
-		plank = new StandardMaterial3D { AlbedoColor = new Color( 0.27f, 0.19f, 0.12f ), Roughness = 0.95f };
+		rust = ShipTextures.Scanned( ShipTextures.Rust, new Color( 0.7f, 0.55f, 0.5f ), 0.6f, metal: 0.3f );
+		plank = ShipTextures.Scanned( ShipTextures.DarkWood, new Color( 0.6f, 0.5f, 0.42f ), 0.6f );
 		var random = new Random( 5150 );
 		var solid = new StaticBody3D { Name = "Cave Props Solid", CollisionLayer = Layers.World | Layers.Plant, CollisionMask = 0 };
 		root.AddChild( solid );
@@ -442,7 +443,8 @@ public static class AbyssProps
 		b.Rotation = new Vector3( 0.1f, yaw, 0.22f );
 		const float length = 4.2f, beam = 1.5f, depth = 0.8f;
 		// The hull: planked rows from the keel up to the gunwale, each a strip of quads, some missing on one side.
-		var wood = new StandardMaterial3D { AlbedoColor = new Color( 0.3f, 0.21f, 0.13f ), Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+		var wood = ShipTextures.Scanned( ShipTextures.Planks, new Color( 0.62f, 0.5f, 0.4f ), 0.8f );
+		wood.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
 		var st = new SurfaceTool();
 		st.Begin( Mesh.PrimitiveType.Triangles );
 		Vector3 Hull( float t, float u, float side )

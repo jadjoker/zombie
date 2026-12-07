@@ -201,13 +201,75 @@ public static class ShipWreck
 			kit.Sphere( random.NextDouble() < 0.7 ? "glow_green" : "glow_purple", new Vector3( x, y, s * (HalfBeam( x ) + 0.12f) ), R( 0.06f, 0.18f ), 8 );
 		}
 		Kudzu( kit, down );
+		if ( AreaTwo.ShipLevel ) Seal( kit, random, R );
 		kit.Commit();
 		Lights();
 		ShipMood.Build( Root );   // each room its own ambient colour and haze, the sea's murk thinned inside (12/6)
 		Signs();
 		BuyStation.CreateShipAmmoStation( Root, World( AmmoLocal ), turn * Shapes.LookAt( new Vector3( 0f, 0f, 1f ) ) );   // issue #74
+		if ( AreaTwo.ShipLevel ) PlaceStations( level );
 		GD.Print( $"[ship] {kit.Pieces} pieces in {Root.GetChildCount() - 1} meshes, {kit.Solids} colliders" );
 		return Root;
+	}
+
+	// ---- The ship as the whole stage (issue #77) ----
+
+	/// <summary>
+	/// The level's buy stations when the ship is the whole stage (issue #77): in the dining saloon along the high side's
+	/// wall between the tables, like the ammo locker (ship space, on the floor).
+	/// </summary>
+	public static readonly (BuyStationKind Kind, Vector3 Local)[] StationLocals =
+	{
+		(BuyStationKind.Health, new Vector3( -5.25f, FloorA + Slab * 0.5f, -7.3f )),
+		(BuyStationKind.Damage, new Vector3( 14f, FloorA + Slab * 0.5f, -7.3f )),
+		(BuyStationKind.Ammo, new Vector3( 20.5f, FloorA + Slab * 0.5f, -7.3f )),
+	};
+
+	/// <summary> Where the players come in (ship space): on deck B just inside the breach, the sand fallen in behind them. </summary>
+	public static Vector3 ArriveLocal => new( 0f, FloorB + 0.6f, 3.2f );
+
+	/// <summary> Moves the level's three buy stations (and what was bought at them) onto their spots in the saloon, standing on the heeled floor. </summary>
+	static void PlaceStations( Node3D level )
+	{
+		var placed = 0;
+		foreach ( var body in level.GetTree().GetNodesInGroup( "buy_station" ).OfType<Node3D>().ToList() )
+		{
+			if ( body.GetNodeOrNull<BuyStation>( "BuyStation" ) is not { } station || body.GetParent() is not Node3D node ) continue;
+			var spot = StationLocals.FirstOrDefault( s => s.Kind == station.Kind );
+			if ( spot.Local == Vector3.Zero ) continue;
+			node.GlobalTransform = new Transform3D( turn * Shapes.LookAt( new Vector3( 0f, 0f, 1f ) ), World( spot.Local ) );
+			placed++;
+		}
+		GD.Print( $"[ship] {placed} buy stations in the dining saloon" );
+	}
+
+	/// <summary>
+	/// Closes the ship in (issue #77: its insides are the whole stage): an unseen wall along the hull's line from deck
+	/// B's floor to well over the deckhouse roof, round the bow and the stern, so nobody leaves by a broken window, the
+	/// breach or over the rail. Sand slumped in through the breach from outside closes it to the eye.
+	/// </summary>
+	static void Seal( Kit kit, Random random, Func<float, float, float> R )
+	{
+		const float y0 = FloorB - 0.2f, y1 = DeckMain + 14f, seg = 1f;
+		for ( var x = -48.6f; x < 48.6f; x += seg )
+		{
+			var (w0, w1) = (HalfBeam( x ), HalfBeam( x + seg ));
+			foreach ( var s in new[] { -1f, 1f } )
+			{
+				var dw = (w1 - w0) * s;
+				var len = MathF.Sqrt( seg * seg + dw * dw ) + 0.1f;
+				var turn = new Basis( Vector3.Up, -MathF.Asin( dw / len ) );
+				kit.Solid( new Transform3D( turn, new Vector3( x + seg * 0.5f, (y0 + y1) * 0.5f, s * ((w0 + w1) * 0.5f + 0.1f) ) ), new Vector3( len, y1 - y0, 0.3f ) );
+			}
+		}
+		foreach ( var x in new[] { -49f, 48.9f } ) kit.Solid( new Transform3D( Basis.Identity, new Vector3( x, (y0 + y1) * 0.5f, 0f ) ), new Vector3( 0.4f, y1 - y0, 2f ) );
+		// The sand fallen into the breach: heaped up against its opening and spilling a little way onto deck B.
+		for ( var i = 0; i < 9; i++ )
+		{
+			var x = -5f + i * 1.25f + R( -0.4f, 0.4f );
+			kit.Sphere( "silt", new Vector3( x, FloorB + R( 0.5f, 3.5f ), 8.6f + R( 0f, 1.2f ) ), R( 2.2f, 3.2f ), 12 );
+		}
+		for ( var i = 0; i < 6; i++ ) kit.Sphere( "silt", new Vector3( R( -5f, 5f ), FloorB - 0.6f, R( 6.4f, 7.4f ) ), R( 1f, 1.6f ), 10 );
 	}
 
 	// ---- The hull: sides in bands with rows of windows, a bottom, a breach on the low side ----
@@ -626,6 +688,7 @@ public static class ShipWreck
 		var chairs = new ChairScatter( kit, new Random( 1913 ), floor, x0 + 0.15f, x1 - 0.15f, -inner, inner );
 		foreach ( var t in tables ) chairs.Block( t, 0.84f );
 		chairs.Block( AmmoLocal, 0.7f );   // the ammo station (issue #74)
+		foreach ( var (_, local) in StationLocals ) chairs.Block( local, 0.7f );   // the level's stations (issue #77)
 		foreach ( var x in new[] { -6f, 4f, 14f, 22f } )
 			foreach ( var z in new[] { -4f, 4f } )
 				chairs.Block( new Vector3( x, floor, z ), 0.45f );
@@ -1622,6 +1685,20 @@ public static class ShipWreck
 			spots.Add( on );
 		}
 		return spots;
+	}
+
+	/// <summary> One named room's spot on the navmesh (world), or null when the ship is not placed or the room is off it. </summary>
+	public static Vector3? SpawnSpot( Node3D any, string room )
+	{
+		if ( !Placed ) return null;
+		foreach ( var (name, local) in Rooms )
+		{
+			if ( name != room ) continue;
+			var world = World( local );
+			var on = Nav.Closest( any, world );
+			return on.DistanceTo( world ) > 2.5f ? null : on;
+		}
+		return null;
 	}
 
 	/// <summary> The ammo station in the dining saloon, against the high side's wall between two tables (ship space, on the floor). </summary>

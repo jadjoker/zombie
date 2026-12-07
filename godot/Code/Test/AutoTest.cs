@@ -4417,17 +4417,48 @@ public partial class AutoTest : Node
 		Check( tp is not null, "no teleporter after wave 10" );
 		if ( tp is null ) { GD.Print( "[autotest] done" ); GetTree().Quit(); return; }
 		var level = GetTree().CurrentScene as Node3D;
-		var nearest = Teleporter.Obstacles( level ).Min( o => o.Flat().DistanceTo( tp.GlobalPosition.Flat() ) );
-		var landing = DockHouse.Current.BoardTip.Flat().DistanceTo( tp.GlobalPosition.Flat() );
-		GD.Print( $"[autotest] teleporter: at {tp.GlobalPosition}, {landing:0.0} m from the landing spot, nearest prop or station {nearest:0.0} m" );
-		Check( nearest >= Teleporter.Clearance && landing < 16f, "the teleporter is not near the landing spot on clear ground" );
+		var shipStage = AreaTwo.ShipLevel;
+		if ( shipStage )
+		{
+			// Issue #77: the liner's hull drops out of the sky onto the shore's rim, and its breach is the way on.
+			Check( tp.Breach, "the way on from the shore is not the ship's hull breach" );
+			var drop = tp.GetNodeOrNull<Node3D>( "Drop" );
+			GD.Print( $"[autotest] breach: at {tp.GlobalPosition}, {tp.GlobalPosition.Flat().Length():0.0} m from the middle, hull {(drop is null ? -1f : drop.Position.Y):0.0} m up, landed {tp.Landed}" );
+			if ( shots is not null && !tp.Landed )
+			{
+				var lookUp = tp.GlobalPosition + Vector3.Up * 40f;
+				var camFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 3f, 45f );
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (lookUp - camFrom).Normalized(), Vector3.Up ), camFrom );
+				await Shot( "breach_falling" );
+				player.CameraOverride = null;
+			}
+			for ( var i = 0; i < 100 && !tp.Landed; i++ ) await Wait( 0.05f );
+			if ( shots is not null )
+			{
+				await Wait( 0.35f );
+				var at = tp.GlobalPosition + Vector3.Up * 6f;
+				var camFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 18f, 6f, 40f );
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (at - camFrom).Normalized(), Vector3.Up ), camFrom );
+				await Shot( "breach_impact" );
+				player.CameraOverride = null;
+			}
+			await Wait( 1.5f );
+			Check( tp.Landed && (drop is null || drop.Position.Y < 0.01f), "the hull did not land" );
+		}
+		else
+		{
+			var nearest = Teleporter.Obstacles( level ).Min( o => o.Flat().DistanceTo( tp.GlobalPosition.Flat() ) );
+			var landing = DockHouse.Current.BoardTip.Flat().DistanceTo( tp.GlobalPosition.Flat() );
+			GD.Print( $"[autotest] teleporter: at {tp.GlobalPosition}, {landing:0.0} m from the landing spot, nearest prop or station {nearest:0.0} m" );
+			Check( nearest >= Teleporter.Clearance && landing < 16f, "the teleporter is not near the landing spot on clear ground" );
+		}
 		await Wait( 12f );
 		GD.Print( $"[autotest] teleporter: 12 s later wave {director.Wave}, {director.State}, waiting {director.WaitingForTeleport}" );
 		Check( director.Wave == 10 && director.State == WaveState.Intermission && director.WaitingForTeleport, "wave 11 did not wait for the teleporter" );
 		if ( shots is not null )
 		{
-			var look = tp.GlobalPosition + Vector3.Up * 1.4f;
-			var camAt = tp.GlobalPosition + new Vector3( 5f, 2.2f, 5f );
+			var look = tp.GlobalPosition + Vector3.Up * (shipStage ? 8f : 1.4f);
+			var camAt = shipStage ? tp.GlobalPosition + tp.GlobalBasis * new Vector3( 12f, 4f, 26f ) : tp.GlobalPosition + new Vector3( 5f, 2.2f, 5f );
 			var shotTp = new Transform3D( Basis.LookingAt( (look - camAt).Normalized(), Vector3.Up ), camAt );
 			player.CameraOverride = _ => shotTp;
 			await Wait( 0.3f );
@@ -4435,16 +4466,31 @@ public partial class AutoTest : Node
 			player.CameraOverride = null;
 		}
 
-		player.GlobalPosition = Nav.Closest( player, tp.GlobalPosition + new Vector3( 0.6f, 0f, 0.3f ) ) + Vector3.Up * 0.1f;
-		player.Velocity = Vector3.Zero;
-		await Wait( 0.4f );
-		Check( use.AtTeleporter, "standing on the teleporter does not offer it" );
-		use.PressUse();
-		await Wait( 2.5f );
+		if ( shipStage )
+		{
+			// Walk into the breach's mouth: no button, it takes you in.
+			player.GlobalPosition = Nav.Closest( player, tp.GlobalPosition + tp.GlobalBasis * new Vector3( 0f, 0f, 3f ) ) + Vector3.Up * 0.1f;
+			player.Velocity = Vector3.Zero;
+			for ( var i = 0; i < 20 && SeaTerrain.Area != 2; i++ )
+			{
+				player.GlobalPosition = player.GlobalPosition.MoveToward( tp.GlobalPosition + Vector3.Up * 0.3f, 0.3f );
+				await Wait( 0.05f );
+			}
+			await Wait( 2.5f );
+		}
+		else
+		{
+			player.GlobalPosition = Nav.Closest( player, tp.GlobalPosition + new Vector3( 0.6f, 0f, 0.3f ) ) + Vector3.Up * 0.1f;
+			player.Velocity = Vector3.Zero;
+			await Wait( 0.4f );
+			Check( use.AtTeleporter, "standing on the teleporter does not offer it" );
+			use.PressUse();
+			await Wait( 2.5f );
+		}
 		Check( SeaTerrain.Area == 2 && ShipWreck.Placed, "the teleporter did not take the player to the wreck site" );
-		var arrival = AreaTwo.ArrivalFlat;
-		GD.Print( $"[autotest] wreck site: player at {player.GlobalPosition}, {player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ):0.0} m from the arrival pad" );
-		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive at the arrival pad" );
+		var arrival = shipStage ? ShipWreck.World( ShipWreck.ArriveLocal ) : AreaTwo.ArrivalFlat;
+		GD.Print( $"[autotest] wreck site: player at {player.GlobalPosition}, {player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ):0.0} m from {(shipStage ? "the arrival inside the ship" : "the arrival pad")}" );
+		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive where they should" );
 		await Wait( 6f );
 		GD.Print( $"[autotest] wreck site: wave {director.Wave}, {director.State}" );
 		Check( director.Wave == 11 && director.State == WaveState.Fighting, "wave 11 did not begin on the far side" );

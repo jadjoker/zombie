@@ -29,7 +29,7 @@ public static class Areas
 	/// <summary> Where the next teleporter goes, for the loading screen. </summary>
 	public static string NextName => SeaTerrain.Area switch
 	{
-		SeaTerrain.Shore => "To the wreck site",
+		SeaTerrain.Shore => AreaTwo.ShipLevel ? "Into the wreck" : "To the wreck site",
 		SeaTerrain.Wreck => "Into the Abyss",
 		_ => "To Atlantis",
 	};
@@ -37,7 +37,7 @@ public static class Areas
 	/// <summary> The teleporter's prompt. </summary>
 	public static string NextPrompt( int nextWave ) => SeaTerrain.Area switch
 	{
-		SeaTerrain.Shore => "To the wreck site, the second stage. Wave 11 starts there",
+		SeaTerrain.Shore => AreaTwo.ShipLevel ? "Into the wreck, the second stage. Wave 11 starts inside" : "To the wreck site, the second stage. Wave 11 starts there",
 		SeaTerrain.Wreck => $"Into the Abyss, the third stage. Wave {nextWave} starts there",
 		_ => $"To Atlantis, the fourth stage. Wave {nextWave} starts there",
 	};

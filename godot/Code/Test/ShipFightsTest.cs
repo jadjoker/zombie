@@ -56,7 +56,9 @@ public partial class AutoTest
 		for ( var i = 0; i < tries; i++ ) director.Spawn( WaveDirector.EnemyKind.Crab );
 		var outside = director.ShipSpawned;
 		GD.Print( $"[autotest] shipfights: player outside: {outside} of {tries} crabs came out in the ship" );
-		Check( outside > 0 && outside < tries / 2, $"with everyone outside {outside} of {tries} came out in the ship" );
+		// Issue #77: with the ship as the whole stage every one comes out inside; otherwise only a share.
+		if ( AreaTwo.ShipLevel ) Check( outside == tries, $"the ship is the stage but only {outside} of {tries} came out in it" );
+		else Check( outside > 0 && outside < tries / 2, $"with everyone outside {outside} of {tries} came out in the ship" );
 		foreach ( var c in Creature.Everyone.ToList() ) c.QueueFree();
 		await Wait( 0.3f );
 

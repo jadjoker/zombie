@@ -699,7 +699,7 @@ public partial class DevMenu : CanvasLayer
 		}
 
 		// ======== WORLD
-		if ( Sec( "World", "Waves", "wave next +5 boss wave state kills enemies left phase teleport atlantis stage 3 level 21" ) )
+		if ( Sec( "World", "Waves", "wave next +5 boss wave state kills enemies left phase teleport atlantis stage 3 level 21 drop the ship crash" ) )
 		{
 			Section( "Waves" );
 			var wave = d?.Wave ?? 0;
@@ -721,7 +721,7 @@ public partial class DevMenu : CanvasLayer
 			}
 			if ( d is { OpenWorld: false } ) Action( $"Mermaid Queen wave ({d.QueenWave})", () => d.JumpToWave( d.QueenWave ) );
 			if ( d is { OpenWorld: false } ) Action( $"Poseidon wave ({d.PoseidonWave})", () => d.JumpToWave( d.PoseidonWave ) );
-			if ( d is { OpenWorld: false, NextTeleportWave: > 0 } && SeaTerrain.Active ) Action( $"Clear wave {d.NextTeleportWave} (teleporter)", () => { d.JumpToWave( d.NextTeleportWave ); d.GetTree().CreateTimer( 0.5 ).Timeout += d.SkipWave; } );
+			if ( d is { OpenWorld: false, NextTeleportWave: > 0 } && SeaTerrain.Active ) Action( SeaTerrain.Area == SeaTerrain.Shore && AreaTwo.ShipLevel ? $"Drop the ship (clear wave {d.NextTeleportWave})" : $"Clear wave {d.NextTeleportWave} (teleporter)", () => { d.JumpToWave( d.NextTeleportWave ); d.GetTree().CreateTimer( 0.5 ).Timeout += d.SkipWave; } );
 			if ( AbyssKeys.InPlay && !AbyssKeys.AllFound ) Action( AbyssKeys.OnShip ? "Find every captain's key (opens the hold)" : "Find every Abyss key", AbyssKeys.TakeAll );
 			if ( d is { OpenWorld: false } && SeaTerrain.Active && SeaTerrain.Area < SeaTerrain.Caves ) Action( "Teleport to the Abyss (stage 3, wave 21)", () => d.DevGoToArea( Controller, SeaTerrain.Caves ) );
 			if ( d is { OpenWorld: false } && SeaTerrain.Active && SeaTerrain.Area < SeaTerrain.Globe ) Action( "Teleport to Atlantis (stage 4, wave 31)", () => d.DevGoToArea( Controller, SeaTerrain.Globe ) );

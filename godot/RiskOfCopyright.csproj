@@ -6,6 +6,12 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <!-- The garbage collector panics when the whole machine is past 90% of its memory (a 16 GB PC with a browser open,
+       playtest 12/6): it ran a hundred full collections in one frame on a 13 MB heap, a lag spike every few seconds in
+       the ship. Only that last 2% now. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.HighMemoryPercent" Value="98" />
+  </ItemGroup>
   <!-- The build number (user's ask: counts up on its own): the number of commits, read from git on every build, so CI,
        exports and local builds all stamp it. CI checks out the full history for it. Without git it is 0. -->
   <Target Name="StampBuild" BeforeTargets="CoreCompile">

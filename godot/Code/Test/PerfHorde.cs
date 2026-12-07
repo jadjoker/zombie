@@ -24,8 +24,19 @@ public partial class AutoTest
 		await WaitForNav();
 		director.JumpToWave( area switch { "shore" => 8, "wreck" => 17, _ => 24 } );
 		director.SpawningPaused = false;
-		// Let the wave fill up (the player stands still and can't be hurt).
-		await Wait( 40f );
+		// Let the wave fill up (the player stands still and can't be hurt). Meanwhile,
+		// the worst storm of collections in one frame.
+		var storm = 0;
+		var stormAt = 0.0;
+		var fillStart = Clock.Real;
+		while ( Clock.Real - fillStart < 40.0 )
+		{
+			var g0 = GC.CollectionCount( 0 );
+			await ToSignal( GetTree(), SceneTree.SignalName.ProcessFrame );
+			var n = GC.CollectionCount( 0 ) - g0;
+			if ( n > storm ) { storm = n; stormAt = Clock.Real - fillStart; }
+		}
+		GD.Print( $"[autotest] horde {area}: worst frame had {storm} collections (at {stormAt:0.0} s)" );
 		GD.Print( $"[autotest] horde {area}: wave {director.Wave}, wave alive {director.AliveCount}, creatures {Creature.Everyone.Count}, nodes {Performance.GetMonitor( Performance.Monitor.ObjectNodeCount ):0}, physics bodies active {Performance.GetMonitor( Performance.Monitor.Physics3DActiveObjects ):0}" );
 		foreach ( var g in Creature.Everyone.GroupBy( c => c.GetType().Name ).OrderByDescending( g => g.Count() ) )
 			GD.Print( $"[autotest] horde {area}:   {g.Key,-18} x{g.Count()}" );

@@ -1408,6 +1408,13 @@ line here with every change.
   `const string` with `ShaderPrep.Shared( Code )`; a `new Shader` made per use is compiled again in play. New enemies or new
   looks: rerun `--spawnlag --warmup --record` in a window (rewrites assets/warmup/materials.tscn). `--spawnlag --warmup`
   with APPDATA set to an empty folder measures every enemy's first appearance from a cold cache.
+  Ship stage draw cost (12/7, user's ask: fps in the ship): inside the sealed liner the whole shore (junk piles ~95 meshes
+  each, dumping signs, dressing) drew behind the hull, and the sun's shadow pass drew it again: up to 7600 draw calls a
+  view. `Game/ShipOcclusion.cs` (added at the end of `AreaTwo.Go` on the ship stage, undone on leaving it) makes the
+  ship's opaque faces over `MinFace` 0.3 m² an `ArrayOccluder3D` (~32k faces) with occlusion culling on, turns the sun
+  shadows off, and gives every outside mesh a visibility range of the murk's end + `PastFog` 12 m (windows still show
+  out). Worst views went from 2000 to 7600 draw calls to under 800, most rooms 120 to 200. Test: `--shipperf [quick]`
+  (needs a window: draw calls per room four ways, then the breach without it, which must be at least double).
   Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
   `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
   and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).

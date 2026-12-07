@@ -59,7 +59,7 @@ public partial class Poseidon : Creature
 	static readonly Color GooColor = new( 0.3f, 0.95f, 0.85f );
 	public override GibRecipe Gibs => GibRecipes.Poseidon( GooColor, Skin, Scales, Armour );
 
-	enum Mode { Swim, WindUp, Throw, Summon, Vanish, Appear, Stab, Dead, Slam }
+	enum Mode { Swim, WindUp, Throw, Summon, Vanish, Appear, Stab, Dead, Slam, Lightning, Riptide, Maelstrom, LastStand, Stunned }
 
 	Node3D body, chest, head, armR, foreR, armL, foreL, hand, heldTrident;
 	readonly List<Node3D> tail = new();
@@ -153,7 +153,7 @@ void fragment() {
 		Sfx.Play2D( "boss_spawn", 0.9f );
 	}
 
-	protected override void Cleanup() => Release();
+	protected override void Cleanup() { Release(); EndStorm(); }
 
 	// ---- Thinking ----
 
@@ -172,14 +172,23 @@ void fragment() {
 		var t = (float)Clock.Now;
 		Animate( t, dt );
 		if ( mode == Mode.Dead ) { Sink( dt ); return; }
+		if ( Phase >= 3 ) StormTick( dt );
 		if ( Puppet ) { PuppetShow( dt ); return; }   // online, a joiner's copy follows the host's (PoseidonNet)
 		if ( DevFlags.FreezeEnemies && mode is not Mode.Appear and not Mode.Vanish ) return;
 		if ( sinceFloor > 0.3f ) { sinceFloor = 0f; floorY = Sculpt.FloorBelow( this, GlobalPosition, 80f ); }
 
 		var prey = Target;
 		if ( Phase == 1 && health.Fraction <= Phase2At && mode is Mode.Swim or Mode.WindUp or Mode.Throw or Mode.Summon ) Wrath();
+		if ( Phase == 2 && health.Fraction <= Phase3At && mode is Mode.Swim or Mode.WindUp or Mode.Throw or Mode.Summon ) Storm();
 		switch ( mode )
 		{
+			case Mode.Lightning:
+			case Mode.Riptide:
+			case Mode.Maelstrom:
+			case Mode.LastStand:
+			case Mode.Stunned:
+				StormMove( prey, dt );
+				break;
 			case Mode.Slam:
 				Slam( prey, dt );
 				break;
@@ -187,6 +196,7 @@ void fragment() {
 				Swim( prey, dt );
 				if ( prey is null ) break;
 				if ( OnlyWhenTold ) break;
+				if ( Phase >= 3 && health.Fraction <= LastStandAt && lastStandReady <= 0f ) { StartLastStand(); break; }
 				if ( nextVanish <= 0f || prey.WorldPosition.DistanceTo( GlobalPosition ) > 40f ) { Vanish(); break; }
 				if ( nextAttack <= 0f ) ChooseAttack();
 				break;
@@ -231,6 +241,7 @@ void fragment() {
 	public void ForceAttack( string what )
 	{
 		if ( mode is Mode.Dead or Mode.Stab ) return;
+		if ( mode == Mode.LastStand ) DropCrystal();
 		SetMode( Mode.Swim );
 		switch ( what )
 		{
@@ -240,11 +251,17 @@ void fragment() {
 			case "vanish": Vanish(); break;
 			case "slam": StartSlam(); break;
 			case "wrath": Wrath(); break;
+			case "storm": Storm(); break;
+			case "lightning": StartStorm( Mode.Lightning ); break;
+			case "riptide": StartStorm( Mode.Riptide ); break;
+			case "maelstrom": StartStorm( Mode.Maelstrom ); break;
+			case "laststand": StartLastStand(); break;
 		}
 	}
 
 	void ChooseAttack()
 	{
+		if ( Phase >= 3 && StormAttack() ) return;
 		var roll = Rng.Float();
 		var horses = Seahorse.All.Count( s => !s.IsDead );
 		var close = Target is { } p && p.WorldPosition.DistanceTo( GlobalPosition ) < SlamRange;
@@ -255,7 +272,7 @@ void fragment() {
 	}
 
 	/// <summary> The rest before his next move: shorter in his second phase. </summary>
-	float Rest() => BossPace.Next() * (Phase >= 2 ? 0.65f : 1f);
+	float Rest() => BossPace.Next() * (Phase >= 3 ? 0.55f : Phase >= 2 ? 0.65f : 1f);
 
 	void WindUp( Mode m, Action then )
 	{
@@ -552,7 +569,18 @@ void fragment() {
 		if ( IsDead ) return;
 		NoteShot( direction, position, origin );
 		sinceHit = 0f;
+		if ( index == CrystalIndex )
+		{
+			// The Last Stand's crystal takes the shot instead of him.
+			if ( mode != Mode.LastStand ) return;
+			crystalHealth -= damage;
+			gore?.GooBurst( position, -direction, new Color( 0.45f, 1f, 0.4f ), 1, 120f, 0.4f );
+			shooter?.RewardHit( false, true, scoreHit );
+			return;
+		}
 		var multiplier = index == 0 ? HeadMultiplier : index >= 3 ? TailMultiplier : 1f;
+		if ( mode == Mode.LastStand ) multiplier *= LastStandBodyMultiplier;
+		else if ( mode == Mode.Stunned ) multiplier *= StunnedMultiplier;
 		var wasAlive = !IsDead;
 		health.OnDamage( new DamageInfo { Damage = damage * multiplier, Position = position, Origin = origin, Attacker = shooter } );
 		gore?.GooBurst( position, -direction, GooColor, 2, 160f, 0.6f );
@@ -563,6 +591,7 @@ void fragment() {
 	protected override void OnDied()
 	{
 		Release();
+		EndStorm();
 		SetMode( Mode.Dead );
 		RaiseKilled();
 		Sfx.Play2D( "boss_spawn", 0.7f, 0.6f );
@@ -783,6 +812,9 @@ public partial class PoseidonVortex : Node3D
 
 	/// <summary> Its work is done (the player it carried has been stabbed, or let go): it dies away. </summary>
 	public void Finish() => life = MathF.Min( life, (float)age + 0.5f );
+
+	/// <summary> His Maelstrom: one giant whirlpool that stays put (Poseidon does the pulling). </summary>
+	public static PoseidonVortex Whirl( Poseidon owner, Vector3 at, float size, float life ) => Make( owner, at, Vector3.Zero, false, size, life );
 
 	/// <summary> A short burst at a spot (Poseidon vanishing or appearing, a seahorse arriving). </summary>
 	public static void Burst( Node3D source, Vector3 at, float size = 1f ) => Make( source as Poseidon, at, Vector3.Zero, false, size, 1.6f );

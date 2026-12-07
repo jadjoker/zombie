@@ -4201,6 +4201,76 @@ public partial class AutoTest : Node
 		GD.Print( $"[autotest] poseidon phase {p.Phase}, volley {p.Volley}, wraths {Poseidon.Wraths}" );
 		Check( p.Phase == 2 && p.Volley == 5 && Poseidon.Wraths == 1, "Poseidon did not go into his second phase at half health" );
 
+		// His third phase at a fifth of his health (user's ask 12/7): the storm and four new moves.
+		survivor.Health.Heal( 999f );
+		p.Health.OnDamage( new DamageInfo { Damage = p.Health.Current - p.Health.MaxHealth * (Poseidon.Phase3At - 0.02f) } );
+		await Wait( 2f );
+		GD.Print( $"[autotest] poseidon phase {p.Phase}, storms {Poseidon.Storms}, boss phase {HudOverlays.BossPhase}" );
+		Check( p.Phase == 3 && Poseidon.Storms == 1 && HudOverlays.BossPhase == 3, "Poseidon did not go into his third phase at a fifth of his health" );
+
+		// Trident Lightning: circles where they stand and where they are heading, struck a moment later.
+		async Task Settle()
+		{
+			player.GlobalPosition = home;
+			player.Velocity = Vector3.Zero;
+			survivor.Health.Heal( 999f );
+			await Wait( 0.6f );
+		}
+		await Settle();
+		before = survivor.Health.Current;
+		p.ForceAttack( "lightning" );
+		await Wait( Poseidon.LightningRaise + Poseidon.LightningWarn + 0.4f );
+		var marks = StormMark.Live;
+		await Wait( 2f );
+		GD.Print( $"[autotest] poseidon lightning: {Poseidon.Bolts} bolts, {Poseidon.BoltHits} hits, marks {marks}, health {before:0} to {survivor.Health.Current:0}" );
+		Check( Poseidon.Bolts >= 5 && Poseidon.BoltHits > 0 && survivor.Health.Current < before, "Poseidon's lightning did not strike a player standing still" );
+
+		// Riptide: a player standing still is dragged across the arena.
+		await Settle();
+		var stoodAt = player.GlobalPosition;
+		p.ForceAttack( "riptide" );
+		await Wait( Poseidon.RiptideRaise + 3f );
+		var dragged = (player.GlobalPosition - stoodAt).Flat().Length();
+		GD.Print( $"[autotest] poseidon riptide: {Poseidon.Riptides} riptides, a still player dragged {dragged:0.0} m in 3 s" );
+		Check( Poseidon.Riptides == 1 && dragged > 4f, "Poseidon's riptide did not drag a player standing still" );
+		await Wait( Poseidon.RiptideTime - 2.5f );
+		Check( !p.RiptideLive, "Poseidon's riptide did not end" );
+
+		// Maelstrom: one giant whirlpool round him pulls them in, the middle hurts.
+		await Settle();
+		var near = Nav.Closest( p, Sculpt.InBounds( p.GlobalPosition + (home - p.GlobalPosition).Flat().SafeNormal() * 14f ) );
+		if ( near != Vector3.Zero ) { player.GlobalPosition = near + Vector3.Up * 0.2f; player.Velocity = Vector3.Zero; await Wait( 0.4f ); }
+		var gap = (player.GlobalPosition - p.GlobalPosition).Flat().Length();
+		p.ForceAttack( "maelstrom" );
+		await Wait( 3.5f );
+		var gapAfter = (player.GlobalPosition - p.GlobalPosition).Flat().Length();
+		await Wait( Poseidon.MaelstromTime - 3f );
+		GD.Print( $"[autotest] poseidon maelstrom: pulled from {gap:0.0} m to {gapAfter:0.0} m, {Poseidon.MaelstromHits} bites, health {survivor.Health.Current:0}" );
+		Check( Poseidon.Maelstroms == 1 && gapAfter < gap - 3f, "Poseidon's maelstrom did not pull a player standing still toward him" );
+		foreach ( var h in Seahorse.All.ToList() ) h.Health.OnDamage( new DamageInfo { Damage = 1000f } );
+
+		// Last Stand: the crystal shot to pieces stuns him; left alone, the blast fills the arena.
+		await Settle();
+		p.ForceAttack( "laststand" );
+		await Wait( 1f );
+		Check( p.InLastStand, "Poseidon did not start his Last Stand" );
+		var shotBefore = p.Health.Current;
+		p.ReceiveShot( 1, 400f, Vector3.Forward, p.GlobalPosition, home, survivor, true );
+		var bodyTook = shotBefore - p.Health.Current;
+		p.ReceiveShot( Poseidon.CrystalIndex, p.Health.MaxHealth, Vector3.Forward, p.GlobalPosition, home, survivor, true );
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] poseidon last stand: body took {bodyTook:0} of 400 while charging, breaks {Poseidon.LastStandBreaks}, still charging {p.InLastStand}" );
+		Check( Poseidon.LastStandBreaks == 1 && !p.InLastStand && bodyTook < 400f * 0.5f, "shooting Poseidon's crystal did not break his Last Stand" );
+		await Wait( Poseidon.LastStandStun + 0.5f );
+		await Settle();
+		before = survivor.Health.Current;
+		p.ForceAttack( "laststand" );
+		var hurtBy = 0f;
+		void Hurt( DamageInfo d ) => hurtBy = MathF.Max( hurtBy, d.Damage );
+		await Wait( Poseidon.LastStandCharge + 0.5f );
+		GD.Print( $"[autotest] poseidon last stand left alone: blasts {Poseidon.LastStandBlasts}, health {before:0} to {survivor.Health.Current:0}" );
+		Check( Poseidon.LastStandBlasts == 1 && survivor.Health.Current < before, "Poseidon's Last Stand did not blast a player when left alone" );
+
 		var killed = false;
 		p.Killed += _ => killed = true;
 		p.Health.OnDamage( new DamageInfo { Damage = 1_000_000f } );

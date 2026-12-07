@@ -21,6 +21,7 @@ public partial class Poseidon
 
 	void Animate( float t, float dt )
 	{
+		var mode = Pose;   // the new moves borrow older poses
 		body.Scale = Vector3.One * Size * MathF.Max( 0.02f, shown );
 		var flash = MathX.Clamp( 1f - (float)sinceHit / 0.1f, 0f, 1f );
 		skin.SetShaderParameter( "flash", flash );

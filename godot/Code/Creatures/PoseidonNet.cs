@@ -27,6 +27,7 @@ public partial class Poseidon
 		var at = v ?? Vector3.Zero;
 		s.Add( at.X ); s.Add( at.Y ); s.Add( at.Z );
 		s.Add( Phase );
+		StormWrite( s );
 	}
 
 	public override void NetRead( ReadOnlySpan<float> s )
@@ -36,6 +37,7 @@ public partial class Poseidon
 		var changed = next != mode;
 		if ( changed && next != Mode.Dead )
 		{
+			StormModeChange( mode, next );
 			if ( next == Mode.Vanish )
 			{
 				PoseidonVortex.Burst( this, GlobalPosition + Vector3.Down * HoverHeight * 0.8f );
@@ -47,6 +49,8 @@ public partial class Poseidon
 		}
 		if ( next != Mode.Dead ) NetTimer( ref inMode, s[1], changed );
 		if ( s.Length > 13 && s[13] >= 2f && Phase < 2 ) Phase = 2;
+		if ( s.Length > 13 && s[13] >= 3f && Phase < 3 ) Phase = 3;
+		StormRead( s );
 		var count = (int)s[2];
 		if ( seenTridents >= 0 && count > seenTridents )
 		{
@@ -79,6 +83,7 @@ public partial class Poseidon
 		// The slam's crash and rings (harmless here; the host's do the hurting).
 		if ( mode == Mode.Slam && !slammed && inMode >= SlamWind + SlamRush ) { slammed = true; SlamStrike(); }
 		var k = MathX.Clamp( (float)inMode / 0.8f, 0f, 1f );
+		if ( mode == Mode.LastStand ) ShowCrystal( (float)inMode );
 		shown = mode switch
 		{
 			Mode.Vanish => MathX.Lerp( 1f, 0.05f, k ),

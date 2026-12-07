@@ -532,6 +532,18 @@ line here with every change.
   comes up from a vanish ready to strike, vanishes more often, throws 5 tridents a volley and whirlpools in threes (joiners see
   the side ones as harmless `PoseidonVortex.Ghost`s), slams with two rings and keeps up to 8 seahorses. Test `--poseidon`
   checks a volley hits a player running sideways (2 of 3), the slam hurts, and phase 2 starts.
+  Third phase "Lord of the Deep" at `Phase3At` 20% (user's ask 12/7, `PoseidonStorm.cs`; notch, bar name, boss song 20% faster):
+  a roar, a ring of bolts and whirlpools (`Storm`), green lightning flashing far off with thunder (`StormTick`), faster and closer
+  (`SwimSpeed` 8, `KeepAway` 10, rests x0.55). New moves (picked first by `StormAttack`): Trident Lightning (`StormMark`: 4 + one a
+  player circles of `LightningRadius` 2.6 m where they stand and will be, each struck `LightningWarn` 1.2 s later, `LightningGap`
+  0.3 s apart, `LightningDamage` 32); Riptide (`Riptide`: a current across the arena for `RiptideTime` 6 s, `RiptideAccel` 18,
+  streaks round the local player; he throws tridents while it runs); Maelstrom (one giant whirlpool `PoseidonVortex.Whirl` round
+  him for `MaelstromTime` 7 s, pulls within `MaelstromRadius` 32 m, `MaelstromDps` 30 in the middle 5 m, two seahorses); Last
+  Stand at `LastStandAt` 5% (he rises and charges `LastStandCharge` 9 s in a green crystal on the trident, part `CrystalIndex` 7
+  with `LastStandShare` 2.5% of his health; his body takes x0.25 meanwhile; broken: `Stunned` `LastStandStun` 4 s, x1.5 damage;
+  not: `LastStandDamage` 75 to everyone within 80 m; again after `LastStandAgain` 25 s). Online: `StormWrite`/`StormRead` (bolt
+  spots, riptide, crystal health), `StormModeChange` shows the maelstrom, crystal, shatter or blast on joiners. Test `--poseidon`
+  checks each move and the phase.
   Smooth pass (like the mermaids, on `SmoothKit`): `PoseidonLook.cs` builds him from a lofted torso, round-ended limbs,
   smooth balls and fans; a stern sea god's face (white eyes with glowing green irises and lids, brow ridge, nose, fin
   ears, knitting brows on pivots, moustache, a beard on a `Jaw` that drops when he roars), skinned hair and beard locks,

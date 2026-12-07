@@ -1027,6 +1027,33 @@ def build():
                               (thump(0.1, 180, 70, 0.03), 0, 0.7), (click(3000, 0.03, 0.008), 0, 0.6),
                               (mix(*[(click(2800 + 500 * (k % 4), 0.015, 0.003), 0.05 + k * 0.03, 0.35 - 0.025 * k) for k in range(10)]), 0, 0.7),
                               (spectral(noise(0.5), lo=2000, hi=8000) * env(n, 0.02, 0.3) * 0.3, 0.04, 0.4)), room=0.3, wet=0.2)
+    # The drowned crew (the ship stage's skeletons): hollow bone clicks, a heap clattering down and rattling back up,
+    # a wet ghostly moan, the officer's bosun's pipe, the bandleader's wavering violin, and a plate smashing.
+    def bones(count, span, f_lo=1400, f_hi=3200, gain=0.6):
+        return mix(*[(click(rng.uniform(f_lo, f_hi), 0.03, rng.uniform(0.006, 0.02)), rng.uniform(0, span), gain * rng.uniform(0.5, 1.0)) for _ in range(count)], length=span + 0.05)
+    s["bone_rattle"] = reverb(bones(9, 0.35), room=0.35, wet=0.3)
+    s["bone_collapse"] = reverb(mix((bones(26, 0.7, 900, 3000, 0.8), 0, 1.0), (thump(0.3, 150, 55, 0.15), 0, 0.8),
+                                    (bones(10, 0.5, 600, 1600, 0.6), 0.25, 0.8)), room=0.4, wet=0.3)
+    s["bone_reform"] = reverb(mix((bones(22, 0.9, 1000, 3400, 0.5) * np.linspace(0.3, 1.0, int(SR * 0.95))[:len(bones(22, 0.9))], 0, 1.0),
+                                  (tone(0.9, 160, 420) * bell(int(SR * 0.9), 0.8) * 0.25, 0, 1.0)), room=0.5, wet=0.4)
+    n = int(SR * 1.6)
+    s["crew_moan"] = reverb(mix((spectral(noise(1.6), lo=200, hi=900) * bell(n, 0.4) * 0.6, 0, 1.0),
+                                (tone(1.6, 140, 95, "saw") * bell(n, 0.35) * 0.18, 0, 1.0),
+                                (tone(1.6, 210, 150) * bell(n, 0.45) * 0.25, 0, 1.0)), room=0.7, wet=0.5)
+    pipe = np.concatenate([tone(0.35, 1700, 2300), tone(0.25, 2300, 2300), tone(0.4, 2300, 1500)])
+    s["crew_whistle"] = reverb((pipe + spectral(noise(1.0), lo=1500, hi=5000)[:len(pipe)] * 0.15) * bell(len(pipe), 0.3) * 0.7, room=0.5, wet=0.35)
+    notes = [440, 415, 392, 349, 330, 349, 392, 294]
+    vib = []
+    for k, f in enumerate(notes):
+        m = int(SR * 0.32)
+        x = np.arange(m) / SR
+        ph = 2 * np.pi * np.cumsum(f * (1 + 0.012 * np.sin(2 * np.pi * 5.5 * x))) / SR
+        saw = 2 * ((ph / (2 * np.pi)) % 1) - 1
+        vib.append(spectral(saw, lo=300, hi=3500) * bell(m, 0.3))
+    s["crew_violin"] = reverb(np.concatenate(vib) * 0.5, room=0.6, wet=0.45)
+    s["plate_smash"] = reverb(mix((spectral(noise(0.25), lo=2500, hi=11000) * env(int(SR * 0.25), 0.0005, 0.12), 0, 0.9),
+                                  (mix(*[(click(rng.uniform(3500, 7000), 0.02, 0.004), 0.01 + k * 0.025, 0.5) for k in range(8)]), 0, 0.8),
+                                  (tone(0.3, 2600, 2500) * env(int(SR * 0.3), 0.001, 0.15) * 0.3, 0, 1.0)), room=0.35, wet=0.25)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

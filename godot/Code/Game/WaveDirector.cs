@@ -238,9 +238,9 @@ public partial class WaveDirector : Node3D
 	/// <summary> When the ship is the whole stage (issue #77) these come out in the dining saloon, the biggest room. </summary>
 	static readonly HashSet<EnemyKind> ShipBigKinds = new() { EnemyKind.Boss, EnemyKind.KingRaymond, EnemyKind.Lighthouse, EnemyKind.Leviathan, EnemyKind.Queen, EnemyKind.Poseidon, EnemyKind.LanternMother, EnemyKind.Davey };
 	public int ShipSpawned;
-	static readonly HashSet<EnemyKind> ShipWalkers = new() { EnemyKind.Zombie, EnemyKind.Crab, EnemyKind.HermitCrab, EnemyKind.Spider, EnemyKind.Shrimp };
+	static readonly HashSet<EnemyKind> ShipWalkers = new() { EnemyKind.Crew, EnemyKind.Zombie, EnemyKind.Crab, EnemyKind.HermitCrab, EnemyKind.Spider, EnemyKind.Shrimp };
 
-	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle, Diver, BagJelly }
+	public enum EnemyKind { Zombie, Bloober, Squilien, Crab, Boss, Spider, Kraken, RockyShark, Seahorse, Poseidon, Mermaid, Davey, Angler, FishSwarm, Stingray, KingRaymond, Puffer, HermitCrab, Cleaner, Warden, Leviathan, Queen, Lighthouse, LanternMother, Shrimp, Mantis, Charioteer, Philosopher, Turtle, Diver, BagJelly, Crew }
 
 	/// <summary> Mermaids: only in Atlantis (area 3), half of the mix there. Health about 30% over a Bloober's. </summary>
 	public bool SpawnMermaids = true;
@@ -263,6 +263,15 @@ public partial class WaveDirector : Node3D
 	public int MaxStingrays = 4;
 	public float StingrayBaseHealth = 370f;
 	public float StingrayHealthPerWave = 38f;
+
+	/// <summary>
+	/// The drowned crew (issue #77, user's ask): skeletons of the liner's crew, only when the ship is the whole second
+	/// stage, `CrewChance` of what comes out there. Six ranks (<see cref="DrownedCrew.Rank"/>), health by rank.
+	/// </summary>
+	public bool SpawnCrew = true;
+	public float CrewChance = 0.6f;
+	public float CrewBaseHealth = 150f;
+	public float CrewHealthPerWave = 20f;
 
 	/// <summary> Pistol shrimps (user's design; reworked as a trash-evolved battery snapper, issue #56): waves `ShrimpFromWave` to `ShrimpToWave` (the wreck site and the Abyss), at most `MaxShrimp` alive. Between a crab and an angler. </summary>
 	public bool SpawnShrimp = true;
@@ -489,6 +498,16 @@ public partial class WaveDirector : Node3D
 			var l = Leviathan.Spawn( d.GetTree().CurrentScene, Leviathan.EntryPoint, health );
 			l.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return l;
+		},
+		[EnemyKind.Crew] = ( d, at, health ) =>
+		{
+			var rank = DrownedCrew.NextRank ?? DrownedCrew.PickRank();
+			DrownedCrew.NextRank = null;
+			var c = DrownedCrew.Spawn( d.GetTree().CurrentScene, at, health * DrownedCrew.HealthScale( rank ), rank, Rng.Int( 0, 1_000_000 ) );
+			var toPlayer = ((PlayerSurvivor.FindNearestAlive( at )?.WorldPosition ?? at + Vector3.Forward) - at).Flat();
+			if ( !toPlayer.IsNearlyZero() ) c.GlobalBasis = Shapes.LookAt( toPlayer );
+			c.Killed += x => { d.alive.Remove( x ); d.Kills++; };
+			return c;
 		},
 		[EnemyKind.Shrimp] = ( d, at, health ) =>
 		{
@@ -976,6 +995,7 @@ public partial class WaveDirector : Node3D
 			EnemyKind.Lighthouse => PoolHealth( kind, LighthouseHealth ),
 			EnemyKind.Diver => PoolHealth( kind, DiverHealth ),
 			EnemyKind.Shrimp => ShrimpBaseHealth + ShrimpHealthPerWave * (Wave - 1),
+			EnemyKind.Crew => CrewBaseHealth + CrewHealthPerWave * (Wave - 1),
 			EnemyKind.Mantis => MantisBaseHealth + MantisHealthPerWave * (Wave - 1),
 			EnemyKind.Charioteer => CharioteerBaseHealth + CharioteerHealthPerWave * (Wave - 1),
 			EnemyKind.Philosopher => PhilosopherBaseHealth + PhilosopherHealthPerWave * (Wave - 1),
@@ -1201,10 +1221,19 @@ public partial class WaveDirector : Node3D
 		return n;
 	}
 
+	/// <summary> Tests: one pick from the wave's mix, spawned now. </summary>
+	public bool SpawnOneForTest() => TrySpawnEnemy();
+
 	bool TrySpawnEnemy()
 	{
 		var roll = Rng.Float();
 		var has = ( EnemyKind k ) => Spawners.TryGetValue( k, out var f ) && f is not null;
+		// The ship as the whole stage (issue #77): most of what comes out is its drowned crew.
+		if ( SpawnCrew && SeaTerrain.Area == SeaTerrain.Wreck && AreaTwo.ShipLevel && has( EnemyKind.Crew ) && !FloatRound )
+		{
+			if ( roll < CrewChance ) return Spawn( EnemyKind.Crew );
+			roll = (roll - CrewChance) / (1f - CrewChance);
+		}
 		// Atlantis: a share of every wave are mermaids, the rest the usual mix.
 		if ( SpawnMermaids && SeaTerrain.Area == SeaTerrain.Globe && has( EnemyKind.Mermaid ) )
 		{

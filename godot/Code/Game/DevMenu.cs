@@ -520,6 +520,10 @@ public partial class DevMenu : CanvasLayer
 			Action( "King R. Rockefeller IV: to phase 2 (Crude Awakening)", () => { foreach ( var k in KingRaymond.All ) if ( !k.IsDead ) k.ForceBreak(); } );
 			foreach ( var move in new[] { CaveWarden.Act.Charge, CaveWarden.Act.Clap, CaveWarden.Act.Flick, CaveWarden.Act.ShellUp } )
 				Action( $"Warden: {move}", () => { foreach ( var w in CaveWarden.All ) if ( !w.IsDead ) w.Force( move, PlayerSurvivor.Local?.RealPosition ); } );
+			foreach ( var rank in Enum.GetValues<DrownedCrew.Rank>() )
+				Action( $"Drowned crew: spawn a {rank.ToString().ToLower()}", () => { DrownedCrew.NextRank = rank; if ( WaveDirector.Current is { } wd && PlayerSurvivor.Local is { } me ) wd.SpawnAt( WaveDirector.EnemyKind.Crew, Nav.Closest( wd, me.RealPosition + (me.Controller?.GlobalBasis.Z ?? Vector3.Back) * -6f ), me.RealPosition ); } );
+			foreach ( var move in new[] { DrownedCrew.Act.Swipe, DrownedCrew.Act.Throw, DrownedCrew.Act.Slam, DrownedCrew.Act.Lunge, DrownedCrew.Act.Whistle, DrownedCrew.Act.Play, DrownedCrew.Act.Collapsed } )
+				Action( $"Drowned crew: {move}", () => { foreach ( var c in DrownedCrew.All ) if ( !c.IsDead ) c.Force( move ); } );
 			foreach ( var move in new[] { PistolShrimp.Act.Draw, PistolShrimp.Act.Fan, PistolShrimp.Act.Charge, PistolShrimp.Act.Overheat, PistolShrimp.Act.Blast } )
 				Action( $"Pistol shrimp: {move}", () => { foreach ( var s in PistolShrimp.All ) if ( !s.IsDead ) s.Force( move ); } );
 			foreach ( var move in new[] { MantisShrimp.Act.Combo, MantisShrimp.Act.Haymaker, MantisShrimp.Act.Guard, MantisShrimp.Act.Taunt, MantisShrimp.Act.Burrowed } )

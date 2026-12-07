@@ -166,6 +166,16 @@ public static class GibRecipes
 		return r;
 	} );
 
+	/// <summary> The drowned crew (issue #77): grimy bone, darker where it breaks, silt for goo. </summary>
+	public static GibRecipe Bones( Color bone ) => Get( "bones", () => new GibRecipe
+	{
+		Kind = GibKind.Rock, Goo = new Color( 0.32f, 0.33f, 0.28f ),
+		Outer = GibKit.Paint( bone, 0.8f ),
+		Inner = GibKit.Paint( bone.Darkened( 0.3f ), 0.9f ),
+		Layer = GibKit.Paint( bone.Darkened( 0.15f ), 0.85f ),
+		Bone = GibKit.Paint( Bone, 0.6f ),
+	} );
+
 	/// <summary> Rubble off the Abyss's roof: dark cave rock, paler where it broke. </summary>
 	public static GibRecipe CaveRock() => Get( "caverock", () => new GibRecipe
 	{

@@ -1312,6 +1312,11 @@ public partial class SpiderStrand : MeshInstance3D
 public partial class AllyCommander : Node
 {
 	public static bool KeepAlly = true;
+	/// <summary>
+	/// Off for now (user's ask, 12/7): no spider egg and no ally spider in play. Tests keep both so they don't rot; the
+	/// dev menu's "Spawn ally spider" turns it back on for that run.
+	/// </summary>
+	public static bool Off = !AutoTest.Requested;
 	/// <summary> Every robot has its spider from the start (old behaviour, for tests): on under `--autotest` unless `--egg`. </summary>
 	public static bool StartWithAlly = AutoTest.Requested && !OS.GetCmdlineUserArgs().Contains( "--egg" );
 	/// <summary> This robot hatched its spider (see <see cref="SpiderEgg"/>). </summary>
@@ -1330,6 +1335,7 @@ public partial class AllyCommander : Node
 
 	public override void _Process( double delta )
 	{
+		if ( Off ) return;
 		SpiderEgg.Tick( controller );
 		var survivor = controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" );
 		if ( survivor is null || !survivor.IsAlive ) return;

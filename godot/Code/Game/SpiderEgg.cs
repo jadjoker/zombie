@@ -32,7 +32,7 @@ public static class SpiderEgg
 	static TimeUntil placeIn;
 	static long finder;
 
-	public static bool Enabled => !AllyCommander.StartWithAlly;
+	public static bool Enabled => !AllyCommander.Off && !AllyCommander.StartWithAlly;
 
 	/// <summary> A robot with no spider yet (and none hatching for it). </summary>
 	public static bool Lacks( PlayerController c ) =>

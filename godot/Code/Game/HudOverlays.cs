@@ -134,6 +134,7 @@ public partial class HudOverlays : Control
 			foreach ( var p in Poseidon.All ) if ( Up( p ) ) phase = Math.Max( phase, p.Phase );
 			foreach ( var d in DeepDiver.All ) if ( Up( d ) ) phase = Math.Max( phase, d.Phase );
 			foreach ( var q in MermaidQueen.All ) if ( Up( q ) ) phase = Math.Max( phase, q.Phase );
+			foreach ( var m in LanternMother.All ) if ( Up( m ) ) phase = Math.Max( phase, m.Phase );
 			return phase;
 		}
 	}
@@ -389,7 +390,7 @@ public partial class HudOverlays : Control
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
 			BossBar( 0f, king.KingPhase >= 2 ? "KING R. ROCKEFELLER  CRUDE AWAKENING" : "KING R. ROCKEFELLER", king.Health.Fraction, KingGold, new Color( "fff1b8" ), numeral: "IV", marks: KingMarks );
 		else if ( LanternMother.All.FirstOrDefault( m => !m.IsDead ) is { Health: not null } mother )
-			BossBar( 0f, "THE LANTERN MOTHER", mother.Health.Fraction, MotherGlow, new Color( "f0ffd8" ) );
+			BossBar( 0f, mother.Sun ? "THE LANTERN MOTHER  THE DROWNED SUN" : mother.Unveiled ? "THE LANTERN MOTHER  UNVEILED" : "THE LANTERN MOTHER", mother.Health.Fraction, MotherGlow, new Color( "f0ffd8" ), marks: MotherMarks );
 		else if ( Leviathan.All.FirstOrDefault( l => !l.IsDead ) is { Health: not null } leviathan )
 			BossBar( 0f, leviathan.Phase >= 2 ? "THE LEVIATHAN  THE DEEP RAGES" : "THE LEVIATHAN", leviathan.Health.Fraction, LeviathanBlue, new Color( "c8f0ff" ), marks: LeviathanMarks );
 		else if ( MermaidQueen.All.FirstOrDefault( q => !q.IsDead ) is { Health: not null } queen )
@@ -594,6 +595,7 @@ public partial class HudOverlays : Control
 	static readonly float[] DiverMarks = { DeepDiver.Phase2At, DeepDiver.Phase3At };
 	static readonly float[] KingMarks = { Stingray.Phase2At };
 	static readonly float[] LeviathanMarks = { Leviathan.Phase2At };
+	static readonly float[] MotherMarks = { 0.5f, LanternMother.SunAt };
 	static readonly float[] QueenMarks = { 0.5f, MermaidQueen.EmpressAt };
 	static readonly float[] PoseidonMarks = { Poseidon.Phase2At, Poseidon.Phase3At };
 

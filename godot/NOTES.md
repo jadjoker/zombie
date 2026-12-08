@@ -388,9 +388,20 @@ line here with every change.
   6 s, `SkylightOut`), a snap at anyone within `SnapRange` of her mouth between moves (`Act.Snap`, `SnapCooldown`; not a paced move), Brood Call (young anglers through `WaveDirector.SpawnAt`, at most `MaxBrood`; the lure
   hangs low and takes `BroodLureMultiplier`), Hook Volley (`HookCount` `MotherHook`s in a fan; a hook reels a player to her mouth for a
   bite; shooting a hook, part 9, snaps its line, so does `HookBreakShare` of her health). At half health she is Unveiled (veils torn off,
-  a second lure, part 10, shorter rests, longer dark). Dead, every lamp comes back on at once and she bursts (`BossBurst`). Sounds
+  a second lure, part 10, shorter rests, longer dark). Phase 3 (user's ask 12/8, `LanternMotherSun.cs`): at `SunAt` (25%)
+  the Drowned Sun (her lure swells into a sun, the Abyss stays dark and the skylight out for the rest of the fight, shots
+  no longer relight it; rests 0.65 of `BossPace`; boss bar "THE DROWNED SUN", `Phase` 3 for the boss song), and four new
+  moves join her bag: Will-o'-Wisps (`MotherWisp`, 8 false lures home in on players and burst, parts 40+, shot they pop,
+  kept under the roof and out of the rock), Abyssal Gulp (inhales players in front to her mouth, mouth triple, then a
+  cone of bone shards that cover stops), Spore Fall (`SporeDrop`, rings round each player, only where nothing is overhead,
+  then spores burst), Dark Hunt (she goes dark and strikes from behind 3 times; her lure flashes first;
+  `LanternFlicker` makes the robot's `HipLantern` gutter when she's near). At `LastLightAt` (6%) the Last Light: she
+  curls round her charging lure; `LastLightShare` shot into it stuns her (`StunTime`, `StunMultiplier`), else it blasts
+  everyone who can see it (hide behind rock); again after `LastLightAgain`. Animation pass: her fins spread or wrap,
+  she banks into turns and pitches per move (`LanternMotherLook.cs`), and every move has effects (`LanternMotherFlair.cs`).
+  Her swell scales evenly now (Jolt refused the uneven scale on her hit bodies). Dead, every lamp comes back on at once and she bursts (`BossBurst`). Sounds
   `mother_*`. Joiners get her move, the dark and the unveil in the snapshot; their hooks are harmless copies. She hovers at least `Belly` (her model's depth under her
-  middle, measured at setup) over the floor (playtest 12/2: her belly went into the sand). Test: `--lanternmother`.
+  middle, measured at setup) over the floor (playtest 12/2: her belly went into the sand). Test: `--lanternmother` (phase 3 too); `--netsoak` with `--area caves` runs her on a joiner.
   The Cave Warden (`Creatures/CaveWarden.cs`, the Blind Warden made an Abyss mob at half size then 5% up, feelers half as long, user's asks; `EnemyKind.Warden`,
   `WaveDirector.WardenChance` 10% of Abyss waves, at most `MaxWardens` 2, health `WardenBaseHealth` + `WardenHealthPerWave`): the old
   boss's model drawn at `Size` 0.525 under a "Rig" node, with two glowing alien eyes now (part 7) instead of the sealed ones; no hearing.

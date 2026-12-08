@@ -17,7 +17,7 @@ using Godot;
 /// </summary>
 public partial class LanternMother
 {
-	public const float SunAt = 0.25f, LastLightAt = 0.06f;
+	public const float SunAt = 0.25f, LastLightAt = 0.1f;   // user's ask 12/8: 10% (was 6%)
 	public bool Sun { get; private set; }
 	/// <summary> 1 to 3 (the boss song plays faster in each). </summary>
 	public int Phase => Sun ? 3 : Unveiled ? 2 : 1;

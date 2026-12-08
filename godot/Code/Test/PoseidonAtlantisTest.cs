@@ -116,18 +116,18 @@ public partial class AutoTest
 		await Wait( Poseidon.MaelstromTime + 0.5f );
 		foreach ( var h in Seahorse.All.ToList() ) h.Health.OnDamage( new DamageInfo { Damage = 1000f } );
 
-		// The Last Stand at 6%: he rises, never into a roof or arch.
+		// The Last Stand at 10%: he rises, never into a roof or arch.
 		await Stand( open );
-		p.Health.OnDamage( new DamageInfo { Damage = p.Health.Current - p.Health.MaxHealth * 0.065f } );
+		p.Health.OnDamage( new DamageInfo { Damage = p.Health.Current - p.Health.MaxHealth * 0.105f } );
 		p.OnlyWhenTold = false;
 		await Wait( 2f );
-		Check( !p.InLastStand, "Poseidon started his Last Stand above 6%" );
+		Check( !p.InLastStand, "Poseidon started his Last Stand above 10%" );
 		p.OnlyWhenTold = true;
-		p.Health.OnDamage( new DamageInfo { Damage = p.Health.Current - p.Health.MaxHealth * 0.055f } );
+		p.Health.OnDamage( new DamageInfo { Damage = p.Health.Current - p.Health.MaxHealth * 0.095f } );
 		p.OnlyWhenTold = false;
 		for ( var t = 0f; t < 12f && !p.InLastStand; t += 0.2f ) await Wait( 0.2f );
 		p.OnlyWhenTold = true;
-		Check( p.InLastStand, "Poseidon did not start his Last Stand at 6% of his health" );
+		Check( p.InLastStand, "Poseidon did not start his Last Stand at 10% of his health" );
 		await Wait( 3f );
 		var roof = Trace.Ray( player, p.GlobalPosition, p.GlobalPosition + Vector3.Up * 3.5f, Layers.World ).Hit;
 		GD.Print( $"[autotest] poseidon atlantis last stand: charging {p.InLastStand}, {p.GlobalPosition.Y - Atlantis.Land:0.0} m up, something just over him {roof}" );

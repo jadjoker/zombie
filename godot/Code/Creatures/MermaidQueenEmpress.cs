@@ -14,7 +14,7 @@ using Godot;
 /// </summary>
 public partial class MermaidQueen
 {
-	public const float EmpressAt = 0.25f, SwanSongAt = 0.06f;
+	public const float EmpressAt = 0.25f, SwanSongAt = 0.1f;   // user's ask 12/8: 10% (was 6%)
 	public bool Empress { get; private set; }
 	/// <summary> 1, 2 once ascended, 3 as Empress (the boss song plays faster in each). </summary>
 	public int Phase => Empress ? 3 : Ascended ? 2 : 1;

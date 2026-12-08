@@ -422,17 +422,17 @@ public partial class AutoTest
 			Stand( home, q.GlobalPosition );
 		}
 
-		// Swan Song at 6%: drawn in and bitten; shooting her throat breaks it and stuns her.
+		// Swan Song at 10%: drawn in and bitten; shooting her throat breaks it and stuns her.
 		survivor.Health.ResetTo( 5000f );
 		PlaceQueen();
 		Stand( home, home - inward * 10f );
 		await Wait( 0.3f );
-		q.Health.Current = q.Health.MaxHealth * 0.065f;
+		q.Health.Current = q.Health.MaxHealth * 0.105f;
 		await Wait( 0.6f );
-		Check( !q.InSwanSong, "the Swan Song started above 6%" );
-		q.Health.Current = q.Health.MaxHealth * 0.055f;
+		Check( !q.InSwanSong, "the Swan Song started above 10%" );
+		q.Health.Current = q.Health.MaxHealth * 0.095f;
 		for ( var t = 0f; t < 3f && !q.InSwanSong; t += 0.1f ) await Wait( 0.1f );
-		Check( q.InSwanSong, "the Swan Song did not start at 6%" );
+		Check( q.InSwanSong, "the Swan Song did not start at 10%" );
 		var swanGap = player.GlobalPosition.Flat().DistanceTo( q.GlobalPosition.Flat() );
 		await Wait( q.SwanWindUp + 1f );
 		if ( shots is not null ) { HideHud(); await View( "queen_swan", q.GlobalPosition + Front() * 12f + Side() * 4f + Vector3.Down * 2f, q.HeadNode.GlobalPosition ); ShowHud(); }

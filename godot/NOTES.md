@@ -395,7 +395,7 @@ line here with every change.
   kept under the roof and out of the rock), Abyssal Gulp (inhales players in front to her mouth, mouth triple, then a
   cone of bone shards that cover stops), Spore Fall (`SporeDrop`, rings round each player, only where nothing is overhead,
   then spores burst), Dark Hunt (she goes dark and strikes from behind 3 times; her lure flashes first;
-  `LanternFlicker` makes the robot's `HipLantern` gutter when she's near). At `LastLightAt` (6%) the Last Light: she
+  `LanternFlicker` makes the robot's `HipLantern` gutter when she's near). At `LastLightAt` (10%, user's ask 12/8, was 6%) the Last Light: she
   curls round her charging lure; `LastLightShare` shot into it stuns her (`StunTime`, `StunMultiplier`), else it blasts
   everyone who can see it (hide behind rock); again after `LastLightAgain`. Animation pass: her fins spread or wrap,
   she banks into turns and pitches per move (`LanternMotherLook.cs`), and every move has effects (`LanternMotherFlair.cs`).
@@ -552,7 +552,7 @@ line here with every change.
   0.3 s apart, `LightningDamage` 32); Riptide (`Riptide`: a current across the arena for `RiptideTime` 6 s, `RiptideAccel` 18,
   streaks round the local player; he throws tridents while it runs); Maelstrom (one giant whirlpool `PoseidonVortex.Whirl` round
   him for `MaelstromTime` 7 s, pulls within `MaelstromRadius` 32 m, `MaelstromDps` 30 in the middle 5 m, two seahorses); Last
-  Stand at `LastStandAt` 6% (user's ask, was 5%; he rises and charges `LastStandCharge` 9 s in a green crystal on the trident, part `CrystalIndex` 7
+  Stand at `LastStandAt` 10% (user's ask 12/8; 6% before, 5% first; he rises and charges `LastStandCharge` 9 s in a green crystal on the trident, part `CrystalIndex` 7
   with `LastStandShare` 2.5% of his health; his body takes x0.25 meanwhile; broken: `Stunned` `LastStandStun` 4 s, x1.5 damage;
   not: `LastStandDamage` 75 to everyone within 80 m; again after `LastStandAgain` 25 s). Online: `StormWrite`/`StormRead` (bolt
   spots, riptide, crystal health), `StormModeChange` shows the maelstrom, crystal, shatter or blast on joiners. Kraken's Call
@@ -600,7 +600,7 @@ line here with every change.
   frame by `PoseMirrors`; no heart glow is the tell) circle the player with her and fling pearls; a shot copy (parts 20+)
   shatters and costs her nothing. Coral Cage (`CoralCage`): spires burst up round a player (none through a wall, roofs cap
   them, `Layers.Plant` solids), glow, then crush anyone left inside (`CageDamage`); shoot one (parts 30+) to break out.
-  Eclipse Gaze: four beams in a cross sweep along the floor, faster and faster; jump them. Swan Song at `SwanSongAt` (6%):
+  Eclipse Gaze: four beams in a cross sweep along the floor, faster and faster; jump them. Swan Song at `SwanSongAt` (10%, user's ask 12/8, was 6%):
   she rises and sings, pulls in hard and bites; `SwanChokeShare` shot into her throat breaks it and she is `Stunned`
   (`SwanStun`, takes `ChokeMultiplier`), else she shrieks. Animation pass: every move has its own lean, arms, tail, hair,
   mouth and eyes in `MermaidQueenMotion.cs`, and its effects in `MermaidQueenFlair.cs` (light drawn in, flashes, crown

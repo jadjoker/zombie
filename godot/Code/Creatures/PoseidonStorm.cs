@@ -11,7 +11,7 @@ using Godot;
 /// </summary>
 public partial class Poseidon
 {
-	public const float Phase3At = 0.25f, LastStandAt = 0.06f;   // user's ask 12/7
+	public const float Phase3At = 0.25f, LastStandAt = 0.1f;   // user's ask 12/7; 10% from 12/8 (was 6%)
 	// Trident Lightning.
 	public float LightningRadius = 2.6f, LightningDamage = 32f;
 	public const float LightningWarn = 1.2f, LightningGap = 0.3f, LightningRaise = 0.7f;

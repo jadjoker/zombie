@@ -517,16 +517,16 @@ public partial class AutoTest
 		Check( LanternMother.HuntHits > huntHits && flick > 0.3f && LanternMother.Hunts > 0, "the Dark Hunt did not strike the player (or the lantern never guttered)" );
 		await Wait( 1f );
 
-		// The Last Light at 6%: shot into her lure it breaks and she is stunned; left alone it blasts a player who can see it.
+		// The Last Light at 10%: shot into her lure it breaks and she is stunned; left alone it blasts a player who can see it.
 		StandAt( Hub( 14f, 200f ), Vector3.Zero );
 		me.Health.ResetTo( 5000f );
 		for ( var t = 0f; t < 4f && m.Doing != LanternMother.Act.Swim; t += 0.1f ) await Wait( 0.1f );
-		m.Health.Current = m.Health.MaxHealth * 0.065f;
+		m.Health.Current = m.Health.MaxHealth * 0.105f;
 		await Wait( 0.5f );
-		Check( !m.InLastLight, "the Last Light began above 6%" );
-		m.Health.Current = m.Health.MaxHealth * 0.055f;
+		Check( !m.InLastLight, "the Last Light began above 10%" );
+		m.Health.Current = m.Health.MaxHealth * 0.095f;
 		for ( var t = 0f; t < 3f && !m.InLastLight; t += 0.1f ) await Wait( 0.1f );
-		Check( m.InLastLight, "the Last Light did not begin at 6%" );
+		Check( m.InLastLight, "the Last Light did not begin at 10%" );
 		await Wait( 2.5f );
 		Face( m.LureAt );
 		await Shot( "mother_last_light" );

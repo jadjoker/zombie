@@ -2,7 +2,7 @@ using Godot;
 
 /// <summary>
 /// The sunken liner on the wreck site (area 2, from wave 11; issue #35), after the Titanic: a black hull with a red
-/// bottom, a white band and a white deckhouse with four buff funnels, lying on the flat sand plain heeled over 27
+/// bottom, a white band and a white deckhouse with four buff funnels, lying on the flat sand plain heeled over 23
 /// degrees and buried along its low side. Every floor is still walkable at that tilt. Inside, three decks joined by
 /// ramps (a grand staircase): a hallway of cabins, a dining saloon with chandeliers, tables, plates and silverware
 /// (much of it slid down to the low side), and a kitchen. Broken windows along the low side sit at sand level and
@@ -12,7 +12,7 @@ using Godot;
 /// </summary>
 public static class ShipWreck
 {
-	public const float Roll = 27f;
+	public const float Roll = 23f;   // 12/8, user's ask: 4 degrees more upright (was 27)
 	public const float Pitch = -2.5f;
 	public const float HalfLength = 48f;
 	/// <summary>
@@ -109,7 +109,42 @@ public static class ShipWreck
 			return MathF.Min( h, t - 0.8f );
 		}
 		if ( outside < 9f * Grown && t > h ) h = MathF.Max( h, MathF.Min( t, 5f * Grown ) * (1f - outside / (9f * Grown)) - 0.3f );
-		return h;
+		return MathF.Min( h, SandCap( x, z ) );
+	}
+
+	/// <summary>
+	/// The highest the sand may come at (x, z) without showing inside the ship (12/8, user's ask: sand in stage 2 came up
+	/// into the hold): the height where a vertical line here first meets the hull, less a little. The low side leans out over the sand, so this reaches past the hull's bottom. In the breach the sand
+	/// may come up to deck B's floor, so you can walk in. The dive craters keep under it too.
+	/// </summary>
+	public static float SandCap( float x, float z ) => Placed ? BelowInside( x, z ) : float.MaxValue;
+
+	static float BelowInside( float x, float z )
+	{
+		var inv = turn.Inverse();
+		var o = Frame.Origin;
+		var a = inv * new Vector3( x - o.X, -o.Y, z - o.Z ) / Scale;   // ship space at world height 0
+		var d = inv * Vector3.Up / Scale;                                  // per metre up
+		// Where the line crosses the ship's length and beam (inside the hull walls).
+		float lo = float.MinValue, hi = float.MaxValue;
+		void Within( float at, float per, float min, float max )
+		{
+			if ( MathF.Abs( per ) < 1e-6f ) { if ( at < min || at > max ) { lo = 1f; hi = 0f; } return; }
+			var s0 = (min - at) / per; var s1 = (max - at) / per;
+			lo = MathF.Max( lo, MathF.Min( s0, s1 ) ); hi = MathF.Min( hi, MathF.Max( s0, s1 ) );
+		}
+		Within( a.X, d.X, -HalfLength, HalfLength );
+		if ( lo > hi ) return float.MaxValue;
+		var lx = MathX.Clamp( a.X + d.X * MathF.Max( lo, (FloorB - a.Y) / d.Y ), -HalfLength, HalfLength );
+		// Under the hull's outside, not just its floors: the hold's low wall has openings the sand showed through.
+		var breach = MathF.Abs( lx ) < 5.5f;
+		var beam = HalfBeam( lx ) - (breach ? Wall : 0f);
+		if ( beam <= 0f ) return float.MaxValue;
+		Within( a.Z, d.Z, -beam, beam );
+		var floor = breach ? FloorB + Slab * 0.5f : 0f;
+		Within( a.Y, d.Y, floor, float.MaxValue / 4f );
+		if ( lo > hi ) return float.MaxValue;
+		return lo - (breach ? 0.05f : 0.3f);
 	}
 
 	// ---- Building ----

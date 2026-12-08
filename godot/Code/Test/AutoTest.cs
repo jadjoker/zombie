@@ -4629,6 +4629,18 @@ public partial class AutoTest : Node
 		director.SkipWave();
 		director.SpawningPaused = true;
 		CheckSolidsOnProps( level, "wreck site" );
+		// 12/8 (user's ask): the sand must not come up through the ship's floors, on the low side above all.
+		var sandIn = 0; var sandWorst = "";
+		for ( var lx = -ShipWreck.HalfLength + 2f; lx < ShipWreck.HalfLength - 2f; lx += 1.5f )
+			for ( var lz = -ShipWreck.HalfBeam( lx ) + 0.6f; lz < ShipWreck.HalfBeam( lx ) - 0.6f; lz += 0.5f )
+			{
+				var inHold = lx < ShipWreck.HoldEnd || (lx > ShipWreck.ForeHoldStart && lx < ShipWreck.ForeHoldEnd);
+				var w = ShipWreck.World( new Vector3( lx, (inHold ? ShipWreck.FloorHold : ShipWreck.FloorB) + ShipWreck.Slab * 0.5f, lz ) );
+				var sand = SeaTerrain.HeightAt( w.X, w.Z );
+				if ( sand > w.Y && MathF.Abs( lx ) > 5.5f ) { sandIn++; sandWorst = $"({lx:0.0}, {lz:0.0}) {sand - w.Y:0.00} m"; }
+			}
+		GD.Print( $"[autotest] ship: sand above a floor at {sandIn} points {sandWorst}" );
+		Check( sandIn == 0, $"the sand comes up through the ship's floors at {sandIn} points (last {sandWorst})" );
 
 		// The ship: every room reachable on foot, in a chain from the arrival pad (the breach, the hallway, a cabin,
 		// up the stairs to the dining saloon, the kitchen, up again to the deck), and you can stand in each.

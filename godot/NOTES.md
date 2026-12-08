@@ -200,7 +200,7 @@ line here with every change.
   (drop more .mp3 or .ogg files in and they join; playtest 12/3: the three old songs are gone, the user's own
   `dock_song.mp3` is the only one and repeats when it ends; replaced by the user's new version 12/4), on its own `Music` bus with the pause menu's Music volume slider (0 to 50%, `GameSettings.MusicMax`; 12/4, the old 100% was too loud, so the old 50% is now the top; default 35%); the
   dock builds the radio model (`Tools/blender/dock_props.py`, `DOCK_ONLY=radio`) on the hut table and starts it. Test: `--radio`.
-  Boss song (12/7, the user's track `assets/boss_music/boss_song.mp3`, kept out of `assets/music` so it never shuffles in):
+  Boss song (12/7, the user's track, new version 12/8 `assets/boss_music/boss_song.mp3`, kept out of `assets/music` so it never shuffles in):
   while any boss with a health bar lives (`HudOverlays.BossUp`, the same bosses as the bars, looked at 4 times a second)
   the radio fades out (`Radio.RadioOut` 1 s) and pauses in place, and the boss song fades in (`BossIn` 1.5 s) on a loop.
   When the boss dies it fades out (`BossOut` 3 s), then the radio fades back in from where it was (`RadioIn` 2.5 s). Dying
@@ -247,13 +247,16 @@ line here with every change.
 - The teleporter and the wreck site (issue #35): after wave 10 `Teleporter.cs` zaps in near the landing spot on clear
   ground (`FindSpot`), and wave 11 waits (`WaveDirector.TeleportAfterWave`, `WaitingForTeleport`) until the player uses
   it. `AreaTwo.Go` rebuilds the ground in place as area 2 (`SeaTerrain.Area`): a flat plain with the sunken liner
-  (`ShipWreck.cs`, after the Titanic: heeled 27 degrees, three decks joined by ramps, cabins, a dining saloon, a kitchen,
+  (`ShipWreck.cs`, after the Titanic: heeled 23 degrees (`Roll`; 27 before 12/8, user's ask: more upright, everything on it follows `Frame`), three decks joined by ramps, cabins, a dining saloon, a kitchen,
   broken windows and a breach; boxes merged into a few meshes with box colliders), rebakes the navmesh and starts
   wave 11. Teleporting fades to black behind `LoadingScreen` (a drawn postcard of the dock, the destination, a tip).
   Invisible walls (playtest #27): props `AreaTwo.Go` moves take their colliders along (cleared props free theirs); a grown
   rim cliff keeps its collider's old size (growing it too, remade or scaled, broke the wreck's navmesh: the ship's rooms
   became unreachable). `--teleport` checks no prop collider is left off its prop (`CheckSolidsOnProps`). A game over there reloads the level. Dev menu: World, Waves, Clear wave 10. Test: `--teleport` (shots
-  need a window).
+  need a window). Sand under the ship (12/8, user's ask: it came up into the hold): `ShipWreck.SandCap` keeps the ground under
+  wherever a vertical line meets the hull (the low side leans out over the sand), except the breach ramp; `--teleport`
+  checks no floor has sand above it. The mound in the hold was the liner crash's dive craters (built in area 1, left
+  on the wreck site): `DiveCrater.ClearAll` (group `dive_crater`) clears them on every area change.
 - Playtest batch (wreck site and combat): `VegetationColliders.cs` makes kelp (a stem cylinder), coral, boulders, reef and
   cliffs solid from their own meshes after placement (before the navmesh); cliffs and reef rocks are solid all the way
   through (`Wedges`: each skin piece joined to the rock's middle; they used to be hollow shells with gaps on top that
@@ -824,7 +827,7 @@ line here with every change.
   click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
   nearest the crosshair in a 22 degree cone out to `GripRange` 12 m, in sight; Long Reach +1.5 m a rank), wraps it with
   the squeeze's coil (`KrakenSqueeze.Hold`, `Gripping`: no crush, no stretch) and holds it 1.3 m off the floor
-  (`GripLift`), rising with the bar up to `GripRaise` 3.4 m more at red (user's ask; 2.4 before 12/6; the coil goes with it; kept 2 m under
+  (`GripLift`), rising with the bar up to `GripRaise` 3.4 m more at red, counted from the height it was grabbed at (12/8, user's ask; `gripStartUp`, was a set 1.3 m) (user's ask; 2.4 before 12/6; the coil goes with it; kept 2 m under
   any roof); the bar falling brings it back down. While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
   `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
   down onto the floor (`Slam`, `KrakenFlight.Launch` down; a slam that would kill, damage x1.5 over its health, lands the
@@ -854,10 +857,10 @@ line here with every change.
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
   mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (83, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4; the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
+  left click a slow swing (87, 12/8, +4; 83 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4; the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
-  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +4 degrees and +2%
+  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +11% damage (12/8, was +10%), Barnacle Crust bleeds `BarnacleTime` 3 s +0.5 s a rank (12/8, `BarnacleTimeAt`), Broadside +4 degrees and +2%
   knockback (12/4, was +10 and +5%), Quick Haul -5% swing and cast time (5 ranks each: 50%, 20 degrees and 10%, 25%). Long Chain casts +1 m a rank (+5 m, 12/4, was +10). A fish swarm can't be squeezed
   (12/4, `KrakenSqueeze.Grab`) but an eruption still throws it. Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
@@ -1505,7 +1508,7 @@ line here with every change.
 - Ship texture pass (12/6): cloth and bedding Fabric019, brass and silver Metal038 tinted, silt Ground054, books dyed Leather037, funnels (buff) and hazard stripes and the ammo locker PaintedMetal013 tinted, hold doors MetalPlates006. Left smooth on purpose: china, glass, glows, kudzu. Small props need a small repeat: the bridge wheel uses `helm_wood` (0.35) and brass is 0.15, since a 1.5 m wood repeat across a 5 cm spoke shows as flat colour. The wheel is now an open rim with spokes and handles (it was a solid disc).
 
 ## Loose furniture slid down the heel (12/6)
-- User's catch: the ship lies at 27 degrees, so anything not bolted down should have slid to the low side (+Z).
+- User's catch: the ship lies at 27 degrees (23 since 12/8), so anything not bolted down should have slid to the low side (+Z).
 - Bolted, left in place: dining tables, about 18% of saloon chairs, cabin tables, bunks, wardrobes, shelves, the bar, gym machines, kitchen counters, the crew mess tables and benches, the fireplace.
 - Slid: the other saloon chairs and cabin chairs (`ChairScatter.Settle`: from where they stood, +Z in 5 cm steps until blocked, mostly fallen), lounge sofas (slewed, some on their backs), low tables, piano, palms, library tables, stools and globe, smoking-room card tables and armchairs, officers' desks, suitcases (`Slide`: pieces slid lowest first, each stopping at the low wall or the piece below; bolted things are `Stop`s).
 - Shots: `ship_*_low` views look down the heel at the piles.

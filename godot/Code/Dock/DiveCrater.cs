@@ -61,11 +61,28 @@ public static class DiveCrater
 		return tr.Hit ? MathX.Clamp( tr.HitPosition.Y, fallback - 30f * U.In, fallback + 30f * U.In ) : fallback;
 	}
 
+	const string Group = "dive_crater";
+
+	/// <summary>
+	/// Clears every crater (12/8: the crash of the liner into area 1 left its craters behind on the wreck site, where they
+	/// showed through the sunken liner's hold). Called when the area changes: they belong to the old ground.
+	/// </summary>
+	public static void ClearAll( SceneTree tree )
+	{
+		foreach ( var n in tree.GetNodesInGroup( Group ) )
+		{
+			if ( !GodotObject.IsInstanceValid( n ) ) continue;
+			n.GetParent()?.RemoveChild( n );
+			n.Free();   // now, before the navmesh bakes
+		}
+	}
+
 	public static Node3D Build( Node3D context, Vector3 at, float power )
 	{
 		var shape = new Shape { Radius = 170f + 100f * power, Rim = 42f + 46f * power, P1 = Rng.Float( 0f, 6.28f ), P2 = Rng.Float( 0f, 6.28f ), P3 = Rng.Float( 0f, 6.28f ) };
 		var scene = context.GetTree().CurrentScene;
 		var root = new Node3D { Name = "Dive Crater" };
+		root.AddToGroup( Group );
 		scene.AddChild( root );
 		root.GlobalPosition = at;
 

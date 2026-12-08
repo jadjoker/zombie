@@ -326,7 +326,7 @@ public static class Skills
 			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, "Longer cast, bigger anchor swing.", n => $"+{KrakenFx.LongChainPer * n:0} m, +{Pct( KrakenFx.SwingBoxBase - 1f + KrakenFx.LongChainSwingPer * n )} hit box" ),
 			S( SkillId.Broadside, kraken, 1, 1, "Broadside", "heavyhitter", Orange, "Wider swing, more knockback.", n => $"+{KrakenFx.BroadsidePer * n:0}°, +{Pct( KrakenFx.BroadsideKnockPer * n )}" ),
 			S( SkillId.QuickHaul, kraken, 1, 1, "Quick Haul", "quickcharge", Blue, "Faster swing and cast.", n => $"-{Pct( KrakenFx.QuickHaulPer * n )}" ),
-			S( SkillId.BarnacleCrust, kraken, 1, 2, "Barnacle Crust", "barbed", Lime, $"Anchor hits make enemies bleed for {KrakenFx.BarnacleTime:0} s.", n => $"{KrakenFx.BarnaclePer * n:0}/s" ),
+			S( SkillId.BarnacleCrust, kraken, 1, 2, "Barnacle Crust", "barbed", Lime, $"Anchor hits make enemies bleed ({KrakenFx.BarnacleTime:0} s, +{KrakenFx.BarnacleTimePer:0.0} s a rank).", n => $"{KrakenFx.BarnaclePer * n:0}/s, {KrakenFx.BarnacleTimeAt( n ):0.0} s" ),
 			S( SkillId.AnchorUndertow, kraken, 1, 2, "Undertow", "undertow", Sky, "The cast drags what it hits back with it.", n => $"{Pct( KrakenFx.UndertowPull( n ) )} pull" ),
 			S( SkillId.SunkenShip, kraken, 1, 3, "Sunken Ship", "leviathan", Gold, $"Right click slams the anchor down where you aim ({KrakenFx.SinkCooldown:0} s cooldown).", n => $"{KrakenFx.SinkDamage( n ):0} in {KrakenFx.SinkRadius:0} m", max: 3 ),
 			// ---- Kraken-Bot: core (Abyss) ----

@@ -58,6 +58,7 @@ public static class AreaTwo
 		}
 
 		SeaTerrain.Area = 2;
+		DiveCrater.ClearAll( level.GetTree() );   // the craters belong to the old ground
 		ShipWreck.Place();
 		var cleared = 0;
 		foreach ( var (n, lift) in settled )

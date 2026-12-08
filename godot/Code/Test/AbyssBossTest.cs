@@ -470,11 +470,13 @@ public partial class AutoTest
 		var spitHits = LanternMother.SpitHits;
 		var gap = player.GlobalPosition.Flat().DistanceTo( m.GlobalPosition.Flat() );
 		m.Force( LanternMother.Act.Gulp );
-		await Wait( LanternMother.GulpWindUp + 1.2f );
-		var gapAfter = player.GlobalPosition.Flat().DistanceTo( m.GlobalPosition.Flat() );
+		// Her mouth just after it opens (a quick bite ends the inhale early), then how far she has drawn the player.
+		await Wait( LanternMother.GulpWindUp + 0.2f );
 		var hm = m.Health.Current;
 		m.ReceiveShot( 6, 100f, Vector3.Forward, m.MouthAt, player.GlobalPosition, null, false );
 		var gulpMouth = hm - m.Health.Current;
+		await Wait( 1f );
+		var gapAfter = player.GlobalPosition.Flat().DistanceTo( m.GlobalPosition.Flat() );
 		Face( m.MouthAt );
 		await Shot( "mother_gulp" );
 		for ( var t = 0f; t < 6f && m.Doing == LanternMother.Act.Gulp; t += 0.1f ) await Wait( 0.1f );

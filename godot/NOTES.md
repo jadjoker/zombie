@@ -487,7 +487,7 @@ line here with every change.
   side (`ShipWreck.AmmoLocal`), leaning with the ship; it is not in the "buy_station" group, so it stays with the ship when
   the level's stations move. Test: `--shipfights`.
   In the ship stage nothing spawns until a room is on the navmesh (it bakes just after the stage starts): before, an early
-  spawn fell back to the sea outside the ship. `--crew` and `--shipfights` wait for it (`WaitForShipNav`); both were flaky in CI.
+  spawn fell back to the sea outside the ship. `--crew`, `--shipfights` and `--shipkeys` wait for it (`WaitForShipNav`); all three were flaky in CI.
   `Nav.Path` into or out of the ship goes by `ShipWreck.Breach` in two searches: one search from the sand to a room ran past
   `SearchPolygons` ("not find the most reachable polygons") and the walker headed straight at the hull.
   The ship's light (12/6, user's ask: the wreck darker, the ship too dark inside and all one colour): `ShipMood` splits

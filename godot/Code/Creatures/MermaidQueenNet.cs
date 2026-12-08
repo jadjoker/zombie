@@ -18,6 +18,7 @@ public partial class MermaidQueen
 		s.Add( pearls ); s.Add( pearlFrom.X ); s.Add( pearlFrom.Y ); s.Add( pearlFrom.Z ); s.Add( pearlVelocity.X ); s.Add( pearlVelocity.Y ); s.Add( pearlVelocity.Z );
 		s.Add( waves ); s.Add( waveFrom.X ); s.Add( waveFrom.Y ); s.Add( waveFrom.Z ); s.Add( waveDir.X ); s.Add( waveDir.Z );
 		s.Add( floorY );
+		EmpressWrite( s );
 	}
 
 	public override void NetRead( ReadOnlySpan<float> s )
@@ -51,6 +52,7 @@ public partial class MermaidQueen
 		}
 		seenWaves = w;
 		floorY = s[19];
+		if ( s.Length > 20 ) EmpressRead( s[20..] );
 	}
 
 	/// <summary> A joiner's copy, every frame: growing in, the ascension's ring, the pearls cleared when the storm ends. </summary>
@@ -64,6 +66,7 @@ public partial class MermaidQueen
 			QueenWave.Send( GetTree().CurrentScene, GlobalPosition with { Y = floorY }, 0f, MathF.PI, WaveSpeed, WaveReach * 0.8f, 0f, this, 0f );
 			AlienBlast.Spawn( GetTree().CurrentScene, HeadAt, 1.6f );
 		}
+		if ( act == Act.Coronation && !struck && a >= CrownAt ) { struck = true; Crowned(); }
 		if ( act != Act.Pearls && held.Count > 0 ) ClearHeld();
 	}
 }

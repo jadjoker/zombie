@@ -133,6 +133,7 @@ public partial class HudOverlays : Control
 			foreach ( var l in Leviathan.All ) if ( Up( l ) ) phase = Math.Max( phase, l.Phase );
 			foreach ( var p in Poseidon.All ) if ( Up( p ) ) phase = Math.Max( phase, p.Phase );
 			foreach ( var d in DeepDiver.All ) if ( Up( d ) ) phase = Math.Max( phase, d.Phase );
+			foreach ( var q in MermaidQueen.All ) if ( Up( q ) ) phase = Math.Max( phase, q.Phase );
 			return phase;
 		}
 	}
@@ -392,7 +393,7 @@ public partial class HudOverlays : Control
 		else if ( Leviathan.All.FirstOrDefault( l => !l.IsDead ) is { Health: not null } leviathan )
 			BossBar( 0f, leviathan.Phase >= 2 ? "THE LEVIATHAN  THE DEEP RAGES" : "THE LEVIATHAN", leviathan.Health.Fraction, LeviathanBlue, new Color( "c8f0ff" ), marks: LeviathanMarks );
 		else if ( MermaidQueen.All.FirstOrDefault( q => !q.IsDead ) is { Health: not null } queen )
-			BossBar( 0f, "THE MERMAID QUEEN", queen.HealthFraction, QueenPink, new Color( "ffd6f6" ) );
+			BossBar( 0f, queen.Empress ? "THE MERMAID QUEEN  EMPRESS OF THE DEEP" : queen.Ascended ? "THE MERMAID QUEEN  ASCENDED" : "THE MERMAID QUEEN", queen.HealthFraction, QueenPink, new Color( "ffd6f6" ), marks: QueenMarks );
 		else if ( DaveyJones.All.FirstOrDefault( g => !g.IsDead ) is { Health: not null } davey )
 			BossBar( 0f, "DAVEY PHONE HOME", davey.HealthFraction, new Color( "5cff6e" ), new Color( "d4ffd0" ) );
 		else if ( Poseidon.All.FirstOrDefault( p => !p.IsDead ) is { Health: not null } poseidon )
@@ -593,6 +594,7 @@ public partial class HudOverlays : Control
 	static readonly float[] DiverMarks = { DeepDiver.Phase2At, DeepDiver.Phase3At };
 	static readonly float[] KingMarks = { Stingray.Phase2At };
 	static readonly float[] LeviathanMarks = { Leviathan.Phase2At };
+	static readonly float[] QueenMarks = { 0.5f, MermaidQueen.EmpressAt };
 	static readonly float[] PoseidonMarks = { Poseidon.Phase2At, Poseidon.Phase3At };
 
 	/// <summary>

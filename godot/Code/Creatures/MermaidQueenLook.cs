@@ -20,6 +20,8 @@ public partial class MermaidQueen
 	readonly List<MeshInstance3D> tips = new();
 	ShaderMaterial skin, faceSkin, tailPaint, finPaint, veilPaint, ruffPaint, throatPaint;
 	StandardMaterial3D eyeRim, crystal, tipGlow, heartGlow;
+	/// <summary> Each eye's own rim (they charge one after another for her gaze). </summary>
+	readonly List<StandardMaterial3D> eyeRims = new();
 	MeshInstance3D tailMesh;
 	CreaturePart throat;
 	OmniLight3D glowLight, orbLight;
@@ -331,7 +333,9 @@ void fragment() {
 			socket.Basis = new Basis( Vector3.Up, turn );
 			var almond = Sculpt.Joint( socket, Vector3.Zero, "Almond" );
 			almond.Basis = new Basis( Vector3.Back, slant );
-			var rim = Ball( almond, new Vector3( 0f, 0f, 0.008f ), size * new Vector3( 1.16f, 1.3f, 0.9f ), eyeRim, null, "Eye Rim" );
+			var rimPaint = (StandardMaterial3D)eyeRim.Duplicate();
+			eyeRims.Add( rimPaint );
+			var rim = Ball( almond, new Vector3( 0f, 0f, 0.008f ), size * new Vector3( 1.16f, 1.3f, 0.9f ), rimPaint, null, "Eye Rim" );
 			var ball = Ball( almond, Vector3.Zero, size, black, null, "Eye" );
 			(blinks ??= Blinker.Add( this )).Eye( ball, rim );
 		}

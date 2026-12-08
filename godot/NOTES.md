@@ -583,8 +583,18 @@ line here with every change.
   water roll out in a fan; jump them), Royal Guard (mermen through `WaveDirector.SpawnAt`, `Mermaid.Guard`, at most
   `MaxGuards`), Abyssal Gaze (eyes charge, a line marks the spot, then a beam drags after the player at `BeamTrack`, walls
   stop it). She dashes back to a player who runs. At half health she ascends (`Ascended`: crown grown, mouth split, faster,
-  more pearls and crescents). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
-  Test: `--queen` (`--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
+  more pearls and crescents). Phase 3 (user's ask 12/8, `MermaidQueenEmpress.cs`): at `EmpressAt` (25%) the Coronation
+  (curls in, crown bursts out, she is the `Empress`: faster, attacks 25% sooner, bag `EmpressAttacks`; boss bar "EMPRESS OF
+  THE DEEP", `Phase` 3 for the boss song). Mirror Court: two copies of her (`MakeCourt` duplicates her body, poses copied each
+  frame by `PoseMirrors`; no heart glow is the tell) circle the player with her and fling pearls; a shot copy (parts 20+)
+  shatters and costs her nothing. Coral Cage (`CoralCage`): spires burst up round a player (none through a wall, roofs cap
+  them, `Layers.Plant` solids), glow, then crush anyone left inside (`CageDamage`); shoot one (parts 30+) to break out.
+  Eclipse Gaze: four beams in a cross sweep along the floor, faster and faster; jump them. Swan Song at `SwanSongAt` (6%):
+  she rises and sings, pulls in hard and bites; `SwanChokeShare` shot into her throat breaks it and she is `Stunned`
+  (`SwanStun`, takes `ChokeMultiplier`), else she shrieks. Animation pass: every move has its own lean, arms, tail, hair,
+  mouth and eyes in `MermaidQueenMotion.cs`, and its effects in `MermaidQueenFlair.cs` (light drawn in, flashes, crown
+  shards, dizzy sparks). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
+  Test: `--queen` (phase 3 too, and a cage under a roof; `--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
   show on the joiner.
 - The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 7000 (8000 until playtest 11/30, then 5000, then 6400; 7000 in the boss health pass, #64; the tower kept at 3600), `EnemyKind.Lighthouse`, takes
   MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 3500 (playtest 11/30: 3000 would be +9%), set in `levels/*.json` too, which override the code):

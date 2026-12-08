@@ -289,11 +289,173 @@ public partial class AutoTest
 			ShowHud();
 		}
 
+		// ---- Phase 3 (user's ask 12/8): crowned Empress at a quarter of her health ----
+		survivor.Health.ResetTo( 5000f );
+		PlaceQueen();
+		Stand( home, q.GlobalPosition );
+		q.Health.Current = q.Health.MaxHealth * 0.26f;
+		await Wait( 0.6f );
+		Check( !q.Empress && q.Phase == 2, "the queen was crowned above a quarter of her health" );
+		q.Health.Current = q.Health.MaxHealth * 0.245f;
+		await Wait( 0.3f );
+		Check( q.Doing == MermaidQueen.Act.Coronation, $"the queen was not crowned at a quarter of her health ({q.Doing})" );
+		await Wait( MermaidQueen.CrownAt + 0.2f );
+		if ( shots is not null ) { HideHud(); await View( "queen_coronation", q.GlobalPosition + Front() * 14f + Side() * 5f + Vector3.Down * 1f, q.HeadNode.GlobalPosition + Vector3.Down * 1.5f ); ShowHud(); }
+		for ( var t = 0f; t < 4f && q.Doing == MermaidQueen.Act.Coronation; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] queen coronation: empress {q.Empress}, phase {q.Phase}, boss phase {HudOverlays.BossPhase}, doing {q.Doing}" );
+		Check( q.Empress && q.Phase == 3 && MermaidQueen.Coronations == 1 && HudOverlays.BossPhase == 3, "the queen did not become the Empress (phase 3)" );
+
+		// Mirror Court: two copies circle the player with her and throw pearls; a shot copy shatters and costs her nothing.
+		survivor.Health.ResetTo( 5000f );
+		PlaceQueen();
+		Stand( home, q.GlobalPosition );
+		await Wait( 0.3f );
+		var mirrorPearls = MermaidQueen.MirrorPearls;
+		q.Force( "mirror" );
+		await Wait( 2.2f );
+		var up = q.MirrorsUp;
+		var spread = 99f;
+		for ( var i = 0; i < MermaidQueen.MirrorCopies; i++ ) if ( q.MirrorAt( i ) is { } m ) spread = MathF.Min( spread, m.Flat().DistanceTo( q.GlobalPosition.Flat() ) );
+		if ( shots is not null ) { HideHud(); await View( "queen_mirror", home + Vector3.Up * 6f - inward * 6f, q.GlobalPosition + Vector3.Down * 2f ); ShowHud(); }
+		var healthBefore = q.Health.Current;
+		q.ReceiveShot( MermaidQueen.MirrorIndex, 50f, Vector3.Forward, q.GlobalPosition, home, survivor, true );
+		await Wait( 0.2f );
+		GD.Print( $"[autotest] queen mirror: {up} copies, nearest {spread:0.0} m from her, after a shot {q.MirrorsUp} up, broken {MermaidQueen.MirrorsBroken}, her health {healthBefore:0} to {q.Health.Current:0}" );
+		Check( up == MermaidQueen.MirrorCopies && spread > 5f, "the Mirror Court did not split her into three" );
+		Check( q.MirrorsUp == up - 1 && MermaidQueen.MirrorsBroken == 1 && q.Health.Current >= healthBefore - 0.01f, "shooting a copy did not shatter it (or it hurt her)" );
+		for ( var t = 0f; t < 9f && q.Doing == MermaidQueen.Act.Mirror; t += 0.1f ) await Wait( 0.1f );
+		await Wait( 0.3f );
+		var left = GetTree().CurrentScene.FindChildren( "Queen Mirror*", "", false, false ).Count;
+		GD.Print( $"[autotest] queen mirror: copies threw {MermaidQueen.MirrorPearls - mirrorPearls} pearls, {left} copies left after" );
+		Check( MermaidQueen.MirrorPearls > mirrorPearls, "the copies threw no pearls" );
+		Check( left == 0 && q.MirrorsUp == 0, "copies of her were left after the Mirror Court" );
+		for ( var t = 0f; t < 7f && QueenPearl.All.Count > 0; t += 0.1f ) await Wait( 0.1f );
+
+		// Coral Cage: spires burst up round a player who stays and crush them; a shot spire breaks and opens the ring.
+		survivor.Health.ResetTo( 5000f );
+		PlaceQueen();
+		Stand( home, q.GlobalPosition );
+		await Wait( 0.3f );
+		q.Force( "cage" );
+		await Wait( MermaidQueen.CageAt + 0.5f );
+		var cage = q.Cage;
+		Check( cage is not null && cage.Standing >= 8, $"the Coral Cage did not rise round the player ({cage?.Standing ?? 0} spires)" );
+		var crushes = MermaidQueen.CageCrushes;
+		before = survivor.Health.Current;
+		if ( shots is not null ) { HideHud(); await View( "queen_cage", home + Side() * 7f + Vector3.Up * 4f, home + Vector3.Up * 1f ); ShowHud(); }
+		if ( cage is not null )
+		{
+			var k = cage.Indices.First();
+			var spot = cage.Spots.First().Base;
+			var blocked = Trace.Ray( player, home + Vector3.Up * 1f, spot + Vector3.Up * 1f, Layers.Plant ).Hit;
+			for ( var i = 0; i < 6; i++ ) q.ReceiveShot( MermaidQueen.SpireIndex + k, 60f, Vector3.Forward, spot + Vector3.Up, home, survivor, true );
+			await Wait( 0.1f );
+			var open = !Trace.Ray( player, home + Vector3.Up * 1f, spot + Vector3.Up * 1f, Layers.Plant ).Hit;
+			GD.Print( $"[autotest] queen cage: {cage.Standing} spires stand, one blocked the way {blocked}, shot down {MermaidQueen.SpiresBroken}, open after {open}" );
+			Check( blocked && open && MermaidQueen.SpiresBroken == 1, "a spire did not block the way, or shooting it did not break it open" );
+		}
+		for ( var t = 0f; t < q.CageTime + 1f && MermaidQueen.CageCrushes == crushes; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] queen cage crush: crushes {MermaidQueen.CageCrushes - crushes}, health {before:0} to {survivor.Health.Current:0}, cages left {CoralCage.All.Count}" );
+		Check( MermaidQueen.CageCrushes > crushes && survivor.Health.Current <= before - q.CageDamage + 1f, "the cage did not crush a player who stayed in it" );
+		for ( var t = 0f; t < 3f && CoralCage.All.Count > 0; t += 0.1f ) await Wait( 0.1f );
+		Check( CoralCage.All.Count == 0, "the cage was left standing" );
+
+		// Eclipse Gaze: four beams sweep round her along the floor; a player standing still is hit, one in the air is not.
+		survivor.Health.ResetTo( 5000f );
+		PlaceQueen();
+		var ring = home;
+		Stand( ring, q.GlobalPosition );
+		await Wait( 0.3f );
+		var eclipseHits = MermaidQueen.EclipseHits;
+		before = survivor.Health.Current;
+		q.Force( "eclipse" );
+		await Wait( q.EclipseCharge + 1.2f );
+		if ( shots is not null ) { HideHud(); await View( "queen_eclipse", q.GlobalPosition + Front() * 16f + Side() * 10f + Vector3.Up * 4f, q.GlobalPosition with { Y = home.Y } ); ShowHud(); }
+		for ( var t = 0f; t < 8f && q.Doing == MermaidQueen.Act.Eclipse; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] queen eclipse: hits {MermaidQueen.EclipseHits - eclipseHits}, health {before:0} to {survivor.Health.Current:0}" );
+		Check( MermaidQueen.EclipseHits > eclipseHits && survivor.Health.Current < before, "the Eclipse Gaze did not hit a player standing on the floor" );
+		await Wait( 1f );
+		eclipseHits = MermaidQueen.EclipseHits;
+		q.Force( "eclipse" );
+		var floorAt = Sculpt.FloorBelow( q, home + Vector3.Up * 0.5f, 5f );
+		for ( var t = 0f; t < 8f && q.Doing == MermaidQueen.Act.Eclipse; t += 0.02f )
+		{
+			player.GlobalPosition = home with { Y = floorAt + 1.05f };
+			player.Velocity = Vector3.Zero;
+			await Wait( 0.02f );
+		}
+		GD.Print( $"[autotest] queen eclipse in the air: hits {MermaidQueen.EclipseHits - eclipseHits}" );
+		Check( MermaidQueen.EclipseHits == eclipseHits, "a player in the air was hit by the Eclipse Gaze" );
+		Stand( home, q.GlobalPosition );
+
+		// The cage under a roof: no spire through the roof or a wall.
+		{
+			bool Roofed( Vector3 at ) => Trace.Ray( player, at + Vector3.Up * 0.3f, at + Vector3.Up * 12f, Layers.World ).Hit;
+			var indoors = Vector3.Zero;
+			for ( var x = -70f; x <= 70f && indoors == Vector3.Zero; x += 5f )
+				for ( var z = -70f; z <= 70f; z += 5f )
+				{
+					var at = Nav.Closest( player, new Vector3( x, Atlantis.Land, z ) );
+					if ( at != Vector3.Zero && at.Flat().DistanceTo( new Vector3( x, 0f, z ) ) < 1f && Roofed( at ) ) { indoors = at; break; }
+				}
+			if ( indoors != Vector3.Zero )
+			{
+				Stand( indoors, q.GlobalPosition );
+				await Wait( 0.3f );
+				q.Force( "cage" );
+				await Wait( MermaidQueen.CageAt + 0.6f );
+				var bad = 0;
+				var count = 0;
+				if ( q.Cage is { } c )
+					foreach ( var (b, h) in c.Spots )
+					{
+						count++;
+						var roof = Trace.Ray( player, b + Vector3.Up * 0.2f, b + Vector3.Up * h, Layers.World );
+						var wall = Trace.Ray( player, c.Centre + Vector3.Up * 1f, b + Vector3.Up * 1f, Layers.World );
+						if ( roof.Hit || wall.Hit ) { bad++; GD.Print( $"[autotest]   spire at {b} tall {h:0.00}: roof {roof.Hit} {roof.HitPosition}, wall {wall.Hit} {wall.HitPosition}, centre {c.Centre}" ); }
+					}
+				GD.Print( $"[autotest] queen cage under a roof at {indoors}: {count} spires, {bad} through a roof or wall" );
+				Check( bad == 0, "a coral spire went through a roof or a wall" );
+				foreach ( var c2 in CoralCage.All.ToList() ) c2.QueueFree();
+				await Wait( 0.5f );
+			}
+			Stand( home, q.GlobalPosition );
+		}
+
+		// Swan Song at 6%: drawn in and bitten; shooting her throat breaks it and stuns her.
+		survivor.Health.ResetTo( 5000f );
+		PlaceQueen();
+		Stand( home, home - inward * 10f );
+		await Wait( 0.3f );
+		q.Health.Current = q.Health.MaxHealth * 0.065f;
+		await Wait( 0.6f );
+		Check( !q.InSwanSong, "the Swan Song started above 6%" );
+		q.Health.Current = q.Health.MaxHealth * 0.055f;
+		for ( var t = 0f; t < 3f && !q.InSwanSong; t += 0.1f ) await Wait( 0.1f );
+		Check( q.InSwanSong, "the Swan Song did not start at 6%" );
+		var swanGap = player.GlobalPosition.Flat().DistanceTo( q.GlobalPosition.Flat() );
+		await Wait( q.SwanWindUp + 1f );
+		if ( shots is not null ) { HideHud(); await View( "queen_swan", q.GlobalPosition + Front() * 12f + Side() * 4f + Vector3.Down * 2f, q.HeadNode.GlobalPosition ); ShowHud(); }
+		var swanBites = MermaidQueen.SwanBites;
+		for ( var t = 0f; t < 8f && MermaidQueen.SwanBites == swanBites && q.InSwanSong; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] queen swan song: charmed {MermaidQueen.LocalCharmed}, gap {swanGap:0.0} m at the start, bites {MermaidQueen.SwanBites - swanBites}, health {survivor.Health.Current:0}" );
+		Check( MermaidQueen.SwanBites > swanBites, "the Swan Song did not draw the player in to be bitten" );
+		var swanHealth = q.Health.Current;
+		for ( var i = 0; i < 40 && q.InSwanSong; i++ ) q.ReceiveShot( MermaidQueen.ThroatIndex, 40f, Vector3.Forward, q.HeadAt, home, survivor, true );
+		GD.Print( $"[autotest] queen swan song broken: chokes {MermaidQueen.SwanChokes}, doing {q.Doing}, health {swanHealth:0} to {q.Health.Current:0}" );
+		Check( MermaidQueen.SwanChokes == 1 && q.Doing == MermaidQueen.Act.Stunned && !q.IsDead, "shooting her throat did not break the Swan Song and stun her" );
+		var stunBefore = q.Health.Current;
+		q.ReceiveShot( 2, 10f, Vector3.Forward, q.GlobalPosition, home, survivor, false );
+		Check( stunBefore - q.Health.Current >= 14.9f, "she does not take more while stunned" );
+		for ( var t = 0f; t < q.SwanStun + 2f && q.Doing == MermaidQueen.Act.Stunned; t += 0.1f ) await Wait( 0.1f );
+		Check( q.Doing != MermaidQueen.Act.Stunned && !player.Scripted, "she stayed stunned" );
+		survivor.Health.ResetTo( 5000f );
+
 		// ---- On her own for a while: inside the globe, over the floor, using her moves ----
 		survivor.Health.Heal( 9999f );
 		survivor.Health.Invulnerable = true;
 		q.OnlyWhenTold = false;
-		var moves = MermaidQueen.Songs + MermaidQueen.PearlsThrown + MermaidQueen.Riptides + MermaidQueen.Guards + MermaidQueen.Gazes;
+		var moves = MermaidQueen.Songs + MermaidQueen.PearlsThrown + MermaidQueen.Riptides + MermaidQueen.Guards + MermaidQueen.Gazes + MermaidQueen.Courts + MermaidQueen.Cages + MermaidQueen.Eclipses;
 		var lowest = 99f;
 		var outside = false;
 		for ( var t = 0f; t < 16f; t += 0.25f )
@@ -304,7 +466,7 @@ public partial class AutoTest
 			lowest = MathF.Min( lowest, q.GlobalPosition.Y - floor );
 			if ( q.GlobalPosition.Flat().Length() > Atlantis.BaseInner - 7f ) outside = true;
 		}
-		var used = MermaidQueen.Songs + MermaidQueen.PearlsThrown + MermaidQueen.Riptides + MermaidQueen.Guards + MermaidQueen.Gazes - moves;
+		var used = MermaidQueen.Songs + MermaidQueen.PearlsThrown + MermaidQueen.Riptides + MermaidQueen.Guards + MermaidQueen.Gazes + MermaidQueen.Courts + MermaidQueen.Cages + MermaidQueen.Eclipses - moves;
 		GD.Print( $"[autotest] queen free: {used} moves, lowest {lowest:0.0} m over the floor, left the globe {outside}" );
 		Check( used > 0, "left to herself she never attacked" );
 		Check( !outside && lowest > 1.5f, "left to herself she left the globe or sank to the floor" );
@@ -318,6 +480,7 @@ public partial class AutoTest
 		await Wait( MermaidQueen.SwellSeconds + 1f );
 		Check( killed && !IsInstanceValid( q ), "the queen did not die and burst" );
 		Check( QueenPearl.All.Count == 0 && !MermaidQueen.LocalCharmed, "her pearls or her song outlived her" );
+		Check( CoralCage.All.Count == 0 && GetTree().CurrentScene.FindChildren( "Queen Mirror*", "", false, false ).Count == 0, "her cage or her copies outlived her" );
 		Done();
 	}
 }

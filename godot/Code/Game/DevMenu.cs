@@ -540,7 +540,7 @@ public partial class DevMenu : CanvasLayer
 				Action( $"Leviathan: {move}", () => { foreach ( var l in Leviathan.All ) if ( !l.IsDead ) l.Force( move ); } );
 			foreach ( var attack in new[] { "trident", "whirlpool", "seahorses", "vanish" } )
 				Action( $"Poseidon: {attack}", () => { foreach ( var p in Poseidon.All ) p.ForceAttack( attack ); } );
-			foreach ( var attack in MermaidQueen.Attacks.Append( "dash" ).Append( "ascend" ) )
+			foreach ( var attack in MermaidQueen.Attacks.Concat( new[] { "dash", "ascend", "coronation", "mirror", "cage", "eclipse", "swan" } ) )
 				Action( $"Mermaid Queen: {attack}", () => { foreach ( var q in MermaidQueen.All ) if ( !q.IsDead ) q.Force( attack ); } );
 			Action( "Kraken to 10% HP", () => { foreach ( var k in Kraken.All ) if ( !k.IsDead && k.Health is { } h ) h.Current = h.MaxHealth * 0.1f; } );
 			Row( "Fight radius" );

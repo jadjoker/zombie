@@ -75,6 +75,8 @@ public static class ShipWreck
 	public static void Clear()
 	{
 		Placed = false;
+		BreachPlug = null;
+		BreachOpen = false;
 		if ( Root is not null && GodotObject.IsInstanceValid( Root ) ) { Root.GetParent()?.RemoveChild( Root ); Root.Free(); }
 		Root = null;
 	}
@@ -109,6 +111,17 @@ public static class ShipWreck
 			return MathF.Min( h, t - 0.8f );
 		}
 		if ( outside < 9f * Grown && t > h ) h = MathF.Max( h, MathF.Min( t, 5f * Grown ) * (1f - outside / (9f * Grown)) - 0.3f );
+		// Off the breach the sand slopes down to the deck's low edge over `BreachRamp` metres: the heeled deck ends about
+		// a metre under the sand, a step nobody could walk (or path) up (12/9, the Deep Diver is fought out here).
+		// Off the breach the sand slopes down to deck B's low edge over `BreachRamp` metres: the heeled deck ends about a
+		// metre under the sand, a step nobody could walk (or path) up (12/9, the Deep Diver is fought out here).
+		if ( MathF.Abs( lx ) < 5.5f && lz > 0f )
+		{
+			var edge = Frame * new Vector3( lx, FloorB + Slab * 0.5f, HalfBeam( lx ) );
+			var outward = (b * Vector3.Back).Flat().Normalized();
+			var past = (new Vector3( x, 0f, z ) - edge).Flat().Dot( outward );
+			if ( past > 0f && past < BreachRamp ) h = MathF.Min( h, MathX.Lerp( edge.Y - 0.05f, h, past / BreachRamp ) );
+		}
 		return MathF.Min( h, SandCap( x, z ) );
 	}
 
@@ -237,8 +250,16 @@ public static class ShipWreck
 			kit.Sphere( random.NextDouble() < 0.7 ? "glow_green" : "glow_purple", new Vector3( x, y, s * (HalfBeam( x ) + 0.12f) ), R( 0.06f, 0.18f ), 8 );
 		}
 		Kudzu( kit, down );
-		if ( AreaTwo.ShipLevel ) Seal( kit, random, R );
+		Kit plug = null;
+		if ( AreaTwo.ShipLevel )
+		{
+			BreachPlug = new Node3D { Name = "Breach Plug" };
+			Root.AddChild( BreachPlug );
+			plug = new Kit( BreachPlug );
+			Seal( kit, plug, random, R );
+		}
 		kit.Commit();
+		plug?.Commit();
 		Lights();
 		ShipMood.Build( Root );   // each room its own ambient colour and haze, the sea's murk thinned inside (12/6)
 		Signs();
@@ -284,7 +305,7 @@ public static class ShipWreck
 	/// B's floor to well over the deckhouse roof, round the bow and the stern, so nobody leaves by a broken window, the
 	/// breach or over the rail. Sand slumped in through the breach from outside closes it to the eye.
 	/// </summary>
-	static void Seal( Kit kit, Random random, Func<float, float, float> R )
+	static void Seal( Kit kit, Kit plug, Random random, Func<float, float, float> R )
 	{
 		const float y0 = FloorB - 0.2f, y1 = DeckMain + 14f, seg = 1f;
 		for ( var x = -48.6f; x < 48.6f; x += seg )
@@ -295,7 +316,9 @@ public static class ShipWreck
 				var dw = (w1 - w0) * s;
 				var len = MathF.Sqrt( seg * seg + dw * dw ) + 0.1f;
 				var turn = new Basis( Vector3.Up, -MathF.Asin( dw / len ) );
-				kit.Solid( new Transform3D( turn, new Vector3( x + seg * 0.5f, (y0 + y1) * 0.5f, s * ((w0 + w1) * 0.5f + 0.1f) ) ), new Vector3( len, y1 - y0, 0.3f ) );
+				// The wall across the breach is the plug's: the Deep Diver's wave knocks it out (`OpenBreach`).
+				var across = s > 0f && MathF.Abs( x + seg * 0.5f ) < BreachHalfWidth;
+				(across ? plug : kit).Solid( new Transform3D( turn, new Vector3( x + seg * 0.5f, (y0 + y1) * 0.5f, s * ((w0 + w1) * 0.5f + 0.1f) ) ), new Vector3( len, y1 - y0, 0.3f ) );
 			}
 		}
 		foreach ( var x in new[] { -49f, 48.9f } ) kit.Solid( new Transform3D( Basis.Identity, new Vector3( x, (y0 + y1) * 0.5f, 0f ) ), new Vector3( 0.4f, y1 - y0, 2f ) );
@@ -303,9 +326,9 @@ public static class ShipWreck
 		for ( var i = 0; i < 9; i++ )
 		{
 			var x = -5f + i * 1.25f + R( -0.4f, 0.4f );
-			kit.Sphere( "silt", new Vector3( x, FloorB + R( 0.5f, 3.5f ), 8.6f + R( 0f, 1.2f ) ), R( 2.2f, 3.2f ), 12 );
+			plug.Sphere( "silt", new Vector3( x, FloorB + R( 0.5f, 3.5f ), 8.6f + R( 0f, 1.2f ) ), R( 2.2f, 3.2f ), 12 );
 		}
-		for ( var i = 0; i < 6; i++ ) kit.Sphere( "silt", new Vector3( R( -5f, 5f ), FloorB - 0.6f, R( 6.4f, 7.4f ) ), R( 1f, 1.6f ), 10 );
+		for ( var i = 0; i < 6; i++ ) plug.Sphere( "silt", new Vector3( R( -5f, 5f ), FloorB - 0.6f, R( 6.4f, 7.4f ) ), R( 1f, 1.6f ), 10 );
 	}
 
 	// ---- The hull: sides in bands with rows of windows, a bottom, a breach on the low side ----
@@ -637,9 +660,13 @@ public static class ShipWreck
 				// Furniture: a bed against the hull, a wardrobe, a little table, and things fallen about.
 				var cx = x + room * 0.5f;
 				var bedZ = s * (8f - Wall - 0.75f);
-				kit.Box( "dark_wood", new Vector3( cx + 0.6f, floor + 0.25f, bedZ ), new Vector3( 2.1f, 0.5f, 1.2f ) );
-				kit.Box( "bedding", new Vector3( cx + 0.6f, floor + 0.58f, bedZ ), new Vector3( 2f, 0.16f, 1.1f ), solid: false );
-				kit.Box( "china", new Vector3( cx + 1.4f, floor + 0.72f, bedZ ), new Vector3( 0.4f, 0.12f, 0.8f ), solid: false );
+				// No bed in the breach's cabin: its hull is torn away, and a bed there blocked the way out (12/9).
+				if ( !(s > 0f && MathF.Abs( cx + 0.6f ) < 5.5f) )
+				{
+					kit.Box( "dark_wood", new Vector3( cx + 0.6f, floor + 0.25f, bedZ ), new Vector3( 2.1f, 0.5f, 1.2f ) );
+					kit.Box( "bedding", new Vector3( cx + 0.6f, floor + 0.58f, bedZ ), new Vector3( 2f, 0.16f, 1.1f ), solid: false );
+					kit.Box( "china", new Vector3( cx + 1.4f, floor + 0.72f, bedZ ), new Vector3( 0.4f, 0.12f, 0.8f ), solid: false );
+				}
 				kit.Box( "dark_wood", new Vector3( cx - 1.8f, floor + 1f, s * (half + 0.45f) ), new Vector3( 1f, 2f, 0.6f ) );
 				var tableAt = new Vector3( cx - 1.2f, floor, s * (half + 3.2f) );
 				kit.Cylinder( "dark_wood", tableAt + new Vector3( 0f, 0.38f, 0f ), 0.06f, 0.76f );
@@ -1683,6 +1710,71 @@ public static class ShipWreck
 
 	/// <summary> The way in from the sand (ship space): the breach on the low side, on deck B. Paths in and out go through it (Nav.Path). </summary>
 	public static Vector3 Breach => new( 0f, FloorB + 0.6f, 5f );
+
+	// ---- The Deep Diver's wave on the ship stage (12/9, user's ask: fight it outside) ----
+
+	/// <summary> Half the width of the sealed wall across the breach that the Diver's wave knocks out (ship space). </summary>
+	public const float BreachHalfWidth = 6.5f;
+	/// <summary> How far out from the breach the sand slopes down to the deck (metres). </summary>
+	public const float BreachRamp = 7f;
+	/// <summary> How far out from the hull's low side the Diver comes down, and its arena's radius round there (metres). </summary>
+	public const float ArenaOut = 30f, ArenaRadius = 40f;
+	/// <summary> The sand and the unseen wall in the breach (the ship stage), freed when it opens. </summary>
+	public static Node3D BreachPlug { get; private set; }
+	public static bool BreachOpen { get; private set; }
+
+	/// <summary> Where the Deep Diver lands on the ship stage: on the sand off the breach. </summary>
+	public static Vector3 ArenaSpot
+	{
+		get
+		{
+			var p = Frame * new Vector3( 0f, 0f, HalfBeam( 0f ) + ArenaOut / Scale );
+			return p with { Y = SeaTerrain.HeightAt( p ) };
+		}
+	}
+
+	/// <summary> The ship and the sand off the breach in the world, for the ship stage's navmesh. </summary>
+	public static Aabb StageBounds( float margin )
+	{
+		var arena = ArenaSpot;
+		return WorldBounds( margin ).Merge( new Aabb( arena - new Vector3( ArenaRadius, 10f, ArenaRadius ), new Vector3( ArenaRadius * 2f, 50f, ArenaRadius * 2f ) ) );
+	}
+
+	/// <summary> Knocks the sand out of the breach so the players can get out to the Deep Diver: the plug goes (a slam,
+	/// sand thrown in), and the navmesh is baked again through the gap. </summary>
+	public static void OpenBreach()
+	{
+		if ( BreachOpen || BreachPlug is null || !GodotObject.IsInstanceValid( BreachPlug ) ) return;
+		BreachOpen = true;
+		var at = World( Breach + new Vector3( 0f, 1.5f, 3f ) );
+		var tree = BreachPlug.GetTree();
+		BreachPlug.GetParent()?.RemoveChild( BreachPlug );
+		BreachPlug.QueueFree();
+		BreachPlug = null;
+		Sfx.Play( "hermit_slam", at, 1f );
+		if ( tree?.CurrentScene is Node3D level )
+		{
+			ShockRing.Send( level, at with { Y = SeaTerrain.HeightAt( at ) + 0.1f }, 14f, 12f, 0f, 0f, null, sand: true );
+			Nav.Rebake( level );
+		}
+		GameHud.Announce( "THE HULL IS BREACHED: GET OUT TO THE DEEP DIVER", new Color( 1f, 0.75f, 0.3f ) );
+		GD.Print( "[ship] the breach is open" );
+	}
+
+	/// <summary> Keeps a point outside the hull (`margin` metres off its sides and ends, flat): the Deep Diver on the sand. </summary>
+	public static Vector3 KeepOut( Vector3 world, float margin )
+	{
+		if ( !Placed ) return world;
+		// Measured at the hull's foot (the ship is heeled: a point's height would shift its place across the hull).
+		var local = Frame.AffineInverse() * (world with { Y = Frame.Origin.Y });
+		var m = margin / Scale;
+		if ( MathF.Abs( local.X ) > HalfLength + m ) return world;
+		var w = HalfBeam( Math.Clamp( local.X, -HalfLength, HalfLength ) ) + m;
+		if ( MathF.Abs( local.Z ) > w ) return world;
+		var pushed = local with { Z = local.Z >= 0f ? w : -w };
+		var outWorld = Frame * pushed;
+		return world with { X = outWorld.X, Z = outWorld.Z };
+	}
 
 	/// <summary> Whether a world point is inside the ship: below the main deck in the hull, in the deckhouse or on the bridge. </summary>
 	/// <summary> The ship's box in the world (every corner of its ship-space bounds), grown by `margin` metres. </summary>

@@ -33,7 +33,7 @@ public static class Nav
 		// closest point (about 1.4 ms) and path search (about 4 ms) slow, since both look through all of them (12/9).
 		var wasShip = shipOnly;
 		shipOnly = SeaTerrain.Area == 2 && AreaTwo.ShipLevel && ShipWreck.Placed;
-		if ( shipOnly ) mesh.FilterBakingAabb = ShipWreck.WorldBounds( 4f );
+		if ( shipOnly ) mesh.FilterBakingAabb = ShipWreck.StageBounds( 4f );
 		Region = new NavigationRegion3D { Name = "NavMesh", NavigationMesh = mesh };
 		level.AddChild( Region );
 		Region.BakeNavigationMesh( false );
@@ -139,6 +139,25 @@ public static class Nav
 		Region.NavigationMesh = mesh;
 		return dropped;
 	}
+
+	/// <summary> Bakes the current navmesh again on a thread (the old one serves until it is done), for a change to the
+	/// level mid stage: the ship's breach opening for the Deep Diver (12/9). </summary>
+	public static void Rebake( Node3D level )
+	{
+		if ( Region is null || !GodotObject.IsInstanceValid( Region ) || Region.NavigationMesh is null ) { Bake( level ); return; }
+		var region = Region;
+		region.BakeFinished += () =>
+		{
+			if ( region != Region ) return;
+			Mend();
+			islands = null;
+			Rebakes++;
+			GD.Print( $"[nav] baked again, {region.NavigationMesh.GetPolygonCount()} polygons" );
+		};
+		region.BakeNavigationMesh( true );
+	}
+	/// <summary> Rebakes finished (tests). </summary>
+	public static int Rebakes;
 
 	/// <summary> Notes the map's sync count at a bake: until the map syncs (at the end of the physics frame) lookups still
 	/// read the last area's navmesh. That was the whole seabed before, near enough; now the ship stage's bake keeps to

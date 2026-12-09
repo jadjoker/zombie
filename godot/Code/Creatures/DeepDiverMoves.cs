@@ -420,6 +420,7 @@ public partial class DeepDiver
 				if ( off.Length() > LeapReachNow ) off = off.SafeNormal() * LeapReachNow;
 				leapFrom = GlobalPosition;
 				leapTo = Sculpt.InBounds( GlobalPosition + off );
+				if ( OnShipStage ) leapTo = ShipWreck.KeepOut( leapTo, ShipMargin );
 				leapTo = leapTo with { Y = GroundAt( leapTo ) };
 			}
 		}

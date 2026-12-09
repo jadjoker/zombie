@@ -151,6 +151,13 @@ line here with every change.
   Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
   slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
   films each move from the side (`--only stomp,net,...`, shots need a window).
+  On the ship stage (12/9, user's ask: it dropped into a room near the player, stood on the sand under the hull and
+  poked up through the decks): its wave knocks out the breach's plug (`ShipWreck.OpenBreach`, run from its `Setup` so
+  joiners' breaches open too: the unseen wall and the silt there are `BreachPlug`, a slam, a sand ring, a banner, an
+  async `Nav.Rebake`), it comes down on the sand `ArenaOut` 30 m off the breach (`ShipWreck.ArenaSpot`) and
+  `ShipWreck.KeepOut` holds it `ShipMargin` 7 m off the hull. The ship stage's navmesh covers that sand
+  (`ShipWreck.StageBounds`). The sand slopes down to deck B's low edge over `BreachRamp` 7 m (the heeled deck ended a
+  metre under the sand), and the breach cabin has no bed (it blocked the way out). Test: `--divership`.
   Arrival (`DeepDiverArrive.cs`): a ring and growing shadow mark the spot, it drops from `DropHeight` and slams down (shake, sand
   `ShockRing`, `LandDamage` within `LandReach`), rises and roars. Limbs (`DeepDiverLimbs.cs`): shares of its health into a forearm,
   upper arm, boot or shin tear that piece off (`ForearmShare` etc.); it loses the net or the jar hand, limps or kneels; stumps keep spurting.
@@ -711,6 +718,7 @@ line here with every change.
 - Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
   (180/s; replaced by the Pop Bumper, 60 a pop), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5; the swat was replaced by the Grip the same day), Chef mallet 93.5 (110/s), fryer 8.5 a tick
   (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
+- Starter guns 12/9 (user's ask): the rifle 33 a bullet (was 34, set in `PlayerWeapon.Rifle()`; the field default stays 34), the shotgun 19 a pellet (was 20, 12 pellets).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump
@@ -1482,7 +1490,7 @@ line here with every change.
   alone 226k) since `MeshKit` merged it into one mesh per material, which can't be culled. `MeshKit.Cell` (ship: 12 x 7 x 9
   design units) splits each material's mesh into cells, so the occluder and the view cull the rest: median triangles a
   view 442k to 153k, worst 700k to 475k, draw calls about the same (`--shipperf` also lists the biggest meshes by
-  triangles and each shadowed light). `Nav.Bake` on the ship stage bakes only `ShipWreck.WorldBounds` (+4 m): the seabed
+  triangles and each shadowed light). `Nav.Bake` on the ship stage bakes only `ShipWreck.StageBounds` (the ship +4 m and the Diver's sand off the breach): the seabed
   outside is out of reach, and its polygons (28.8k, now 9.8k) made every `Nav.Closest` ~1.4 ms and `Nav.Path` ~4 ms;
   `--perfhorde wreck` went nav 1.8 to 0.5 ms a frame, the crew's thinking 2.0 to 0.9, p95 frame 15.7 to 10.9 ms.
   `ModelViewer.OpenLane` falls back to the sand where there's no navmesh (tests out on the wreck site's sand).

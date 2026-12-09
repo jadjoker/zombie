@@ -1483,6 +1483,8 @@ line here with every change.
   outside is out of reach, and its polygons (28.8k, now 9.8k) made every `Nav.Closest` ~1.4 ms and `Nav.Path` ~4 ms;
   `--perfhorde wreck` went nav 1.8 to 0.5 ms a frame, the crew's thinking 2.0 to 0.9, p95 frame 15.7 to 10.9 ms.
   `ModelViewer.OpenLane` falls back to the sand where there's no navmesh (tests out on the wreck site's sand).
+  Leaving the ship, the new area's navmesh only lands at the end of the physics frame, so `Nav.Closest` in that frame
+  gives the sea floor under the spot (it read the ship-only map and put the player at a ship spot in the Abyss).
   Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
   `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
   and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).

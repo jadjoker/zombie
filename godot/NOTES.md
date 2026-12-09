@@ -208,6 +208,9 @@ line here with every change.
   faster and so higher (12/7, user's pick: phase 2 1.1x, the Deep Diver's phase 3 1.2x; `HudOverlays.BossPhase` reads
   King Raymond, the Leviathan, Poseidon and the Diver), blended over `PitchBlend` 1.5 s, back to 1x for the next fight.
   Test: `--bossmusic`.
+  Wreck site song (12/9, the user's track `assets/area_music/pirate_baning.mp3`): in area 2 the radio loops it in place
+  of the dock song (`Radio.WatchArea` swaps on arrival and back on leaving); boss fights swap in the boss song as above.
+  Test: `--teleport` checks it plays on arrival.
 - A dead player has no gun, HUD or input: `PlayerSurvivor.LocalDead` gates them, and `PlayerRig.DeathCamera` (through
   `PlayerController.CameraOverride`) watches the ragdoll. Test for board items #31 to #40: `--board1` (needs a window).
 - Rocky Shark (issue #29): a stone-plated serpent in `Code/Creatures/RockyShark.cs`, model from

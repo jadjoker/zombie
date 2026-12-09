@@ -32,6 +32,13 @@ public partial class Radio : Node
 	public const string BossSongPath = "res://assets/boss_music/boss_song.mp3";
 	/// <summary> Seconds to fade the radio out as a fight starts, the boss song in, the boss song out at the end, the radio back in. </summary>
 	public const float RadioOut = 1f, BossIn = 1.5f, BossOut = 3f, RadioIn = 2.5f;
+	/// <summary> The wreck site's song (assets/area_music, the user's 12/9 ask): in area 2 it loops in place of the dock
+	/// songs, like the dock song on the first stage; boss fights still swap in the boss song. </summary>
+	public const string WreckSongPath = "res://assets/area_music/pirate_baning.mp3", WreckSongTitle = "Pirate Baning";
+	AudioStream wreckSong;
+	bool onWreck;
+	/// <summary> The radio is playing the wreck site's song (tests). </summary>
+	public bool WreckSongOn => onWreck && player.Stream == wreckSong;
 	AudioStreamPlayer bossPlayer;
 	float bossGain, radioMix = 1f;
 	TimeSince sinceBossLook = 999f;
@@ -85,7 +92,22 @@ public partial class Radio : Node
 			bossPlayer = new AudioStreamPlayer { Bus = MusicBus, Stream = song, VolumeDb = -80f };
 			AddChild( bossPlayer );
 		}
+		if ( ResourceLoader.Exists( WreckSongPath ) && GD.Load<AudioStream>( WreckSongPath ) is { } wreck )
+		{
+			if ( wreck is AudioStreamMP3 mp3 ) mp3.Loop = true;
+			wreckSong = wreck;
+		}
 		GameSettings.Apply();
+	}
+
+	static bool AtWreck => SeaTerrain.Active && SeaTerrain.Area == SeaTerrain.Wreck;
+
+	/// <summary> Swaps to the wreck site's song on arriving in area 2 and back to the dock songs on leaving it. </summary>
+	void WatchArea()
+	{
+		if ( wreckSong is null || AtWreck == onWreck ) return;
+		onWreck = AtWreck;
+		if ( Playing || player.StreamPaused ) { var paused = player.StreamPaused; Next(); player.StreamPaused = paused; }
 	}
 
 	public override void _ExitTree() { if ( Instance == this ) Instance = null; }
@@ -108,13 +130,22 @@ public partial class Radio : Node
 	/// <summary> Starts the radio if it is not already playing (the dock calls this every time it is built). </summary>
 	public void Start()
 	{
-		if ( tracks.Count == 0 || Playing ) return;
+		if ( (tracks.Count == 0 && wreckSong is null) || Playing ) return;
 		Next();
 	}
 
 	/// <summary> The next song: a shuffled bag, so every song plays once before any repeats and none twice running. </summary>
 	public void Next()
 	{
+		if ( onWreck && wreckSong is not null )
+		{
+			player.Stream = wreckSong;
+			player.Play();
+			NowPlaying = WreckSongTitle;
+			SinceChange = 0f;
+			Changes++;
+			return;
+		}
 		if ( tracks.Count == 0 ) return;
 		if ( bag.Count == 0 )
 		{
@@ -195,6 +226,7 @@ public partial class Radio : Node
 
 	public override void _Process( double delta )
 	{
+		WatchArea();
 		WatchDeath();
 		WatchBoss( (float)delta );
 		// Up on the dock it fades with distance from the radio; after the dive it is steady.

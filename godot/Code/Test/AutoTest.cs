@@ -4635,6 +4635,11 @@ public partial class AutoTest : Node
 			await Wait( 2.5f );
 		}
 		Check( SeaTerrain.Area == 2 && ShipWreck.Placed, "the teleporter did not take the player to the wreck site" );
+		// The wreck site's own song (12/9) takes over from the dock song on arrival.
+		Radio.Instance?.Start();
+		await Wait( 0.2f );
+		GD.Print( $"[autotest] teleport: radio playing {Radio.NowPlaying}" );
+		Check( Radio.Instance is null || !ResourceLoader.Exists( Radio.WreckSongPath ) || Radio.Instance.WreckSongOn, "the wreck site's song is not playing in area 2" );
 		var arrival = shipStage ? ShipWreck.World( ShipWreck.ArriveLocal ) : AreaTwo.ArrivalFlat;
 		GD.Print( $"[autotest] wreck site: player at {player.GlobalPosition}, {player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ):0.0} m from {(shipStage ? "the arrival inside the ship" : "the arrival pad")}" );
 		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive where they should" );

@@ -59,11 +59,7 @@ public static class AtlantisArea
 			n.GlobalPosition = p with { Y = SeaTerrain.HeightAt( p ) + lift };
 		}
 		// The dive's crater (still in the old basin's middle) would poke its rocks up through the city.
-		foreach ( var crater in level.GetTree().CurrentScene.GetChildren().OfType<Node3D>().Where( c => c.Name.ToString().StartsWith( "Dive Crater" ) ).ToList() )
-		{
-			crater.GetParent().RemoveChild( crater );
-			crater.Free();
-		}
+		DiveCrater.ClearAll( level.GetTree() );   // by group: Godot renames the copies, so a name check missed some
 		var floaters = level.GetNodeOrNull<AlienFloaters>( "Alien Floaters" );
 		floaters?.Resettle( p => Atlantis.Inside( p, 2f ) );
 

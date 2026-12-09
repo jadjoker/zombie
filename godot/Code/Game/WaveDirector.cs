@@ -1371,6 +1371,9 @@ public partial class WaveDirector : Node3D
 				ShipSpawned++;
 				return true;
 			}
+			// No room on the navmesh yet (the ship's navmesh still baking): wait, never fall back to the sea outside.
+			position = default;
+			return false;
 		}
 		// The wreck site: a share of the walkers come out inside the ship, more while someone is in it (issue #74).
 		if ( ShipSpawns && SeaTerrain.Area == SeaTerrain.Wreck && ShipWreck.Placed && ShipWalkers.Contains( kind ) )

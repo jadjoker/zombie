@@ -20,6 +20,7 @@ public partial class AutoTest
 		var level = GetTree().CurrentScene as Node3D;
 		AreaTwo.Go( level, player );
 		await Wait( 1.5f );
+		await WaitForShipNav();
 		director.FloatRound = false;
 		Check( AreaTwo.ShipLevel && SeaTerrain.Area == SeaTerrain.Wreck, "not in the ship stage" );
 
@@ -129,7 +130,7 @@ public partial class AutoTest
 		var stew2 = director.SpawnAt( WaveDirector.EnemyKind.Crew, Nav.Closest( player, me + ahead * 7f + side * 2f ), me ) as DrownedCrew;
 		await Wait( 1.5f );
 		// A table or a pillar can be in the way from where they rose: a few goes, as a fight would give them.
-		for ( var go = 0; go < 3 && DrownedCrew.ThrowHits < 2; go++ )
+		for ( var go = 0; go < 6 && DrownedCrew.ThrowHits < 2; go++ )
 		{
 			cook2?.Force( DrownedCrew.Act.Throw );
 			stew2?.Force( DrownedCrew.Act.Throw );

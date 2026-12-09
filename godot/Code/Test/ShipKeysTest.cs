@@ -21,6 +21,7 @@ public partial class AutoTest
 		var level = GetTree().CurrentScene as Node3D;
 		AreaTwo.Go( level, player );
 		await Wait( 1.5f );
+		await WaitForShipNav();   // the ship's navmesh still baking: no path to any key yet
 		Check( AbyssKeys.OnShip && AbyssKeys.Count == ShipKeys.Count && AbyssKeys.Spots.Count == ShipKeys.Count, $"{AbyssKeys.Spots.Count} captain's keys laid, not {ShipKeys.Count}" );
 
 		// Every key on foot from the arrival.

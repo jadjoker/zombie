@@ -95,14 +95,14 @@ public partial class MermaidQueen : Creature
 	static readonly Color GooColor = new( 0.55f, 0.35f, 1f );
 	static readonly Color[] Flesh = { new( 0.74f, 0.66f, 0.96f ), new( 0.4f, 0.85f, 0.85f ), new( 0.86f, 0.4f, 0.8f ) };
 
-	public enum Act { Arrive, Swim, Dash, Song, Bite, Pearls, Riptide, Guard, Gaze, Choke, Ascend, Dead }
+	public enum Act { Arrive, Swim, Dash, Song, Bite, Pearls, Riptide, Guard, Gaze, Choke, Ascend, Dead, Coronation, Mirror, Cage, Eclipse, SwanSong, Stunned }
 	Act act = Act.Arrive;
 	TimeSince sinceAct;
 	public Act Doing => act;
 	public bool Ascended { get; private set; }
 	public float HealthFraction => health?.Fraction ?? 0f;
 	/// <summary> Her throat is open (the song): shots there do triple. </summary>
-	public bool ThroatOpen => act is Act.Song or Act.Ascend || (act == Act.Bite && (float)sinceAct < 0.4f);
+	public bool ThroatOpen => act is Act.Song or Act.Ascend or Act.SwanSong or Act.Coronation || (act == Act.Bite && (float)sinceAct < 0.4f);
 
 	public string Line { get; private set; } = "";
 	public TimeSince TimeSinceLine { get; private set; } = 999f;
@@ -159,6 +159,7 @@ public partial class MermaidQueen : Creature
 		foreach ( var p in held ) if ( IsInstanceValid( p ) ) p.QueueFree();
 		held.Clear();
 		if ( beam is not null && IsInstanceValid( beam ) ) beam.QueueFree();
+		EmpressCleanup();
 	}
 
 	// ---- Thinking ----
@@ -185,6 +186,7 @@ public partial class MermaidQueen : Creature
 		else if ( !Frozen || act is Act.Arrive ) Think( dt );
 		Animate( t, dt );
 		Effects( dt );
+		Flair( dt );
 	}
 
 	void Think( float dt )
@@ -194,6 +196,7 @@ public partial class MermaidQueen : Creature
 		var a = (float)sinceAct;
 		// Half health: she ascends (once), whatever she was doing.
 		if ( !Ascended && health.Fraction <= AscendAt && act is not (Act.Arrive or Act.Bite or Act.Ascend or Act.Dead) ) { Begin( Act.Ascend ); return; }
+		if ( PhaseChecks() ) return;
 		switch ( act )
 		{
 			case Act.Arrive:
@@ -243,6 +246,9 @@ public partial class MermaidQueen : Creature
 				Hold( prey, dt, 1f );
 				Ascend( a );
 				break;
+			default:
+				EmpressThink( prey, a, dt );
+				break;
 		}
 	}
 
@@ -254,7 +260,7 @@ public partial class MermaidQueen : Creature
 		{
 			if ( bag.Count == 0 )
 			{
-				bag.AddRange( Attacks );
+				bag.AddRange( Empress ? EmpressAttacks : Attacks );
 				for ( var i = bag.Count - 1; i > 0; i-- ) { var j = Rng.Int( 0, i ); (bag[i], bag[j]) = (bag[j], bag[i]); }
 			}
 			var next = bag[0];
@@ -275,6 +281,10 @@ public partial class MermaidQueen : Creature
 		"guard" => Act.Guard,
 		"gaze" => Act.Gaze,
 		"dash" => Act.Dash,
+		"mirror" => Act.Mirror,
+		"cage" => Act.Cage,
+		"eclipse" => Act.Eclipse,
+		"swan" => Act.SwanSong,
 		_ => Act.Swim,
 	};
 
@@ -285,18 +295,20 @@ public partial class MermaidQueen : Creature
 		ClearHeld();
 		if ( what == "dash" ) { if ( Nearest is { } p ) StartDash( p ); return; }
 		if ( what == "ascend" ) { if ( !Ascended ) Begin( Act.Ascend ); return; }
+		if ( what is "coronation" or "empress" ) { if ( !Empress ) { Ascended = true; Begin( Act.Coronation ); } return; }
 		Begin( ActOf( what ) );
 	}
 
 	void Done( float extra = 0f )
 	{
 		Begin( Act.Swim );
-		nextAttack = BossPace.Next();
+		nextAttack = BossPace.Next() * (Empress ? 0.75f : 1f);
 	}
 
 	void Begin( Act next )
 	{
 		if ( act == Act.Gaze && next != Act.Gaze ) StopBeam();
+		EndEmpressAct( act, next );
 		act = next;
 		sinceAct = 0f;
 		struck = false;
@@ -337,6 +349,7 @@ public partial class MermaidQueen : Creature
 			case Act.Bite: Bites++; Sfx.Play( "creature_attack", GlobalPosition, 1.2f, 0.6f ); break;
 			case Act.Dash: Dashes++; Sfx.Play( "whirlpool", GlobalPosition, 0.9f, 1.4f ); break;
 		}
+		BeginEmpress( next );
 	}
 
 	/// <summary> Circles the nearest player at a distance, at her hover height, facing them, rising over walls and roofs. </summary>
@@ -390,10 +403,10 @@ public partial class MermaidQueen : Creature
 	{
 		nextDash = Rng.Float( 13f, 19f );
 		var best = GlobalPosition;
-		for ( var i = 0; i < 10; i++ )
+		for ( var i = 0; i < 32; i++ )
 		{
 			var a = Rng.Float( 0f, MathF.Tau );
-			var spot = Sculpt.InBounds( prey.RealPosition + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * Rng.Float( 10f, 15f ) );
+			var spot = Sculpt.InBounds( prey.RealPosition + new Vector3( MathF.Cos( a ), 0f, MathF.Sin( a ) ) * Rng.Float( 8f, 15f ) );
 			var floor = Sculpt.FloorBelow( this, spot + Vector3.Up * 30f, 80f );
 			var to = spot with { Y = floor + HoverHeight };
 			// A clear line (no building in the way at her height).
@@ -658,7 +671,7 @@ public partial class MermaidQueen : Creature
 	void Effects( float dt )
 	{
 		var a = (float)sinceAct;
-		var singing = act == Act.Song && a >= SongWindUp;
+		var singing = (act == Act.Song && a >= SongWindUp) || (act == Act.SwanSong && a >= SwanWindUp);
 		if ( singing && sinceRing > 0.42f )
 		{
 			sinceRing = 0f;
@@ -673,12 +686,14 @@ public partial class MermaidQueen : Creature
 			var yaw = MathX.Deg( MathF.Atan2( -d.X, -d.Z ) );
 			var pitch = -MathX.Deg( MathF.Atan2( d.Y, d.Flat().Length() ) );
 			var e = mc.EyeAngles;
-			var turn = (Ascended ? 55f : 38f) * dt;
+			var turn = (act == Act.SwanSong ? 75f : Ascended ? 55f : 38f) * dt;
 			e.Yaw += MathX.Clamp( Mathf.Wrap( yaw - e.Yaw, -180f, 180f ), -turn, turn );
 			e.Pitch += MathX.Clamp( pitch - e.Pitch, -turn * 0.6f, turn * 0.6f );
 			mc.EyeAngles = e;
 		}
 		DrawBeam( dt );
+		DrawEclipse( dt );
+		PoseMirrors( dt );
 		// The held pearls ride round her sceptre.
 		for ( var i = 0; i < held.Count; i++ ) if ( IsInstanceValid( held[i] ) ) held[i].Orbit( OrbAt, i, held.Count );
 	}
@@ -689,6 +704,7 @@ public partial class MermaidQueen : Creature
 	{
 		if ( NetCreatures.Intercept( this, index, ref damage, direction, position, origin, shooter, scoreHit ) ) return;
 		if ( IsDead ) return;
+		if ( EmpressShot( index, damage, position ) ) { shooter?.RewardHit( false, false, scoreHit ); return; }
 		NoteShot( direction, position, origin );
 		sinceHit = 0f;
 		var scale = index switch
@@ -700,6 +716,7 @@ public partial class MermaidQueen : Creature
 			_ => 1f,
 		};
 		if ( act == Act.Choke ) scale *= ChokeMultiplier;
+		scale *= EmpressScale( index );
 		var dealt = damage * scale;
 		var wasAlive = !IsDead;
 		health.OnDamage( new DamageInfo { Damage = dealt, Position = position, Origin = origin, Attacker = shooter } );
@@ -711,6 +728,7 @@ public partial class MermaidQueen : Creature
 			chokeTaken += dealt;
 			if ( chokeTaken >= ChokeShare * health.MaxHealth && !IsDead ) Begin( Act.Choke );
 		}
+		SwanChoke( index, dealt );
 		var killed = wasAlive && IsDead;
 		if ( wasAlive && shooter is not null ) shooter.RewardHit( killed, WeakSpot( index ), scoreHit );
 	}
@@ -718,6 +736,7 @@ public partial class MermaidQueen : Creature
 	protected override void OnDied()
 	{
 		StopBeam();
+		EmpressCleanup();
 		ClearHeld();
 		act = Act.Dead;
 		sinceAct = 0f;

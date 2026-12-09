@@ -113,6 +113,7 @@ public partial class PlayerWeapon
 	float gripClock, gripReach, gripHeld, gripCooldown, gripRetry;
 	bool gripLetGo, leftWasDown;
 	Vector3 gripTip, gripFloor, gripHoldAt;
+	float gripStartUp;   // how high over the floor the mob was when caught: the lift starts there
 	/// <summary> Tests: left click held (true) or let go (false); null leaves the real button. </summary>
 	public bool? TestLeft;
 	bool LeftDown => TestLeft ?? controller.In.Pressed( "attack1" );
@@ -247,6 +248,7 @@ public partial class PlayerWeapon
 		gripHeld = 0f;
 		gripFloor = KrakenFx.Ground( controller, gripTarget.GlobalPosition );
 		gripHoldAt = gripTarget.GlobalPosition;
+		gripStartUp = MathF.Max( 0f, gripTarget.GlobalPosition.Y - gripFloor.Y );
 		KrakenFx.Grabs++;
 		Sfx.Play( "kraken_squeeze", at, 0.7f, Rng.Float( 1.05f, 1.15f ) );
 		juice?.Shake( 0.12f );
@@ -255,7 +257,7 @@ public partial class PlayerWeapon
 	}
 
 	/// <summary>
-	/// Held up off the floor (`GripLift`) where it was caught, dragged along if the robot walks off, while the power bar
+	/// Held where it was caught and lifted from that height, dragged along if the robot walks off, while the power bar
 	/// runs; letting go (or `GripMaxHold`) slams it. A quick click grabs and slams at once, at the bar's bottom.
 	/// </summary>
 	void Holding( float dt, bool down )
@@ -263,11 +265,11 @@ public partial class PlayerWeapon
 		if ( grip is null || !IsInstanceValid( grip ) || grip.IsQueuedForDeletion() || !GripTargetGood ) { grip = null; Retract(); return; }
 		gripHeld += dt;
 		grip.From = KMuzzle();
-		// Up off the floor, higher as the bar fills toward red (user's ask: the mob and its coil rise with the bar), kept
-		// under any roof and within reach of the robot.
-		var up = KrakenFx.GripLift + KrakenFx.GripRaise * GripPower;
+		// Up from where it was caught (user's ask 12/8: not from a set height), higher as the bar fills toward red (the mob
+		// and its coil rise with the bar), kept under any roof and within reach of the robot.
+		var up = gripStartUp + KrakenFx.GripRaise * GripPower;
 		var roof = Trace.Ray( controller, gripFloor + Vector3.Up * 0.5f, gripFloor + Vector3.Up * (up + 2f), Layers.World );
-		if ( roof.Hit ) up = MathF.Max( KrakenFx.GripLift * 0.5f, MathF.Min( up, roof.HitPosition.Y - gripFloor.Y - 2f ) );
+		if ( roof.Hit ) up = MathF.Max( MathF.Min( gripStartUp, 0.5f ), MathF.Min( up, roof.HitPosition.Y - gripFloor.Y - 2f ) );
 		var lift = gripFloor + Vector3.Up * up;
 		var flat = (lift - KEye).Flat();
 		var most = GripRangeNow;

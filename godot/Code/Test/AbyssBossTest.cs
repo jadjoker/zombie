@@ -401,6 +401,156 @@ public partial class AutoTest
 		Face( m.GlobalPosition );
 		await Shot( "mother_unveiled" );
 
+		// ---- Phase 3 (user's ask 12/8): the Drowned Sun at a quarter ----
+		var me = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
+		me.Health.ResetTo( 5000f );
+		foreach ( var a in Angler.All.ToList() ) a.QueueFree();
+		m.Health.Current = m.Health.MaxHealth * 0.26f;
+		await Wait( 0.6f );
+		Check( !m.Sun && m.Phase == 2, "the Drowned Sun rose above a quarter of her health" );
+		for ( var t = 0f; t < 4f && m.Doing != LanternMother.Act.Swim; t += 0.1f ) await Wait( 0.1f );
+		m.Health.Current = m.Health.MaxHealth * 0.245f;
+		await Wait( 0.3f );
+		Check( m.Doing == LanternMother.Act.Sunrise, $"the Drowned Sun did not rise at a quarter of her health ({m.Doing})" );
+		await Wait( LanternMother.RiseAt + 0.3f );
+		Face( m.LureAt );
+		await Shot( "mother_sunrise" );
+		for ( var t = 0f; t < 4f && m.Doing == LanternMother.Act.Sunrise; t += 0.1f ) await Wait( 0.1f );
+		await Wait( 3f );
+		var relightsSun = LanternMother.Relights;
+		m.ReceiveShot( 4, m.Health.MaxHealth * m.RelightShare / m.LureMultiplier + 50f, Vector3.Forward, m.LureAt, player.GlobalPosition, null, false );
+		await Wait( 0.5f );
+		GD.Print( $"[autotest] mother sun: sun {m.Sun}, phase {m.Phase}, boss phase {HudOverlays.BossPhase}, dark {LanternMother.Dark}, lamps {LampShare():0.00}, relit by a shot {LanternMother.Relights - relightsSun}" );
+		Check( m.Sun && m.Phase == 3 && HudOverlays.BossPhase == 3 && LanternMother.Sunrises == 1, "she did not become the Drowned Sun (phase 3)" );
+		Check( LanternMother.Dark && LampShare() < 0.3f && LanternMother.Relights == relightsSun, "the Abyss did not stay dark under the Drowned Sun" );
+
+		// Will-o'-Wisps: eight false lures; a shot one pops; left alone they find the player.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		Face( m.GlobalPosition );
+		me.Health.ResetTo( 5000f );
+		var wispHits = LanternMother.WispHits;
+		m.Force( LanternMother.Act.Wisps );
+		await Wait( 1.4f );
+		var wispsUp = m.WispsUp;
+		var popped = LanternMother.WispsPopped;
+		var mh = m.Health.Current;
+		if ( m.Wisp( 0 ) is { } w0 ) m.ReceiveShot( LanternMother.WispIndex, 500f, Vector3.Forward, w0.GlobalPosition, player.GlobalPosition, null, false );
+		await Wait( 0.1f );
+		var poppedNow = LanternMother.WispsPopped - popped;
+		Face( m.GlobalPosition );
+		await Shot( "mother_wisps" );
+		var highest = 0f;
+		var inRock = 0;
+		for ( var t = 0f; t < m.WispLife + 2f && m.Doing == LanternMother.Act.Wisps; t += 0.1f )
+		{
+			for ( var i = 0; i < LanternMother.WispCount; i++ )
+				if ( m.Wisp( i ) is { } w )
+				{
+					highest = MathF.Max( highest, w.GlobalPosition.Y );
+					if ( Abyss.InWall( w.GlobalPosition, -0.5f ) ) inRock++;
+				}
+			await Wait( 0.1f );
+		}
+		var wispsLeft = GetTree().CurrentScene.FindChildren( "Mother Wisp*", "", false, false ).Count;
+		GD.Print( $"[autotest] mother wisps: {wispsUp} up, shot one popped {poppedNow} (her health {mh:0} to {m.Health.Current:0}), hits on the player {LanternMother.WispHits - wispHits}, highest {highest:0.0} m, in rock {inRock}, left after {wispsLeft}" );
+		Check( wispsUp == LanternMother.WispCount && poppedNow == 1 && m.Health.Current >= mh - 0.01f, "the wisps did not come out, or a shot one did not pop (or hurt her)" );
+		Check( LanternMother.WispHits > wispHits, "no wisp found the player" );
+		Check( inRock == 0 && highest < Abyss.SwimCeiling, "a wisp went into the rock or over the roof" );
+		Check( wispsLeft == 0, "wisps were left after the move" );
+		await Wait( 1f );
+
+		// Abyssal Gulp: a player in front is dragged in; her open mouth takes triple; then the spit.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		var gulpFront = m.GlobalPosition + m.Forward.Flat().SafeNormal() * 14f;
+		if ( !Abyss.InWall( gulpFront, 2f ) ) StandAt( gulpFront, m.GlobalPosition );
+		Face( m.GlobalPosition );
+		me.Health.ResetTo( 5000f );
+		await Wait( 0.2f );
+		var gulpBites = LanternMother.GulpBites;
+		var spitHits = LanternMother.SpitHits;
+		var gap = player.GlobalPosition.Flat().DistanceTo( m.GlobalPosition.Flat() );
+		m.Force( LanternMother.Act.Gulp );
+		// Her mouth just after it opens (a quick bite ends the inhale early), then how far she has drawn the player.
+		await Wait( LanternMother.GulpWindUp + 0.2f );
+		var hm = m.Health.Current;
+		m.ReceiveShot( 6, 100f, Vector3.Forward, m.MouthAt, player.GlobalPosition, null, false );
+		var gulpMouth = hm - m.Health.Current;
+		await Wait( 1f );
+		var gapAfter = player.GlobalPosition.Flat().DistanceTo( m.GlobalPosition.Flat() );
+		Face( m.MouthAt );
+		await Shot( "mother_gulp" );
+		for ( var t = 0f; t < 6f && m.Doing == LanternMother.Act.Gulp; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] mother gulp: {gap:0.0} to {gapAfter:0.0} m, mouth took {gulpMouth:0} of 100, bites {LanternMother.GulpBites - gulpBites}, spit hits {LanternMother.SpitHits - spitHits}" );
+		Check( (gapAfter < gap - 1f || LanternMother.GulpBites > gulpBites) && gulpMouth > 250f, "the gulp did not drag the player in, or her mouth was not a weak spot" );
+		Check( LanternMother.GulpBites > gulpBites || LanternMother.SpitHits > spitHits, "the gulp neither bit nor spat on the player" );
+		await Wait( 1f );
+
+		// Spore Fall: rings mark the floor round the player, only under open water; the spores land on a player who stays.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		me.Health.ResetTo( 5000f );
+		var sporeHits = LanternMother.SporeHits;
+		m.Force( LanternMother.Act.Spores );
+		await Wait( LanternMother.SporeCast + 0.3f );
+		var spots = m.SporeSpots.ToList();
+		var covered = 0;
+		foreach ( var sp in spots ) if ( Trace.Ray( player, sp + Vector3.Up * 0.3f, sp + Vector3.Up * LanternMother.SporeHeight, Layers.World ).Hit || Abyss.InWall( sp, 0.5f ) ) covered++;
+		var onMe = spots.Count( sp => sp.Flat().DistanceTo( player.GlobalPosition.Flat() ) < m.SporeRadius );
+		Face( player.GlobalPosition + Vector3.Down * 3f + (m.GlobalPosition - player.GlobalPosition).Flat().SafeNormal() * 4f );
+		await Shot( "mother_spores" );
+		for ( var t = 0f; t < 4f && m.Doing == LanternMother.Act.Spores; t += 0.1f ) await Wait( 0.1f );
+		await Wait( 0.5f );
+		GD.Print( $"[autotest] mother spores: {spots.Count} spots, {onMe} on the player, {covered} under rock, hits {LanternMother.SporeHits - sporeHits}, drops left {GetTree().CurrentScene.FindChildren( "Spore Drop*", "", false, false ).Count}" );
+		Check( spots.Count >= LanternMother.SporesPerPlayer && onMe > 0 && covered == 0, "the spores were not marked round the player, or one fell under rock" );
+		Check( LanternMother.SporeHits > sporeHits, "the spores did not land on a player who stayed put" );
+
+		// Dark Hunt: she goes dark and strikes from behind; the robot's lantern gutters when she is near.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		me.Health.ResetTo( 5000f );
+		var huntHits = LanternMother.HuntHits;
+		var flick = 0f;
+		m.Force( LanternMother.Act.Hunt );
+		for ( var t = 0f; t < 10f && m.Doing == LanternMother.Act.Hunt; t += 0.05f )
+		{
+			flick = MathF.Max( flick, LanternMother.LanternFlicker );
+			if ( t is > 2.4f and < 2.46f ) await Shot( "mother_hunt" );
+			await Wait( 0.05f );
+		}
+		GD.Print( $"[autotest] mother hunt: strikes that hit {LanternMother.HuntHits - huntHits}, lantern flicker {flick:0.00}, hunts {LanternMother.Hunts}" );
+		Check( LanternMother.HuntHits > huntHits && flick > 0.3f && LanternMother.Hunts > 0, "the Dark Hunt did not strike the player (or the lantern never guttered)" );
+		await Wait( 1f );
+
+		// The Last Light at 10%: shot into her lure it breaks and she is stunned; left alone it blasts a player who can see it.
+		StandAt( Hub( 14f, 200f ), Vector3.Zero );
+		me.Health.ResetTo( 5000f );
+		for ( var t = 0f; t < 4f && m.Doing != LanternMother.Act.Swim; t += 0.1f ) await Wait( 0.1f );
+		m.Health.Current = m.Health.MaxHealth * 0.105f;
+		await Wait( 0.5f );
+		Check( !m.InLastLight, "the Last Light began above 10%" );
+		m.Health.Current = m.Health.MaxHealth * 0.095f;
+		for ( var t = 0f; t < 3f && !m.InLastLight; t += 0.1f ) await Wait( 0.1f );
+		Check( m.InLastLight, "the Last Light did not begin at 10%" );
+		await Wait( 2.5f );
+		Face( m.LureAt );
+		await Shot( "mother_last_light" );
+		var stuns = LanternMother.Stuns;
+		m.ReceiveShot( 4, m.Health.MaxHealth * m.LastLightShare / m.LureMultiplier + 50f, Vector3.Forward, m.LureAt, player.GlobalPosition, null, false );
+		await Wait( 0.2f );
+		var hs = m.Health.Current;
+		m.ReceiveShot( 1, 100f, Vector3.Forward, m.GlobalPosition, player.GlobalPosition, null, false );
+		GD.Print( $"[autotest] mother last light broken: stuns {LanternMother.Stuns - stuns}, doing {m.Doing}, body took {hs - m.Health.Current:0} of 100, dead {m.IsDead}" );
+		Check( LanternMother.Stuns > stuns && m.Doing == LanternMother.Act.Stunned && !m.IsDead, "shooting the Last Light's lure did not stun her" );
+		Check( hs - m.Health.Current > 140f, "she did not take more while stunned" );
+		for ( var t = 0f; t < LanternMother.StunTime + 2f && m.Doing == LanternMother.Act.Stunned; t += 0.1f ) await Wait( 0.1f );
+		Check( m.Doing != LanternMother.Act.Stunned, "she stayed stunned" );
+		var blastHits = LanternMother.LastLightHits;
+		var hp3 = me.Health.Current;
+		m.Force( LanternMother.Act.LastLight );
+		for ( var t = 0f; t < LanternMother.LastLightTime + 2f && m.Doing == LanternMother.Act.LastLight; t += 0.1f ) { Face( m.LureAt ); await Wait( 0.1f ); }
+		GD.Print( $"[autotest] mother last light: blasts {LanternMother.LastLightBlasts}, hits {LanternMother.LastLightHits - blastHits}, player {hp3:0} to {me.Health.Current:0}" );
+		Check( LanternMother.LastLightHits > blastHits, "the Last Light did not blast a player who could see it" );
+		me.Health.ResetTo( 5000f );
+		await Wait( 1f );
+
 		// Dead in the dark: the lamps all come back on and she bursts.
 		m.Force( LanternMother.Act.LightsOut );
 		await Wait( 3f );
@@ -412,6 +562,7 @@ public partial class AutoTest
 		GD.Print( $"[autotest] mother: dead, lamps {relit:0.00} just after, bursts {BossBurst.Bursts - bursts}" );
 		Check( !LanternMother.Dark && relit > 0.9f, "the lamps did not come back on when she died" );
 		Check( LanternMother.All.Count == 0 && BossBurst.Bursts > bursts, "the Lantern Mother did not burst like the other bosses" );
+		Check( GetTree().CurrentScene.FindChildren( "Mother Wisp*", "", false, false ).Count == 0 && GetTree().CurrentScene.FindChildren( "Spore Drop*", "", false, false ).Count == 0, "her wisps or spores outlived her" );
 		Done();
 	}
 

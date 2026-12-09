@@ -534,13 +534,13 @@ public partial class DevMenu : CanvasLayer
 				Action( $"Philosopher Squid: {move}", () => { foreach ( var q in PhilosopherSquid.All ) if ( !q.IsDead ) q.Force( move ); } );
 			foreach ( var move in new[] { OlympianTurtle.Act.Discus, OlympianTurtle.Act.Torch, OlympianTurtle.Act.ShotPut } )
 				Action( $"Olympian Turtle: {move}", () => { foreach ( var t in OlympianTurtle.All ) if ( !t.IsDead ) t.Force( move ); } );
-			foreach ( var move in new[] { LanternMother.Act.LightsOut, LanternMother.Act.Lure, LanternMother.Act.Lunge, LanternMother.Act.Breath, LanternMother.Act.Snap, LanternMother.Act.Brood, LanternMother.Act.Hooks, LanternMother.Act.Unveil } )
+			foreach ( var move in new[] { LanternMother.Act.LightsOut, LanternMother.Act.Lure, LanternMother.Act.Lunge, LanternMother.Act.Breath, LanternMother.Act.Snap, LanternMother.Act.Brood, LanternMother.Act.Hooks, LanternMother.Act.Unveil, LanternMother.Act.Sunrise, LanternMother.Act.Wisps, LanternMother.Act.Gulp, LanternMother.Act.Spores, LanternMother.Act.Hunt, LanternMother.Act.LastLight } )
 				Action( $"Lantern Mother: {move}", () => { foreach ( var m in LanternMother.All ) if ( !m.IsDead ) m.Force( move ); } );
 			foreach ( var move in new[] { Leviathan.Act.Dive, Leviathan.Act.Sweep, Leviathan.Act.Song, Leviathan.Act.Swallow, Leviathan.Act.Brood } )
 				Action( $"Leviathan: {move}", () => { foreach ( var l in Leviathan.All ) if ( !l.IsDead ) l.Force( move ); } );
 			foreach ( var attack in new[] { "trident", "whirlpool", "seahorses", "vanish" } )
 				Action( $"Poseidon: {attack}", () => { foreach ( var p in Poseidon.All ) p.ForceAttack( attack ); } );
-			foreach ( var attack in MermaidQueen.Attacks.Append( "dash" ).Append( "ascend" ) )
+			foreach ( var attack in MermaidQueen.Attacks.Concat( new[] { "dash", "ascend", "coronation", "mirror", "cage", "eclipse", "swan" } ) )
 				Action( $"Mermaid Queen: {attack}", () => { foreach ( var q in MermaidQueen.All ) if ( !q.IsDead ) q.Force( attack ); } );
 			Action( "Kraken to 10% HP", () => { foreach ( var k in Kraken.All ) if ( !k.IsDead && k.Health is { } h ) h.Current = h.MaxHealth * 0.1f; } );
 			Row( "Fight radius" );

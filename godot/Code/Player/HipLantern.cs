@@ -89,5 +89,8 @@ public partial class HipLantern : Node3D
 		Light.Visible = alive && !Out;
 		Light.OmniRange = Range * (!controller.IsRemote && Relics.Has( RelicId.AnglersLantern ) ? Relics.LanternReach : 1f);
 		Light.LightEnergy = Energy * (1f + 0.05f * MathF.Sin( t * 7.3f ) + 0.03f * MathF.Sin( t * 17.1f ));
+		// The Lantern Mother hunting close by: this robot's lantern gutters.
+		if ( !controller.IsRemote && LanternMother.LanternFlicker > 0f && MathF.Sin( t * 23f ) + MathF.Sin( t * 9.7f ) > 1.4f - LanternMother.LanternFlicker * 1.8f )
+			Light.LightEnergy *= 0.15f;
 	}
 }

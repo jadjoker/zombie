@@ -66,6 +66,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--round11" ) ) { await Round11Test(); return; }
 		if ( args.Contains( "--pad" ) ) { await PadTest(); return; }
 		if ( args.Contains( "--radio" ) ) { await RadioTest(); return; }
+		if ( args.Contains( "--bossmusic" ) ) { await BossMusicTest(); return; }
 		if ( args.Contains( "--terrain" ) ) { await TerrainTest(); return; }
 		if ( args.Contains( "--teleport" ) ) { await TeleportTest(); return; }
 		if ( args.Contains( "--atlantis" ) ) { await AtlantisTest(); return; }
@@ -75,6 +76,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--shipkeys" ) ) { await ShipKeysTest(); return; }
 		if ( args.Contains( "--shipfights" ) ) { await ShipFightsTest(); return; }
 		if ( args.Contains( "--crew" ) ) { await CrewTest(); return; }
+		if ( args.Contains( "--poseidonatlantis" ) ) { await PoseidonAtlantisTest(); return; }
 		if ( args.Contains( "--poseidon" ) ) { await PoseidonTest(); return; }
 		if ( args.Contains( "--davey" ) ) { await DaveyTest(); return; }
 		if ( args.Contains( "--mermaids" ) ) { await MermaidTest(); return; }
@@ -136,6 +138,7 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--perfcreatures" ) ) { await PerfCreaturesTest(); return; }
 		if ( args.Contains( "--wallprobe" ) ) { await WallProbeTest(); return; }
 		if ( args.Contains( "--perfhorde" ) ) { await PerfHordeTest(); return; }
+		if ( args.Contains( "--shipperf" ) ) { await ShipPerfTest(); return; }
 		if ( args.Contains( "--perfsplit" ) ) { await PerfSplitTest(); return; }
 		if ( args.Contains( "--perf" ) ) { await PerfTest(); return; }
 		if ( args.Contains( "--nettest" ) ) { await NetTest(); return; }
@@ -2272,6 +2275,14 @@ public partial class AutoTest : Node
 		for ( var waited = 0f; waited < 10f && Nav.Closest( player, player.GlobalPosition ) == Vector3.Zero; waited += 0.2f ) await Wait( 0.2f );
 	}
 
+	/// <summary> Waits (up to 30 s) until the ship's rooms are on the navmesh: it bakes after the ship stage starts. </summary>
+	async Task WaitForShipNav()
+	{
+		var waited = 0f;
+		for ( ; waited < 30f && ShipWreck.SpawnSpots( player, 0f ).Count < ShipWreck.SpawnRooms.Length - 1; waited += 0.25f ) await Wait( 0.25f );
+		GD.Print( $"[autotest] ship navmesh: {ShipWreck.SpawnSpots( player, 0f ).Count} rooms on it after {waited:0.0} s" );
+	}
+
 	(Vector3 Spot, float Yaw) OpenLane( float length ) => ModelViewer.OpenLane( player, length );
 
 	async Task PadTest()
@@ -4201,6 +4212,110 @@ public partial class AutoTest : Node
 		GD.Print( $"[autotest] poseidon phase {p.Phase}, volley {p.Volley}, wraths {Poseidon.Wraths}" );
 		Check( p.Phase == 2 && p.Volley == 5 && Poseidon.Wraths == 1, "Poseidon did not go into his second phase at half health" );
 
+		// His third phase at a fifth of his health (user's ask 12/7): the storm and four new moves.
+		survivor.Health.Heal( 999f );
+		p.Health.OnDamage( new DamageInfo { Damage = p.Health.Current - p.Health.MaxHealth * (Poseidon.Phase3At - 0.02f) } );
+		await Wait( 2f );
+		GD.Print( $"[autotest] poseidon phase {p.Phase}, storms {Poseidon.Storms}, boss phase {HudOverlays.BossPhase}" );
+		Check( p.Phase == 3 && Poseidon.Storms == 1 && HudOverlays.BossPhase == 3, "Poseidon did not go into his third phase at a fifth of his health" );
+
+		// Trident Lightning: circles where they stand and where they are heading, struck a moment later.
+		async Task Settle()
+		{
+			player.GlobalPosition = home;
+			player.Velocity = Vector3.Zero;
+			survivor.Health.ResetTo( 5000f );   // the maelstrom can kill a player who stands still in it
+			await Wait( 0.6f );
+		}
+		await Settle();
+		before = survivor.Health.Current;
+		p.ForceAttack( "lightning" );
+		await Wait( Poseidon.LightningRaise + Poseidon.LightningWarn + 0.4f );
+		var marks = StormMark.Live;
+		await Wait( 2f );
+		GD.Print( $"[autotest] poseidon lightning: {Poseidon.Bolts} bolts, {Poseidon.BoltHits} hits, marks {marks}, health {before:0} to {survivor.Health.Current:0}" );
+		Check( Poseidon.Bolts >= 5 && Poseidon.BoltHits > 0 && survivor.Health.Current < before, "Poseidon's lightning did not strike a player standing still" );
+
+		// Riptide: a player standing still is dragged across the arena.
+		await Settle();
+		var stoodAt = player.GlobalPosition;
+		p.ForceAttack( "riptide" );
+		await Wait( Poseidon.RiptideRaise + 3f );
+		var dragged = (player.GlobalPosition - stoodAt).Flat().Length();
+		GD.Print( $"[autotest] poseidon riptide: {Poseidon.Riptides} riptides, a still player dragged {dragged:0.0} m in 3 s" );
+		Check( Poseidon.Riptides == 1 && dragged > 4f, "Poseidon's riptide did not drag a player standing still" );
+		await Wait( Poseidon.RiptideTime - 2.5f );
+		Check( !p.RiptideLive, "Poseidon's riptide did not end" );
+
+		// Maelstrom: one giant whirlpool round him pulls them in, the middle hurts.
+		await Settle();
+		var near = Nav.Closest( p, Sculpt.InBounds( p.GlobalPosition + (home - p.GlobalPosition).Flat().SafeNormal() * 14f ) );
+		if ( near != Vector3.Zero ) { player.GlobalPosition = near + Vector3.Up * 0.2f; player.Velocity = Vector3.Zero; await Wait( 0.4f ); }
+		var gap = (player.GlobalPosition - p.GlobalPosition).Flat().Length();
+		p.ForceAttack( "maelstrom" );
+		await Wait( 3.5f );
+		var gapAfter = (player.GlobalPosition - p.GlobalPosition).Flat().Length();
+		await Wait( Poseidon.MaelstromTime - 3f );
+		GD.Print( $"[autotest] poseidon maelstrom: pulled from {gap:0.0} m to {gapAfter:0.0} m, {Poseidon.MaelstromHits} bites, health {survivor.Health.Current:0}" );
+		Check( Poseidon.Maelstroms == 1 && gapAfter < gap - 3f, "Poseidon's maelstrom did not pull a player standing still toward him" );
+		foreach ( var h in Seahorse.All.ToList() ) h.Health.OnDamage( new DamageInfo { Damage = 1000f } );
+
+		// Kraken's Call: a tentacle bursts up under them, holds and squeezes; shot or mashed free; a spare one lashes.
+		await Settle();
+		p.ForceAttack( "kraken" );
+		await Wait( Poseidon.KrakenSlamAt + 1.1f + 0.6f );
+		var held = p.TentacleHolding( survivor );
+		Check( held is not null && player.Scripted, "Poseidon's tentacle did not catch a player standing over the cracks" );
+		before = survivor.Health.Current;
+		await Wait( 1.2f );
+		var squeezed = before - survivor.Health.Current;
+		if ( held is not null ) p.ReceiveShot( held.PartIndex, p.Health.MaxHealth, Vector3.Forward, held.GlobalPosition, home, survivor, true );
+		await Wait( 0.4f );
+		GD.Print( $"[autotest] poseidon kraken: {Poseidon.KrakenCalls} calls, {PoseidonTentacle.Raised} tentacles, grabs {PoseidonTentacle.Grabs}, squeezed {squeezed:0}, shot free {PoseidonTentacle.CutFree}, held {player.Scripted}" );
+		Check( squeezed > 0f && PoseidonTentacle.CutFree == 1 && !player.Scripted, "shooting the tentacle's sucker did not free the player" );
+		await Wait( 1f );
+		await Settle();
+		p.ForceAttack( "kraken" );
+		await Wait( Poseidon.KrakenSlamAt + 1.1f + 0.6f );
+		held = p.TentacleHolding( survivor );
+		for ( var i = 0; i < 12 && held is not null && IsInstanceValid( held ) && held.State == PoseidonTentacle.Holding; i++ ) { held.Mash(); await Wait( 0.05f ); }
+		await Wait( 0.3f );
+		var spare = PoseidonTentacle.All.FirstOrDefault( t => t.State == PoseidonTentacle.Up );
+		GD.Print( $"[autotest] poseidon kraken mashed free {PoseidonTentacle.MashFree}, held {player.Scripted}, a spare tentacle up {spare is not null}" );
+		Check( PoseidonTentacle.MashFree == 1 && !player.Scripted, "mashing jump did not free the player from Poseidon's tentacle" );
+		if ( spare is not null )
+		{
+			var by = Nav.Closest( p, spare.GlobalPosition + (home - spare.GlobalPosition).Flat().SafeNormal() * 2.5f );
+			if ( by != Vector3.Zero ) { player.GlobalPosition = by + Vector3.Up * 0.2f; player.Velocity = Vector3.Zero; }
+			survivor.Health.Heal( 999f );
+			await Wait( 2.5f );
+			GD.Print( $"[autotest] poseidon spare tentacle: {PoseidonTentacle.Swipes} lashes, {PoseidonTentacle.SwipeHits} hits" );
+			Check( PoseidonTentacle.SwipeHits > 0, "Poseidon's spare tentacle did not lash a player next to it" );
+		}
+		await Wait( 4f );
+
+		// Last Stand: the crystal shot to pieces stuns him; left alone, the blast fills the arena.
+		await Settle();
+		p.ForceAttack( "laststand" );
+		await Wait( 1f );
+		Check( p.InLastStand, "Poseidon did not start his Last Stand" );
+		var shotBefore = p.Health.Current;
+		p.ReceiveShot( 1, 400f, Vector3.Forward, p.GlobalPosition, home, survivor, true );
+		var bodyTook = shotBefore - p.Health.Current;
+		p.ReceiveShot( Poseidon.CrystalIndex, p.Health.MaxHealth, Vector3.Forward, p.GlobalPosition, home, survivor, true );
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] poseidon last stand: body took {bodyTook:0} of 400 while charging, breaks {Poseidon.LastStandBreaks}, still charging {p.InLastStand}" );
+		Check( Poseidon.LastStandBreaks == 1 && !p.InLastStand && bodyTook < 400f * 0.5f, "shooting Poseidon's crystal did not break his Last Stand" );
+		await Wait( Poseidon.LastStandStun + 0.5f );
+		await Settle();
+		before = survivor.Health.Current;
+		p.ForceAttack( "laststand" );
+		var hurtBy = 0f;
+		void Hurt( DamageInfo d ) => hurtBy = MathF.Max( hurtBy, d.Damage );
+		await Wait( Poseidon.LastStandCharge + 0.5f );
+		GD.Print( $"[autotest] poseidon last stand left alone: blasts {Poseidon.LastStandBlasts}, health {before:0} to {survivor.Health.Current:0}" );
+		Check( Poseidon.LastStandBlasts == 1 && survivor.Health.Current < before, "Poseidon's Last Stand did not blast a player when left alone" );
+
 		var killed = false;
 		p.Killed += _ => killed = true;
 		p.Health.OnDamage( new DamageInfo { Damage = 1_000_000f } );
@@ -4533,6 +4648,18 @@ public partial class AutoTest : Node
 		director.SkipWave();
 		director.SpawningPaused = true;
 		CheckSolidsOnProps( level, "wreck site" );
+		// 12/8 (user's ask): the sand must not come up through the ship's floors, on the low side above all.
+		var sandIn = 0; var sandWorst = "";
+		for ( var lx = -ShipWreck.HalfLength + 2f; lx < ShipWreck.HalfLength - 2f; lx += 1.5f )
+			for ( var lz = -ShipWreck.HalfBeam( lx ) + 0.6f; lz < ShipWreck.HalfBeam( lx ) - 0.6f; lz += 0.5f )
+			{
+				var inHold = lx < ShipWreck.HoldEnd || (lx > ShipWreck.ForeHoldStart && lx < ShipWreck.ForeHoldEnd);
+				var w = ShipWreck.World( new Vector3( lx, (inHold ? ShipWreck.FloorHold : ShipWreck.FloorB) + ShipWreck.Slab * 0.5f, lz ) );
+				var sand = SeaTerrain.HeightAt( w.X, w.Z );
+				if ( sand > w.Y && MathF.Abs( lx ) > 5.5f ) { sandIn++; sandWorst = $"({lx:0.0}, {lz:0.0}) {sand - w.Y:0.00} m"; }
+			}
+		GD.Print( $"[autotest] ship: sand above a floor at {sandIn} points {sandWorst}" );
+		Check( sandIn == 0, $"the sand comes up through the ship's floors at {sandIn} points (last {sandWorst})" );
 
 		// The ship: every room reachable on foot, in a chain from the arrival pad (the breach, the hallway, a cabin,
 		// up the stairs to the dining saloon, the kitchen, up again to the deck), and you can stand in each.

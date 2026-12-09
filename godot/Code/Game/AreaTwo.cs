@@ -58,6 +58,7 @@ public static class AreaTwo
 		}
 
 		SeaTerrain.Area = 2;
+		DiveCrater.ClearAll( level.GetTree() );   // the craters belong to the old ground
 		ShipWreck.Place();
 		var cleared = 0;
 		foreach ( var (n, lift) in settled )
@@ -133,6 +134,7 @@ public static class AreaTwo
 				var look = (ShipWreck.Turn * new Vector3( -1f, 0f, -0.6f )).Flat().Normalized();
 				controller.EyeAngles = new Angles( 0f, MathX.Deg( MathF.Atan2( -look.X, -look.Z ) ), 0f );
 			}
+			ShipOcclusion.Add( level );   // the shore behind the hull and past the murk is not drawn (fps in the ship, 12/7)
 			WaveDirector.Current?.TeleportDone();
 			GD.Print( $"[area2] inside the wreck in {watch.ElapsedMilliseconds} ms, {cleared} props cleared off the plain" );
 			return;

@@ -51,11 +51,14 @@ public partial class Poseidon
 		lastYaw = yaw;
 		var rate = turned / MathF.Max( dt, 1e-4f );
 		yawRate = MathX.Lerp( yawRate, MathX.Clamp( rate, -3f, 3f ), 1f - MathF.Exp( -6f * dt ) );
-		spin = MathX.Lerp( spin, mode is Mode.Vanish or Mode.Appear ? MathX.Clamp( MathF.Abs( rate ) / 9f, 0f, 1f ) : 0f, 1f - MathF.Exp( -5f * dt ) );
+		var flung = mode is Mode.Vanish or Mode.Appear ? MathX.Clamp( MathF.Abs( rate ) / 9f, 0f, 1f ) : mode is Mode.Maelstrom ? 0.8f : mode is Mode.LastStand ? 0.35f : 0f;
+		spin = MathX.Lerp( spin, flung, 1f - MathF.Exp( -5f * dt ) );
 
 		// The beat: faster with speed, a hard kick on the throw and the stab, slow and big while he summons.
 		var thrust = mode == Mode.Stab ? MathX.Clamp( (u - carryTime) / 0.25f, 0f, 1f ) : 0f;
-		var kick = mode switch { Mode.Throw => 2.6f, Mode.WindUp => 0.5f, Mode.Summon => 0.6f, Mode.Stab => thrust > 0f ? 2.6f : 0.8f, Mode.Slam => 1.8f, _ => 1f };
+		var kick = mode switch { Mode.Throw => 2.6f, Mode.WindUp => 0.5f, Mode.Summon => 0.6f, Mode.Stab => thrust > 0f ? 2.6f : 0.8f, Mode.Slam or Mode.KrakenCall => 1.8f,
+			Mode.Riptide => 2.2f, Mode.Maelstrom => 2f, Mode.Lightning or Mode.LastStand => 1.5f, Mode.Stunned => 0.35f, _ => 1f };
+		if ( Phase >= 3 ) kick *= 1.15f;   // the storm in him: everything a beat quicker
 		swimPhase += dt * (1.7f + 2.2f * moving) * kick;
 
 		// The body: lean (forward is negative), shoulder twist (positive brings the right, trident shoulder forward),
@@ -90,6 +93,59 @@ public partial class Poseidon
 			case Mode.Vanish:
 				wantLean = 0.1f; wantRise = -0.4f * Ease( u / 0.8f ); wantAnger = 0.6f;
 				break;
+			case Mode.Lightning:
+			{
+				// Rears rear tall, head flung back to the sky, roaring as he calls the bolts down, then glares at them.
+				var rear = Ease( u / LightningRaise );
+				var after = Ease( (u - LightningRaise) / 0.3f );
+				wantLean = 0.4f * rear - 0.25f * after; wantRise = 1.3f * rear; wantAnger = 1f;
+				wantJaw = MathX.Lerp( rear, 0.5f, after ); look = MathX.Lerp( 0.75f * rear, 0f, after );
+				wantTwist = 0.25f * rear;
+				break;
+			}
+			case Mode.Riptide:
+			{
+				// Winds the whole body round, then sweeps the trident across in one huge stroke and follows through.
+				var wind = Ease( u / RiptideRaise );
+				var sweep = Ease( (u - RiptideRaise + 0.1f) / 0.22f );
+				wantTwist = MathX.Lerp( -0.95f * wind, 1f, sweep ); wantLean = MathX.Lerp( 0.25f * wind, -0.45f, sweep );
+				wantRise = 0.4f * wind * (1f - sweep); wantAnger = 1f; wantJaw = sweep > 0f ? 1f : 0.4f * wind;
+				break;
+			}
+			case Mode.Maelstrom:
+			{
+				// Arms flung wide, head back, turning slowly at the eye of his whirlpool, roaring in waves.
+				var open = Ease( u / 0.6f );
+				wantLean = 0.3f * open; wantRise = 1f * open + MathF.Sin( t * 2f ) * 0.15f * open; wantAnger = 1f;
+				wantJaw = (0.6f + 0.4f * MathF.Abs( MathF.Sin( t * 3f ) )) * open; look = 0.55f * open;
+				break;
+			}
+			case Mode.KrakenCall:
+			{
+				// Up on the tail with the trident high in both fists, then driven down into the floor with his whole weight.
+				var rear = Ease( u / (KrakenSlamAt - 0.12f) );
+				var down = Ease( (u - KrakenSlamAt + 0.12f) / 0.12f );
+				wantLean = MathX.Lerp( 0.4f * rear, -0.7f, down ); wantRise = MathX.Lerp( 1.2f * rear, -0.5f, down );
+				wantAnger = 1f; wantJaw = MathX.Lerp( 0.6f * rear, 1f, down ); look = 0.35f * rear * (1f - down);
+				break;
+			}
+			case Mode.LastStand:
+			{
+				// Lifted rear rigid with the trident overhead, trembling harder as the crystal fills, eyes on it.
+				var k = MathX.Clamp( u / LastStandCharge, 0f, 1f );
+				var quiver = MathF.Sin( t * (18f + 30f * k) ) * (0.015f + 0.05f * k);
+				wantLean = 0.2f + quiver; wantTwist = quiver * 0.6f; wantRise = 1.1f; wantAnger = 1f;
+				wantJaw = 0.5f + 0.5f * k; look = 0.7f;
+				break;
+			}
+			case Mode.Stunned:
+			{
+				// Reeling: slumped forward, head hanging, jaw slack, swaying as he tries to come round.
+				var reel = Ease( u / 0.4f ) * (1f - Ease( (u - LastStandStun + 0.6f) / 0.6f ));
+				wantLean = -0.55f * reel + MathF.Sin( t * 1.7f ) * 0.08f * reel; wantRise = -0.6f * reel;
+				wantTwist = MathF.Sin( t * 1.1f ) * 0.25f * reel; wantAnger = 0f; wantJaw = 0.7f * reel; look = -0.5f * reel;
+				break;
+			}
 			case Mode.Appear:
 				wantLean = 0.15f; wantRise = 0.4f * (1f - Ease( u / 0.85f )); wantJaw = u > 0.4f ? 0.8f : 0f; wantAnger = 1f; look = 0.2f;
 				break;
@@ -150,7 +206,7 @@ public partial class Poseidon
 			curl = MathX.Lerp( curl, want, 1f - MathF.Exp( -4f * dt ) );
 		}
 		Spring( ref tailSide, ref tailSideV, MathX.Clamp( yawRate * 0.07f, -0.1f, 0.1f ), 1f, 0.45f, dt );
-		var amp = (0.07f + 0.05f * moving) * (kick > 2f ? 1.5f : mode == Mode.Summon ? 1.3f : 1f);
+		var amp = (0.07f + 0.05f * moving) * (kick > 2f ? 1.5f : mode is Mode.Summon or Mode.Maelstrom or Mode.Lightning or Mode.KrakenCall ? 1.4f : mode == Mode.Stunned ? 0.5f : 1f);
 		var load = mode == Mode.WindUp ? -0.07f * Ease( u / 0.5f ) : 0f;
 		for ( var i = 0; i < tail.Count; i++ )
 		{
@@ -223,6 +279,80 @@ public partial class Poseidon
 				if ( down > 0f ) snap = 1f - MathF.Exp( -22f * dt );
 				break;
 			}
+			case Mode.Lightning:
+			{
+				// The trident thrust straight rear at the sky; the left fist clenched to his chest, then flung out at them.
+				var rear = Ease( u / (LightningRaise * 0.8f) );
+				var after = Ease( (u - LightningRaise) / 0.25f );
+				raiseR = raiseR.Lerp( new Vector3( 0.05f, 0f, 3.05f ), rear );
+				foreR0 = foreR0.Lerp( Vector3.Zero, rear );
+				raiseL = raiseL.Lerp( new Vector3( 1.1f, 0f, -0.5f ), rear ).Lerp( new Vector3( 1.45f, 0f, -0.15f ), after );
+				foreL0 = foreL0.Lerp( new Vector3( 1.9f, 0f, 0f ), rear ).Lerp( new Vector3( 0.05f, 0f, 0f ), after );
+				point = Vector3.Up;
+				if ( after > 0f ) snap = 1f - MathF.Exp( -18f * dt );
+				break;
+			}
+			case Mode.Riptide:
+			{
+				// Drawn far back across his left side, then swept flat across the front and out to the right.
+				var wind = Ease( u / RiptideRaise );
+				var sweep = Ease( (u - RiptideRaise + 0.1f) / 0.22f );
+				var side = GlobalBasis.X.Normalized();
+				raiseR = raiseR.Lerp( new Vector3( 1.2f, 0f, 0.2f ), wind ).Lerp( new Vector3( 0.4f, 0f, 1.7f ), sweep );
+				foreR0 = foreR0.Lerp( new Vector3( 1.3f, 0f, 0f ), wind ).Lerp( new Vector3( 0.05f, 0f, 0f ), sweep );
+				raiseL = raiseL.Lerp( new Vector3( 0.6f, 0f, -1.3f ), wind ).Lerp( new Vector3( -0.5f, 0f, -1.1f ), sweep );
+				point = (-side * (1f - sweep) + side * sweep + -GlobalBasis.Z * 0.6f).SafeNormal();
+				if ( sweep > 0f ) snap = 1f - MathF.Exp( -24f * dt );
+				break;
+			}
+			case Mode.Maelstrom:
+			{
+				// Arms out wide like a cross, the trident held out level, the whole of him turning.
+				var open = Ease( u / 0.6f );
+				raiseR = raiseR.Lerp( new Vector3( 0.05f, 0f, 1.6f + MathF.Sin( t * 3f ) * 0.08f ), open );
+				raiseL = raiseL.Lerp( new Vector3( 0.05f, 0f, -1.6f - MathF.Sin( t * 3f ) * 0.08f ), open );
+				foreR0 = foreR0.Lerp( new Vector3( 0.1f, 0f, 0f ), open );
+				foreL0 = foreL0.Lerp( new Vector3( 0.1f, 0f, 0f ), open );
+				point = point.Lerp( (GlobalBasis.X.Normalized() + Vector3.Up * 0.3f).SafeNormal(), open );
+				break;
+			}
+			case Mode.KrakenCall:
+			{
+				var rear = Ease( u / (KrakenSlamAt - 0.12f) );
+				var down = Ease( (u - KrakenSlamAt + 0.12f) / 0.12f );
+				raiseR = raiseR.Lerp( new Vector3( 0.1f, 0f, 3f ), rear * (1f - down) ).Lerp( new Vector3( 1.35f, 0f, 0.25f ), down );
+				raiseL = raiseL.Lerp( new Vector3( 0.1f, 0f, -3f ), rear * (1f - down) ).Lerp( new Vector3( 1.25f, 0f, -0.25f ), down );
+				foreR0 = foreR0.Lerp( new Vector3( 0.2f, 0f, 0f ), rear );
+				foreL0 = foreL0.Lerp( new Vector3( 0.2f, 0f, 0f ), rear );
+				point = Vector3.Up.Lerp( (Vector3.Down * 1.6f + -GlobalBasis.Z).SafeNormal(), down ).SafeNormal();
+				if ( down > 0f ) snap = 1f - MathF.Exp( -26f * dt );
+				break;
+			}
+			case Mode.LastStand:
+			{
+				// Both fists high on the shaft, the trident straight rear over his head with the crystal blazing.
+				var rear = Ease( u / 0.8f );
+				var k = MathX.Clamp( u / LastStandCharge, 0f, 1f );
+				var quiver = MathF.Sin( t * (20f + 30f * k) ) * 0.04f * k;
+				raiseR = raiseR.Lerp( new Vector3( 0.2f, 0f, 2.95f + quiver ), rear );
+				raiseL = raiseL.Lerp( new Vector3( 0.2f, 0f, -2.95f - quiver ), rear );
+				foreR0 = foreR0.Lerp( new Vector3( 0.35f, 0f, 0f ), rear );
+				foreL0 = foreL0.Lerp( new Vector3( 0.35f, 0f, 0f ), rear );
+				point = Vector3.Up;
+				break;
+			}
+			case Mode.Stunned:
+			{
+				// Arms hanging, the trident drooping toward the floor.
+				var reel = Ease( u / 0.4f ) * (1f - Ease( (u - LastStandStun + 0.6f) / 0.6f ));
+				raiseR = raiseR.Lerp( new Vector3( -0.15f, 0f, 0.2f ), reel );
+				raiseL = raiseL.Lerp( new Vector3( -0.15f, 0f, -0.2f ), reel );
+				foreR0 = foreR0.Lerp( new Vector3( 0.25f, 0f, 0f ), reel );
+				foreL0 = foreL0.Lerp( new Vector3( 0.25f, 0f, 0f ), reel );
+				point = point.Lerp( (Vector3.Down * 0.7f + -GlobalBasis.Z).SafeNormal(), reel );
+				snap = 1f - MathF.Exp( -3f * dt );
+				break;
+			}
 			case Mode.Vanish:
 			case Mode.Appear:
 				raiseR = raiseR.Lerp( new Vector3( 0.3f, 0f, 1.5f ), spin );
@@ -274,12 +404,18 @@ public partial class Poseidon
 	}
 
 	/// <summary>
-	/// The trident in his fist, gripped at the middle of the shaft, swinging smoothly to where it should point, and
+	/// The trident in his fist, gripped low on the shaft near the butt, swinging smoothly to where it should point, and
 	/// never through his own arm: when it would lie along the forearm it is leant away (the lower end outward).
 	/// </summary>
+	const float GripLow = 0.27f;   // model units from the shaft's middle toward the butt (the butt cap is at 0.45)
+
 	void HoldTrident( Vector3 point, float dt )
 	{
-		tridentPoint = tridentPoint.Slerp( point.SafeNormal(), 1f - MathF.Exp( -12f * dt ) ).SafeNormal();
+		// Lerp then normalise: a slerp between opposite directions (the Riptide's sweep, a trident driven down from overhead)
+		// has no axis and throws.
+		var aim = point.SafeNormal();
+		if ( aim.Dot( tridentPoint ) < -0.9f ) aim = (aim - GlobalBasis.Z.Normalized() * 0.5f).SafeNormal();
+		tridentPoint = tridentPoint.Lerp( aim, 1f - MathF.Exp( -12f * dt ) ).SafeNormal();
 		if ( tridentPoint == Vector3.Zero ) tridentPoint = Vector3.Up;
 		var forearm = (HandAt - foreR.GlobalPosition).SafeNormal();
 		var held = tridentPoint;
@@ -293,6 +429,8 @@ public partial class Poseidon
 		palm = (palm - forearm * palm.Dot( forearm )).SafeNormal();
 		if ( palm == Vector3.Zero ) palm = outward;
 		var grip = HandAt + palm * 0.14f * Size * MathF.Max( 0.02f, shown );
-		heldTrident.GlobalTransform = new Transform3D( Shapes.LookAt( held, GlobalBasis.Z ).Scaled( Vector3.One * 3.2f * Size * MathF.Max( 0.02f, shown ) ), grip );
+		var scale = 3.2f * Size * MathF.Max( 0.02f, shown );
+		// Held low on the shaft, just above the butt cap (user's ask 12/7): the model's origin sits GripLow ahead of the fist.
+		heldTrident.GlobalTransform = new Transform3D( Shapes.LookAt( held, GlobalBasis.Z ).Scaled( Vector3.One * scale ), grip + held * GripLow * scale );
 	}
 }

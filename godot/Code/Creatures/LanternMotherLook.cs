@@ -31,6 +31,7 @@ public partial class LanternMother
 	CreaturePart lure2Part;
 	float jawOpen, jawVel, lurePulse, lureVel, lureDrop, lureDropVel, pitch, pitchVel, shake, wake, grow;
 	float puff, puffVel;   // the Snuffing Breath: she swells drawing the water in, and empties as she blows
+	float flare, flareVel, roll, rollVel, lastYaw, sunGlow, dim;   // fins spread or wrapped, banking into turns, the Drowned Sun, gone dark
 
 	static readonly Vector3 Hinge = new( 0f, -0.32f, -0.12f );
 	static readonly Vector3 StalkBase = new( 0f, 0.82f, -0.38f );
@@ -220,28 +221,85 @@ public partial class LanternMother
 			Act.Snap => a < SnapWindUp ? 1.15f : 0.1f,
 			Act.Brood => 0.5f,
 			Act.Unveil => 0.9f,
+			Act.Sunrise => a < RiseAt ? 0.4f : 1.2f,
+			Act.Wisps => a < 0.9f ? 0.7f : 0.3f,
+			Act.Gulp => a < GulpWindUp ? 1f : a < GulpWindUp + GulpTime ? 1.3f : a < GulpWindUp + GulpTime + 0.5f ? 0f : 1f,
+			Act.Spores => 0.5f,
+			Act.Hunt => HuntTell ? 1.2f : 0.1f,
+			Act.LastLight => 0.25f + 0.5f * LastLightCharge,
+			Act.Stunned => 0.75f + 0.1f * MathF.Sin( t * 3f ),
 			_ => 0.12f + 0.06f * MathF.Sin( t * 0.9f ),
 		};
 		if ( bitAt > Clock.Now - 0.3 ) jawWant = 0f;
-		SmoothKit.Spring( ref jawOpen, ref jawVel, jawWant, act == Act.Lunge ? 4f : 2.2f, 0.6f, dt );
-		var pulseWant = act == Act.Lure ? 1f : act == Act.LightsOut && a < 1.4f ? 1.4f : 0f;
+		SmoothKit.Spring( ref jawOpen, ref jawVel, jawWant, act is Act.Lunge or Act.Gulp or Act.Hunt ? 4f : 2.2f, 0.6f, dt );
+		var pulseWant = act switch
+		{
+			Act.Lure => 1f,
+			Act.LightsOut => a < 1.4f ? 1.4f : 0f,
+			Act.Sunrise => a < RiseAt ? 1.6f : 0.4f,
+			Act.Wisps => a < 0.9f ? 1.3f : 0f,
+			Act.Spores => a < SporeCast ? 1.3f : 0f,
+			Act.Hunt => HuntTell ? 1.6f : 0f,
+			Act.LastLight => 0.6f + 1.6f * LastLightCharge,
+			Act.Unveil => a < 1.2f ? 0.8f : 0f,
+			_ => 0f,
+		};
 		SmoothKit.Spring( ref lurePulse, ref lureVel, pulseWant, 2f, 0.6f, dt );
 		var dropWant = act == Act.Brood ? 1f : 0f;
 		SmoothKit.Spring( ref lureDrop, ref lureDropVel, dropWant, 1.5f, 0.8f, dt );
-		var pitchWant = act == Act.Lunge && a >= LungeWindUp ? 0.12f : act == Act.Lunge ? -0.18f : act == Act.Brood ? -0.1f : 0f;
-		SmoothKit.Spring( ref pitch, ref pitchVel, pitchWant, 1.6f, 0.6f, dt );
-		shake = act is Act.Brood or Act.Unveil ? 1f : MathX.Approach( shake, 0f, dt * 3f );
+		var pitchWant = act switch
+		{
+			Act.Lunge => a >= LungeWindUp ? 0.12f : -0.18f,
+			Act.Brood => -0.1f,
+			Act.Breath => a < BreathWindUp ? 0.15f : -0.08f,
+			Act.Unveil => a < 1.2f ? -0.25f : 0.2f,
+			Act.Sunrise => a < RiseAt ? -0.32f : 0.3f,
+			Act.Gulp => a < GulpWindUp + GulpTime ? -0.06f : -0.16f,
+			Act.Hunt => HuntTell ? 0.1f : -0.12f,
+			Act.LastLight => -0.38f,
+			Act.Stunned => 0.28f,
+			_ => 0f,
+		};
+		SmoothKit.Spring( ref pitch, ref pitchVel, pitchWant, act is Act.Sunrise or Act.Unveil or Act.Hunt ? 3f : 1.6f, 0.6f, dt );
+		var shaking = act is Act.Brood or Act.Unveil || (act == Act.Sunrise && a < RiseAt) || (act == Act.Gulp && a >= GulpWindUp && a < GulpWindUp + GulpTime) || act == Act.LastLight;
+		shake = shaking ? (act == Act.LastLight ? 0.4f + LastLightCharge : 1f) : MathX.Approach( shake, 0f, dt * 3f );
+		// Fins: spread wide to show off or swell, wrapped forward to curl in.
+		var flareWant = act switch
+		{
+			Act.Lure or Act.Unveil or Act.Wisps or Act.Spores => 1f,
+			Act.Breath => a < BreathWindUp ? 1f : -0.4f,
+			Act.Gulp => a < GulpWindUp + GulpTime ? 0.8f : -0.3f,
+			Act.Lunge => a < LungeWindUp ? 0.6f : -0.7f,
+			Act.Sunrise => a < RiseAt ? -1f : 1.3f,
+			Act.LastLight => -1f,
+			Act.Hunt => -0.6f,
+			Act.Stunned => 0.3f + 0.3f * MathF.Sin( t * 2f ),
+			_ => 0f,
+		};
+		SmoothKit.Spring( ref flare, ref flareVel, flareWant, 2.5f, 0.6f, dt );
+		// Banking into her turns.
+		var yaw = GlobalRotation.Y;
+		var yawRate = Mathf.Wrap( yaw - lastYaw, -MathF.PI, MathF.PI ) / MathF.Max( dt, 1e-4f );
+		lastYaw = yaw;
+		SmoothKit.Spring( ref roll, ref rollVel, MathX.Clamp( -yawRate * 0.18f, -0.35f, 0.35f ), 2f, 0.7f, dt );
+		sunGlow = MathX.Approach( sunGlow, Sun ? 1f : 0f, dt * 0.7f );
+		dim = MathX.Approach( dim, act == Act.Hunt && (float)sinceAct > 0.5f && !HuntTell ? 1f : act == Act.Stunned ? 0.7f : 0f, dt * 3f );
 		wake = MathX.Approach( wake, Unveiled ? 1.4f : 0.4f, dt * 0.6f );
 		grow = MathX.Approach( grow, Unveiled ? 1f : 0f, dt * 0.5f );
 
 		var swim = t * (2.2f + speed * 0.4f);
 		SmoothKit.Spring( ref puff, ref puffVel, act == Act.Breath && a < BreathWindUp ? 1f : 0f, act == Act.Breath && a >= BreathWindUp ? 6f : 2.5f, 0.55f, dt );
-		if ( !IsDead ) body.Scale = new Vector3( 1f + 0.14f * puff, 1f + 0.1f * puff, 1f + 0.06f * puff ) * Size;
-		body.Rotation = new Vector3( pitch + MathF.Sin( swim * 0.5f ) * 0.03f, MathF.Sin( swim ) * 0.05f + MathF.Sin( t * 30f ) * 0.02f * shake, MathF.Sin( t * 27f ) * 0.025f * shake );
+		if ( !IsDead ) body.Scale = Vector3.One * (1f + 0.11f * puff) * Size;   // evenly: Jolt refuses an uneven scale on her hit bodies
+		var stunSway = act == Act.Stunned ? MathF.Sin( t * 2.2f ) * 0.18f : 0f;
+		body.Rotation = new Vector3( pitch + MathF.Sin( swim * 0.5f ) * 0.03f, MathF.Sin( swim ) * 0.05f + MathF.Sin( t * 30f ) * 0.02f * shake, MathF.Sin( t * 27f ) * 0.025f * shake + roll + stunSway );
 		jaw.Rotation = new Vector3( jawOpen * 0.75f, 0f, 0f );
-		tailFin.Rotation = new Vector3( 0f, MathF.Sin( swim ) * (0.35f + MathF.Min( speed, 10f ) * 0.03f), 0f );
+		var beat = act is Act.Lunge or Act.Hunt ? 2.2f : act == Act.LastLight ? 0.4f : 1f;
+		tailFin.Rotation = new Vector3( 0f, MathF.Sin( swim * beat ) * (0.35f + MathF.Min( speed, 10f ) * 0.03f), act == Act.LastLight ? -0.5f : 0f );
 		for ( var i = 0; i < pectorals.Count; i++ )
-			pectorals[i].Rotation = new Vector3( MathF.Sin( swim * 1.3f + i * MathF.PI ) * 0.25f, 0f, 0f );
+		{
+			var side = i == 0 ? 1f : -1f;
+			pectorals[i].Rotation = new Vector3( MathF.Sin( swim * 1.3f * beat + i * MathF.PI ) * 0.25f * (1f - MathF.Abs( flare ) * 0.5f) - MathF.Max( 0f, -flare ) * 0.6f, side * flare * 0.35f, side * flare * 0.45f );
+		}
 		for ( var i = 0; i < veils.Count; i++ ) veils[i].Scale = Vector3.One * (1f + MathF.Sin( t * 1.7f + i ) * 0.04f);
 
 		// The stalk: a slow sway; raised and still while she lures; hanging low and still while she calls her brood.
@@ -261,12 +319,15 @@ public partial class LanternMother
 		// The lure's light: bright and pulsing while it hypnotises, dark when she is dead.
 		var lit = IsDead ? 0f : 1f;
 		var flicker = lureFlickerUntil > Clock.Now ? (MathF.Sin( t * 60f ) > 0f ? 0.2f : 1f) : 1f;
-		var energy = (4f + lurePulse * (5f + 3f * MathF.Sin( t * 9f ))) * lit * flicker;
+		var stunned = act == Act.Stunned ? (MathF.Sin( t * 23f ) > 0.6f ? 0.6f : 0.08f) : 1f;
+		var energy = (4f + 6f * sunGlow + lurePulse * (5f + 3f * MathF.Sin( t * 9f ))) * lit * flicker * stunned * (1f - 0.92f * dim);
 		lureLight.LightEnergy = energy;
-		lureGlow.EmissionEnergyMultiplier = (3f + lurePulse * 5f) * lit * flicker + 0.2f;
-		lure.Scale = Vector3.One * (1f + lurePulse * 0.35f + MathF.Sin( t * 9f ) * 0.08f * lurePulse);
+		lureLight.OmniRange = 22f + 18f * sunGlow;
+		lureGlow.EmissionEnergyMultiplier = (3f + 3f * sunGlow + lurePulse * 5f) * lit * flicker * stunned * (1f - 0.9f * dim) + 0.2f;
+		var charge = LastLightCharge;
+		lure.Scale = Vector3.One * (1f + 0.55f * sunGlow + charge * 0.9f + lurePulse * 0.35f + MathF.Sin( t * (9f + 20f * charge) ) * 0.08f * lurePulse);
 		lure2Light.LightEnergy = 2f * grow * lit;
-		skin.SetShaderParameter( "wake", wake + lurePulse * 0.3f );
+		skin.SetShaderParameter( "wake", (wake + lurePulse * 0.3f + sunGlow * 0.4f) * (1f - 0.95f * dim) );
 		skin.SetShaderParameter( "bruise", 1f - (health?.Fraction ?? 1f) );
 		skin.SetShaderParameter( "flash", MathX.Clamp( 1f - (float)sinceHit / 0.1f, 0f, 1f ) * 0.6f );
 		toothGlow.EmissionEnergyMultiplier = 0.6f + jawOpen * 1.4f;

@@ -292,6 +292,42 @@ public partial class AutoTest
 				await Shot( $"poseidon_swim_{f}" );
 			}
 		}
+		if ( OS.GetCmdlineUserArgs().Contains( "--storm" ) && IsInstanceValid( god ) )
+		{
+			// Phase 3 (user's ask 12/7: jaw dropping): the storm roar and each move, frames from a wide three-quarter view.
+			DevFlags.FreezeEnemies = false;
+			god.OnlyWhenTold = true;
+			god.Health.OnDamage( new DamageInfo { Damage = god.Health.Current - god.Health.MaxHealth * 0.4f } );
+			await Wait( 0.5f );
+			god.Health.OnDamage( new DamageInfo { Damage = god.Health.Current - god.Health.MaxHealth * 0.2f } );
+			foreach ( var (what, frames, gap) in new[] { ("storm", 6, 0.25f), ("lightning", 8, 0.18f), ("riptide", 8, 0.15f), ("maelstrom", 6, 0.5f), ("kraken", 8, 0.12f), ("laststand", 8, 1.1f) } )
+			{
+				if ( !IsInstanceValid( god ) ) break;
+				await Wait( 1.2f );
+				while ( IsInstanceValid( god ) && god.Busy ) await Wait( 0.2f );   // the last move played out
+				var ahead2 = -god.GlobalBasis.Z.Flat().Normalized();   // taken before the move: he may face straight up
+				var right2 = god.GlobalBasis.X.Flat().Normalized();
+				god.ForceAttack( what );
+				for ( var f = 0; f < frames; f++ )
+				{
+					var g = god.GlobalPosition;
+					FreeView( g + (right2 * 0.7f + ahead2).Normalized() * 12f + Vector3.Down * 1.5f, g + Vector3.Up * 1.5f );
+					await Wait( gap );
+					await Shot( $"poseidon_p3_{what}_{f}" );
+				}
+				if ( what == "laststand" && IsInstanceValid( god ) )
+				{
+					god.ReceiveShot( Poseidon.CrystalIndex, god.Health.MaxHealth, Vector3.Forward, god.GlobalPosition, god.GlobalPosition, null, false );
+					for ( var f = 0; f < 4; f++ )
+					{
+						var g = god.GlobalPosition;
+						FreeView( g + (right2 * 0.7f + ahead2).Normalized() * 17f + Vector3.Up, g + Vector3.Up );
+						await Wait( 0.5f );
+						await Shot( $"poseidon_p3_stunned_{f}" );
+					}
+				}
+			}
+		}
 		DevFlags.FreeCam = false;
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();

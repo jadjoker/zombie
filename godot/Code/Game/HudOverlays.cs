@@ -118,6 +118,35 @@ public partial class HudOverlays : Control
 	Jetpack Jet => player?.Controller?.GetNodeOrNull<Jetpack>( "Jetpack" );
 	static MC61 Boss => MC61.All.FirstOrDefault( b => !b.IsDead );
 
+	/// <summary> A boss with a health bar is alive (the same list as the bars below); the boss song plays while it is. </summary>
+	public static bool BossUp => Alive( MC61.All ) || Alive( DeepDiver.All ) || Alive( LighthouseHermit.All ) || Alive( KingRaymond.All )
+		|| Alive( LanternMother.All ) || Alive( Leviathan.All ) || Alive( MermaidQueen.All ) || Alive( DaveyJones.All ) || Alive( Poseidon.All )
+		|| Alive( Kraken.All );
+
+	/// <summary> The furthest phase of any living boss (1 for one with no phases): the boss song plays faster in each. </summary>
+	public static int BossPhase
+	{
+		get
+		{
+			var phase = 1;
+			foreach ( var k in KingRaymond.All ) if ( Up( k ) ) phase = Math.Max( phase, k.KingPhase );
+			foreach ( var l in Leviathan.All ) if ( Up( l ) ) phase = Math.Max( phase, l.Phase );
+			foreach ( var p in Poseidon.All ) if ( Up( p ) ) phase = Math.Max( phase, p.Phase );
+			foreach ( var d in DeepDiver.All ) if ( Up( d ) ) phase = Math.Max( phase, d.Phase );
+			foreach ( var q in MermaidQueen.All ) if ( Up( q ) ) phase = Math.Max( phase, q.Phase );
+			foreach ( var m in LanternMother.All ) if ( Up( m ) ) phase = Math.Max( phase, m.Phase );
+			return phase;
+		}
+	}
+
+	static bool Up( Creature c ) => GodotObject.IsInstanceValid( c ) && !c.IsDead;
+
+	static bool Alive<T>( List<T> list ) where T : Creature
+	{
+		foreach ( var c in list ) if ( GodotObject.IsInstanceValid( c ) && !c.IsDead && c.Health is not null ) return true;
+		return false;
+	}
+
 	static void Show( ColorRect rect, float opacity )
 	{
 		rect.Visible = opacity > 0.001f;
@@ -361,15 +390,15 @@ public partial class HudOverlays : Control
 		else if ( KingRaymond.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } king )
 			BossBar( 0f, king.KingPhase >= 2 ? "KING R. ROCKEFELLER  CRUDE AWAKENING" : "KING R. ROCKEFELLER", king.Health.Fraction, KingGold, new Color( "fff1b8" ), numeral: "IV", marks: KingMarks );
 		else if ( LanternMother.All.FirstOrDefault( m => !m.IsDead ) is { Health: not null } mother )
-			BossBar( 0f, "THE LANTERN MOTHER", mother.Health.Fraction, MotherGlow, new Color( "f0ffd8" ) );
+			BossBar( 0f, mother.Sun ? "THE LANTERN MOTHER  THE DROWNED SUN" : mother.Unveiled ? "THE LANTERN MOTHER  UNVEILED" : "THE LANTERN MOTHER", mother.Health.Fraction, MotherGlow, new Color( "f0ffd8" ), marks: MotherMarks );
 		else if ( Leviathan.All.FirstOrDefault( l => !l.IsDead ) is { Health: not null } leviathan )
 			BossBar( 0f, leviathan.Phase >= 2 ? "THE LEVIATHAN  THE DEEP RAGES" : "THE LEVIATHAN", leviathan.Health.Fraction, LeviathanBlue, new Color( "c8f0ff" ), marks: LeviathanMarks );
 		else if ( MermaidQueen.All.FirstOrDefault( q => !q.IsDead ) is { Health: not null } queen )
-			BossBar( 0f, "THE MERMAID QUEEN", queen.HealthFraction, QueenPink, new Color( "ffd6f6" ) );
+			BossBar( 0f, queen.Empress ? "THE MERMAID QUEEN  EMPRESS OF THE DEEP" : queen.Ascended ? "THE MERMAID QUEEN  ASCENDED" : "THE MERMAID QUEEN", queen.HealthFraction, QueenPink, new Color( "ffd6f6" ), marks: QueenMarks );
 		else if ( DaveyJones.All.FirstOrDefault( g => !g.IsDead ) is { Health: not null } davey )
 			BossBar( 0f, "DAVEY PHONE HOME", davey.HealthFraction, new Color( "5cff6e" ), new Color( "d4ffd0" ) );
 		else if ( Poseidon.All.FirstOrDefault( p => !p.IsDead ) is { Health: not null } poseidon )
-			BossBar( 0f, poseidon.Phase >= 2 ? "POSEIDON  WRATH OF THE SEA" : "POSEIDON", poseidon.HealthFraction, new Color( "2fe0c8" ), new Color( "b8fff4" ), marks: PoseidonMarks );
+			BossBar( 0f, poseidon.Phase >= 3 ? "POSEIDON  LORD OF THE DEEP" : poseidon.Phase >= 2 ? "POSEIDON  WRATH OF THE SEA" : "POSEIDON", poseidon.HealthFraction, new Color( "2fe0c8" ), new Color( "b8fff4" ), marks: PoseidonMarks );
 		else if ( Kraken.All.FirstOrDefault( k => !k.IsDead ) is { Health: not null } kraken )
 		{
 			BossBar( 28f, "KRAKEN", kraken.Health.Fraction, new Color( "3fd84f" ), new Color( "c4ffb0" ), kraken.HelmetOn ? kraken.HelmetFraction : -1f );
@@ -566,7 +595,9 @@ public partial class HudOverlays : Control
 	static readonly float[] DiverMarks = { DeepDiver.Phase2At, DeepDiver.Phase3At };
 	static readonly float[] KingMarks = { Stingray.Phase2At };
 	static readonly float[] LeviathanMarks = { Leviathan.Phase2At };
-	static readonly float[] PoseidonMarks = { Poseidon.Phase2At };
+	static readonly float[] MotherMarks = { 0.5f, LanternMother.SunAt };
+	static readonly float[] QueenMarks = { 0.5f, MermaidQueen.EmpressAt };
+	static readonly float[] PoseidonMarks = { Poseidon.Phase2At, Poseidon.Phase3At };
 
 	/// <summary>
 	/// The Deep Diver's bar (playtest: hard to follow the phases and what to do): the phase in the title, marks on the bar

@@ -63,7 +63,7 @@ public partial class LanternMother : Creature
 	/// <summary> Tests: what she has done. </summary>
 	public static int Snuffs, Relights, LureBites, LureBreaks, Lunges, LungeHits, Breaths, LanternsOut, Snaps, SnapHits, Broods, HookShots, HookCatches, HookSnaps, HookBites, Unveils;
 
-	public enum Act { Arrive, Swim, LightsOut, Lure, Lunge, Breath, Brood, Hooks, Unveil, Snap }
+	public enum Act { Arrive, Swim, LightsOut, Lure, Lunge, Breath, Brood, Hooks, Unveil, Snap, Sunrise, Wisps, Gulp, Spores, Hunt, LastLight, Stunned }
 	Act act = Act.Arrive;
 	Act last = Act.Swim;
 	TimeSince sinceAct, sinceHit = 99f, sinceSnap = 99f;
@@ -87,7 +87,7 @@ public partial class LanternMother : Creature
 	void Say( string line ) { Line = line; TimeSinceLine = 0f; }
 
 	public Act Doing => act;
-	public bool MouthOpen => act == Act.Lunge;
+	public bool MouthOpen => act == Act.Lunge || (act == Act.Gulp && (float)sinceAct >= GulpWindUp * 0.5f) || act == Act.Stunned;
 	public int HooksOut => hooks.Count;
 	public IReadOnlyList<MotherHook> Hooks => hooks;
 
@@ -114,6 +114,7 @@ public partial class LanternMother : Creature
 		hooks.Clear();
 		if ( All.Count <= 1 ) { skylightOutUntil = -9; StepSkylight(); }
 		if ( pathMark is not null && IsInstanceValid( pathMark ) ) pathMark.QueueFree();
+		SunCleanup();
 		if ( !IsDead ) { darkUntil = -9; snuff = 0f; }
 	}
 
@@ -166,7 +167,9 @@ public partial class LanternMother : Creature
 		if ( All.Count > 0 && All[0] == this ) { StepDark( dt ); StepSkylight(); }
 		Pose( t, dt, velocity.Length() );
 		Effects( dt );
+		Flair( dt );
 		if ( IsDead ) return;
+		SunEffects( dt );
 		if ( Puppet ) { PuppetMoves(); return; }
 		if ( Frozen ) return;
 		Think( dt );
@@ -188,6 +191,7 @@ public partial class LanternMother : Creature
 			{
 				wish = Circle( prey, dt );
 				if ( !Unveiled && health.Fraction <= 0.5f ) { Begin( Act.Unveil ); break; }
+				if ( SunChecks() ) break;
 				// Too close between moves: she snaps at them.
 				if ( prey is not null && !OnlyWhenTold && sinceSnap > SnapCooldown && (prey.RealPosition + Vector3.Up - MouthAt).Length() < SnapRange ) { Begin( Act.Snap ); break; }
 				if ( prey is not null && !OnlyWhenTold && Clock.Now >= nextAttack ) Begin( Pick() );
@@ -300,6 +304,9 @@ public partial class LanternMother : Creature
 				if ( !struck && a >= 1.2f ) { struck = true; Unveiled = true; Unveils++; ShedVeils(); Sfx.Play( "mother_unveil", GlobalPosition, 1.5f, 1f ); AlienBlast.Spawn( GetTree().CurrentScene, body.GlobalPosition, 1f ); }
 				if ( a >= 2.6f ) Done( 1.5f );
 				break;
+			default:
+				SunThink( prey, a, dt, ref wish, ref hover );
+				break;
 		}
 		Move( wish, hover, dt );
 	}
@@ -311,11 +318,12 @@ public partial class LanternMother : Creature
 		act = Act.Swim;
 		sinceAct = 0f;
 		struck = false;
-		nextAttack = Clock.Now + (rest >= 0f ? rest : BossPace.Next() * (Unveiled ? 0.75f : 1f));
+		nextAttack = Clock.Now + (rest >= 0f ? rest : BossPace.Next() * (Sun ? 0.65f : Unveiled ? 0.75f : 1f));
 	}
 
 	Act Pick()
 	{
+		if ( Sun ) return SunPick();
 		var pool = new List<Act> { Act.Lure, Act.Lunge, Act.Hooks, Act.Breath };
 		if ( !Dark ) pool.Add( Act.LightsOut );
 		if ( Broodlings() < MaxBrood ) pool.Add( Act.Brood );
@@ -342,6 +350,7 @@ public partial class LanternMother : Creature
 			case Act.Brood: Say( "BROOD CALL" ); Sfx.Play( "mother_brood", GlobalPosition, 1.3f, 1f ); break;
 			case Act.Hooks: Say( "HOOK VOLLEY" ); break;
 			case Act.Unveil: Say( "UNVEILED" ); Sfx.Play( "mother_roar", GlobalPosition, 1.6f, 0.7f ); break;
+			default: BeginSun( next ); break;
 		}
 	}
 
@@ -349,6 +358,7 @@ public partial class LanternMother : Creature
 	public void Force( Act next )
 	{
 		if ( next == Act.Unveil && Unveiled ) return;
+		if ( next == Act.Sunrise && Sun ) return;
 		Begin( next );
 	}
 
@@ -664,12 +674,14 @@ public partial class LanternMother : Creature
 		if ( act == Act.LightsOut && !struck && a >= 1.4f ) { struck = true; Say( "LIGHTS OUT" ); Sfx.Play( "mother_snuff", GlobalPosition, 1.4f, 1f ); }
 		if ( act == Act.Unveil && !struck && a >= 1.2f ) { struck = true; Unveiled = true; ShedVeils(); }
 		hooks.RemoveAll( h => !IsInstanceValid( h ) || h.Finished );
+		SunPuppet( a );
 	}
 
 	public override void NetWrite( List<float> s )
 	{
 		s.Add( (int)act ); s.Add( (float)sinceAct ); s.Add( target.X ); s.Add( target.Y ); s.Add( target.Z );
 		s.Add( (float)MathF.Max( 0f, (float)(darkUntil - Clock.Now) ) ); s.Add( Unveiled ? 1f : 0f ); s.Add( locked ? 1f : 0f );
+		SunWrite( s );
 	}
 
 	public override void NetRead( ReadOnlySpan<float> s )
@@ -680,6 +692,7 @@ public partial class LanternMother : Creature
 		darkUntil = s[5] > 0f ? Clock.Now + s[5] : Math.Min( darkUntil, Clock.Now );
 		if ( s[6] > 0.5f && !Unveiled ) { Unveiled = true; ShedVeils(); }
 		locked = s[7] > 0.5f;
+		if ( s.Length > 8 ) SunRead( s[8..] );
 		var changed = next != act;
 		if ( changed ) Begin( next );
 		NetTimer( ref sinceAct, s[1], changed );
@@ -693,6 +706,7 @@ public partial class LanternMother : Creature
 		if ( IsDead ) return;
 		NoteShot( direction, position, origin );
 		sinceHit = 0f;
+		if ( SunShot( index, damage ) ) { shooter?.RewardHit( false, false, scoreHit ); return; }
 		if ( index == 9 )
 		{
 			// A hook's line: shot through, it snaps (she takes a little).
@@ -710,7 +724,7 @@ public partial class LanternMother : Creature
 		};
 		var weak = WeakSpot( index );
 		var wasAlive = !IsDead;
-		var dealt = damage * scale;
+		var dealt = damage * scale * SunScale( index );
 		health.OnDamage( new DamageInfo { Damage = dealt, Position = position, Origin = origin, Attacker = shooter } );
 		if ( index is 4 or 10 ) LureHit( dealt );
 		if ( gibs++ % 3 == 0 ) GibKit.Chips( Gibs, position, -direction, direction, weak ? 0.25f : 0.15f, 1, 0.6f );
@@ -724,7 +738,8 @@ public partial class LanternMother : Creature
 	{
 		if ( Puppet || health is null ) return;
 		lureDamage += dealt;
-		if ( Dark && lureDamage >= health.MaxHealth * RelightShare )
+		LastLightLure( dealt );
+		if ( Dark && !Sun && lureDamage >= health.MaxHealth * RelightShare )
 		{
 			darkUntil = Clock.Now;
 			lureDamage = 0f;
@@ -748,6 +763,7 @@ public partial class LanternMother : Creature
 	{
 		RaiseKilled();
 		foreach ( var h in hooks ) if ( IsInstanceValid( h ) ) h.Snap();
+		SunCleanup();
 		// Her lure goes out and every moss lamp comes back on at once.
 		darkUntil = -9;
 		snuff = 0f;

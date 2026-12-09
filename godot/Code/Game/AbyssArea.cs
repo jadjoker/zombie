@@ -27,6 +27,7 @@ public static class AbyssArea
 		}
 
 		SeaTerrain.Area = SeaTerrain.Caves;
+		DiveCrater.ClearAll( level.GetTree() );   // the craters belong to the old ground
 		ShipWreck.Clear();
 		foreach ( var pad in level.FindChildren( "*", "Node3D", true, false ).OfType<Teleporter>().Where( t => t.Arrival ).ToList() )
 		{

@@ -217,7 +217,7 @@ public partial class PlayerWeapon
 	void Barnacle( Creature c )
 	{
 		var n = Skill( SkillId.BarnacleCrust );
-		if ( n > 0 && !c.IsDead ) Affliction.Apply( c, Affliction.Kind.Bleed, KrakenFx.BarnaclePer * n * UpgradeScale, KrakenFx.BarnacleTime, controller );
+		if ( n > 0 && !c.IsDead ) Affliction.Apply( c, Affliction.Kind.Bleed, KrakenFx.BarnaclePer * n * UpgradeScale, KrakenFx.BarnacleTimeAt( n ), controller );
 	}
 
 	// ---- Right click: Cast Anchor (tap) or Sunken Ship (hold, once unlocked) ----

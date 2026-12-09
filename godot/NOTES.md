@@ -200,6 +200,14 @@ line here with every change.
   (drop more .mp3 or .ogg files in and they join; playtest 12/3: the three old songs are gone, the user's own
   `dock_song.mp3` is the only one and repeats when it ends; replaced by the user's new version 12/4), on its own `Music` bus with the pause menu's Music volume slider (0 to 50%, `GameSettings.MusicMax`; 12/4, the old 100% was too loud, so the old 50% is now the top; default 35%); the
   dock builds the radio model (`Tools/blender/dock_props.py`, `DOCK_ONLY=radio`) on the hut table and starts it. Test: `--radio`.
+  Boss song (12/7, the user's track, new version 12/8 `assets/boss_music/boss_song.mp3`, kept out of `assets/music` so it never shuffles in):
+  while any boss with a health bar lives (`HudOverlays.BossUp`, the same bosses as the bars, looked at 4 times a second)
+  the radio fades out (`Radio.RadioOut` 1 s) and pauses in place, and the boss song fades in (`BossIn` 1.5 s) on a loop.
+  When the boss dies it fades out (`BossOut` 3 s), then the radio fades back in from where it was (`RadioIn` 2.5 s). Dying
+  cuts both; a respawn mid fight brings the boss song back. Each boss phase past the first plays it `PhaseSpeedUp` 10%
+  faster and so higher (12/7, user's pick: phase 2 1.1x, the Deep Diver's phase 3 1.2x; `HudOverlays.BossPhase` reads
+  King Raymond, the Leviathan, Poseidon and the Diver), blended over `PitchBlend` 1.5 s, back to 1x for the next fight.
+  Test: `--bossmusic`.
 - A dead player has no gun, HUD or input: `PlayerSurvivor.LocalDead` gates them, and `PlayerRig.DeathCamera` (through
   `PlayerController.CameraOverride`) watches the ragdoll. Test for board items #31 to #40: `--board1` (needs a window).
 - Rocky Shark (issue #29): a stone-plated serpent in `Code/Creatures/RockyShark.cs`, model from
@@ -239,13 +247,16 @@ line here with every change.
 - The teleporter and the wreck site (issue #35): after wave 10 `Teleporter.cs` zaps in near the landing spot on clear
   ground (`FindSpot`), and wave 11 waits (`WaveDirector.TeleportAfterWave`, `WaitingForTeleport`) until the player uses
   it. `AreaTwo.Go` rebuilds the ground in place as area 2 (`SeaTerrain.Area`): a flat plain with the sunken liner
-  (`ShipWreck.cs`, after the Titanic: heeled 27 degrees, three decks joined by ramps, cabins, a dining saloon, a kitchen,
+  (`ShipWreck.cs`, after the Titanic: heeled 23 degrees (`Roll`; 27 before 12/8, user's ask: more upright, everything on it follows `Frame`), three decks joined by ramps, cabins, a dining saloon, a kitchen,
   broken windows and a breach; boxes merged into a few meshes with box colliders), rebakes the navmesh and starts
   wave 11. Teleporting fades to black behind `LoadingScreen` (a drawn postcard of the dock, the destination, a tip).
   Invisible walls (playtest #27): props `AreaTwo.Go` moves take their colliders along (cleared props free theirs); a grown
   rim cliff keeps its collider's old size (growing it too, remade or scaled, broke the wreck's navmesh: the ship's rooms
   became unreachable). `--teleport` checks no prop collider is left off its prop (`CheckSolidsOnProps`). A game over there reloads the level. Dev menu: World, Waves, Clear wave 10. Test: `--teleport` (shots
-  need a window).
+  need a window). Sand under the ship (12/8, user's ask: it came up into the hold): `ShipWreck.SandCap` keeps the ground under
+  wherever a vertical line meets the hull (the low side leans out over the sand), except the breach ramp; `--teleport`
+  checks no floor has sand above it. The mound in the hold was the liner crash's dive craters (built in area 1, left
+  on the wreck site): `DiveCrater.ClearAll` (group `dive_crater`) clears them on every area change.
 - Playtest batch (wreck site and combat): `VegetationColliders.cs` makes kelp (a stem cylinder), coral, boulders, reef and
   cliffs solid from their own meshes after placement (before the navmesh); cliffs and reef rocks are solid all the way
   through (`Wedges`: each skin piece joined to the rock's middle; they used to be hollow shells with gaps on top that
@@ -380,9 +391,20 @@ line here with every change.
   6 s, `SkylightOut`), a snap at anyone within `SnapRange` of her mouth between moves (`Act.Snap`, `SnapCooldown`; not a paced move), Brood Call (young anglers through `WaveDirector.SpawnAt`, at most `MaxBrood`; the lure
   hangs low and takes `BroodLureMultiplier`), Hook Volley (`HookCount` `MotherHook`s in a fan; a hook reels a player to her mouth for a
   bite; shooting a hook, part 9, snaps its line, so does `HookBreakShare` of her health). At half health she is Unveiled (veils torn off,
-  a second lure, part 10, shorter rests, longer dark). Dead, every lamp comes back on at once and she bursts (`BossBurst`). Sounds
+  a second lure, part 10, shorter rests, longer dark). Phase 3 (user's ask 12/8, `LanternMotherSun.cs`): at `SunAt` (25%)
+  the Drowned Sun (her lure swells into a sun, the Abyss stays dark and the skylight out for the rest of the fight, shots
+  no longer relight it; rests 0.65 of `BossPace`; boss bar "THE DROWNED SUN", `Phase` 3 for the boss song), and four new
+  moves join her bag: Will-o'-Wisps (`MotherWisp`, 8 false lures home in on players and burst, parts 40+, shot they pop,
+  kept under the roof and out of the rock), Abyssal Gulp (inhales players in front to her mouth, mouth triple, then a
+  cone of bone shards that cover stops), Spore Fall (`SporeDrop`, rings round each player, only where nothing is overhead,
+  then spores burst), Dark Hunt (she goes dark and strikes from behind 3 times; her lure flashes first;
+  `LanternFlicker` makes the robot's `HipLantern` gutter when she's near). At `LastLightAt` (10%, user's ask 12/8, was 6%) the Last Light: she
+  curls round her charging lure; `LastLightShare` shot into it stuns her (`StunTime`, `StunMultiplier`), else it blasts
+  everyone who can see it (hide behind rock); again after `LastLightAgain`. Animation pass: her fins spread or wrap,
+  she banks into turns and pitches per move (`LanternMotherLook.cs`), and every move has effects (`LanternMotherFlair.cs`).
+  Her swell scales evenly now (Jolt refused the uneven scale on her hit bodies). Dead, every lamp comes back on at once and she bursts (`BossBurst`). Sounds
   `mother_*`. Joiners get her move, the dark and the unveil in the snapshot; their hooks are harmless copies. She hovers at least `Belly` (her model's depth under her
-  middle, measured at setup) over the floor (playtest 12/2: her belly went into the sand). Test: `--lanternmother`.
+  middle, measured at setup) over the floor (playtest 12/2: her belly went into the sand). Test: `--lanternmother` (phase 3 too); `--netsoak` with `--area caves` runs her on a joiner.
   The Cave Warden (`Creatures/CaveWarden.cs`, the Blind Warden made an Abyss mob at half size then 5% up, feelers half as long, user's asks; `EnemyKind.Warden`,
   `WaveDirector.WardenChance` 10% of Abyss waves, at most `MaxWardens` 2, health `WardenBaseHealth` + `WardenHealthPerWave`): the old
   boss's model drawn at `Size` 0.525 under a "Rig" node, with two glowing alien eyes now (part 7) instead of the sealed ones; no hearing.
@@ -467,6 +489,8 @@ line here with every change.
   staircase). An ammo station (`BuyStation.CreateShipAmmoStation`, 250, brass) stands in the dining saloon against the high
   side (`ShipWreck.AmmoLocal`), leaning with the ship; it is not in the "buy_station" group, so it stays with the ship when
   the level's stations move. Test: `--shipfights`.
+  In the ship stage nothing spawns until a room is on the navmesh (it bakes just after the stage starts): before, an early
+  spawn fell back to the sea outside the ship. `--crew`, `--shipfights` and `--shipkeys` wait for it (`WaitForShipNav`); all three were flaky in CI. `--crew` gives the cook and steward 6 goes at their throws (a table can block one from where it rose).
   `Nav.Path` into or out of the ship goes by `ShipWreck.Breach` in two searches: one search from the sand to a room ran past
   `SearchPolygons` ("not find the most reachable polygons") and the walker headed straight at the hull.
   The ship's light (12/6, user's ask: the wreck darker, the ship too dark inside and all one colour): `ShipMood` splits
@@ -524,6 +548,31 @@ line here with every change.
   comes up from a vanish ready to strike, vanishes more often, throws 5 tridents a volley and whirlpools in threes (joiners see
   the side ones as harmless `PoseidonVortex.Ghost`s), slams with two rings and keeps up to 8 seahorses. Test `--poseidon`
   checks a volley hits a player running sideways (2 of 3), the slam hurts, and phase 2 starts.
+  Third phase "Lord of the Deep" at `Phase3At` 25% (user's ask 12/7, was 20%; `PoseidonStorm.cs`; notch, bar name, boss song 20% faster):
+  a roar, a ring of bolts and whirlpools (`Storm`), green lightning flashing far off with thunder (`StormTick`), faster and closer
+  (`SwimSpeed` 8, `KeepAway` 10, rests x0.55). New moves (picked first by `StormAttack`): Trident Lightning (`StormMark`: 4 + one a
+  player circles of `LightningRadius` 2.6 m where they stand and will be, each struck `LightningWarn` 1.2 s later, `LightningGap`
+  0.3 s apart, `LightningDamage` 32); Riptide (`Riptide`: a current across the arena for `RiptideTime` 6 s, `RiptideAccel` 18,
+  streaks round the local player; he throws tridents while it runs); Maelstrom (one giant whirlpool `PoseidonVortex.Whirl` round
+  him for `MaelstromTime` 7 s, pulls within `MaelstromRadius` 32 m, `MaelstromDps` 30 in the middle 5 m, two seahorses); Last
+  Stand at `LastStandAt` 10% (user's ask 12/8; 6% before, 5% first; he rises and charges `LastStandCharge` 9 s in a green crystal on the trident, part `CrystalIndex` 7
+  with `LastStandShare` 2.5% of his health; his body takes x0.25 meanwhile; broken: `Stunned` `LastStandStun` 4 s, x1.5 damage;
+  not: `LastStandDamage` 75 to everyone within 80 m; again after `LastStandAgain` 25 s). Online: `StormWrite`/`StormRead` (bolt
+  spots, riptide, crystal health), `StormModeChange` shows the maelstrom, crystal, shatter or blast on joiners. Kraken's Call
+  (user's pick 12/7, `PoseidonKraken.cs`, `PoseidonTentacle`): he drives the trident down, green cracks open in the Atlantis floor
+  under the target and another player (alone: where they are heading); `Warn` 1.1 s later a tentacle bursts up. One that catches a
+  player (`GrabRadius` 1.9 m) lifts and squeezes them (`SqueezeDamage` 10 every 0.5 s, `HoldMax` 6 s) and his tridents go at them
+  (`HeldVictim`); mash jump `MashesNeeded` 8 or shoot its glowing green sucker (parts `TentacleIndex` 8 + slot, `TentacleShare`
+  0.5% of his health) to break free. One that catches no one stays `Linger` 5 s and lashes within `Reach` 4.5 m (`SwipeDamage` 18).
+  Joiners copy the tentacles from `KrakenWrite`/`KrakenRead`. Test `--poseidon` checks each move and the phase. In Atlantis (user's ask 12/7: nothing through the buildings) `OpenSpot` puts circles and
+  tentacles only on walkable floor with nothing over it (`BoltSky` 14 m, `TentacleSky` 6.5 m) and no wall within `TentacleClear`
+  1.1 m, moving them up to 3 / 4.5 m out from under cover or leaving them out (cover shelters you); bolts start under whatever is
+  over them (`SkyOver`); the Last Stand rise stops 4 m under a roof. Test `--poseidonatlantis` (under a roof and in the open).
+  Animation pass (user's ask 12/7, every move goes hard in all 3 phases): each phase 3 move has its own body and arm pose
+  (`PoseidonMotion.cs`); `MoveFx` (end of `PoseidonStorm.cs`) adds sparks, sky strikes, spray, bubble columns and floor
+  bolts to every move (summon, throw, slam, stab, appear grow from phase 2); `Eyes` lights his face from phase 2.
+  Frames: `--poseidongallery --storm --shots <dir>` (needs a window).
+  He holds the trident low on the shaft, just above the butt cap (`GripLow` 0.27 in `HoldTrident`, user's ask 12/7).
   Smooth pass (like the mermaids, on `SmoothKit`): `PoseidonLook.cs` builds him from a lofted torso, round-ended limbs,
   smooth balls and fans; a stern sea god's face (white eyes with glowing green irises and lids, brow ridge, nose, fin
   ears, knitting brows on pivots, moustache, a beard on a `Jaw` that drops when he roars), skinned hair and beard locks,
@@ -548,8 +597,18 @@ line here with every change.
   water roll out in a fan; jump them), Royal Guard (mermen through `WaveDirector.SpawnAt`, `Mermaid.Guard`, at most
   `MaxGuards`), Abyssal Gaze (eyes charge, a line marks the spot, then a beam drags after the player at `BeamTrack`, walls
   stop it). She dashes back to a player who runs. At half health she ascends (`Ascended`: crown grown, mouth split, faster,
-  more pearls and crescents). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
-  Test: `--queen` (`--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
+  more pearls and crescents). Phase 3 (user's ask 12/8, `MermaidQueenEmpress.cs`): at `EmpressAt` (25%) the Coronation
+  (curls in, crown bursts out, she is the `Empress`: faster, attacks 25% sooner, bag `EmpressAttacks`; boss bar "EMPRESS OF
+  THE DEEP", `Phase` 3 for the boss song). Mirror Court: two copies of her (`MakeCourt` duplicates her body, poses copied each
+  frame by `PoseMirrors`; no heart glow is the tell) circle the player with her and fling pearls; a shot copy (parts 20+)
+  shatters and costs her nothing. Coral Cage (`CoralCage`): spires burst up round a player (none through a wall, roofs cap
+  them, `Layers.Plant` solids), glow, then crush anyone left inside (`CageDamage`); shoot one (parts 30+) to break out.
+  Eclipse Gaze: four beams in a cross sweep along the floor, faster and faster; jump them. Swan Song at `SwanSongAt` (10%, user's ask 12/8, was 6%):
+  she rises and sings, pulls in hard and bites; `SwanChokeShare` shot into her throat breaks it and she is `Stunned`
+  (`SwanStun`, takes `ChokeMultiplier`), else she shrieks. Animation pass: every move has its own lean, arms, tail, hair,
+  mouth and eyes in `MermaidQueenMotion.cs`, and its effects in `MermaidQueenFlair.cs` (light drawn in, flashes, crown
+  shards, dizzy sparks). Sounds `queen_*` (`make_sounds.py`). Dev menu: Enemies (spawn; her moves), World, Waves.
+  Test: `--queen` (phase 3 too, and a cage under a roof; `--portrait` stops after the pictures; shots need a window); `--nettest` checks her pearls and riptide
   show on the joiner.
 - The Lighthouse Hermit (wave 10 boss, user's pick; `WaveDirector.LighthouseWave`, `LighthouseHealth` 7000 (8000 until playtest 11/30, then 5000, then 6400; 7000 in the boss health pass, #64; the tower kept at 3600), `EnemyKind.Lighthouse`, takes
   MC-51's place on the shore's last wave; MC-51 keeps wave 5 at 3500 (playtest 11/30: 3000 would be +9%), set in `levels/*.json` too, which override the code):
@@ -768,7 +827,7 @@ line here with every change.
   click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
   nearest the crosshair in a 22 degree cone out to `GripRange` 12 m, in sight; Long Reach +1.5 m a rank), wraps it with
   the squeeze's coil (`KrakenSqueeze.Hold`, `Gripping`: no crush, no stretch) and holds it 1.3 m off the floor
-  (`GripLift`), rising with the bar up to `GripRaise` 3.4 m more at red (user's ask; 2.4 before 12/6; the coil goes with it; kept 2 m under
+  (`GripLift`), rising with the bar up to `GripRaise` 3.4 m more at red, counted from the height it was grabbed at (12/8, user's ask; `gripStartUp`, was a set 1.3 m) (user's ask; 2.4 before 12/6; the coil goes with it; kept 2 m under
   any roof); the bar falling brings it back down. While held a small bar (64x6, under the crosshair, `WeaponHud`) fills green, yellow, red over
   `GripCycle` 0.9 s, then bounces back down and up again (`GripPower`); letting go (or after `GripMaxHold` 5 s) slams it
   down onto the floor (`Slam`, `KrakenFlight.Launch` down; a slam that would kill, damage x1.5 over its health, lands the
@@ -798,10 +857,10 @@ line here with every change.
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
   mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (83, 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4; the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
+  left click a slow swing (87, 12/8, +4; 83 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4; the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
-  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +10% damage, Broadside +4 degrees and +2%
+  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +11% damage (12/8, was +10%), Barnacle Crust bleeds `BarnacleTime` 3 s +0.5 s a rank (12/8, `BarnacleTimeAt`), Broadside +4 degrees and +2%
   knockback (12/4, was +10 and +5%), Quick Haul -5% swing and cast time (5 ranks each: 50%, 20 degrees and 10%, 25%). Long Chain casts +1 m a rank (+5 m, 12/4, was +10). A fish swarm can't be squeezed
   (12/4, `KrakenSqueeze.Grab`) but an eruption still throws it. Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
@@ -1049,6 +1108,12 @@ line here with every change.
   wreck or under its vines blocked it for good; now open water over a spot 4 m round them will do (`SkyNear`), it can start
   from 3 m (was 6: up close he only ever flicked; the climb backs off), and once it is twice `BombCooldown` overdue it
   comes before anything else, the flick too.
+  In the ship (12/7, issue #77: wave 15 is in the dining saloon and he never carpet bombed, his checks wanted 11 m of open
+  water): `BombRoom` lets him bomb under a ceiling from as high as it allows (`IndoorBombMin` 3.5 m over the player's floor),
+  the marks land on the deck (`CueGround`), not the sand under the hull. Sting rays in the ship (`Stingray.inShip`) ray
+  for the floor from their body's height, keep their ground within 1.2 x size of the floor under their middle (tables and
+  chandeliers under a wing had ratcheted him up through the roof and out of the ship), stay under the ceiling, and take
+  the heeled deck's plane as their worked out ground (`DeckAt`). `--kingray` stands the player in the saloon for "on his own".
 - Six-pack eels (`Creatures/SixPack.cs`, issue #63, "No Dumping"; user's ask: the floating spotted eel, the Bloober, becomes
   six small ones in a six-pack ring): the wave's `EnemyKind.Bloober` spawner makes a `SixPack` (one wave enemy, Bloober
   health), which makes six `Bloober`s with `Small` (`MakeSmall`: 7 segments, head 5.5, bite 4) each with a sixth of the health,
@@ -1403,6 +1468,13 @@ line here with every change.
   `const string` with `ShaderPrep.Shared( Code )`; a `new Shader` made per use is compiled again in play. New enemies or new
   looks: rerun `--spawnlag --warmup --record` in a window (rewrites assets/warmup/materials.tscn). `--spawnlag --warmup`
   with APPDATA set to an empty folder measures every enemy's first appearance from a cold cache.
+  Ship stage draw cost (12/7, user's ask: fps in the ship): inside the sealed liner the whole shore (junk piles ~95 meshes
+  each, dumping signs, dressing) drew behind the hull, and the sun's shadow pass drew it again: up to 7600 draw calls a
+  view. `Game/ShipOcclusion.cs` (added at the end of `AreaTwo.Go` on the ship stage, undone on leaving it) makes the
+  ship's opaque faces over `MinFace` 0.3 m² an `ArrayOccluder3D` (~32k faces) with occlusion culling on, turns the sun
+  shadows off, and gives every outside mesh a visibility range of the murk's end + `PastFog` 12 m (windows still show
+  out). Worst views went from 2000 to 7600 draw calls to under 800, most rooms 120 to 200. Test: `--shipperf [quick]`
+  (needs a window: draw calls per room four ways, then the breach without it, which must be at least double).
   Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
   `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
   and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).
@@ -1436,7 +1508,7 @@ line here with every change.
 - Ship texture pass (12/6): cloth and bedding Fabric019, brass and silver Metal038 tinted, silt Ground054, books dyed Leather037, funnels (buff) and hazard stripes and the ammo locker PaintedMetal013 tinted, hold doors MetalPlates006. Left smooth on purpose: china, glass, glows, kudzu. Small props need a small repeat: the bridge wheel uses `helm_wood` (0.35) and brass is 0.15, since a 1.5 m wood repeat across a 5 cm spoke shows as flat colour. The wheel is now an open rim with spokes and handles (it was a solid disc).
 
 ## Loose furniture slid down the heel (12/6)
-- User's catch: the ship lies at 27 degrees, so anything not bolted down should have slid to the low side (+Z).
+- User's catch: the ship lies at 27 degrees (23 since 12/8), so anything not bolted down should have slid to the low side (+Z).
 - Bolted, left in place: dining tables, about 18% of saloon chairs, cabin tables, bunks, wardrobes, shelves, the bar, gym machines, kitchen counters, the crew mess tables and benches, the fireplace.
 - Slid: the other saloon chairs and cabin chairs (`ChairScatter.Settle`: from where they stood, +Z in 5 cm steps until blocked, mostly fallen), lounge sofas (slewed, some on their backs), low tables, piano, palms, library tables, stools and globe, smoking-room card tables and armchairs, officers' desks, suitcases (`Slide`: pieces slid lowest first, each stopping at the low wall or the piece below; bolted things are `Stop`s).
 - Shots: `ship_*_low` views look down the heel at the piles.

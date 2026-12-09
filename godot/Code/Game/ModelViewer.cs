@@ -143,7 +143,10 @@ public partial class ModelViewer : CanvasLayer
 			for ( var i = 0; i < 12; i++ )
 			{
 				var a = i / 12f * MathF.Tau;
-				var spot = Nav.Closest( player, new Vector3( MathF.Cos( a ) * r, 0f, MathF.Sin( a ) * r ) );
+				var want = new Vector3( MathF.Cos( a ) * r, 0f, MathF.Sin( a ) * r );
+				var spot = Nav.Closest( player, want );
+				// No navmesh here (the ship stage bakes only round the liner): the sand itself.
+				if ( spot.Flat().DistanceTo( want ) > 3f ) spot = want with { Y = SeaTerrain.HeightAt( want ) };
 				for ( var k = 0; k < 16; k++ )
 				{
 					var yaw = k * 22.5f;

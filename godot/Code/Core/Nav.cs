@@ -29,10 +29,14 @@ public static class Nav
 			GeometrySourceGeometryMode = NavigationMesh.SourceGeometryMode.GroupsWithChildren,
 			GeometrySourceGroupName = "navmesh_source",
 		};
+		// The ship stage is sealed inside the liner: bake only round it. The whole seabed's polygons made every
+		// closest point (about 1.4 ms) and path search (about 4 ms) slow, since both look through all of them (12/9).
+		if ( SeaTerrain.Area == 2 && AreaTwo.ShipLevel && ShipWreck.Placed ) mesh.FilterBakingAabb = ShipWreck.WorldBounds( 4f );
 		Region = new NavigationRegion3D { Name = "NavMesh", NavigationMesh = mesh };
 		level.AddChild( Region );
 		Region.BakeNavigationMesh( false );
 		Mend();
+		GD.Print( $"[nav] baked {mesh.GetPolygonCount()} polygons" );
 	}
 
 	/// <summary> Where the last bake had edges shared by three or more polygons (world, edge middles), for tests. </summary>

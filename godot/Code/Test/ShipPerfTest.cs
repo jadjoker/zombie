@@ -49,6 +49,34 @@ public partial class AutoTest
 			GD.Print( $"[autotest] shipperf:   shadowed {g.Key} x{g.Count()}" );
 		foreach ( var g in lights.GroupBy( l => l.Name.ToString().TrimEnd( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ) ).OrderByDescending( g => g.Count() ).Take( 8 ) )
 			GD.Print( $"[autotest] shipperf:   light {g.Key} x{g.Count()}" );
+		foreach ( var l in lights.Where( l => l.ShadowEnabled ) )
+			GD.Print( $"[autotest] shipperf:   shadowed at {level.GetPathTo( l )} ({l.GetType().Name}, range {(l as OmniLight3D)?.OmniRange ?? (l as SpotLight3D)?.SpotRange ?? 0f:0})" );
+		// Triangles: the biggest meshes anywhere in the level (a merged mesh is drawn whole or not at all).
+		var tris = new List<(string Path, long Tris)>();
+		void Count( Node n )
+		{
+			if ( n is MeshInstance3D m && m.IsVisibleInTree() && m.Mesh is { } mesh )
+			{
+				long t = 0;
+				for ( var i = 0; i < mesh.GetSurfaceCount(); i++ )
+				{
+					var a = mesh.SurfaceGetArrays( i );
+					var idx = a[(int)Mesh.ArrayType.Index].AsInt32Array();
+					t += idx.Length > 0 ? idx.Length / 3 : a[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+				}
+				tris.Add( (level.GetPathTo( m ).ToString(), t) );
+			}
+			if ( n is MultiMeshInstance3D mm && mm.IsVisibleInTree() && mm.Multimesh?.Mesh is { } inst )
+			{
+				long t = 0;
+				for ( var i = 0; i < inst.GetSurfaceCount(); i++ ) { var a = inst.SurfaceGetArrays( i ); var idx = a[(int)Mesh.ArrayType.Index].AsInt32Array(); t += idx.Length > 0 ? idx.Length / 3 : a[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3; }
+				tris.Add( (level.GetPathTo( mm ) + $" (x{mm.Multimesh.VisibleInstanceCount switch { < 0 => mm.Multimesh.InstanceCount, var v => v }})", t * (mm.Multimesh.VisibleInstanceCount < 0 ? mm.Multimesh.InstanceCount : mm.Multimesh.VisibleInstanceCount)) );
+			}
+			foreach ( var c in n.GetChildren() ) Count( c );
+		}
+		Count( GetTree().Root );
+		GD.Print( $"[autotest] shipperf: triangles in the ship {tris.Where( t => t.Path.Contains( "Sunken Liner" ) ).Sum( t => t.Tris ) / 1000}k, everywhere {tris.Sum( t => t.Tris ) / 1000}k" );
+		foreach ( var (path, t) in tris.OrderByDescending( t => t.Tris ).Take( 15 ) ) GD.Print( $"[autotest] shipperf:   {t / 1000,5}k tris {path}" );
 		var worst = 0f;
 		foreach ( var (name, local) in ShipWreck.Rooms.Take( OS.GetCmdlineUserArgs().Contains( "quick" ) ? 0 : 99 ) )
 		{

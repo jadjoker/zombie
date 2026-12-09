@@ -211,7 +211,8 @@ public static class ShipWreck
 		float R( float a, float b ) => a + (float)random.NextDouble() * (b - a);
 		Root = new Node3D { Name = "Sunken Liner", Transform = Frame };
 		level.AddChild( Root );
-		var kit = new Kit( Root );
+		// In cells about 30 m long, a storey or two high, each side apart: only what can be seen is drawn (12/9).
+		var kit = new Kit( Root ) { Cell = new Vector3( 12f, 7f, 9f ) };
 		// "Down" in ship space: the way a hanging thing or a sliding plate goes (the ship is heeled, gravity is not).
 		var down = (Frame.Basis.Inverse() * Vector3.Down).Normalized();   // the frame is scaled: a unit direction
 		var hang = new Basis( new Quaternion( Vector3.Down, down ) );
@@ -1684,6 +1685,17 @@ public static class ShipWreck
 	public static Vector3 Breach => new( 0f, FloorB + 0.6f, 5f );
 
 	/// <summary> Whether a world point is inside the ship: below the main deck in the hull, in the deckhouse or on the bridge. </summary>
+	/// <summary> The ship's box in the world (every corner of its ship-space bounds), grown by `margin` metres. </summary>
+	public static Aabb WorldBounds( float margin )
+	{
+		var box = new Aabb( Frame * new Vector3( -HalfLength - 1f, -1f, -10f ), Vector3.Zero );
+		foreach ( var x in new[] { -HalfLength - 1f, HalfLength + 1f } )
+			foreach ( var y in new[] { -1f, DeckMain + HouseWalls + 8f } )
+				foreach ( var z in new[] { -10f, 10f } )
+					box = box.Expand( Frame * new Vector3( x, y, z ) );
+		return box.Grow( margin );
+	}
+
 	public static bool Inside( Vector3 world )
 	{
 		if ( !Placed ) return false;

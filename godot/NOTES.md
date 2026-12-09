@@ -1475,6 +1475,14 @@ line here with every change.
   shadows off, and gives every outside mesh a visibility range of the murk's end + `PastFog` 12 m (windows still show
   out). Worst views went from 2000 to 7600 draw calls to under 800, most rooms 120 to 200. Test: `--shipperf [quick]`
   (needs a window: draw calls per room four ways, then the breach without it, which must be at least double).
+  Ship stage lag, part 2 (12/9, user's ask): every room drew the whole liner (~390k triangles; the outside kudzu and vines
+  alone 226k) since `MeshKit` merged it into one mesh per material, which can't be culled. `MeshKit.Cell` (ship: 12 x 7 x 9
+  design units) splits each material's mesh into cells, so the occluder and the view cull the rest: median triangles a
+  view 442k to 153k, worst 700k to 475k, draw calls about the same (`--shipperf` also lists the biggest meshes by
+  triangles and each shadowed light). `Nav.Bake` on the ship stage bakes only `ShipWreck.WorldBounds` (+4 m): the seabed
+  outside is out of reach, and its polygons (28.8k, now 9.8k) made every `Nav.Closest` ~1.4 ms and `Nav.Path` ~4 ms;
+  `--perfhorde wreck` went nav 1.8 to 0.5 ms a frame, the crew's thinking 2.0 to 0.9, p95 frame 15.7 to 10.9 ms.
+  `ModelViewer.OpenLane` falls back to the sand where there's no navmesh (tests out on the wreck site's sand).
   Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
   `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
   and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).

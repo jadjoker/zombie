@@ -178,7 +178,7 @@ public partial class PlayerWeapon : Node
 	float frameStep;
 	readonly HashSet<Node> hitThisShot = new();
 
-	public static PlayerWeapon Rifle() => new() { Name = "Rifle" };
+	public static PlayerWeapon Rifle() => new() { Name = "Rifle", Damage = 33f /* 34 before, user's ask 12/9 */ };
 
 	/// <summary>
 	/// The trident shooter (bought on the wreck site): slot 3, a few heavy tridents per load that fly to the crosshair
@@ -205,7 +205,7 @@ public partial class PlayerWeapon : Node
 	public static PlayerWeapon Shotgun() => new()
 	{
 		Name = "Shotgun", DisplayName = "Shotgun", Slot = 2, ModelName = "shotgun",
-		Damage = 20f, FireRate = 1.4f, Range = 2600f * U.In, SpreadDegrees = 5.5f, Recoil = 3.5f,
+		Damage = 19f /* a pellet, 20 before (user's ask 12/9) */, FireRate = 1.4f, Range = 2600f * U.In, SpreadDegrees = 5.5f, Recoil = 3.5f,
 		MagazineSize = 6, StartingReserve = 42, BulletImpulse = 120f * U.In, Pellets = 12, Automatic = false,
 		ShellReload = true, ShellTime = 0.5f, MuzzleFlashScale = 0.45f, ShakePerShot = 0.45f, FovKickPerShot = 4f,
 		AimFovScale = 0.8f, AimSpreadScale = 0.6f, AimRecoilScale = 0.7f,

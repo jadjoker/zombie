@@ -25,6 +25,8 @@ public partial class JunkCrab : PartCreature
 	public bool WearsBarrel = false;
 
 	public float Hue = -1f;
+	/// <summary> Tests pin the colour so model comparisons match run to run (-1: random). </summary>
+	public static float TestHue = -1f;
 	public float Size = 1f;
 	public bool Snapping;
 	/// <summary> Picking at the sand a moment while the player is far off (user's ask: idle moments). </summary>
@@ -88,7 +90,7 @@ public partial class JunkCrab : PartCreature
 	{
 		BeginSetup( 90f );
 		agent = new NavAgent( this ) { Acceleration = 600f * U.In };
-		if ( Hue < 0f ) Hue = Rng.Float();
+		if ( Hue < 0f ) Hue = TestHue >= 0f ? TestHue : Rng.Float();
 		var hue = Hue;
 		// Bright reef colours (it was a near black brown and read as a dark smudge): coral red, tangerine, hot pink,
 		// violet or electric blue, with a pale belly and claws a shade lighter than the shell.
@@ -199,19 +201,70 @@ public partial class JunkCrab : PartCreature
 
 	static readonly Dictionary<string, PackedScene> sculpts = new();
 
+	/// <summary> Trial: Hunyuan3D-made parts (crab_ai/&lt;version&gt;/) in place of the sculpts, fitted to the same boxes.
+	/// `--aiparts v3` (the version folder); empty when off. </summary>
+	public static readonly string AiParts = AiVersion();
+
+	/// <summary> The folder after `--aiparts` (v3 if none is given); "" when the flag is off. </summary>
+	public static string AiVersion()
+	{
+		var args = OS.GetCmdlineUserArgs();
+		var i = Array.IndexOf( args, "--aiparts" );
+		if ( i < 0 ) return "";
+		return i + 1 < args.Length && !args[i + 1].StartsWith( "--" ) ? args[i + 1] : "v3";
+	}
+
 	void Sculpt( Part part, string model, Color color, Node3D parent = null )
 	{
 		if ( !sculpts.TryGetValue( model, out var scene ) )
-			sculpts[model] = scene = GD.Load<PackedScene>( $"res://assets/models/creatures/crab/{model}.fbx" );
+		{
+			var ai = $"res://assets/models/creatures/crab_ai/{AiParts}/{model}.fbx";
+			sculpts[model] = scene = GD.Load<PackedScene>( AiParts != "" && ResourceLoader.Exists( ai ) ? ai : $"res://assets/models/creatures/crab/{model}.fbx" );
+		}
 		var node = scene.Instantiate<Node3D>();
 		// Like the spider sculpts: length imports along +X, turn it to run along the part's forward (-Z).
 		node.Basis = new Basis( Vector3.Up, MathF.PI * 0.5f ) * Basis.FromScale( Vector3.One * 2.54f );
 		(parent ?? part.Go).AddChild( node );
+		var n = 0;
 		foreach ( var mesh in node.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() )
 		{
+			// Whole-body model (crab_whole/<version>/): this mesh's own slice, cut already in its space.
+			var key = $"{part.Go.Name}_{model}" .Replace( " ", "-" ) + (n++ > 0 ? $"_{n - 1}" : "");
+			sculpted.Add( (key, mesh) );
+			if ( WholeSlice( key ) is { } slice ) mesh.Mesh = slice;
 			mesh.MaterialOverride = Shapes.Sheen( Shapes.Material( color, "chitin" ) );
 			part.Renderers.Add( (mesh, color) );
 		}
+	}
+
+	readonly List<(string Key, MeshInstance3D Mesh)> sculpted = new();
+
+	/// <summary> The sculpted meshes a whole-body model replaces, by slice name (Body_body, Leg-0_leg, Pincer-L_jaw). </summary>
+	public IEnumerable<(string Key, MeshInstance3D Mesh)> SliceMeshes() => sculpted;
+
+	/// <summary> Everything else on the crab (eyes, stalks, barrel, mouth): built in code, kept as it is. A whole-body
+	/// model's faces there are dropped. </summary>
+	public IEnumerable<MeshInstance3D> CodeMeshes() => rig.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>()
+		.Where( m => m.Mesh is not null && !sculpted.Any( x => x.Mesh == m ) );
+
+	/// <summary> Whole-body version: `--aiparts` names it (a folder with Crab-Body_body.glb), else the default. </summary>
+	public static readonly string WholeParts = AiParts != "" ? AiParts : "c4";
+	static string WholeDir => $"res://assets/models/creatures/crab_whole/{WholeParts}/";
+	static readonly Dictionary<string, Mesh> wholeSlices = new();
+
+	static Mesh WholeSlice( string key )
+	{
+		if ( WholeParts == "" || !ResourceLoader.Exists( WholeDir + "Crab-Body_body.glb" ) ) return null;
+		var path = WholeDir + key + ".glb";
+		if ( wholeSlices.TryGetValue( path, out var cached ) ) return cached;
+		Mesh mesh = null;
+		if ( ResourceLoader.Exists( path ) )
+		{
+			var root = GD.Load<PackedScene>( path ).Instantiate<Node3D>();
+			mesh = root.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().FirstOrDefault()?.Mesh;
+			root.Free();
+		}
+		return wholeSlices[path] = mesh;
 	}
 
 	/// <summary> The alien green of the eye bulbs and their lids, and the big dark almond eye. </summary>

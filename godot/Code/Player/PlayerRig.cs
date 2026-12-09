@@ -119,7 +119,7 @@ public partial class PlayerRig : Node
 		rigRoot = new Node3D { Name = "Survivor Rig", TopLevel = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
 		controller.AddChild( rigRoot );
 		rigRoot.GlobalTransform = new Transform3D( Basis.Identity, controller.GlobalPosition );
-		model = GD.Load<PackedScene>( "res://assets/models/characters/survivor/survivor.fbx" ).Instantiate<Node3D>();
+		model = GD.Load<PackedScene>( RobotModel ).Instantiate<Node3D>();
 		// Like the creature sculpts: the FBX is 0.01 per inch with s&box forward along -Y; turn it to face Godot -Z.
 		model.Basis = new Basis( Vector3.Up, MathF.PI ) * Basis.FromScale( Vector3.One * 2.54f );
 		rigRoot.AddChild( model );
@@ -543,6 +543,21 @@ public partial class PlayerRig : Node
 		var h = (uint)(x * 374761393 + y * 668265263 + seed * 2147483647);
 		h = (h ^ (h >> 13)) * 1274126177u;
 		return ((h ^ (h >> 16)) & 0xffff) / 65535f;
+	}
+
+	/// <summary> The robot model everyone loads (rig, ragdoll, picker): an AI remake from survivor_ai/&lt;version&gt;/ when
+	/// <see cref="DefaultRobot"/> names one, `--robot &lt;version&gt;` to try another, `--robot none` for the original. </summary>
+	public static readonly string RobotModel = RobotPath();
+	const string DefaultRobot = "";
+	const string OriginalRobot = "res://assets/models/characters/survivor/survivor.fbx";
+
+	static string RobotPath()
+	{
+		var args = OS.GetCmdlineUserArgs();
+		var i = Array.IndexOf( args, "--robot" );
+		var version = i >= 0 && i + 1 < args.Length ? args[i + 1] : DefaultRobot;
+		var path = $"res://assets/models/characters/survivor_ai/{version}/survivor.fbx";
+		return version is not ("" or "none") && ResourceLoader.Exists( path ) ? path : OriginalRobot;
 	}
 
 	static bool PaintedSlot( Material m ) => m?.ResourceName is "frame" or "body" or "accent" or "metal";

@@ -850,6 +850,7 @@ public partial class DevMenu : CanvasLayer
 	void SpawnAlly()
 	{
 		AllyCommander.KeepAlly = true;
+		AllyCommander.Off = false;
 		if ( AllyCommander.Of( Controller ) is { } commander ) commander.Unlocked = true;
 		foreach ( var a in SeaSpider.All.Where( s => s.IsAlly ).ToList() ) a.QueueFree();
 		if ( Controller is { } c ) SeaSpider.SpawnAlly( c );

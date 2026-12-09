@@ -68,7 +68,7 @@ public partial class SixPack : Creature
 	Vector3 heading, lungeDirection;
 	bool bit;
 	float wigglePhase;
-	static StandardMaterial3D plastic;
+	static StandardMaterial3D plastic, soda;
 
 	public static SixPack Spawn( Node parent, Vector3 position, float maxHealth, bool withEels = true )
 	{
@@ -78,6 +78,33 @@ public partial class SixPack : Creature
 	}
 
 	protected override void Track( bool add ) { if ( add ) All.Add( this ); else All.Remove( this ); }
+
+	/// <summary> The ring's loops: an AI remake (sixpack_ai/&lt;version&gt;/loop_N.glb, one model cut into the six) when
+	/// <see cref="DefaultRing"/> names one, `--ring &lt;version&gt;` to try another, `--ring none` for the plain loops. </summary>
+	public static readonly string RingVersion = RingArg();
+	const string DefaultRing = "p1";
+	static readonly Dictionary<int, Mesh> aiLoops = new();
+
+	static string RingArg()
+	{
+		var args = OS.GetCmdlineUserArgs();
+		var i = Array.IndexOf( args, "--ring" );
+		return i >= 0 && i + 1 < args.Length ? args[i + 1] : DefaultRing;
+	}
+
+	static Mesh AiLoop( int i )
+	{
+		if ( RingVersion is "" or "none" ) return null;
+		if ( aiLoops.TryGetValue( i, out var m ) ) return m;
+		var path = $"res://assets/models/creatures/sixpack_ai/{RingVersion}/loop_{i}.glb";
+		if ( ResourceLoader.Exists( path ) )
+		{
+			var scene = GD.Load<PackedScene>( path ).Instantiate<Node>();
+			m = scene.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().FirstOrDefault()?.Mesh;
+			scene.Free();
+		}
+		return aiLoops[i] = m;
+	}
 
 	/// <summary> Where loop `i` sits on the ring (local: across X, up Y; the eels face -Z). </summary>
 	static Vector3 SlotLocal( int i ) => new( (i % 3 - 1) * Gap, (i / 3 - 0.5f) * Gap, 0f );
@@ -94,18 +121,29 @@ public partial class SixPack : Creature
 			AlbedoColor = new Color( 0.9f, 0.93f, 0.9f ), Roughness = 0.25f, RimEnabled = true, Rim = 0.5f,
 			EmissionEnabled = true, Emission = new Color( 0.25f, 1f, 0.35f ), EmissionEnergyMultiplier = 0.25f,
 		};
+		// The soda ring (p versions, built from a real ring's shape): clear glossy plastic you half see through.
+		if ( RingVersion.StartsWith( "p" ) && AiLoop( 0 ) is not null )
+			soda ??= new StandardMaterial3D
+			{
+				Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color( 0.9f, 0.96f, 0.93f, 0.85f ),
+				Roughness = 0.12f, MetallicSpecular = 0.9f, RimEnabled = true, Rim = 0.6f, RimTint = 0.2f,
+				EmissionEnabled = true, Emission = new Color( 0.7f, 0.9f, 0.8f ), EmissionEnergyMultiplier = 0.08f,
+				CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+			};
 		ring = new Node3D { Name = "Ring" };
 		AddChild( ring );
 		for ( var i = 0; i < Count; i++ )
 		{
 			// A loop: a flat band (a torus stretched along its axis), its axis along the way the eels face.
+			var ai = AiLoop( i );
 			var loop = new MeshInstance3D
 			{
-				Name = "Loop", Mesh = new TorusMesh { InnerRadius = 0.125f * Size, OuterRadius = 0.15f * Size, Rings = 20, RingSegments = 6 },
-				MaterialOverride = plastic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+				Name = "Loop", Mesh = ai ?? new TorusMesh { InnerRadius = 0.125f * Size, OuterRadius = 0.15f * Size, Rings = 20, RingSegments = 6 },
+				MaterialOverride = ai is not null && soda is not null && RingVersion.StartsWith( "p" ) ? soda : plastic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			};
 			ring.AddChild( loop );
-			loop.Transform = new Transform3D( new Basis( Vector3.Right, MathF.PI / 2f ) * Basis.FromScale( new Vector3( 1f, 2.2f, 1f ) ), SlotLocal( i ) );
+			loop.Transform = ai is not null ? new Transform3D( Basis.Identity, SlotLocal( i ) )   // the AI loops are cut about their slots
+				: new Transform3D( new Basis( Vector3.Right, MathF.PI / 2f ) * Basis.FromScale( new Vector3( 1f, 2.2f, 1f ) ), SlotLocal( i ) );
 			loops.Add( loop );
 		}
 		ringPart = CreaturePart.Create( this, 0, "Six Pack Ring", 0.1f );

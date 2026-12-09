@@ -93,6 +93,10 @@ public partial class Bloober : Creature
 	public float PuffWhenHurtChance = 0.2f;
 
 	public float Hue = -1f;
+	/// <summary> Tests: the same colour every run (portraits), and a held pose (no swim wave, bank or bite) for dumping the
+	/// body to slice a whole-body model against. </summary>
+	public static float TestHue = -1f;
+	public static bool StillPose;
 	/// <summary> One of a six-pack's eels (issue #63): smaller, weaker bite (set before it is built). </summary>
 	public bool Small;
 	/// <summary> The six-pack ring it is stuck through (and its loop), until the ring is shot off. </summary>
@@ -190,7 +194,7 @@ public partial class Bloober : Creature
 	protected override void Setup()
 	{
 		BeginSetup( 160f );
-		if ( Hue < 0f ) Hue = Rng.Float();
+		if ( Hue < 0f ) Hue = TestHue >= 0f ? TestHue : Rng.Float();
 		if ( Small ) MakeSmall();
 		var hue = Hue;
 		// Bright enough to pick out at a distance (it was near black: a dark smudge in the murk, hard to find).
@@ -293,6 +297,7 @@ public partial class Bloober : Creature
 
 			var segment = new Segment { Index = i, Go = go, Skin = skin, Renderer = renderer, Radius = radius, Health = SegmentHealth, Position = position, Shade = shade, Jaw = jaw, LastForward = -GlobalBasis.Z };
 			if ( serpentModel is not null && i == 1 ) AddSideFins( segment, shade.Lightened( 0.35f ).Lerp( SpotColor, 0.3f ) );
+			ApplySlices( segment );
 
 			var serpentBody = serpentModel is not null;
 			var spots = serpentBody ? (i == 0 ? 0 : random.Next( 2, 5 )) : i == 0 ? 3 : random.Next( 3, 6 );
@@ -330,7 +335,7 @@ public partial class Bloober : Creature
 		foreach ( var side in new[] { 1f, -1f } )
 		{
 			if ( LoadSerpent( "fin" ) is not { } fin ) return;
-			var pivot = new Node3D { Name = "Side Fin" };
+			var pivot = new Node3D { Name = side > 0f ? "Side Fin L" : "Side Fin R" };   // own names: slices find them by path
 			segment.Go.AddChild( pivot );
 			pivot.Position = U.Sbox( r * 0.15f, side * r * 0.62f, -r * 0.2f );
 			pivot.AddChild( fin );
@@ -357,11 +362,15 @@ public partial class Bloober : Creature
 		var r = head.Radius;
 		if ( head.Jaw is not null )
 		{
+			// Whole-body model: its eyes are lenses cut to its own sockets, riding the head's skin (so they stay in the
+			// sockets as it swims), each with a glowing slit; they blink with the rest.
+			if ( SliceLens( head ) ) return;
 			// Serpent head: the model has the jaw and teeth; just the glowing eyes in its sockets.
 			foreach ( var side in new[] { -1f, 1f } )
 			{
 				var eyeAt = new Vector3( r * 0.98f, side * r * 0.37f, r * 0.3f );   // in the model's sockets
 				var ball = Shapes.Part( head.Go, "Eye", eyeAt, Shapes.Ellipsoid( r * 0.17f ), new Color( 0.04f, 0.02f, 0.03f ) );
+				EyeBalls.Add( ball );
 				var k = r * 0.12f;
 				var glow = Shapes.Part( head.Go, "Pupil", eyeAt + new Vector3( r * 0.12f, side * r * 0.05f, 0f ), Shapes.Ellipsoid( 0.3f * k, 1f * k, 0.75f * k ), SpotColor, glow: true );
 				var k2 = r * 0.11f;
@@ -540,14 +549,14 @@ public partial class Bloober : Creature
 		var rate = WiggleRate * (1.4f + MathX.Clamp( speed / 300f, 0f, 1.6f ));
 		var phase = time * rate - segment.Index * 0.85f;
 		var amplitude = segment.Radius * (0.05f + 0.22f * t * t) * (mode == Mode.Lunge ? 0.4f : 1f);
-		var sway = MathF.Sin( phase ) * amplitude;
-		var yaw = MathF.Cos( phase ) * (0.08f + 0.3f * t) * (segment.Index == last ? 1.6f : 1f);
+		var sway = StillPose ? 0f : MathF.Sin( phase ) * amplitude;
+		var yaw = StillPose ? 0f : MathF.Cos( phase ) * (0.08f + 0.3f * t) * (segment.Index == last ? 1.6f : 1f);
 
 		// Bank into turns: how fast this section's heading swings sideways.
 		var forward = -segment.Go.GlobalBasis.Z;
 		var turn = segment.LastForward.Cross( forward ).Dot( segment.Go.GlobalBasis.Y ) / dt;
 		segment.LastForward = forward;
-		segment.Bank = MathX.Lerp( segment.Bank, MathX.Clamp( -turn * 0.35f, -0.6f, 0.6f ), 1f - MathF.Exp( -4f * dt ) );
+		segment.Bank = StillPose ? 0f : MathX.Lerp( segment.Bank, MathX.Clamp( -turn * 0.35f, -0.6f, 0.6f ), 1f - MathF.Exp( -4f * dt ) );
 
 		var basis = new Basis( Vector3.Back, segment.Bank ) * new Basis( Vector3.Up, yaw );
 		segment.SkinTurn = basis;
@@ -556,7 +565,7 @@ public partial class Bloober : Creature
 		if ( segment.Jaw is not null )
 		{
 			var breathe = 0.05f + 0.04f * MathF.Sin( time * 1.7f );
-			var open = breathe + Ease( mouthOpen ) * 0.75f + (mode == Mode.Lunge ? 0.25f : 0f);
+			var open = StillPose ? 0.05f : breathe + Ease( mouthOpen ) * 0.75f + (mode == Mode.Lunge ? 0.25f : 0f);
 			segment.Jaw.Rotation = new Vector3( -MathX.Clamp( open, 0f, 0.85f ), 0f, 0f );
 		}
 		foreach ( var (fin, side) in segment.SideFins )
@@ -567,6 +576,134 @@ public partial class Bloober : Creature
 	}
 
 	static float Ease( float t ) => t * t * (3f - 2f * t);
+
+	// ---- Whole-body model (Tools: whole.py slices one AI-made eel into this body's own meshes) ----
+
+	/// <summary> Which whole-body model: `--aiparts` names one, else the default set ("" = the Blender serpent). </summary>
+	public static readonly string Parts = JunkCrab.AiParts != "" ? JunkCrab.AiParts : "b2";
+	static string PartsDir => $"res://assets/models/creatures/bloober_ai/{Parts}/";
+	/// <summary> Tests: the head's eye balls (whole-body dumps place the new eyes against them). </summary>
+	public readonly List<MeshInstance3D> EyeBalls = new();
+
+	/// <summary> A mesh's slice name: its segment and its path under the segment (e.g. s0_Head, s0_Jaw, s1_Side Fin_Fin). </summary>
+	static string SliceKey( int index, Node3D go, MeshInstance3D mesh ) => $"s{index}_" + go.GetPathTo( mesh ).ToString().Replace( "/", "_" ).Replace( " ", "-" );   // file names, no spaces
+
+	/// <summary> Tools: every mesh a whole-body model replaces, by slice name (the procedural spots and eyes are not). </summary>
+	public IEnumerable<(string Key, MeshInstance3D Mesh)> SliceMeshes()
+	{
+		for ( var i = 0; i < segments.Count; i++ )
+			foreach ( var mi in Sliceable( segments[i].Go ) )
+				yield return (SliceKey( i, segments[i].Go, mi ), mi);
+	}
+
+	static IEnumerable<MeshInstance3D> Sliceable( Node3D go ) => go.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>()
+		.Where( m => !m.Name.ToString().StartsWith( "@" ) && m.Name.ToString() is not ("Spot" or "Eye" or "Pupil" or "Slit" or "Mouth" or "Fang" or "Lens" or "LensSlit") );   // the model's own meshes; spots and eyes are made in code
+
+	static Mesh SliceMesh( string file )
+	{
+		var path = PartsDir + file + ".glb";
+		if ( !ResourceLoader.Exists( path ) ) return null;
+		if ( !models.TryGetValue( path, out var scene ) ) models[path] = scene = GD.Load<PackedScene>( path );
+		var root = scene?.Instantiate<Node3D>();
+		var mesh = root?.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().FirstOrDefault()?.Mesh;
+		root?.Free();
+		return mesh;
+	}
+
+	/// <summary> Each of this segment's meshes takes its slice of the whole-body model (in that mesh's own space, so it
+	/// drops in: the jaw still hinges, the fins keep their see-through skin, gore takes the same pieces). </summary>
+	void ApplySlices( Segment segment )
+	{
+		if ( Parts == "" ) return;
+		foreach ( var mi in Sliceable( segment.Go ).ToList() )
+			if ( SliceMesh( SliceKey( segment.Index, segment.Go, mi ) ) is { } mesh )
+			{
+				// The slice has no material of its own: keep this mesh's (teeth, mouth) unless the code already set one.
+				var material = mi.MaterialOverride is null ? mi.GetActiveMaterial( 0 ) : null;
+				mi.Mesh = mesh;
+				if ( material is not null ) mi.SetSurfaceOverrideMaterial( 0, material );
+			}
+		if ( SliceMesh( "eye_0" ) is null ) return;
+		// The whole-body model's fins read small on its thicker, spikier body (user's ask: bigger, more noticeable fins).
+		// The see-through sails and crest stand on top of its ridge, taller; the tail fan and side fins grow too.
+		var up = segment.Go.GlobalBasis.Y.Normalized();
+		foreach ( var mi in Sliceable( segment.Go ) )
+		{
+			var n = mi.Name.ToString();
+			if ( n is "Dorsal" ) Grow( mi, up, FinGrow, upOnly: true );
+			else if ( n is "Crest" || n.StartsWith( "Frill" ) ) Grow( mi, up, FinGrow * 0.85f, upOnly: true );
+			else if ( n.StartsWith( "TailFan" ) ) Grow( mi, up, TailFanGrow, upOnly: false, toward: segment.Renderer.GlobalPosition );
+			else continue;
+			Glow( mi, segment.Shade.H );
+		}
+		foreach ( var (pivot, _) in segment.SideFins )
+		{
+			pivot.Scale = Vector3.One * SideFinGrow;
+			foreach ( var m in pivot.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() ) Glow( m, segment.Shade.H );
+		}
+	}
+
+	/// <summary> A fin lit from within a little, so it reads against the dark water from either side (unlit, its back
+	/// face went near black). </summary>
+	static void Glow( MeshInstance3D mi, float hue )
+	{
+		if ( mi.MaterialOverride is not StandardMaterial3D fin ) return;
+		var bright = (StandardMaterial3D)fin.Duplicate();
+		// The body's own hue, lighter and a touch toward cyan (the old pink-mixed fin colour went blue once saturated).
+		var c = Color.FromHsv( hue + 0.04f, 0.6f, 0.95f );
+		bright.AlbedoColor = c with { A = 0.9f };
+		bright.EmissionEnabled = true;
+		bright.Emission = c;
+		bright.EmissionEnergyMultiplier = 0.3f;
+		mi.MaterialOverride = bright;
+	}
+
+	const float FinGrow = 1.7f, TailFanGrow = 1.45f, SideFinGrow = 1.6f;
+
+	/// <summary> Make a fin mesh bigger in place: taller along up from its lowest point (upOnly), or all over from its
+	/// point nearest `toward` (the body it hangs off), so it stays rooted where it was. </summary>
+	static void Grow( MeshInstance3D mi, Vector3 up, float k, bool upOnly, Vector3 toward = default )
+	{
+		if ( mi.Mesh is null || mi.GetParent() is not Node3D parent ) return;
+		var toParent = parent.GlobalTransform.AffineInverse();
+		var box = mi.Mesh.GetAabb();
+		var corners = Enumerable.Range( 0, 8 ).Select( c => mi.Transform * box.GetEndpoint( c ) ).ToArray();   // parent space
+		if ( upOnly )
+		{
+			var u = (toParent.Basis * up).Normalized();
+			var p0 = corners.MinBy( c => c.Dot( u ) );
+			// x' = x + (k - 1) ((x - p0) . u) u
+			var b = new Basis( Vector3.Right + (k - 1f) * u.X * u, Vector3.Up + (k - 1f) * u.Y * u, Vector3.Back + (k - 1f) * u.Z * u );
+			mi.Transform = new Transform3D( b, -(k - 1f) * p0.Dot( u ) * u ) * mi.Transform;
+		}
+		else
+		{
+			var at = toParent * toward;
+			var p0 = corners.MinBy( c => c.DistanceSquaredTo( at ) );
+			mi.Transform = new Transform3D( Basis.FromScale( Vector3.One * k ), p0 * (1f - k) ) * mi.Transform;
+		}
+	}
+
+	/// <summary> The whole-body model's eyes: eye_0/eye_1 lenses and slit_0/slit_1 pupils in the head mesh's space. </summary>
+	bool SliceLens( Segment head )
+	{
+		if ( Parts == "" ) return false;
+		var lenses = new[] { SliceMesh( "eye_0" ), SliceMesh( "eye_1" ) };
+		if ( lenses.Any( l => l is null ) ) return false;
+		for ( var e = 0; e < 2; e++ )
+		{
+			var lens = new MeshInstance3D { Name = "Lens", Mesh = lenses[e], MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color( 0.02f, 0.015f, 0.03f ), Roughness = 0.1f, Metallic = 0.3f } };
+			head.Renderer.AddChild( lens );
+			MeshInstance3D slit = null;
+			if ( SliceMesh( $"slit_{e}" ) is { } sm )
+			{
+				slit = new MeshInstance3D { Name = "LensSlit", Mesh = sm, MaterialOverride = new StandardMaterial3D { AlbedoColor = SpotColor, EmissionEnabled = true, Emission = SpotColor, EmissionEnergyMultiplier = 2.2f } };
+				head.Renderer.AddChild( slit );
+			}
+			Blinks.Eye( lens, slit );
+		}
+		return true;
+	}
 
 	// ---- Brain ----
 

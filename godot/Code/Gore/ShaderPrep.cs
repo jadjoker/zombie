@@ -142,8 +142,22 @@ public partial class ShaderPrep : CanvasLayer
 			}
 			bar.Value = next / (float)todo.Count;
 		}
+		else if ( !extrasShown )
+		{
+			// Whole built things whose meshes are made in code (their own vertex layouts, multimeshes): drawn tiny for a
+			// moment too. The liner that falls on the shore (it hitched as it came down, playtest 12/6).
+			extrasShown = true;
+			var liner = new Node3D { Name = "Prep Liner", Scale = Vector3.One * 0.0005f };
+			var body = new StaticBody3D { CollisionLayer = 0, CollisionMask = 0 };
+			liner.AddChild( body );
+			LinerShell.Build( liner, body, Transform3D.Identity );
+			GetTree().CurrentScene.AddChild( liner );
+			liner.GlobalPosition = camera.GlobalPosition - camera.GlobalBasis.Z * 1.5f;
+			shown.Add( (liner, frame) );
+		}
 		else if ( shown.Count == 0 ) End();
 	}
+	bool extrasShown;
 
 	void End()
 	{

@@ -56,5 +56,7 @@ if ($LASTEXITCODE -ne 0) {
 	exit 1
 }
 
+# The .NET garbage collector panics (collects over and over) once the machine is 90% full; let it wait to 98% (hex 62).
+$env:DOTNET_GCHighMemPercent = "62"
 if ($Mode -eq "editor") { Start-Process $godot -ArgumentList "--path", "`"$project`"", "--editor" }
 else { Start-Process $godot -ArgumentList "--path", "`"$project`"" }

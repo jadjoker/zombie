@@ -32,7 +32,7 @@ public static class SpiderEgg
 	static TimeUntil placeIn;
 	static long finder;
 
-	public static bool Enabled => !AllyCommander.StartWithAlly;
+	public static bool Enabled => !AllyCommander.Off && !AllyCommander.StartWithAlly;
 
 	/// <summary> A robot with no spider yet (and none hatching for it). </summary>
 	public static bool Lacks( PlayerController c ) =>
@@ -93,12 +93,25 @@ public static class SpiderEgg
 		var start = Nav.Closest( near, centre );
 		var keys = AbyssArea.Active ? AbyssKeys.Spots : null;
 		(Vector3 At, float Score, float Yaw)? best = null;
+		// Inside the ship: spots straight off the navmesh piece joined to the start. A nearest-point search per try costs
+		// 2 ms on the wreck's navmesh, and with the "joined up?" check per spot that froze the ship for seconds. Outside,
+		// a random spot on the seabed and the nearest navmesh to it (the island check is cached, so it's cheap there too).
+		var inShip = SeaTerrain.Area == SeaTerrain.Wreck && AreaTwo.ShipLevel;
 		for ( var i = 0; i < 160; i++ )
 		{
-			var guess = centre + new Vector3( Rng.Float( -half, half ), 0f, Rng.Float( -half, half ) );
-			guess.Y = SeaTerrain.HeightAt( guess.X, guess.Z );
-			var p = Nav.Closest( near, guess );
-			if ( p == Vector3.Zero || p.Flat().DistanceTo( guess.Flat() ) > 1.5f ) continue;
+			Vector3 p;
+			if ( inShip )
+			{
+				if ( Nav.RandomIslandSpot( start ) is not { } spot ) return null;
+				p = spot;
+			}
+			else
+			{
+				var guess = centre + new Vector3( Rng.Float( -half, half ), 0f, Rng.Float( -half, half ) );
+				guess.Y = SeaTerrain.HeightAt( guess.X, guess.Z );
+				p = Nav.Closest( near, guess );
+				if ( p == Vector3.Zero || p.Flat().DistanceTo( guess.Flat() ) > 1.5f ) continue;
+			}
 			if ( (p - centre).Flat().Length() < MinFromMiddle ) continue;
 			if ( PlayerSurvivor.All.Any( s => s.RealPosition.DistanceTo( p ) < 25f ) ) continue;
 			if ( keys is not null && keys.Any( k => k.Flat().DistanceTo( p.Flat() ) < 8f ) ) continue;
@@ -107,7 +120,7 @@ public static class SpiderEgg
 			var (score, open) = Hidden( near, p );
 			score += Rng.Float( 0f, 2f );
 			if ( best is not null && score <= best.Value.Score ) continue;
-			if ( !Nav.SameIsland( start, p ) ) continue;
+			if ( !inShip && !Nav.SameIsland( start, p ) ) continue;
 			best = (p, score, open);
 		}
 		if ( best is null ) return null;
@@ -167,11 +180,12 @@ public static class SpiderEgg
 		} );
 	}
 
-	/// <summary> The area's middle on the floor (the wreck site's is its sand plain). </summary>
+	/// <summary> The area's middle on the floor (the wreck site's is its sand plain; inside the ship, where the robots come in). </summary>
 	public static Vector3 Middle
 	{
 		get
 		{
+			if ( SeaTerrain.Area == SeaTerrain.Wreck && AreaTwo.ShipLevel ) return ShipWreck.World( ShipWreck.ArriveLocal );
 			var c = SeaTerrain.Area == SeaTerrain.Wreck ? new Vector3( SeaTerrain.PlainCentre.X, 0f, SeaTerrain.PlainCentre.Y ) : Vector3.Zero;
 			return c with { Y = SeaTerrain.HeightAt( c.X, c.Z ) };
 		}

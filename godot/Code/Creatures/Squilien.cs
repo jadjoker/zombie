@@ -36,6 +36,8 @@ public partial class Squilien : Creature
 	public float ChipChance = 0.35f;
 
 	public float Hue = -1f;
+	/// <summary> Tests pin the colour so model comparisons match run to run (-1: random). </summary>
+	public static float TestHue = -1f;
 	public int PulseCount;
 	public static readonly List<Squilien> All = new();
 	public Color BodyColor { get; private set; }
@@ -72,6 +74,7 @@ public partial class Squilien : Creature
 
 	sealed class Eye
 	{
+		public string Name;
 		public Node3D Go, Glint;
 		public Vector3 Scale, GlintScale, RestAt, GlintAt;
 		public float Closed;
@@ -126,7 +129,7 @@ public partial class Squilien : Creature
 	protected override void Setup()
 	{
 		BeginSetup( 130f );
-		if ( Hue < 0f ) Hue = Rng.Float();
+		if ( Hue < 0f ) Hue = TestHue >= 0f ? TestHue : Rng.Float();
 		var hue = Hue;
 		// A bright pastel body, so the black alien eyes and glowing spots read against it (it was near black, and the
 		// whole creature was a dark blob in the murk).
@@ -146,11 +149,20 @@ public partial class Squilien : Creature
 		_Process( 0.0 );
 	}
 
+	/// <summary> Which model set: the whole-body w3f (the user's pick, 12/8) unless `--aiparts` names another
+	/// (`--aiparts orig`, or any folder that does not exist, gives the original sculpts). </summary>
+	public static readonly string Parts = JunkCrab.AiParts != "" ? JunkCrab.AiParts : "w3h";
+
 	static readonly Dictionary<string, PackedScene> models = new();
 
 	static Node3D Model( string name )
 	{
-		if ( !models.TryGetValue( name, out var scene ) ) models[name] = scene = GD.Load<PackedScene>( $"res://assets/models/creatures/squilien/{name}.fbx" );
+		if ( !models.TryGetValue( name, out var scene ) )
+		{
+			// Trial: Hunyuan3D-made parts (squilien_ai/<version>/) with `--aiparts <version>`, like the junk crab.
+			var ai = $"res://assets/models/creatures/squilien_ai/{Parts}/{name}.fbx";
+			models[name] = scene = GD.Load<PackedScene>( Parts != "" && ResourceLoader.Exists( ai ) ? ai : $"res://assets/models/creatures/squilien/{name}.fbx" );
+		}
 		return scene?.Instantiate<Node3D>();
 	}
 
@@ -159,7 +171,7 @@ public partial class Squilien : Creature
 		var random = new Random( (int)(hue * 100000f) + 7 );
 		float Range( float a, float b ) => a + (float)random.NextDouble() * (b - a);
 
-		bell = NewPart( "Squilien Bell", BellRadius, 0 );
+		bell = NewPart( "Squilien Bell", BellRadius, 0, "bell" );
 		bell.Position = GlobalPosition;
 		all.Add( bell );
 		var bellGo = bell.Go;
@@ -181,16 +193,26 @@ public partial class Squilien : Creature
 			var eye = new Node3D { Name = "Eye" };
 			bellGo.AddChild( eye );
 			eye.Transform = new Transform3D( Shapes.LookAt( U.Sbox( dirS ) ), U.Sbox( dirS * BellRadius * 0.96f ) );
-			var model = Model( side > 0f ? "eye_l" : "eye_r" );
+			var eyeName = side > 0f ? "eye_l" : "eye_r";
+			// Whole-body models: the eyes go in that model's own sockets (and sized to them); the glint moves along.
+			var moved = Vector3.Zero;
+			if ( SlicePlacement( eyeName ) is Transform3D placed )
+			{
+				moved = placed.Origin - eye.Position;
+				eye.Transform = placed;
+			}
+			var sliced = SliceModel( eyeName );
+			var model = sliced ?? Model( eyeName );
 			if ( model is not null )
 			{
-				model.Basis = new Basis( Vector3.Up, MathF.PI * 0.5f ) * Basis.FromScale( Vector3.One * 2.54f * BellRadius / 32f );
+				if ( sliced is null ) model.Basis = new Basis( Vector3.Up, MathF.PI * 0.5f ) * Basis.FromScale( Vector3.One * 2.54f * BellRadius / 32f );
 				eye.AddChild( model );
 				foreach ( var mesh in model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() )
 					mesh.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color( 0.02f, 0.015f, 0.03f ), Roughness = 0.1f, Metallic = 0.3f };
 			}
 			var glint = AddDot( bellGo, (dirS + new Vector3( 0.02f, -side * 0.08f, 0.14f )).Normalized(), BellRadius * 1.04f, BellRadius * 0.05f, Shapes.Glow( Hue + 0.5f, 3f ), glow: true );
-			eyes.Add( new Eye { Go = eye, Glint = glint, Scale = eye.Scale, GlintScale = glint.Scale, RestAt = eye.Position, GlintAt = glint.Position } );
+			glint.Position += moved;
+			eyes.Add( new Eye { Name = eyeName, Go = eye, Glint = glint, Scale = eye.Scale, GlintScale = glint.Scale, RestAt = eye.Position, GlintAt = glint.Position } );
 			nextBlink = (float)Clock.Now + Range( 1.5f, 4f );
 		}
 
@@ -208,7 +230,7 @@ public partial class Squilien : Creature
 			{
 				var index = 1 + t * segments + s;
 				var radius = TentacleRadius * MathX.Lerp( 1f, 0.55f, s / (float)Math.Max( 1, segments - 1 ) );
-				var piece = NewPart( $"Squilien Tentacle {t}.{s}", radius, index );
+				var piece = NewPart( $"Squilien Tentacle {t}.{s}", radius, index, $"tentacle_{t}_{s}" );
 				piece.Health = TentacleHealth;
 				piece.Position = anchor + Vector3.Down * SegmentLength * (s + 1) * U.In;
 				piece.Go.GlobalPosition = piece.Position;
@@ -219,18 +241,19 @@ public partial class Squilien : Creature
 		}
 	}
 
-	Piece NewPart( string name, float radius, int index )
+	Piece NewPart( string name, float radius, int index, string slice )
 	{
 		var go = CreaturePart.Create( this, index, name, (index == 0 ? radius * 1.1f : radius * 1.3f) * U.In );
 		GetTree().CurrentScene.AddChild( go );
 		go.GlobalPosition = GlobalPosition;
 		var skin = new Node3D { Name = "Skin" };
 		go.AddChild( skin );
-		var model = Model( index == 0 ? "bell" : "tentacle" );
+		var sliced = SliceModel( slice );
+		var model = sliced ?? Model( index == 0 ? "bell" : "tentacle" );
 		MeshInstance3D renderer;
 		if ( model is not null )
 		{
-			model.Scale = Vector3.One / 0.64f;
+			if ( sliced is null ) model.Scale = Vector3.One / 0.64f;
 			skin.AddChild( model );
 			renderer = model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().First();
 			renderer.MaterialOverride = Shapes.Sheen( Shapes.Material( index == 0 ? BodyColor : TentacleColor, "jelly" ), 0.6f, index == 0 ? 0.4f : 0.6f );
@@ -244,6 +267,46 @@ public partial class Squilien : Creature
 		var dot = Shapes.Part( parent, "Spot", new Vector3( dirS.X, dirS.Y, dirS.Z * 0.75f ) * distance * 0.97f, Vector3.One, color, glow: glow );
 		dot.Basis = Shapes.LookAt( U.Sbox( dirS ) ) * Basis.FromScale( new Vector3( size, size, size * 0.25f ) * 2f * U.In );
 		return dot;
+	}
+
+	/// <summary> Tools (whole-body model slicing): every piece's model holder by file name, bell first. Slices made in
+	/// these holders' space drop straight in (see <see cref="SliceModel"/>). </summary>
+	public IEnumerable<(string Name, Node3D Node)> SliceHolders()
+	{
+		yield return ("bell", bell.Skin);
+		foreach ( var e in eyes ) yield return (e.Name, e.Go);
+		for ( var t = 0; t < tentacles.Count; t++ )
+			for ( var s = 0; s < tentacles[t].Pieces.Count; s++ )
+				yield return ($"tentacle_{t}_{s}", tentacles[t].Pieces[s].Skin);
+	}
+
+	/// <summary> Whole-body trial (`--aiparts` folder with bell.glb): the creature was made in one piece and cut into
+	/// slices already in each holder's own space, so they go in untransformed. Tentacles beyond the sliced set reuse one. </summary>
+	static Node3D SliceModel( string name )
+	{
+		if ( Parts == "" ) return null;
+		var dir = $"res://assets/models/creatures/squilien_ai/{Parts}/";
+		if ( !ResourceLoader.Exists( dir + "bell.glb" ) ) return null;
+		var path = dir + name + ".glb";
+		if ( !ResourceLoader.Exists( path ) && name.StartsWith( "tentacle_" ) )
+			path = dir + $"tentacle_0_{name[^1]}.glb";
+		if ( !ResourceLoader.Exists( path ) ) return null;
+		if ( !models.TryGetValue( path, out var scene ) ) models[path] = scene = GD.Load<PackedScene>( path );
+		return scene?.Instantiate<Node3D>();
+	}
+
+	/// <summary> Whole-body trial: where that model wants an eye (eyes.glb holds a marker per eye, in the bell's space). </summary>
+	static Transform3D? SlicePlacement( string name )
+	{
+		if ( Parts == "" ) return null;
+		var path = $"res://assets/models/creatures/squilien_ai/{Parts}/eyes.glb";
+		if ( !ResourceLoader.Exists( path ) ) return null;
+		if ( !models.TryGetValue( path, out var scene ) ) models[path] = scene = GD.Load<PackedScene>( path );
+		var root = scene?.Instantiate<Node3D>();
+		var marker = root?.FindChild( name, true, false ) as Node3D;
+		Transform3D? at = marker?.Transform;
+		root?.Free();
+		return at;
 	}
 
 	Vector3 Anchor( Tentacle tentacle )

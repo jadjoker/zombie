@@ -163,6 +163,8 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--fish" ) ) { await FishSwarmTest(); return; }
 		if ( args.Contains( "--moveposes" ) ) { await MovePosesTest(); return; }
 		if ( args.Contains( "--oldgallery" ) ) { await OldGalleryTest(); return; }
+		var one = Array.IndexOf( args, "--onemodel" );
+		if ( one >= 0 && one + 1 < args.Length ) { await OneModelTest( args[one + 1] ); return; }
 		if ( args.Contains( "--modelboard" ) ) { await ModelBoardTest(); return; }
 		if ( args.Contains( "--modelviewer" ) ) { await ModelViewerTest(); return; }
 		if ( args.Contains( "--mermaidgallery" ) ) { await MermaidGalleryTest(); return; }
@@ -4572,6 +4574,19 @@ public partial class AutoTest : Node
 				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (wideAt - wideFrom).Normalized(), Vector3.Up ), wideFrom );
 				await Wait( 1.5f );
 				await Shot( "breach_wreck_wide" );
+				// Where a player stands in the basin once it has settled: the hull, the ground round it.
+				var eyeFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 10f, 0f, 55f );
+				eyeFrom.Y = SeaTerrain.HeightAt( eyeFrom ) + 1.7f;
+				var eyeAt = tp.GlobalPosition + Vector3.Up * 8f;
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (eyeAt - eyeFrom).Normalized(), Vector3.Up ), eyeFrom );
+				await Wait( 4f );
+				await Shot( "breach_settled" );
+				var sideFrom = tp.GlobalPosition + tp.GlobalBasis * new Vector3( 60f, 0f, 22f );
+				sideFrom.Y = SeaTerrain.HeightAt( sideFrom ) + 1.7f;
+				var sideAt = tp.GlobalPosition + tp.GlobalBasis * new Vector3( -20f, 8f, -5f );
+				player.CameraOverride = _ => new Transform3D( Basis.LookingAt( (sideAt - sideFrom).Normalized(), Vector3.Up ), sideFrom );
+				await Wait( 0.3f );
+				await Shot( "breach_settled_side" );
 				player.CameraOverride = null;
 			}
 			await Wait( 1.5f );
@@ -4625,6 +4640,10 @@ public partial class AutoTest : Node
 		Check( player.GlobalPosition.Flat().DistanceTo( arrival.Flat() ) < 5f, "the player did not arrive where they should" );
 		await Wait( 6f );
 		GD.Print( $"[autotest] wreck site: wave {director.Wave}, {director.State}" );
+			{
+				var mem = GC.GetGCMemoryInfo();
+				GD.Print( $"[autotest] memory: process {System.Environment.WorkingSet / 1e9:0.00} GB, managed heap {GC.GetTotalMemory( false ) / 1e6:0} MB, Godot {OS.GetStaticMemoryUsage() / 1e6:0} MB, machine load {mem.MemoryLoadBytes / 1e9:0.0} of {mem.TotalAvailableMemoryBytes / 1e9:0.0} GB (aggressive past {mem.HighMemoryLoadThresholdBytes / 1e9:0.0}), video {Performance.GetMonitor( Performance.Monitor.RenderVideoMemUsed ) / 1e9:0.00} GB" );
+			}
 		Check( director.Wave == 11 && director.State == WaveState.Fighting, "wave 11 did not begin on the far side" );
 		director.SkipWave();
 		director.SpawningPaused = true;

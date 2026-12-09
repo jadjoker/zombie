@@ -121,6 +121,10 @@ public static class AreaTwo
 
 		if ( ShipLevel )
 		{
+			// The drowned crew's looks, sculpted now behind the load rather than as each one rises in a fight.
+			var crewWatch = System.Diagnostics.Stopwatch.StartNew();
+			while ( DrownedCrew.PrepareNext() ) { }
+			GD.Print( $"[area2] crew looks ready in {crewWatch.ElapsedMilliseconds} ms" );
 			// Inside, just in from the breach (the sand fell in behind), looking into the ship. No pad: the way in was the breach.
 			if ( controller is not null )
 			{

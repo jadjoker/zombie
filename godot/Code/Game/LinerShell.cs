@@ -12,9 +12,10 @@ using Godot;
 /// </summary>
 public static class LinerShell
 {
-	public const float Half = 120f, Beam = 28f, Deck = 23.6f, Keel = -7f, Waterline = 6f, BreachHalf = 22f;
-	public const float HouseX0 = -62f, HouseX1 = 56f, HouseH = 9.6f, UpperX0 = -50f, UpperX1 = 44f, UpperH = 3.4f;
-	public static readonly float[] Funnels = { 40f, 13f, -15f, -42f };
+	/// <summary> Half its length: it lies along the shore basin's rim, whose walls rise about 95 m out each way (it was 120, and its ends were in the rock). </summary>
+	public const float Half = 88f, Beam = 28f, Deck = 23.6f, Keel = -7f, Waterline = 6f, BreachHalf = 22f;
+	public const float HouseX0 = -46f, HouseX1 = 41f, HouseH = 9.6f, UpperX0 = -37f, UpperX1 = 32f, UpperH = 3.4f;
+	public static readonly float[] Funnels = { 27f, 8f, -11f, -30f };
 
 	/// <summary> What can come away when it hits: funnels and masts (each on a pivot at its foot), the lifeboats. </summary>
 	public sealed class Parts
@@ -29,8 +30,8 @@ public static class LinerShell
 	public static float HalfBeam( float x )
 	{
 		var b = Beam * 0.5f;
-		if ( x > 60f ) { var k = (x - 60f) / (Half - 60f); return b * MathF.Max( 0.03f, 1f - k * k * 0.97f ); }
-		if ( x < -80f ) { var k = (-80f - x) / (Half - 80f); return b * MathF.Max( 0.3f, 1f - k * k * 0.7f ); }
+		if ( x > 42f ) { var k = (x - 42f) / (Half - 42f); return b * MathF.Max( 0.03f, 1f - k * k * 0.97f ); }
+		if ( x < -60f ) { var k = (-60f - x) / (Half - 60f); return b * MathF.Max( 0.3f, 1f - k * k * 0.7f ); }
 		return b;
 	}
 
@@ -39,8 +40,40 @@ public static class LinerShell
 
 	static float Smooth( float a, float b, float x ) { var t = Mathf.Clamp( (x - a) / (b - a), 0f, 1f ); return t * t * (3f - 2f * t); }
 
-	/// <summary> Builds it under `parent` in ship space; colliders go on `body`. `place` maps ship space to the parent's. </summary>
+	static Node3D template;
+
+	/// <summary>
+	/// Puts one under `parent` in ship space; colliders go on `body`. `place` maps ship space to the parent's. The model is
+	/// built once (the loading screen does it) and copied after: building it took 160 ms, a hitch as it began to fall.
+	/// </summary>
 	public static Parts Build( Node3D parent, StaticBody3D body, Transform3D place )
+	{
+		template ??= Model();
+		var root = (Node3D)template.Duplicate();
+		root.Transform = place;
+		parent.AddChild( root );
+		var parts = new Parts { Root = root };
+		foreach ( var child in root.GetChildren() )
+			switch ( child )
+			{
+				case Node3D { Name: var n } f when n.ToString().StartsWith( "Funnel" ) && f is not MeshInstance3D: parts.Funnels.Add( f ); break;
+				case Node3D { Name: var n } m when n.ToString().StartsWith( "Mast" ) && m is not MeshInstance3D: parts.Masts.Add( m ); break;
+				case MeshInstance3D { Name: var n } b when n.ToString().StartsWith( "Lifeboat" ): parts.Boats.Add( b ); break;
+			}
+		// ---- Solid along its whole side outside the breach section (the breach's own plates are solid there). ----
+		foreach ( var s in new[] { -1f, 1f } )
+		{
+			var x0 = BreachHalf;
+			var x1 = Half - 14f;
+			var centre = new Vector3( s * (x0 + x1) * 0.5f, (Keel + Deck) * 0.5f, -Beam * 0.5f );
+			body.AddChild( new CollisionShape3D { Name = "Liner Side", Shape = new BoxShape3D { Size = new Vector3( x1 - x0, Deck - Keel, Beam - 1f ) }, Transform = place * new Transform3D( Basis.Identity, centre ) } );
+		}
+		body.AddChild( new CollisionShape3D { Name = "Liner Middle", Shape = new BoxShape3D { Size = new Vector3( BreachHalf * 2f, Deck - Keel, Beam - 6f ) }, Transform = place * new Transform3D( Basis.Identity, new Vector3( 0f, (Keel + Deck) * 0.5f, -Beam * 0.5f - 3f ) ) } );
+		return parts;
+	}
+
+	/// <summary> Builds the model, in ship space. </summary>
+	static Node3D Model()
 	{
 		var red = ShipTextures.Scanned( ShipTextures.Paint, new Color( 0.78f, 0.16f, 0.1f ), 3f );
 		var black = ShipTextures.Scanned( ShipTextures.Plates, new Color( 0.5f, 0.5f, 0.55f ), 4f );
@@ -58,9 +91,7 @@ public static class LinerShell
 		// Some lights still burn inside: a warm glow that reads through the murk.
 		var lit = new StandardMaterial3D { AlbedoColor = new Color( 1f, 0.82f, 0.5f ), EmissionEnabled = true, Emission = new Color( 1f, 0.72f, 0.38f ), EmissionEnergyMultiplier = 3f };
 		var parts = new Parts();
-		var root = new Node3D { Name = "Liner", Transform = place };
-		parent.AddChild( root );
-		parts.Root = root;
+		var root = new Node3D { Name = "Liner" };
 		var random = new Random( 7703 );
 		float R( float a, float b ) => a + (float)random.NextDouble() * (b - a);
 
@@ -80,8 +111,8 @@ public static class LinerShell
 		{
 			var hb = HalfBeam( x );
 			var top = DeckAt( x );
-			var bow = Smooth( 92f, Half, x );
-			var stern = Smooth( -100f, -Half, x );
+			var bow = Smooth( 66f, Half, x );
+			var stern = Smooth( -72f, -Half, x );
 			var keel = Mathf.Lerp( Keel, Waterline - 1f, MathF.Max( bow, stern * 0.9f ) );
 			var section = new (float F, float Y)[]
 			{
@@ -107,7 +138,7 @@ public static class LinerShell
 			return side < 4 ? red : side == 4 ? black : white;
 		}
 		var xs = new List<float>();
-		for ( var x = -Half; x < Half - 0.01f; x += x > 55f || x < -80f ? 3f : 8f ) xs.Add( x );
+		for ( var x = -Half; x < Half - 0.01f; x += x > 40f || x < -60f ? 2.5f : 6f ) xs.Add( x );
 		xs.Add( Half );
 		foreach ( var cut in new[] { -BreachHalf + 0.4f, BreachHalf - 0.4f } ) if ( !xs.Contains( cut ) ) xs.Add( cut );
 		xs.Sort();
@@ -281,16 +312,16 @@ public static class LinerShell
 		}
 		// Masts fore and aft on pivots (the foremast snaps when it hits), the aerial strung between their tops.
 		var mastTops = new List<Vector3>();
-		foreach ( var mx in new[] { 86f, -90f } )
+		foreach ( var mx in new[] { 64f, -66f } )
 		{
 			var foot = new Vector3( mx, DeckAt( mx ), houseZ );
 			var pivot = new Node3D { Name = "Mast", Position = foot };
 			root.AddChild( pivot );
 			parts.Masts.Add( pivot );
-			pivot.AddChild( new MeshInstance3D { Name = "Pole", Mesh = new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.7f, Height = 38f, RadialSegments = 8 }, MaterialOverride = buff, Basis = rake, Position = rake * new Vector3( 0f, 19f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+			pivot.AddChild( new MeshInstance3D { Name = "Pole", Mesh = new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.7f, Height = 34f, RadialSegments = 8 }, MaterialOverride = buff, Basis = rake, Position = rake * new Vector3( 0f, 17f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
 			pivot.AddChild( new MeshInstance3D { Name = "Yard", Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.22f, Height = 12f, RadialSegments = 6 }, MaterialOverride = soot, Basis = rake * new Basis( Vector3.Right, MathF.PI * 0.5f ), Position = rake * new Vector3( 0f, 28f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
 			pivot.AddChild( new MeshInstance3D { Name = "Crow's Nest", Mesh = new CylinderMesh { TopRadius = 0.9f, BottomRadius = 0.8f, Height = 1.6f, RadialSegments = 10 }, MaterialOverride = soot, Basis = rake, Position = rake * new Vector3( 0f, 20f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
-			mastTops.Add( foot + rake * new Vector3( 0f, 36f, 0f ) );
+			mastTops.Add( foot + rake * new Vector3( 0f, 32f, 0f ) );
 		}
 		{
 			var (a, b) = (mastTops[0], mastTops[1]);
@@ -307,16 +338,7 @@ public static class LinerShell
 		// Anchors hawsed at the bow.
 		Box( "Anchor", soot, new Vector3( Half - 12f, DeckAt( Half - 12f ) - 4f, FaceZ( Half - 12f ) + 0.3f ), new Vector3( 1.4f, 3.2f, 0.5f ) );
 
-		// ---- Solid along its whole side outside the breach section (the breach's own plates are solid there). ----
-		foreach ( var s in new[] { -1f, 1f } )
-		{
-			var x0 = BreachHalf;
-			var x1 = Half - 14f;
-			var centre = new Vector3( s * (x0 + x1) * 0.5f, (Keel + Deck) * 0.5f, -Beam * 0.5f );
-			body.AddChild( new CollisionShape3D { Name = "Liner Side", Shape = new BoxShape3D { Size = new Vector3( x1 - x0, Deck - Keel, Beam - 1f ) }, Transform = place * new Transform3D( Basis.Identity, centre ) } );
-		}
-		body.AddChild( new CollisionShape3D { Name = "Liner Middle", Shape = new BoxShape3D { Size = new Vector3( BreachHalf * 2f, Deck - Keel, Beam - 6f ) }, Transform = place * new Transform3D( Basis.Identity, new Vector3( 0f, (Keel + Deck) * 0.5f, -Beam * 0.5f - 3f ) ) } );
-		return parts;
+		return root;
 	}
 
 	static void Batch( Node3D root, string name, Material material, List<Transform3D> transforms, bool sphere = false )

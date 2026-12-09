@@ -204,7 +204,7 @@ public partial class PickerTank : Node3D
 		chargeBar.Rotation = new Vector3( -0.24f, 0f, 0f );
 
 		// The robot, facing out, in its robot's paint.
-		model = GD.Load<PackedScene>( "res://assets/models/characters/survivor/survivor.fbx" ).Instantiate<Node3D>();
+		model = GD.Load<PackedScene>( PlayerRig.RobotModel ).Instantiate<Node3D>();
 		AddChild( model );
 		model.Transform = new Transform3D( Basis.FromScale( Vector3.One * 2.54f ), new Vector3( 0f, 0.34f, 0f ) );
 		var meshes = model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().ToList();

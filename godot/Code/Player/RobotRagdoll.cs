@@ -44,7 +44,7 @@ public partial class RobotRagdoll : Node3D
 		var source = posedModel.FindChildren( "*", "Skeleton3D", true, false ).OfType<Skeleton3D>().First();
 		var rag = new RobotRagdoll { Name = "Robot Ragdoll" };
 		root.AddChild( rag );
-		var copy = GD.Load<PackedScene>( "res://assets/models/characters/survivor/survivor.fbx" ).Instantiate<Node3D>();
+		var copy = GD.Load<PackedScene>( PlayerRig.RobotModel ).Instantiate<Node3D>();
 		rag.AddChild( copy );
 		copy.GlobalTransform = posedModel.GlobalTransform;
 		rag.skeleton = copy.FindChildren( "*", "Skeleton3D", true, false ).OfType<Skeleton3D>().First();

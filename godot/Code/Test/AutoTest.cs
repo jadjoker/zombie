@@ -160,6 +160,8 @@ public partial class AutoTest : Node
 		if ( args.Contains( "--fish" ) ) { await FishSwarmTest(); return; }
 		if ( args.Contains( "--moveposes" ) ) { await MovePosesTest(); return; }
 		if ( args.Contains( "--oldgallery" ) ) { await OldGalleryTest(); return; }
+		var one = Array.IndexOf( args, "--onemodel" );
+		if ( one >= 0 && one + 1 < args.Length ) { await OneModelTest( args[one + 1] ); return; }
 		if ( args.Contains( "--modelboard" ) ) { await ModelBoardTest(); return; }
 		if ( args.Contains( "--modelviewer" ) ) { await ModelViewerTest(); return; }
 		if ( args.Contains( "--mermaidgallery" ) ) { await MermaidGalleryTest(); return; }

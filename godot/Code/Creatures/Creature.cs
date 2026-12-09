@@ -363,6 +363,44 @@ public abstract partial class PartCreature : Creature
 		public Basis Rest = Basis.Identity;
 	}
 
+	/// <summary>
+	/// How much the parts poke into each other (model trials): for each pair of parts that are not root/parent/child,
+	/// the share of one part's mesh points inside the other's meshes (their own boxes, shrunk 10% so touching is
+	/// fine). Returns the worst pair and its share, 0..1.
+	/// </summary>
+	public (float Share, string Pair) ClipReport()
+	{
+		var boxes = new List<(Part Part, Transform3D ToLocal, Aabb Box)>();
+		var points = new Dictionary<Part, List<Vector3>>();
+		foreach ( var p in parts )
+		{
+			if ( p is null || p.Gone ) continue;
+			var list = points[p] = new List<Vector3>();
+			foreach ( var (r, _) in p.Renderers )
+			{
+				if ( !IsInstanceValid( r ) || r.Mesh is null ) continue;
+				var box = r.Mesh.GetAabb();
+				boxes.Add( (p, r.GlobalTransform.AffineInverse(), box.Grow( -0.1f * box.Size.Length() / 3f )) );
+				for ( var s = 0; s < r.Mesh.GetSurfaceCount(); s++ )
+				{
+					var verts = r.Mesh.SurfaceGetArrays( s )[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+					var step = Math.Max( 1, verts.Length / 200 );
+					for ( var i = 0; i < verts.Length; i += step ) list.Add( r.GlobalTransform * verts[i] );
+				}
+			}
+		}
+		var worst = (0f, "");
+		foreach ( var (a, pts) in points )
+			foreach ( var b in points.Keys )
+			{
+				if ( a == b || a.Parent < 0 || b.Parent < 0 || a.Parent == b.Index || b.Parent == a.Index || pts.Count == 0 ) continue;
+				var inside = pts.Count( q => boxes.Any( x => x.Part == b && x.Box.HasPoint( x.ToLocal * q ) ) );
+				var share = inside / (float)pts.Count;
+				if ( share > worst.Item1 ) worst = (share, $"{a.Go.Name} in {b.Go.Name}");
+			}
+		return worst;
+	}
+
 	/// <summary> Bit per part index: set once that part has been shot off. </summary>
 	public int GoneMask;
 

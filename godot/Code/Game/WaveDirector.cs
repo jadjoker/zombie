@@ -404,7 +404,7 @@ public partial class WaveDirector : Node3D
 		[EnemyKind.Squilien] = ( d, at, health ) =>
 		{
 			var q = Squilien.Spawn( d.GetTree().CurrentScene, at + Vector3.Up * d.SquilienSpawnHeight * U.In, health );
-			q.Hue = Rng.Float();
+			q.Hue = Squilien.TestHue >= 0f ? Squilien.TestHue : Rng.Float();
 			q.RotationDegrees = new Vector3( 0f, Rng.Float( 0f, 360f ), 0f );
 			q.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return q;
@@ -412,8 +412,8 @@ public partial class WaveDirector : Node3D
 		[EnemyKind.Crab] = ( d, at, health ) =>
 		{
 			var c = JunkCrab.Spawn( d.GetTree().CurrentScene, at, health );
-			c.Hue = Rng.Float();
-			c.Size = Rng.Float( 0.9f, 1.15f );
+			c.Hue = JunkCrab.TestHue >= 0f ? JunkCrab.TestHue : Rng.Float();
+			c.Size = JunkCrab.TestHue >= 0f ? 1f : Rng.Float( 0.9f, 1.15f );
 			c.RotationDegrees = new Vector3( 0f, Rng.Float( 0f, 360f ), 0f );
 			c.Killed += x => { d.alive.Remove( x ); d.Kills++; };
 			return c;
@@ -570,7 +570,7 @@ public partial class WaveDirector : Node3D
 		[EnemyKind.HermitCrab] = ( d, at, health ) =>
 		{
 			var c = HermitCrab.Spawn( d.GetTree().CurrentScene, at, health );
-			c.Hue = Rng.Float();
+			c.Hue = JunkCrab.TestHue >= 0f ? JunkCrab.TestHue : Rng.Float();
 			c.Size = Rng.Float( 0.95f, 1.15f );
 			c.RotationDegrees = new Vector3( 0f, Rng.Float( 0f, 360f ), 0f );
 			c.Killed += x => { d.alive.Remove( x ); d.Kills++; };

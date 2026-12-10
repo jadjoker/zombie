@@ -300,7 +300,7 @@ public partial class GameHud : Control
 		}
 
 		// Relics (the rare chests' finds, user's ask 12/10): their own row over the pickups and the token reminder, each
-		// its icon and name, so nothing in the corner sits on them.
+		// icons only (user's ask 12/10; Hermit's Shell gets a ring while its shell is up), so nothing in the corner sits on them.
 		RelicIconsShown = 0;
 		if ( Relics.Held.Count > 0 )
 		{
@@ -314,9 +314,8 @@ public partial class GameHud : Control
 				var rect = new Rect2( x, y, 40f * Sc, 40f * Sc );
 				if ( Relics.Icon( def.Id ) is { } icon ) { DrawTextureRect( icon, rect, false ); RelicIconsShown++; }
 				else DrawRect( rect, def.Colour );
-				var name = def.Id == RelicId.HermitsShell && shell ? def.Name + " (shell up)" : def.Name;
-				UiStyle.DrawTag( this, new Vector2( x + 46f * Sc, y + 26f * Sc ), name, 13, def.Colour.Lerp( Colors.White, 0.4f ) );
-				x += 46f * Sc + UiStyle.TagWidth( name, 13 ) + 18f;
+				if ( def.Id == RelicId.HermitsShell && shell ) DrawRect( rect.Grow( 2f ), def.Colour.Lerp( Colors.White, 0.4f ), false, 2f );
+				x += 46f * Sc;
 			}
 		}
 

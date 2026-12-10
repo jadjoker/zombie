@@ -8,6 +8,8 @@ using Godot;
 /// </summary>
 public partial class GameHud : Control
 {
+	/// <summary> Tests: relic icons drawn last frame. </summary>
+	public static int RelicIconsShown;
 	PlayerSurvivor player;
 	WaveDirector Director => WaveDirector.Current;
 
@@ -295,6 +297,27 @@ public partial class GameHud : Control
 			var y = Size.Y + PointsBottom - S( 44 ) - 30f * Sc - 12f - 40f * Sc - 26f;
 			var pulse = 0.75f + 0.25f * MathF.Sin( (float)Clock.Real * 4f );
 			UiStyle.DrawTag( this, new Vector2( Edge + 4f, y ), $"{skillTokens.Tokens} skill token{(skillTokens.Tokens == 1 ? "" : "s")}  ·  {Controls.Label( "pause" )}", 14, UiStyle.Gold with { A = pulse } );
+		}
+
+		// Relics (the rare chests' finds, user's ask 12/10): their own row over the pickups and the token reminder, each
+		// its icon and name, so nothing in the corner sits on them.
+		RelicIconsShown = 0;
+		if ( Relics.Held.Count > 0 )
+		{
+			var tokens = PlayerSkills.Of( player?.Controller ) is { Tokens: > 0 };
+			var y = Size.Y + PointsBottom - S( 44 ) - 30f * Sc - 12f - 40f * Sc - (tokens ? 26f + 28f : 22f) - 40f * Sc;
+			var x = Edge + 4f;
+			var shell = Relics.ShellUp( player?.Controller );
+			for ( var i = 0; i < Relics.Held.Count; i++ )
+			{
+				var def = Relics.Of( Relics.Held[i] );
+				var rect = new Rect2( x, y, 40f * Sc, 40f * Sc );
+				if ( Relics.Icon( def.Id ) is { } icon ) { DrawTextureRect( icon, rect, false ); RelicIconsShown++; }
+				else DrawRect( rect, def.Colour );
+				var name = def.Id == RelicId.HermitsShell && shell ? def.Name + " (shell up)" : def.Name;
+				UiStyle.DrawTag( this, new Vector2( x + 46f * Sc, y + 26f * Sc ), name, 13, def.Colour.Lerp( Colors.White, 0.4f ) );
+				x += 46f * Sc + UiStyle.TagWidth( name, 13 ) + 18f;
+			}
 		}
 
 		// A pickup just taken: its name over the middle of the screen for a moment.

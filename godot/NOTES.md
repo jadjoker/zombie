@@ -525,8 +525,8 @@ line here with every change.
   `WaveDirector.SpawnGuard` (health by the wave, not in the round). The chest stays locked while any enemy is in the cabin (a ship space
   box, so puppets count), then each player claims it once on their own machine: common `CommonPoints` 600, every gun filled, full
   health; rare `RarePoints` 300 and a relic rolled for that player, floating over the chest. HUD: the prompt panel
-  (`LootRoom.HudPrompt`) and the relics held over the health (`HudOverlays.ShowRelics`: a row each with its icon and name, user's ask 12/10;
-  icons `relic_<id>.png` with the pickups, `Relics.Icon`, made by `python Tools/godot/make_relic_icons.py`; `--lootrooms` checks every relic has one and two show).
+  (`LootRoom.HudPrompt`) and the relics held in their own row (`GameHud`, drawn with the pickup icons: over the pickups and the skill token line, each its icon and name, so nothing in the corner sits on them; user's ask 12/10; the old text list sat on the pickups;
+  icons `relic_<id>.png` with the pickups, `Relics.Icon`, made by `python Tools/godot/make_relic_icons.py`; `--lootrooms` checks every relic has one and two are drawn (`GameHud.RelicIconsShown`); `--hudshots` holds two relics, pickups and a token for the crowded corner).
   Relics (`Player/Relics.cs`, user's picks): Siren's Pearl (kills heal 5), Drowned Doubloon (+15% points, in `AddPoints`), Angler's
   Lantern (a hip lantern carried everywhere, twice as far), Kraken Ink Sac (under 25% health an `InkCloud` decoy for 3 s, once a wave),
   Hermit's Shell (still 1 s: 30% less until you move, `Jetpack.StillFor`), Pufferfish Spine (an enemy that hits you within 4 m takes 15

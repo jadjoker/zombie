@@ -105,7 +105,7 @@ public partial class AutoTest
 		Check( Relics.Held.All( x => !Relics.Of( x ).OnlineOnly ), "an online only relic came out of a chest offline" );
 		Check( Relics.All.All( d => Relics.Icon( d.Id ) is not null ), $"relics with no HUD icon: {string.Join( ", ", Relics.All.Where( d => Relics.Icon( d.Id ) is null ).Select( d => d.Name ) )}" );
 		await Wait( 0.2f );
-		Check( HudOverlays.RelicIconsShown == 2, $"the HUD shows {HudOverlays.RelicIconsShown} relic icons with two held" );
+		Check( GameHud.RelicIconsShown == 2, $"the HUD shows {GameHud.RelicIconsShown} relic icons with two held" );
 		var last = rares[^1];
 		var heldBefore = Relics.Held.ToList();
 		var third = Relics.Pool().First();

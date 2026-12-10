@@ -1092,7 +1092,15 @@ public partial class LeviathanCarcass : Node
 			// Curl a little, and keep out of the statue's base.
 			dir = new Basis( Vector3.Up, bend * 0.12f ) * dir;
 			var nextAt = at + dir * (i == 0 ? 4f : Leviathan.Spacing);
-			if ( nextAt.Flat().Length() < 7.5f ) { dir = (dir + nextAt.Flat().Normalized() * 0.8f).Normalized(); nextAt = at + dir * Leviathan.Spacing; }
+			if ( nextAt.Flat().Length() < 7.5f )
+			{
+				// Turn along the statue's rim (drop the inward part), and never step inside it.
+				var outward = at.Flat().SafeNormal();
+				var along = (dir - outward * Math.Min( 0f, dir.Dot( outward ) )).Flat().SafeNormal();
+				dir = along == Vector3.Zero ? outward.Cross( Vector3.Up ) : along;
+				nextAt = at + dir * Leviathan.Spacing;
+				if ( nextAt.Flat().Length() < 7.5f ) nextAt = nextAt.Flat().SafeNormal() * 7.5f;
+			}
 			at = nextAt;
 		}
 	}

@@ -438,7 +438,7 @@ line here with every change.
   rests faster (`AimTime` 2.3, `DiveTime` 1.15, `RestTime` 1.7), sweeps faster, does three moves after each ram (the brood always
   among them), each ram sends two shock rings 0.6 s apart (`SecondRing`), waits are 0.7 as long, and between moves it marks and
   drops a stalactite on every player every `RockfallEvery` 1.8 s (`Rockfall`; the host only, so a joiner sees the mark late:
-  known gap). Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`). On boss wave 30 the
+  known gap). Its look is the first one again (user's ask: the alien pass with eight almond eyes, lure whiskers and green veins read goofy): small glowing blue eyes under bone brows, a knobbly snout, the whale jaw, blue lights down its flanks that flare with a pulse running head to tail before an attack (`SkinShader` `charge`, `seg`). Dead, it slumps across the hub (`LeviathanCarcass`, kept in `Abyss.Root`); a segment heading for the statue turns along its rim and never lands within 7.5 m (CI once caught it curling through). On boss wave 30 the
   `AreaLife` skylight pass is skipped. Sounds `warden_*`, `mother_*`, `leviathan_*`, `stomach_gurgle` (`make_sounds.py`). Dev menu:
   Enemies (spawn both bosses; their moves), World, Waves (Lantern Mother wave, Leviathan wave). Tests: `--lanternmother`, `--leviathan`
   (shots need a window).

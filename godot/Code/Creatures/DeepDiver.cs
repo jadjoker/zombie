@@ -95,6 +95,7 @@ public partial class DeepDiver : Creature
 	protected override void Setup()
 	{
 		BeginSetup( 15000f );
+		if ( OnShipStage ) ShipWreck.OpenBreach();   // host and joiners alike: everyone's breach opens with it
 		ground = GroundAt( GlobalPosition );
 		GlobalPosition = GlobalPosition with { Y = ground + DropHeight };
 		Build();
@@ -136,8 +137,22 @@ public partial class DeepDiver : Creature
 		if ( act == Act.Dead ) { Animate( dt ); Die( dt ); return; }
 		if ( Puppet ) { PuppetActs(); PuppetMoving( dt ); }
 		else if ( !Frozen || act == Act.Arrive ) Think( dt );
+		if ( !Puppet ) KeepOffShip();
 		Animate( dt );
 		HoldScooped();
+	}
+
+	/// <summary> How far off the hull it keeps on the ship stage (metres): it is fought on the sand outside (12/9). </summary>
+	public const float ShipMargin = 7f;
+	static bool OnShipStage => SeaTerrain.Area == SeaTerrain.Wreck && AreaTwo.ShipLevel && ShipWreck.Placed;
+
+	/// <summary> The ship stage: never into the hull (it is too big for the rooms; players come out through the breach). </summary>
+	void KeepOffShip()
+	{
+		if ( !OnShipStage ) return;
+		var p = GlobalPosition;
+		var kept = ShipWreck.KeepOut( p, ShipMargin );
+		if ( kept.X != p.X || kept.Z != p.Z ) GlobalPosition = kept;
 	}
 
 	// ---- Thinking ----

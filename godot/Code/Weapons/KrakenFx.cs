@@ -33,10 +33,10 @@ public static class KrakenFx
 	// ---- Anchor Flail (slot 2) ----
 	// The swing's hit box (user's ask, #54): the outer half of the chain and a diamond round the anchor head out to its flukes.
 	public const float SwingHeadLong = 1.05f, SwingHeadWide = 1.15f, SwingHeadTall = 1.2f, SwingBelow = 1.8f, SwingChainRadius = 0.9f, SwingFollow = 0.2f, SwingBoxBase = 1.15f, LongChainSwingPer = 0.03f, LongChainReachPer = 0.2f;
-	public const float SwingDamage = 87f /* +4 (12/8; 83, 75, 73, 70 before) */, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.5f, SwingWindUp = 0.3f, SwingStrike = 0.22f, SwingKnock = 4.5f /* 12/6: was 7, mobs back in the fight sooner */, SwingKnockUp = 2.5f /* was 3.5 */, SwingMoveScale = 0.85f /* 12/6: a touch slower while swinging */;
+	public const float SwingDamage = 90f /* user's ask 12/10 (87, 83, 75, 73, 70 before) */, SwingReach = 3.4f, SwingArc = 100f, SwingCooldown = 1.44f, SwingWindUp = 0.288f, SwingStrike = 0.211f, /* 4% faster (12/10; 1.5, 0.3, 0.22 before) */ SwingKnock = 4.5f /* 12/6: was 7, mobs back in the fight sooner */, SwingKnockUp = 2.5f /* was 3.5 */, SwingMoveScale = 0.85f /* 12/6: a touch slower while swinging */;
 	public const float CastDamage = 50f, CastBackDamage = 30f, CastRange = 12f, CastOut = 30f, CastBack = 22f, CastThud = 0.15f, CastCooldown = 1.6f, CastRadius = 1f;
 	public const float IronWeightPer = 0.11f /* +1% a rank (12/8, was 10%) */, LongChainPer = 1f, BroadsidePer = 4f, BroadsideKnockPer = 0.02f, QuickHaulPer = 0.05f;   // 12/4: smaller ranks
-	public const float BarnaclePer = 6f, BarnacleTime = 3f, BarnacleTimePer = 0.5f /* 12/8: the bleed lasts 0.5 s longer a rank */;
+	public const float BarnaclePer = 7f /* a rank (12/10, was 6) */, BarnacleTime = 3f, BarnacleTimePer = 0.5f /* 12/8: the bleed lasts 0.5 s longer a rank */;
 	public static float BarnacleTimeAt( int rank ) => BarnacleTime + BarnacleTimePer * Math.Max( 0, rank - 1 );
 	/// <summary> Undertow: the share of the cast's pull a hit enemy is dragged back with, full at 5 points (it used to cap at 3, so points 4 and 5 did nothing). </summary>
 	public static float UndertowPull( int n ) => MathF.Min( 1f, 0.35f + 0.13f * n );
@@ -52,7 +52,8 @@ public static class KrakenFx
 	public const float BossStagger = 0.4f, BossStaggerGap = 6f, BonusCap = 2.5f;
 
 	public static readonly Color Maroon = new( 0.47f, 0.1f, 0.17f ), Purple = new( 0.3f, 0.13f, 0.42f ), Sucker = new( 0.96f, 0.7f, 0.72f ),
-		Brass = new( 0.86f, 0.66f, 0.3f ), Teal = new( 0.2f, 0.95f, 0.85f ), Iron = new( 0.28f, 0.27f, 0.3f ), BarnacleColour = new( 0.82f, 0.8f, 0.72f );
+		Brass = new( 0.86f, 0.66f, 0.3f ), Teal = new( 0.2f, 0.95f, 0.85f ), Iron = new( 0.28f, 0.27f, 0.3f ), BarnacleColour = new( 0.82f, 0.8f, 0.72f ),
+		Rust = new( 0.6f, 0.3f, 0.12f ), RustDark = new( 0.4f, 0.18f, 0.08f );
 
 	/// <summary> Tests: how often each thing happened. </summary>
 	public static int Grips, Grabs, Slams, Bowled, Fired, Eruptions, Launched, Aftershocks, Flung, Squeezes, Pops, Swings, SwingHits, Casts, CastHits, Sinks, Vaults, Crashes, Calls, BossStaggers, BossStaggerRefused;

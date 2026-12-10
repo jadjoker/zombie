@@ -151,6 +151,13 @@ line here with every change.
   Motion (`DeepDiverMotion.cs`): body springs plus two-bone IK for legs (knees forward), arms and the net pole; Stomp lifts the knee and
   slams, Net winds over the shoulder and sweeps the hoop low along the sand, Jar shows the held jar before the whip. `--diver --moves`
   films each move from the side (`--only stomp,net,...`, shots need a window).
+  On the ship stage (12/9, user's ask: it dropped into a room near the player, stood on the sand under the hull and
+  poked up through the decks): its wave knocks out the breach's plug (`ShipWreck.OpenBreach`, run from its `Setup` so
+  joiners' breaches open too: the unseen wall and the silt there are `BreachPlug`, a slam, a sand ring, a banner, an
+  async `Nav.Rebake`), it comes down on the sand `ArenaOut` 30 m off the breach (`ShipWreck.ArenaSpot`) and
+  `ShipWreck.KeepOut` holds it `ShipMargin` 7 m off the hull. The ship stage's navmesh covers that sand
+  (`ShipWreck.StageBounds`). The sand slopes down to deck B's low edge over `BreachRamp` 7 m (the heeled deck ended a
+  metre under the sand), and the breach cabin has no bed (it blocked the way out). Test: `--divership`.
   Arrival (`DeepDiverArrive.cs`): a ring and growing shadow mark the spot, it drops from `DropHeight` and slams down (shake, sand
   `ShockRing`, `LandDamage` within `LandReach`), rises and roars. Limbs (`DeepDiverLimbs.cs`): shares of its health into a forearm,
   upper arm, boot or shin tear that piece off (`ForearmShare` etc.); it loses the net or the jar hand, limps or kneels; stumps keep spurting.
@@ -208,6 +215,9 @@ line here with every change.
   faster and so higher (12/7, user's pick: phase 2 1.1x, the Deep Diver's phase 3 1.2x; `HudOverlays.BossPhase` reads
   King Raymond, the Leviathan, Poseidon and the Diver), blended over `PitchBlend` 1.5 s, back to 1x for the next fight.
   Test: `--bossmusic`.
+  Wreck site song (12/9, the user's track `assets/area_music/pirate_baning.mp3`): in area 2 the radio loops it in place
+  of the dock song (`Radio.WatchArea` swaps on arrival and back on leaving); boss fights swap in the boss song as above.
+  Test: `--teleport` checks it plays on arrival.
 - A dead player has no gun, HUD or input: `PlayerSurvivor.LocalDead` gates them, and `PlayerRig.DeathCamera` (through
   `PlayerController.CameraOverride`) watches the ragdoll. Test for board items #31 to #40: `--board1` (needs a window).
 - Rocky Shark (issue #29): a stone-plated serpent in `Code/Creatures/RockyShark.cs`, model from
@@ -257,6 +267,7 @@ line here with every change.
   wherever a vertical line meets the hull (the low side leans out over the sand), except the breach ramp; `--teleport`
   checks no floor has sand above it. The mound in the hold was the liner crash's dive craters (built in area 1, left
   on the wreck site): `DiveCrater.ClearAll` (group `dive_crater`) clears them on every area change.
+  Floors at the curved bow and stern (12/10, user's report: a spot you fell through onto the sand): each plank is the hull's width at its middle, so `Decks.Edges` lays a strip turned with the hull's line along each side on every floor (bottom, orlop, B, A, main), 1 cm under the planks, short of deck B's stair holes; `--teleport` traces down by the hull on decks B, A and main at both ends (173 holes before).
 - Playtest batch (wreck site and combat): `VegetationColliders.cs` makes kelp (a stem cylinder), coral, boulders, reef and
   cliffs solid from their own meshes after placement (before the navmesh); cliffs and reef rocks are solid all the way
   through (`Wedges`: each skin piece joined to the rock's middle; they used to be hollow shells with gaps on top that
@@ -514,7 +525,8 @@ line here with every change.
   `WaveDirector.SpawnGuard` (health by the wave, not in the round). The chest stays locked while any enemy is in the cabin (a ship space
   box, so puppets count), then each player claims it once on their own machine: common `CommonPoints` 600, every gun filled, full
   health; rare `RarePoints` 300 and a relic rolled for that player, floating over the chest. HUD: the prompt panel
-  (`LootRoom.HudPrompt`) and the relics held over the health (`HudOverlays`).
+  (`LootRoom.HudPrompt`) and the relics held in their own row (`GameHud`, drawn with the pickup icons: over the pickups and the skill token line, icons only, no names (user's ask 12/10; Hermit's Shell gets a ring while its shell is up), so nothing in the corner sits on them; user's ask 12/10; the old text list sat on the pickups;
+  icons `relic_<id>.png` with the pickups, `Relics.Icon`, made by `python Tools/godot/make_relic_icons.py`; `--lootrooms` checks every relic has one and two are drawn (`GameHud.RelicIconsShown`); `--hudshots` holds two relics, pickups and a token for the crowded corner).
   Relics (`Player/Relics.cs`, user's picks): Siren's Pearl (kills heal 5), Drowned Doubloon (+15% points, in `AddPoints`), Angler's
   Lantern (a hip lantern carried everywhere, twice as far), Kraken Ink Sac (under 25% health an `InkCloud` decoy for 3 s, once a wave),
   Hermit's Shell (still 1 s: 30% less until you move, `Jetpack.StillFor`), Pufferfish Spine (an enemy that hits you within 4 m takes 15
@@ -708,6 +720,7 @@ line here with every change.
 - Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
   (180/s; replaced by the Pop Bumper, 60 a pop), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5; the swat was replaced by the Grip the same day), Chef mallet 93.5 (110/s), fryer 8.5 a tick
   (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
+- Starter guns (user's asks): the rifle 30 a bullet (12/10; 33 on 12/9, 34 before, set in `PlayerWeapon.Rifle()`; the field default stays 34), the shotgun 19 a pellet (was 20, 12 pellets).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump
@@ -856,11 +869,11 @@ line here with every change.
   long, low body (shark, fish, ray, crab) is wrapped round its length, over the back and under the belly; a tall one
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
-  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (87, 12/8, +4; 83 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4; the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
+  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`; the anchor has small rust spots, `KrakenModels.Rust`, user's ask 12/10):
+  left click a slow swing (90, 12/10; 87 12/8; 83 12/5; 100 degrees, `SwingCooldown` 1.44 s with wind up 0.288 and strike 0.211, 4% faster 12/10 (1.5 s, user's ask 12/4); the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
-  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +11% damage (12/8, was +10%), Barnacle Crust bleeds `BarnacleTime` 3 s +0.5 s a rank (12/8, `BarnacleTimeAt`), Broadside +4 degrees and +2%
+  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +11% damage (12/8, was +10%), Tetanus Bleed (renamed from Barnacle Crust 12/10, id still `BarnacleCrust`) bleeds `BarnaclePer` 7 a second a rank (6 before 12/10) for `BarnacleTime` 3 s +0.5 s a rank (12/8, `BarnacleTimeAt`), Broadside +4 degrees and +2%
   knockback (12/4, was +10 and +5%), Quick Haul -5% swing and cast time (5 ranks each: 50%, 20 degrees and 10%, 25%). Long Chain casts +1 m a rank (+5 m, 12/4, was +10). A fish swarm can't be squeezed
   (12/4, `KrakenSqueeze.Grab`) but an eruption still throws it. Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss
@@ -1475,6 +1488,16 @@ line here with every change.
   shadows off, and gives every outside mesh a visibility range of the murk's end + `PastFog` 12 m (windows still show
   out). Worst views went from 2000 to 7600 draw calls to under 800, most rooms 120 to 200. Test: `--shipperf [quick]`
   (needs a window: draw calls per room four ways, then the breach without it, which must be at least double).
+  Ship stage lag, part 2 (12/9, user's ask): every room drew the whole liner (~390k triangles; the outside kudzu and vines
+  alone 226k) since `MeshKit` merged it into one mesh per material, which can't be culled. `MeshKit.Cell` (ship: 12 x 7 x 9
+  design units) splits each material's mesh into cells, so the occluder and the view cull the rest: median triangles a
+  view 442k to 153k, worst 700k to 475k, draw calls about the same (`--shipperf` also lists the biggest meshes by
+  triangles and each shadowed light). `Nav.Bake` on the ship stage bakes only `ShipWreck.StageBounds` (the ship +4 m and the Diver's sand off the breach): the seabed
+  outside is out of reach, and its polygons (28.8k, now 9.8k) made every `Nav.Closest` ~1.4 ms and `Nav.Path` ~4 ms;
+  `--perfhorde wreck` went nav 1.8 to 0.5 ms a frame, the crew's thinking 2.0 to 0.9, p95 frame 15.7 to 10.9 ms.
+  `ModelViewer.OpenLane` falls back to the sand where there's no navmesh (tests out on the wreck site's sand).
+  Leaving the ship, the new area's navmesh only lands at the end of the physics frame, so `Nav.Closest` in that frame
+  gives the sea floor under the spot (it read the ship-only map and put the player at a ship spot in the Abyss).
   Host lag (Dec 6, user's ask: their PC stuttered hosting while the joiner's didn't; the host runs every creature):
   `--perfhorde [shore|wreck|abyss]` (headless is fine: it is the CPU side) lets real waves build round the unhurt player
   and prints frame times, Godot's process/physics times, creatures by type, code labels and each type's cost (off/on).

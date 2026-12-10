@@ -40,6 +40,8 @@ public static class Relics
 	};
 
 	public static Def Of( RelicId id ) => All[(int)id];
+	/// <summary> Its HUD icon (`relic_<id>.png` with the pickups, `Tools/godot/make_relic_icons.py`). </summary>
+	public static Texture2D Icon( RelicId id ) => PerkPickup.Icon( "relic_" + id.ToString().ToLowerInvariant() );
 
 	static readonly List<RelicId> held = new();
 	public static IReadOnlyList<RelicId> Held => held;

@@ -354,6 +354,12 @@ public partial class AutoTest
 		}
 		me.Health.OnDamage( new DamageInfo { Damage = me.Health.MaxHealth * 0.62f } );
 		me.Health.Invulnerable = true;
+		// The bottom left corner at its fullest: two relics, a few pickups and an unspent token (12/10: nothing overlaps).
+		Relics.Clear();
+		Relics.Take( RelicId.HermitsShell );
+		Relics.Take( RelicId.SharkTooth );
+		if ( PlayerPerks.Of( me.Controller ) is { } heldPerks ) { heldPerks.Give( PerkKind.Reload ); heldPerks.Give( PerkKind.Reload ); heldPerks.Give( PerkKind.Blast ); heldPerks.Give( PerkKind.Shield ); }
+		PlayerSkills.Of( me.Controller )?.Award();
 		Input.ActionPress( "attack1" );
 		await Wait( 0.35f );
 		await Shot( "hud_firing" );

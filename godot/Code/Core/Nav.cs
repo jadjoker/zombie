@@ -29,11 +29,18 @@ public static class Nav
 			GeometrySourceGeometryMode = NavigationMesh.SourceGeometryMode.GroupsWithChildren,
 			GeometrySourceGroupName = "navmesh_source",
 		};
+		// The ship stage is sealed inside the liner: bake only round it. The whole seabed's polygons made every
+		// closest point (about 1.4 ms) and path search (about 4 ms) slow, since both look through all of them (12/9).
+		var wasShip = shipOnly;
+		shipOnly = SeaTerrain.Area == 2 && AreaTwo.ShipLevel && ShipWreck.Placed;
+		if ( shipOnly ) mesh.FilterBakingAabb = ShipWreck.StageBounds( 4f );
 		Region = new NavigationRegion3D { Name = "NavMesh", NavigationMesh = mesh };
 		level.AddChild( Region );
 		Region.BakeNavigationMesh( false );
 		Mend();
 		islands = null;
+		if ( wasShip ) Sync();
+		GD.Print( $"[nav] baked {mesh.GetPolygonCount()} polygons" );
 	}
 
 	/// <summary> Where the last bake had edges shared by three or more polygons (world, edge middles), for tests. </summary>
@@ -132,6 +139,35 @@ public static class Nav
 		Region.NavigationMesh = mesh;
 		return dropped;
 	}
+
+	/// <summary> Bakes the current navmesh again on a thread (the old one serves until it is done), for a change to the
+	/// level mid stage: the ship's breach opening for the Deep Diver (12/9). </summary>
+	public static void Rebake( Node3D level )
+	{
+		if ( Region is null || !GodotObject.IsInstanceValid( Region ) || Region.NavigationMesh is null ) { Bake( level ); return; }
+		var region = Region;
+		region.BakeFinished += () =>
+		{
+			if ( region != Region ) return;
+			Mend();
+			islands = null;
+			Rebakes++;
+			GD.Print( $"[nav] baked again, {region.NavigationMesh.GetPolygonCount()} polygons" );
+		};
+		region.BakeNavigationMesh( true );
+	}
+	/// <summary> Rebakes finished (tests). </summary>
+	public static int Rebakes;
+
+	/// <summary> Notes the map's sync count at a bake: until the map syncs (at the end of the physics frame) lookups still
+	/// read the last area's navmesh. That was the whole seabed before, near enough; now the ship stage's bake keeps to
+	/// the wreck, and the Abyss put the player at a ship spot. Closest gives the sea floor under the spot until then (12/9). </summary>
+	static void Sync()
+	{
+		staleAt = Region is not null && Region.IsInsideTree() ? (long)NavigationServer3D.MapGetIterationId( Region.GetWorld3D().NavigationMap ) : -1;
+	}
+	static long staleAt = -1;
+	static bool shipOnly;
 
 	/// <summary> Whether two points' nearest baked polygons are joined by shared edges (centimetre keys), for tests. </summary>
 	public static bool SameIsland( Vector3 a, Vector3 b )
@@ -299,7 +335,13 @@ public static class Nav
 	public static Vector3 Closest( Node3D any, Vector3 point )
 	{
 		using var perf = Perf.Time( "nav closest" );
-		return NavigationServer3D.MapGetClosestPoint( Map( any ), point );
+		var map = Map( any );
+		if ( staleAt >= 0 )
+		{
+			if ( (long)NavigationServer3D.MapGetIterationId( map ) == staleAt ) return point with { Y = SeaTerrain.HeightAt( point ) };
+			staleAt = -1;
+		}
+		return NavigationServer3D.MapGetClosestPoint( map, point );
 	}
 
 	/// <summary> A random point on the navmesh near a spot (s&box NavMesh.GetRandomPoint). </summary>

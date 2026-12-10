@@ -1360,6 +1360,7 @@ public partial class WaveDirector : Node3D
 		// saloon, the biggest room; the rest in the rooms nearest the players, swimmers a little off the floor.
 		if ( SeaTerrain.Area == SeaTerrain.Wreck && AreaTwo.ShipLevel && ShipWreck.Placed )
 		{
+			if ( kind == EnemyKind.Diver ) { position = ShipWreck.ArenaSpot; return true; }
 			if ( ShipBigKinds.Contains( kind ) && ShipWreck.SpawnSpot( this, "dining" ) is { } big ) { position = big; ShipSpawned++; return true; }
 			var inside = ShipWreck.SpawnSpots( this, ShipSpawnAway )
 				.OrderBy( s => PlayerSurvivor.All.Where( p => p.IsAlive ).Select( p => p.RealPosition.DistanceTo( s ) ).DefaultIfEmpty( 0f ).Min() )

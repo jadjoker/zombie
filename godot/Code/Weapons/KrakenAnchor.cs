@@ -213,7 +213,7 @@ public partial class PlayerWeapon
 		KrakenFx.Stagger( c, 0.5f );
 	}
 
-	/// <summary> Barnacle Crust: the anchor's barnacles leave a bleed. </summary>
+	/// <summary> Tetanus Bleed (skill id BarnacleCrust): the anchor's rust and barnacles leave a bleed. </summary>
 	void Barnacle( Creature c )
 	{
 		var n = Skill( SkillId.BarnacleCrust );

@@ -7,7 +7,13 @@ using Godot;
 /// </summary>
 public class MeshKit
 {
-	readonly Dictionary<string, (SurfaceTool Tool, Material Material)> batches = new();
+	readonly Dictionary<(string Key, Vector3I Cell), (SurfaceTool Tool, Material Material)> batches = new();
+	/// <summary>
+	/// When set, each material's mesh is split into cells this size (by where each piece sits), so the parts out of
+	/// view or behind walls are culled; zero keeps one mesh per material. (12/9, user's ask: ship stage lag: the whole
+	/// liner, 390k triangles, was drawn from every room.)
+	/// </summary>
+	public Vector3 Cell;
 	readonly IReadOnlyDictionary<string, Material> materials;
 	readonly HashSet<string> noShadow;
 	public readonly Node3D Node;
@@ -24,18 +30,20 @@ public class MeshKit
 		node.AddChild( body );
 	}
 
-	SurfaceTool Batch( string key )
+	SurfaceTool Batch( string key, Vector3 at )
 	{
-		if ( batches.TryGetValue( key, out var b ) ) return b.Tool;
+		var cell = Cell == Vector3.Zero ? Vector3I.Zero
+			: new Vector3I( (int)MathF.Floor( at.X / Cell.X ), (int)MathF.Floor( at.Y / Cell.Y ), (int)MathF.Floor( at.Z / Cell.Z ) );
+		if ( batches.TryGetValue( (key, cell), out var b ) ) return b.Tool;
 		var st = new SurfaceTool();
 		st.Begin( Mesh.PrimitiveType.Triangles );
-		batches[key] = (st, materials[key]);
+		batches[(key, cell)] = (st, materials[key]);
 		return st;
 	}
 
 	public void Add( string key, Mesh mesh, Transform3D at )
 	{
-		Batch( key ).AppendFrom( mesh, 0, at );
+		Batch( key, at.Origin ).AppendFrom( mesh, 0, at );
 		Pieces++;
 	}
 
@@ -67,10 +75,11 @@ public class MeshKit
 
 	public void Commit()
 	{
-		foreach ( var (key, (tool, material)) in batches )
+		foreach ( var ((key, cell), (tool, material)) in batches )
 		{
 			tool.GenerateNormals();
-			var mi = new MeshInstance3D { Name = key, Mesh = tool.Commit(), MaterialOverride = material };
+			var name = Cell == Vector3.Zero ? key : $"{key} {cell.X},{cell.Y},{cell.Z}";
+			var mi = new MeshInstance3D { Name = name, Mesh = tool.Commit(), MaterialOverride = material };
 			if ( noShadow.Contains( key ) ) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 			Node.AddChild( mi );
 		}

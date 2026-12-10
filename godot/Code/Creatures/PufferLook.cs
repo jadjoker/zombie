@@ -20,7 +20,7 @@ public partial class PufferBomber
 	};
 	static readonly StandardMaterial3D EyeRimGlow = Sculpt.Glow( new Color( 0.3f, 1f, 0.35f ), 1.3f );
 
-	public override GibRecipe Gibs => GibRecipes.Puffer( GooColour, BackColour, BellyColour );
+	public override GibRecipe Gibs => GibRecipes.Puffer( GooColour, BackColour, BellyColour, handmade is null ? null : Handmade.GibsDir( "puffer" ) );
 
 	static readonly Shader SkinShader = new()
 	{
@@ -213,6 +213,7 @@ void fragment() {
 		skin.SetShaderParameter( "fuse", fuse );
 		skin.SetShaderParameter( "flash", flash );
 		skin.SetShaderParameter( "hit", MathF.Max( 0f, 1f - (float)sinceHit / 0.1f ) );
+		Handmade.Flash( handmade, MathF.Max( 0f, 1f - (float)sinceHit / 0.1f ) );
 		DrawWarning( fuse, flash );
 	}
 

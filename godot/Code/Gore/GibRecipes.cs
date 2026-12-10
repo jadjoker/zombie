@@ -25,7 +25,27 @@ public static class GibRecipes
 
 	public static GibRecipe Crab( Color shell, Color belly, Color goo ) => CrabQ( Q( shell ), Q( belly ), Q( goo ) );
 
-	static GibRecipe CrabQ( Color shell, Color belly, Color goo ) => Get( $"crab{shell}{belly}{goo}", () =>
+	static GibRecipe CrabQ( Color shell, Color belly, Color goo ) => Get( $"crab{shell}{belly}{goo}", () => BuildCrab( shell, belly, goo ) );
+
+	/// <summary>
+	/// The Junk Crab with its model's own baked gibs (gib_bake.py: shell shards and leg lengths cut out of the model it
+	/// wears, in a gibs/ folder beside it) on top of the crab pieces; the plain crab recipe when there are none.
+	/// </summary>
+	public static GibRecipe JunkCrab( Color shell, Color belly, Color goo, string baked )
+	{
+		if ( baked is null || !GibKit.HasBaked( baked ) ) return Crab( shell, belly, goo );
+		shell = Q( shell ); belly = Q( belly ); goo = Q( goo );
+		return Get( $"crab{baked}{shell}{belly}{goo}", () =>
+		{
+			var r = BuildCrab( shell, belly, goo );
+			r.Shape = "crab:" + baked;
+			GibKit.AddBaked( r, baked );
+			r.SpecialShare = 0.65f;   // most of a burst is its own shell
+			return r;
+		} );
+	}
+
+	static GibRecipe BuildCrab( Color shell, Color belly, Color goo )
 	{
 		var r = new GibRecipe
 		{
@@ -62,7 +82,7 @@ public static class GibRecipes
 				Sculpt.Block( p, new Vector3( (i - 2.5f) * s * 0.11f, 0f, 0f ), new Vector3( s * 0.03f, s * R( random, 0.4f, 0.6f ), s * 0.5f ), gill, new Basis( Vector3.Forward, (i - 2.5f) * 0.08f ), "Gill" );
 		} );
 		return r;
-	} );
+	}
 
 	/// <summary> The Junk Crab's eye on its antenna (the Kraken's eye on a stalk), thrown off when it bursts. </summary>
 	public static void EyeStalk( Node3D p, float s, Material stalk, Color rim )
@@ -304,7 +324,7 @@ public static class GibRecipes
 		return r;
 	} );
 
-	public static GibRecipe Seahorse( Color goo, Color yellow, Color green ) => Get( "seahorse", () =>
+	public static GibRecipe Seahorse( Color goo, Color yellow, Color green, string baked = null ) => Get( "seahorse" + baked, () =>
 	{
 		var r = new GibRecipe
 		{
@@ -323,6 +343,7 @@ public static class GibRecipes
 			Sculpt.Blob( p, Vector3.Zero, Vector3.One * s * 0.42f, r.Inner, null, "Meat" );
 			Sculpt.Cone( p, Vector3.Up * s * 0.3f, Vector3.Up * s * 0.7f, s * 0.08f, r.Layer, 5, "Spike" );
 		} );
+		if ( baked is not null ) GibKit.AddBaked( r, baked );   // the hand-built model's own pieces
 		return r;
 	} );
 
@@ -370,7 +391,7 @@ public static class GibRecipes
 	} );
 
 	/// <summary> The puffer bomber: spotted sandy hide over a white belly, pale meat, and scraps of skin still bristling with spines. </summary>
-	public static GibRecipe Puffer( Color goo, Color back, Color belly ) => Get( "puffer", () =>
+	public static GibRecipe Puffer( Color goo, Color back, Color belly, string baked = null ) => Get( "puffer" + baked, () =>
 	{
 		var r = new GibRecipe
 		{
@@ -391,6 +412,7 @@ public static class GibRecipes
 				Sculpt.Cone( p, at, at + new Vector3( R( random, -0.2f, 0.2f ), 1f, R( random, -0.2f, 0.2f ) ).Normalized() * s * 0.8f, s * 0.07f, spine, 5, "Spine" );
 			}
 		} );
+		if ( baked is not null ) GibKit.AddBaked( r, baked );   // the hand-built model's own pieces
 		return r;
 	} );
 
@@ -449,7 +471,7 @@ public static class GibRecipes
 	} );
 
 	/// <summary> The deep sea angler: blue and green scaled hide, long needle teeth, torn fins, bits of its compound eyes. </summary>
-	public static GibRecipe Angler( Color goo, Color blue, Color green, Color tooth ) => Get( "angler", () =>
+	public static GibRecipe Angler( Color goo, Color blue, Color green, Color tooth, string baked = null ) => Get( "angler" + baked, () =>
 	{
 		var r = new GibRecipe
 		{
@@ -483,6 +505,7 @@ public static class GibRecipes
 		{
 			GibKit.Instance( p, GibKit.Shard( random, s * 0.8f, s * 0.8f, s * 0.35f, s * 0.05f ), eye, r.Inner, "Eye" );
 		} );
+		if ( baked is not null ) GibKit.AddBaked( r, baked );   // the hand-built model's own pieces
 		return r;
 	} );
 

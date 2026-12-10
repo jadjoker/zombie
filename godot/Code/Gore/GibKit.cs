@@ -479,6 +479,62 @@ public static class GibKit
 		Walk( root );
 	}
 
+	// ---- Baked pieces: cut out of a creature's own model (gib_bake.py) ----
+
+	/// <summary> The baked piece files in a folder (shard_N.glb, limb_N.glb), found once. </summary>
+	static readonly Dictionary<string, List<string>> bakedFiles = new();
+
+	static List<string> BakedFiles( string dir )
+	{
+		if ( bakedFiles.TryGetValue( dir, out var list ) ) return list;
+		list = new List<string>();
+		foreach ( var kind in new[] { "shard", "limb" } )
+			for ( var i = 0; i < 64; i++ )
+			{
+				var path = $"{dir}{kind}_{i}.glb";
+				if ( !ResourceLoader.Exists( path ) ) break;
+				list.Add( path );
+			}
+		return bakedFiles[dir] = list;
+	}
+
+	/// <summary> Tests: whether a folder has baked pieces. </summary>
+	public static bool HasBaked( string dir ) => BakedFiles( dir ).Count > 0;
+
+	/// <summary>
+	/// Adds a folder's baked pieces to a recipe as specials: each is the model's own surface (painted the recipe's
+	/// outside) with its broken faces painted the inside. They are made a longest side of 1, so they scale like the rest.
+	/// </summary>
+	public static void AddBaked( GibRecipe r, string dir )
+	{
+		foreach ( var path in BakedFiles( dir ) )
+		{
+			var file = path;
+			r.Specials.Add( ( random, p, s ) =>
+			{
+				var src = GD.Load<PackedScene>( file ).Instantiate<Node3D>();
+				var mesh = src.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().FirstOrDefault()?.Mesh;
+				src.Free();
+				if ( mesh is null ) return;
+				var mi = new MeshInstance3D { Name = "Baked", Mesh = mesh, Scale = Vector3.One * s * 1.5f };
+				for ( var i = 0; i < mesh.GetSurfaceCount(); i++ )
+				{
+					var name = mesh.SurfaceGetMaterial( i )?.ResourceName ?? "";
+					mi.SetSurfaceOverrideMaterial( i, name.StartsWith( "inner" ) ? r.Inner : r.Outer );
+				}
+				p.AddChild( mi );
+			} );
+		}
+		BakedAdded += BakedFiles( dir ).Count;
+		BakedDirs.Add( dir );
+	}
+
+	/// <summary> Tests: the folders whose baked pieces some recipe uses. </summary>
+	public static readonly HashSet<string> BakedDirs = new();
+
+	/// <summary> Tests: baked pieces added to recipes. </summary>
+	public static int BakedAdded;
+
 	static Node3D Special( GibRecipe r, int index )
 	{
 		var node = new Node3D { Name = "Gib Special" };

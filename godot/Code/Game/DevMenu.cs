@@ -472,12 +472,13 @@ public partial class DevMenu : CanvasLayer
 			Info( $"{MimicOctopus.All.Count} about; each mine or bulb laid is one {MimicOctopus.Chance:0.0%} of the time" );
 		}
 
-		if ( Sec( "Enemies", "Enemy debug", "freeze enemies one-shot kills show hitboxes" ) )
+		if ( Sec( "Enemies", "Enemy debug", "freeze enemies one-shot kills show hitboxes handmade models new" ) )
 		{
 			Section( "Enemy debug" );
 			if ( Show( "Enemy debug", "freeze enemies" ) ) Chip( "Freeze enemies", DevFlags.FreezeEnemies, () => DevFlags.FreezeEnemies = !DevFlags.FreezeEnemies );
 			if ( Show( "Enemy debug", "one-shot kills" ) ) Chip( "One-shot kills", DevFlags.OneShot, () => DevFlags.OneShot = !DevFlags.OneShot );
 			if ( Show( "Enemy debug", "show hitboxes" ) ) Chip( "Show hitboxes", DevFlags.ShowHitboxes, () => DevFlags.ShowHitboxes = !DevFlags.ShowHitboxes );
+			if ( Show( "Enemy debug", "handmade models new" ) ) Chip( "Handmade models (new spawns)", Handmade.On, () => Handmade.On = !Handmade.On );
 		}
 
 		if ( Sec( "Enemies", "Morris the Magnificent (MC-51)", "boss morris magnificent mc61 mc51 mc-51 float charge beam missiles dance 10% hp teleport" ) )

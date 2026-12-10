@@ -436,6 +436,18 @@ public partial class AutoTest
 			await Wait( kind == WaveDirector.EnemyKind.Boss ? 3f : 1.2f );
 			var gibsBefore = GetTree().CurrentScene.FindChildren( "*", "RigidBody3D", true, false ).OfType<Gib>().Count();
 			var burstsBefore = MobBurst.Count;
+			// A hand-built model: its pieces hang on the old look's parts, so what comes off takes them along.
+			var handmade = kind switch
+			{
+				WaveDirector.EnemyKind.Seahorse => "seahorse", WaveDirector.EnemyKind.Puffer => "puffer",
+				WaveDirector.EnemyKind.Angler => "angler", WaveDirector.EnemyKind.HermitCrab => "hermitcrab", _ => null,
+			};
+			if ( handmade is not null && Handmade.On )
+			{
+				var hung = GetTree().CurrentScene.FindChildren( "hm_*", "MeshInstance3D", true, false ).Count;
+				GD.Print( $"[autotest] gibs: {kind} wears {handmade} in {hung} pieces" );
+				Check( hung > 0, $"a {kind} does not wear its hand-built model" );
+			}
 			var centre = enemy.GlobalPosition + Vector3.Up * (kind == WaveDirector.EnemyKind.Boss ? 2.5f : 0.6f);
 			var size = kind == WaveDirector.EnemyKind.Boss ? 9f : 4f;
 			var side = (ahead.Cross( Vector3.Up ) * size + Vector3.Up * size * 0.45f - ahead * size * 0.2f);
@@ -461,6 +473,20 @@ public partial class AutoTest
 			var gibs = GetTree().CurrentScene.FindChildren( "*", "RigidBody3D", true, false ).OfType<Gib>().Count();
 			GD.Print( $"[autotest] gibs: {kind} left {gibs - gibsBefore} pieces" );
 			Check( gibs > gibsBefore, $"killing a {kind} left no pieces" );
+			if ( kind == WaveDirector.EnemyKind.Crab && JunkCrab.BakedGibsDir is { } baked && GibKit.HasBaked( baked ) )
+			{
+				GD.Print( $"[autotest] gibs: crab baked pieces {GibKit.BakedAdded}" );
+				Check( GibKit.BakedAdded > 0, "the crab's model has baked gibs but its burst did not use them" );
+			}
+			if ( handmade is not null && Handmade.On )
+			{
+				Check( GibKit.BakedDirs.Contains( Handmade.GibsDir( handmade ) ), $"a {kind} burst without its hand-built model's own gibs" );
+				var flying = GetTree().CurrentScene.FindChildren( "*", "RigidBody3D", true, false ).OfType<Gib>()
+					.Count( g => g.FindChildren( "hm_*", "MeshInstance3D", true, false ).Count > 0 );
+				GD.Print( $"[autotest] gibs: {kind} pieces of its model flying {flying}" );
+				if ( kind is WaveDirector.EnemyKind.Angler or WaveDirector.EnemyKind.HermitCrab )
+					Check( flying > 0, $"a {kind}'s parts came off without its hand-built model on them" );
+			}
 			Check( enemy.OwnGore || (enemy.Gored && MobBurst.Count > burstsBefore), $"a {kind} died without a gory burst" );
 			GD.Print( $"[autotest] gibs: {kind} {(enemy.OwnGore ? "its own burst" : "the shared burst")}" );
 			FreeView( at + Vector3.Up * 3.2f - ahead * 2.2f + ahead.Cross( Vector3.Up ) * 1.5f, at + Vector3.Up * 0.8f );

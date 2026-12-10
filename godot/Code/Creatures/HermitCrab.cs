@@ -33,7 +33,8 @@ public partial class HermitCrab : JunkCrab
 	public static new HermitCrab Spawn( Node parent, Vector3 position, float maxHealth )
 	{
 		var c = Place( new HermitCrab { Name = "Hermit Crab" }, parent, position, maxHealth );
-		c.Shell = (ShellKind)Rng.Int( 0, ShellCount - 1 );
+		// The hand-built model wears the diving helmet (its pieces are cut to that shell's pieces).
+		c.Shell = Handmade.On ? ShellKind.DivingHelmet : (ShellKind)Rng.Int( 0, ShellCount - 1 );
 		return c;
 	}
 

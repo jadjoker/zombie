@@ -111,6 +111,7 @@ public partial class Angler
 		foreach ( var f in fangs )
 		{
 			if ( !IsInstanceValid( f ) || !f.Visible ) continue;
+			if ( handmade is not null && f.GetChildCount() == 0 ) continue;   // a hidden old fang with no new tooth on it
 			var d = f.GlobalPosition.DistanceTo( at );
 			if ( d < bestD ) { bestD = d; best = f; }
 		}

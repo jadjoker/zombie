@@ -505,6 +505,7 @@ public abstract partial class PartCreature : Creature
 				{
 					Shapes.Tint( renderer, color );
 					part.Applied[i] = color;
+					if ( renderer.GetChildCount() > 0 ) Handmade.FlashPieces( renderer, flash );   // a hand-built model's pieces on it
 				}
 				Tinted( part, renderer, tint );
 			}

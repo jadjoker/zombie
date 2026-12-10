@@ -39,6 +39,8 @@ public partial class PufferBomber : Creature
 
 	enum Act { Swim, Fuse }
 	Act act = Act.Swim;
+	/// <summary> The hand-built model it wears (<see cref="Handmade"/>), if any. </summary>
+	Node3D handmade;
 	TimeSince sinceAct = 99f, sinceTick = 99f, sinceHit = 99f, sinceFloor = 99f;
 	Vector3 velocity;
 	float phase, rayFloor = float.MinValue;
@@ -64,6 +66,7 @@ public partial class PufferBomber : Creature
 		BeginSetup( 70f );
 		phase = Rng.Float( 0f, MathF.Tau );
 		Build();
+		handmade = Handmade.Swap( this, body, "puffer" );
 		Pose( 0f );
 	}
 

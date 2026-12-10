@@ -30,6 +30,15 @@ public partial class AutoTest
 			: WaveDirector.Current.SpawnAt( kind, at + Vector3.Up * 0.3f, spot ) as Node3D;
 		if ( enemy is null ) { Check( false, $"{kind} did not spawn" ); Done(); return; }
 		await Wait( 1.2f );
+		// The Kraken burrows up first: let it come up, then hold it still; frame its big head from further back.
+		if ( enemy is Kraken kr )
+		{
+			DevFlags.FreezeEnemies = false;
+			for ( var waited = 0f; waited < 12f && kr.State != Kraken.Mode.Idle; waited += 0.25f ) await Wait( 0.25f );
+			await Wait( 1.5f );
+			DevFlags.FreezeEnemies = true;
+			if ( di < 0 ) dist = 11f;
+		}
 
 		// The spawner turns it a random way: take its front from its own basis (Godot forward, -Z).
 		var front = (-enemy.GlobalBasis.Z).Flat().Normalized();
@@ -37,7 +46,7 @@ public partial class AutoTest
 		// The squilien floats with its tentacles hanging under the bell: frame both, from further back.
 		var tall = kind == WaveDirector.EnemyKind.Squilien;
 		if ( tall && di < 0 ) dist = 2.5f;
-		var c = enemy.GlobalPosition + Vector3.Up * (tall ? -0.25f : 0.35f);
+		var c = enemy is Kraken kk ? kk.BrainPosition + Vector3.Down * 2.2f : enemy.GlobalPosition + Vector3.Up * (tall ? -0.25f : 0.35f);
 		var views = new (string Name, Vector3 Dir, float Up)[]
 		{
 			("front", front, 0.25f),
@@ -50,7 +59,8 @@ public partial class AutoTest
 		var dumpAt = Array.IndexOf( args, "--dumpparts" );
 		if ( dumpAt >= 0 && dumpAt + 1 < args.Length && enemy is Squilien sq ) DumpParts( sq, args[dumpAt + 1] );
 		if ( dumpAt >= 0 && dumpAt + 1 < args.Length && enemy is Bloober eel ) DumpBloober( eel, args[dumpAt + 1] );
-		if ( dumpAt >= 0 && dumpAt + 1 < args.Length && enemy is JunkCrab crab ) DumpCrab( crab, args[dumpAt + 1] );
+		if ( dumpAt >= 0 && dumpAt + 1 < args.Length && enemy is JunkCrab crab && enemy.GetType() == typeof( JunkCrab ) ) DumpCrab( crab, args[dumpAt + 1] );
+		if ( dumpAt >= 0 && dumpAt + 1 < args.Length && enemy is not (Squilien or Bloober) && enemy.GetType() != typeof( JunkCrab ) ) DumpLook( enemy, front, args[dumpAt + 1] );
 		if ( enemy is PartCreature pc )
 		{
 			var (share, pair) = pc.ClipReport();
@@ -178,5 +188,39 @@ public partial class AutoTest
 		}
 		System.IO.File.WriteAllText( path, sb.ToString() );
 		GD.Print( $"[autotest] dumped squilien parts to {path}" );
+	}
+	/// <summary> Any other enemy as it looks (`--dumpparts file`), for whole-model concept renders: "front x y z", then each
+	/// visible mesh as "o name", "c r g b" (its albedo), "v x y z" (world space) and "f a b c" (counter-clockwise). </summary>
+	static void DumpLook( Node3D enemy, Vector3 front, string path )
+	{
+		var inv = System.Globalization.CultureInfo.InvariantCulture;
+		string F( float x ) => x.ToString( "0.######", inv );
+		string V( Vector3 v ) => $"{F( v.X )} {F( v.Y )} {F( v.Z )}";
+		var sb = new System.Text.StringBuilder( $"front {V( front )}\n" );
+		var n = 0;
+		// Rigs some mobs hang off the scene root (spider, shark): any Node3D field outside the enemy's own tree.
+		var roots = new List<Node3D> { enemy };
+		foreach ( var fi in enemy.GetType().GetFields( System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.FlattenHierarchy ) )
+			if ( fi.GetValue( enemy ) is Node3D nd && GodotObject.IsInstanceValid( nd ) && nd.IsInsideTree() && !enemy.IsAncestorOf( nd ) && nd != enemy && !roots.Any( r => r.IsAncestorOf( nd ) ) && nd.GlobalPosition.DistanceTo( enemy.GlobalPosition ) < 8f )
+				roots.Add( nd );
+		foreach ( var mi in roots.SelectMany( r => r.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().Prepend( r as MeshInstance3D ) ).Where( m => m is not null ).Distinct() )
+		{
+			if ( mi.Mesh is null || !mi.IsVisibleInTree() ) continue;
+			var xf = mi.GlobalTransform;
+			for ( var surface = 0; surface < mi.Mesh.GetSurfaceCount(); surface++ )
+			{
+				if ( mi.Mesh is ArrayMesh am && am.SurfaceGetPrimitiveType( surface ) != Mesh.PrimitiveType.Triangles ) continue;
+				var col = (mi.GetActiveMaterial( surface ) as BaseMaterial3D)?.AlbedoColor ?? new Color( 0.6f, 0.6f, 0.6f );
+				var arrays = mi.Mesh.SurfaceGetArrays( surface );
+				var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+				var index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+				if ( index.Length == 0 ) index = Enumerable.Range( 0, verts.Length ).ToArray();
+				sb.Append( $"o m{n++}_{mi.Name}\nc {F( col.R )} {F( col.G )} {F( col.B )}\n" );
+				foreach ( var v in verts ) sb.Append( $"v {V( xf * v )}\n" );
+				for ( var i = 0; i + 2 < index.Length; i += 3 ) sb.Append( $"f {index[i]} {index[i + 2]} {index[i + 1]}\n" );
+			}
+		}
+		System.IO.File.WriteAllText( path, sb.ToString() );
+		GD.Print( $"[autotest] dumped {n} meshes to {path}" );
 	}
 }

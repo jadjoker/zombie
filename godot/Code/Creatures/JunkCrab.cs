@@ -84,7 +84,11 @@ public partial class JunkCrab : PartCreature
 	protected override void Track( bool add ) { if ( add ) All.Add( this ); else All.Remove( this ); }
 	protected override string Kind => "Crab";
 	protected override Color GibGoo => gooColor;
-	public override GibRecipe Gibs => GibRecipes.Crab( shellColor, bellyColor, gooColor );
+	public override GibRecipe Gibs => GibRecipes.JunkCrab( shellColor, bellyColor, gooColor, handmade is null ? BakedGibsDir : Handmade.GibsDir( "hermitcrab" ) );
+	/// <summary> The hand-built model it wears (<see cref="Handmade"/>: the hermit crab in the diving helmet), if any. </summary>
+	Node3D handmade;
+	/// <summary> Where the worn model's baked gibs are (gib_bake.py); null with no whole-body model. </summary>
+	public static string BakedGibsDir => WholeParts != "" ? WholeDir + "gibs/" : null;
 
 	protected override void Setup()
 	{
@@ -103,6 +107,7 @@ public partial class JunkCrab : PartCreature
 		if ( down.Hit ) GlobalPosition = down.HitPosition;
 		agent?.Snap();
 		Build( hue );
+		if ( this is HermitCrab { Shell: HermitCrab.ShellKind.DivingHelmet } && rig is not null && parts[Body] is { } shellBody ) handmade = Handmade.Swap( rig, shellBody.Go, "hermitcrab", floor: true );
 		// Built after this frame's update, so hide it until the first pose (the claws sat out of place for a frame).
 		if ( rig is not null ) rig.Visible = false;
 	}

@@ -23,9 +23,9 @@ public partial class Seahorse : Creature
 	static readonly Color Yellow = new( 1f, 0.82f, 0.12f );
 	static readonly Color Black = new( 0.035f, 0.035f, 0.045f );
 	static readonly Color GooColor = new( 0.4f, 1f, 0.35f );
-	public override GibRecipe Gibs => GibRecipes.Seahorse( GooColor, Yellow, Green );
+	public override GibRecipe Gibs => GibRecipes.Seahorse( GooColor, Yellow, Green, handmade is null ? null : Handmade.GibsDir( "seahorse" ) );
 
-	Node3D body, tail, fin;
+	Node3D body, tail, fin, handmade;
 	StandardMaterial3D skin;
 	Vector3 velocity;
 	TimeSince sinceBite = 99f;
@@ -47,6 +47,7 @@ public partial class Seahorse : Creature
 		weave = Rng.Float() < 0.5f ? -1f : 1f;
 		floorY = Sculpt.FloorBelow( this, GlobalPosition );
 		Build();
+		handmade = Handmade.Swap( this, body, "seahorse" );
 	}
 
 	void Build()
@@ -121,6 +122,7 @@ public partial class Seahorse : Creature
 		tail.Rotation = new Vector3( MathF.Sin( t * 3f ) * 0.3f, 0f, 0f );
 		var flash = MathX.Clamp( 1f - (float)sinceHit / 0.1f, 0f, 1f );
 		skin.AlbedoColor = Green.Lerp( Colors.White * 2.5f, flash ) with { A = 1f };
+		Handmade.Flash( handmade, flash );
 
 		if ( IsDead || Frozen ) return;
 		if ( sinceFloor > 0.25f ) { sinceFloor = 0f; floorY = Sculpt.FloorBelow( this, GlobalPosition + Vector3.Up * 0.5f ); }

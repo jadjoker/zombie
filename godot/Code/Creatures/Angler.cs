@@ -52,7 +52,9 @@ public partial class Angler : Creature
 		AlbedoColor = new Color( 0.01f, 0.01f, 0.015f ), Roughness = 0.06f, ClearcoatEnabled = true, Clearcoat = 1f, ClearcoatRoughness = 0.04f, Metallic = 0.2f,
 	};
 	static readonly StandardMaterial3D EyeRimGlow = Sculpt.Glow( new Color( 0.3f, 1f, 0.35f ), 2.5f );
-	public override GibRecipe Gibs => GibRecipes.Angler( GooColor, Blue, Green, ToothColor );
+	public override GibRecipe Gibs => GibRecipes.Angler( GooColor, Blue, Green, ToothColor, handmade is null ? null : Handmade.GibsDir( "angler" ) );
+	/// <summary> The hand-built model it wears (<see cref="Handmade"/>), if any. </summary>
+	Node3D handmade;
 
 	enum Act { Swim, Swing, Chomp, Hook }
 
@@ -102,6 +104,7 @@ public partial class Angler : Creature
 		floorY = Sculpt.FloorBelow( this, GlobalPosition );
 		sinceSwing = Rng.Float( 0f, SwingCooldown );
 		Build();
+		handmade = Handmade.Swap( this, body, "angler" );
 	}
 
 	// ---- Looks ----
@@ -513,6 +516,7 @@ void fragment() {
 
 		var flash = MathX.Clamp( 1f - (float)sinceHit / 0.1f, 0f, 1f );
 		skin.SetShaderParameter( "flash", flash );
+		Handmade.Flash( handmade, flash );
 
 		if ( Puppet && !IsDead ) PuppetHook( dt );
 		if ( IsDead || Frozen ) { PoseHook(); return; }

@@ -202,6 +202,45 @@ public static class KrakenModels
 			GunKit.Spike( at, prev + new Vector3( 1.2f * s, 0f, side * 0.6f * s ), prev + new Vector3( -2.2f * s, 0f, side * 0.4f * s ), 1.1f * s, Iron, 4 );
 		}
 		for ( var k = 0; k < 7; k++ ) GunKit.Ball( at, new Vector3( (3f + k * 1.2f) * s, ((k * 37) % 5 - 2) * 0.25f * s, ((k * 53) % 3 - 1) * 0.6f * s ), (0.35f + (k % 3) * 0.12f) * s, Barnacle );
+		Rust( at, s );
+	}
+
+	public static StandardMaterial3D RustPaint => GunKit.Paint( KrakenFx.Rust, 0.95f );
+	public static StandardMaterial3D RustDark => GunKit.Paint( KrakenFx.RustDark, 0.95f );
+
+	/// <summary>
+	/// Small rust spots on the anchor (user's ask 12/10): low caps of a ball sunk into the iron (the shank, the stock,
+	/// the crown and both arms), two shades of rust.
+	/// </summary>
+	static void Rust( Node3D at, float s )
+	{
+		void Spot( Vector3 surface, Vector3 normal, float r, int k )
+		{
+			var n = normal.Normalized();
+			var cap = GunKit.Ball( at, surface - n * r * 0.6f, r, k % 3 == 0 ? RustDark : RustPaint );
+			cap.Name = "Rust";
+		}
+		// The shank (radius 0.7 to 0.85 along X from 1 to 11).
+		var shank = new (float x, float a)[] { (2.6f, 0.4f), (4.3f, 2.5f), (5.6f, 4.4f), (7.4f, 1.3f), (9.1f, 3.6f), (10.2f, 5.6f) };
+		for ( var k = 0; k < shank.Length; k++ )
+		{
+			var (x, a) = shank[k];
+			var radius = MathX.Lerp( 0.7f, 0.85f, (x - 1f) / 10f );
+			var n = new Vector3( 0f, MathF.Cos( a ), MathF.Sin( a ) );
+			Spot( new Vector3( x * s, 0f, 0f ) + n * radius * s, n, (0.28f + (k % 2) * 0.1f) * s, k );
+		}
+		// The stock and the crown.
+		Spot( new Vector3( 2.6f * s, 2.4f * s, 0.1f * s ), Vector3.Right, 0.3f * s, 1 );
+		Spot( new Vector3( 2.2f * s, -2.9f * s, 0.4f * s ), Vector3.Back, 0.26f * s, 3 );
+		Spot( new Vector3( 11.2f * s, 0f, 0f ) + new Vector3( 0.5f, 0.85f, 0.2f ).Normalized() * 1.2f * s, new Vector3( 0.5f, 0.85f, 0.2f ), 0.36f * s, 2 );
+		// One on each arm, part way round its curve.
+		foreach ( var side in new[] { 1f, -1f } )
+		{
+			var a = 2.5f / 4f * MathF.PI * 0.55f;
+			var p = new Vector3( 11.2f * s - MathF.Sin( a ) * 3.2f * s, 0f, side * (1f - MathF.Cos( a )) * 4.6f * s + side * 0.4f * s );
+			var n = new Vector3( 0f, side, 0.3f * side );
+			Spot( p + n.Normalized() * 0.55f * s, n, 0.27f * s, side > 0f ? 4 : 0 );
+		}
 	}
 
 	/// <summary>

@@ -178,7 +178,7 @@ public partial class PlayerWeapon : Node
 	float frameStep;
 	readonly HashSet<Node> hitThisShot = new();
 
-	public static PlayerWeapon Rifle() => new() { Name = "Rifle", Damage = 33f /* 34 before, user's ask 12/9 */ };
+	public static PlayerWeapon Rifle() => new() { Name = "Rifle", Damage = 30f /* 33 then 34 before, user's asks 12/10, 12/9 */ };
 
 	/// <summary>
 	/// The trident shooter (bought on the wreck site): slot 3, a few heavy tridents per load that fly to the crosshair

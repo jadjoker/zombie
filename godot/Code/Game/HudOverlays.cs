@@ -15,7 +15,12 @@ public partial class HudOverlays : Control
 	PlayerSurvivor player;
 	ColorRect hurt, venom, radiation, malfunction, burn, slow, slam;
 	Control boss, prompt;
-	Label speech, promptKey, promptTitle, promptDesc, relicList;
+	Label speech, promptKey, promptTitle, promptDesc;
+	VBoxContainer relicBox;
+	readonly List<(TextureRect icon, Label name)> relicRows = new();
+	int relicShown;
+	/// <summary> Tests: relic icons on the HUD last frame. </summary>
+	public static int RelicIconsShown;
 	float jetShown, staminaShown;
 
 	static readonly Shader Vignette = GD.Load<Shader>( "res://assets/shaders/vignette.gdshader" );
@@ -106,11 +111,24 @@ public partial class HudOverlays : Control
 		promptTitle.AddThemeFontOverride( "font", UiStyle.LabelBold );
 		promptTitle.Uppercase = true;
 		promptDesc = UiStyle.Text( textBox, S( 15 ), Theme.PanelReadout, HorizontalAlignment.Left, Theme.MonoSub, onPanel: true );
-		relicList = UiStyle.Text( this, S( 15 ), new Color( 1f, 0.85f, 0.45f ), HorizontalAlignment.Left );
-		relicList.SetAnchorsPreset( LayoutPreset.BottomLeft );
-		relicList.Position = new Vector2( S( 32 ), -S( 190 ) );
-		relicList.GrowVertical = GrowDirection.Begin;
-		relicList.Visible = false;
+		// The relics held (user's ask 12/10: icons): a row each, bottom left over the health, its icon and name.
+		relicBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+		relicBox.AddThemeConstantOverride( "separation", S( 4 ) );
+		AddChild( relicBox );
+		relicBox.SetAnchorsPreset( LayoutPreset.BottomLeft );
+		relicBox.Position = new Vector2( S( 32 ), -S( 190 ) );
+		relicBox.GrowVertical = GrowDirection.Begin;
+		for ( var i = 0; i < Relics.Max; i++ )
+		{
+			var relicRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+			relicRow.AddThemeConstantOverride( "separation", S( 8 ) );
+			relicBox.AddChild( relicRow );
+			var icon = new TextureRect { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2( S( 40 ), S( 40 ) ), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+			relicRow.AddChild( icon );
+			var name = UiStyle.Text( relicRow, S( 15 ), new Color( 1f, 0.85f, 0.45f ), HorizontalAlignment.Left );
+			name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+			relicRows.Add( (icon, name) );
+		}
 	}
 
 	PlayerAfflictions Afflictions => player?.Afflictions;
@@ -300,10 +318,31 @@ public partial class HudOverlays : Control
 			promptTitle.FontColour( loot.Colour );
 		}
 		// The relics held, small, bottom left over the health.
-		var heldText = Relics.Held.Count == 0 ? "" : "RELICS  " + string.Join( "   ", Relics.Held.Select( r => Relics.Of( r ).Name ) ) + (Relics.ShellUp( player?.Controller ) ? "   (shell up)" : "");
-		relicList.Visible = heldText != "";
-		if ( relicList.Visible ) relicList.Show( heldText );
+		ShowRelics();
 		QueueRedraw();
+	}
+
+	/// <summary> The relic rows: rebuilt only when what is held (or the shell) changes. </summary>
+	void ShowRelics()
+	{
+		var held = Relics.Held;
+		var shell = Relics.ShellUp( player?.Controller );
+		var key = held.Count == 0 ? 0 : 1 + (held.Count > 0 ? (int)held[0] + 1 : 0) * 1000 + (held.Count > 1 ? (int)held[1] + 1 : 0) * 10 + (shell ? 5 : 0);
+		relicBox.Visible = held.Count > 0;
+		if ( key == relicShown ) return;
+		relicShown = key;
+		for ( var i = 0; i < relicRows.Count; i++ )
+		{
+			var (icon, name) = relicRows[i];
+			var on = i < held.Count;
+			icon.GetParent<Control>().Visible = on;
+			if ( !on ) continue;
+			var def = Relics.Of( held[i] );
+			icon.Texture = Relics.Icon( held[i] );
+			name.Show( def.Id == RelicId.HermitsShell && shell ? $"{def.Name}  (shell up)" : def.Name );
+		}
+		RelicIconsShown = 0;
+		for ( var i = 0; i < held.Count && i < relicRows.Count; i++ ) if ( relicRows[i].icon.Texture is not null ) RelicIconsShown++;
 	}
 
 	public override void _Draw()

@@ -267,6 +267,7 @@ line here with every change.
   wherever a vertical line meets the hull (the low side leans out over the sand), except the breach ramp; `--teleport`
   checks no floor has sand above it. The mound in the hold was the liner crash's dive craters (built in area 1, left
   on the wreck site): `DiveCrater.ClearAll` (group `dive_crater`) clears them on every area change.
+  Floors at the curved bow and stern (12/10, user's report: a spot you fell through onto the sand): each plank is the hull's width at its middle, so `Decks.Edges` lays a strip turned with the hull's line along each side on every floor (bottom, orlop, B, A, main), 1 cm under the planks, short of deck B's stair holes; `--teleport` traces down by the hull on decks B, A and main at both ends (173 holes before).
 - Playtest batch (wreck site and combat): `VegetationColliders.cs` makes kelp (a stem cylinder), coral, boulders, reef and
   cliffs solid from their own meshes after placement (before the navmesh); cliffs and reef rocks are solid all the way
   through (`Wedges`: each skin piece joined to the rock's middle; they used to be hollow shells with gaps on top that
@@ -524,7 +525,8 @@ line here with every change.
   `WaveDirector.SpawnGuard` (health by the wave, not in the round). The chest stays locked while any enemy is in the cabin (a ship space
   box, so puppets count), then each player claims it once on their own machine: common `CommonPoints` 600, every gun filled, full
   health; rare `RarePoints` 300 and a relic rolled for that player, floating over the chest. HUD: the prompt panel
-  (`LootRoom.HudPrompt`) and the relics held over the health (`HudOverlays`).
+  (`LootRoom.HudPrompt`) and the relics held over the health (`HudOverlays.ShowRelics`: a row each with its icon and name, user's ask 12/10;
+  icons `relic_<id>.png` with the pickups, `Relics.Icon`, made by `python Tools/godot/make_relic_icons.py`; `--lootrooms` checks every relic has one and two show).
   Relics (`Player/Relics.cs`, user's picks): Siren's Pearl (kills heal 5), Drowned Doubloon (+15% points, in `AddPoints`), Angler's
   Lantern (a hip lantern carried everywhere, twice as far), Kraken Ink Sac (under 25% health an `InkCloud` decoy for 3 s, once a wave),
   Hermit's Shell (still 1 s: 30% less until you move, `Jetpack.StillFor`), Pufferfish Spine (an enemy that hits you within 4 m takes 15
@@ -718,7 +720,7 @@ line here with every change.
 - Balance pass 12/5 (user's ask, aiming at damage a second at one target, fire rates kept): Pinball flippers 54 a flip
   (180/s; replaced by the Pop Bumper, 60 a pop), launcher 33.3 (80/s), Kraken anchor 83 a swing (+8 again 12/5), swat 53 (80/s, raised again 12/5; the swat was replaced by the Grip the same day), Chef mallet 93.5 (110/s), fryer 8.5 a tick
   (85/s), Trident spear 94 (150/s), Hook harpoon 64 (160/s), Bubble Cannon 46.2 (120/s), Eel beam 10.5 a tick (105/s).
-- Starter guns 12/9 (user's ask): the rifle 33 a bullet (was 34, set in `PlayerWeapon.Rifle()`; the field default stays 34), the shotgun 19 a pellet (was 20, 12 pellets).
+- Starter guns (user's asks): the rifle 30 a bullet (12/10; 33 on 12/9, 34 before, set in `PlayerWeapon.Rifle()`; the field default stays 34), the shotgun 19 a pellet (was 20, 12 pellets).
 - Rocket-Bot (was Ram-Bot; id still `rambot`), the rocket jump robot (user's ask 12/4): rifle, shotgun and a Rocket Launcher in slot 3 (`Weapons/RocketBot.cs`).
   A slow rocket (30 m/s) bursts on what it meets for 130 to every enemy within 4.2 m (`RocketFx`); the blast throws the
   robot that fired it (13.5 m/s at its feet, fading to the edge, never hurting it): a rocket at your feet as you jump
@@ -867,11 +869,11 @@ line here with every change.
   long, low body (shark, fish, ray, crab) is wrapped round its length, over the back and under the belly; a tall one
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
-  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`):
-  left click a slow swing (87, 12/8, +4; 83 12/5; 100 degrees, `SwingCooldown` 1.5 s, user's ask 12/4; the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
+  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`; the anchor has small rust spots, `KrakenModels.Rust`, user's ask 12/10):
+  left click a slow swing (90, 12/10; 87 12/8; 83 12/5; 100 degrees, `SwingCooldown` 1.44 s with wind up 0.288 and strike 0.211, 4% faster 12/10 (1.5 s, user's ask 12/4); the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
-  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +11% damage (12/8, was +10%), Barnacle Crust bleeds `BarnacleTime` 3 s +0.5 s a rank (12/8, `BarnacleTimeAt`), Broadside +4 degrees and +2%
+  onto the aimed spot, 150+ in 4 m, 15 s). Anchor ranks (12/4): Iron Weight +11% damage (12/8, was +10%), Tetanus Bleed (renamed from Barnacle Crust 12/10, id still `BarnacleCrust`) bleeds `BarnaclePer` 7 a second a rank (6 before 12/10) for `BarnacleTime` 3 s +0.5 s a rank (12/8, `BarnacleTimeAt`), Broadside +4 degrees and +2%
   knockback (12/4, was +10 and +5%), Quick Haul -5% swing and cast time (5 ranks each: 50%, 20 degrees and 10%, 25%). Long Chain casts +1 m a rank (+5 m, 12/4, was +10). A fish swarm can't be squeezed
   (12/4, `KrakenSqueeze.Grab`) but an eruption still throws it. Mouse 4 Tentacle Vault (`Player/JetpackKraken.cs`, 35 power,
   forward 11 and up 8.5 m/s); Double Jump vaults again in the air, Crash Landing slams on landing; Call of the Deep (Abyss

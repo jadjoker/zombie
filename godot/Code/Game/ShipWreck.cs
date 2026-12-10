@@ -552,6 +552,7 @@ public static class ShipWreck
 		for ( var x = -HalfLength + seg * 0.5f; x < HalfLength; x += seg )
 		{
 			var w = HalfBeam( x ) - Wall * 0.5f;
+			Edges( kit, x, seg );
 			if ( w < 1.2f ) continue;
 			// Deck B: whole. Deck A: an opening over the grand staircase at the bow end. Main deck: one over the aft stair.
 			if ( x > BowStairTop - 7.6f && x < BowStairTop )
@@ -576,6 +577,41 @@ public static class ShipWreck
 			if ( x > ForeHoldStart && x < ForeHoldEnd ) kit.Box( "rust", new Vector3( x, FloorHold, 0f ), new Vector3( seg + 0.04f, Slab, 2f * w ) );
 			Floor( kit, "carpet", x, FloorA, w, x > 26f && x < 38f );
 			Floor( kit, "deck_wood", x, DeckMain, w, x > -38.5f && x < -25f );
+		}
+		// The pieces stop 1 short of the bow's tip: strips close it too.
+		Edges( kit, HalfLength - 0.6f, 1.4f );
+		// Each floor piece is as wide as the hull at its middle, so where the hull curves (the bow, the stern) its sides
+		// left triangles open against the hull; players fell through them onto the sand (12/10). A strip along each
+		// side, turned with the hull's line, fills them on every floor (1 cm under the planks so they never flicker).
+		static void Edges( Kit kit, float x, float seg )
+		{
+			var (w0, w1) = (HalfBeam( x - seg * 0.5f ), HalfBeam( x + seg * 0.5f ));
+			var gap = MathF.Abs( w1 - w0 ) * 0.5f;
+			if ( gap < 0.02f ) return;
+			var w = HalfBeam( x );
+			foreach ( var s in new[] { -1f, 1f } )
+			{
+				var dw = (w1 - w0) * s;
+				var len = MathF.Sqrt( seg * seg + dw * dw ) + 0.06f;
+				var turn = new Basis( Vector3.Up, -MathF.Asin( dw / len ) );
+				var inward = turn * new Vector3( 0f, 0f, -s );
+				void Strip( string key, float y, float thick, float width )
+				{
+					if ( width < 0.05f ) return;
+					kit.Box( key, new Vector3( x, y, s * w ) + inward * (Wall * 0.5f + width * 0.5f), new Vector3( len, thick, width ), turn );
+				}
+				var width = MathF.Min( gap + 0.45f, w - Wall * 0.5f );
+				var inner = MathF.Max( w0, w1 ) - Wall * 0.5f;   // up to the hole's edge at the wide end (a little over it at the narrow end, by the stair's top)
+				// Deck B stops short of the stair holes (bow: the low side, stern: the high side).
+				var deckB = width;
+				if ( s > 0f && x > BowStairTop - 7.6f && x < BowStairTop + 1.25f ) deckB = MathF.Min( width, inner - (BowStairZ + BowStairWidth * 0.5f) );
+				if ( s < 0f && x > SternStairTop - 1.25f && x < -38f ) deckB = MathF.Min( width, inner + (SternStairZ - SternStairWidth * 0.5f) );
+				Strip( "hull_red", 0.2f, 0.4f, width );
+				Strip( "deck_wood", FloorB - 0.01f, Slab, deckB );
+				Strip( "carpet", FloorA - 0.01f, Slab, width );
+				Strip( "deck_wood", DeckMain - 0.01f, Slab, width );
+				if ( x < HoldEnd || (x > ForeHoldStart && x < ForeHoldEnd) ) Strip( "rust", FloorHold - 0.01f, Slab, width );
+			}
 		}
 		static void Floor( Kit kit, string key, float x, float y, float w, bool opening )
 		{

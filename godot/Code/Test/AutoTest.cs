@@ -4666,6 +4666,27 @@ public partial class AutoTest : Node
 			}
 		GD.Print( $"[autotest] ship: sand above a floor at {sandIn} points {sandWorst}" );
 		Check( sandIn == 0, $"the sand comes up through the ship's floors at {sandIn} points (last {sandWorst})" );
+		// 12/10 (user's report): no holes along the hull at the curved bow and stern a robot could drop through.
+		var holes = 0; var holeAt = "";
+		foreach ( var y in new[] { ShipWreck.FloorB, ShipWreck.FloorA, ShipWreck.DeckMain } )
+			for ( var lx = -ShipWreck.HalfLength + 0.3f; lx < ShipWreck.HalfLength - 0.3f; lx += 0.25f )
+			{
+				if ( lx > -38f && lx < 28f ) continue;
+				var edge = ShipWreck.HalfBeam( lx ) - ShipWreck.Wall * 0.5f - 0.15f;
+				if ( edge < 0.2f ) continue;
+				foreach ( var side in new[] { -1f, 1f } )
+				{
+					var lz = side * edge;
+					// The stair holes in deck B (bow: low side, stern: high side) are meant to be open.
+					if ( y == ShipWreck.FloorB && lx > ShipWreck.BowStairTop - 7.6f && lx < ShipWreck.BowStairTop && lz > ShipWreck.BowStairZ - ShipWreck.BowStairWidth * 0.5f && lz < ShipWreck.BowStairZ + ShipWreck.BowStairWidth * 0.5f ) continue;
+					if ( y == ShipWreck.FloorB && lx > ShipWreck.SternStairTop && lx < -38f && lz > ShipWreck.SternStairZ - ShipWreck.SternStairWidth * 0.5f && lz < ShipWreck.SternStairZ + ShipWreck.SternStairWidth * 0.5f ) continue;
+					var top = ShipWreck.World( new Vector3( lx, y + 0.8f, lz ) );
+					var low = ShipWreck.World( new Vector3( lx, y - 0.5f, lz ) );
+					if ( !Trace.Ray( player, top, low, Layers.World ).Hit ) { holes++; holeAt = $"({lx:0.00}, {y:0.0}, {lz:0.00})"; }
+				}
+			}
+		GD.Print( $"[autotest] ship: holes in the floors by the hull {holes} {holeAt}" );
+		Check( holes == 0, $"the ship's floors have {holes} holes by the hull at the bow and stern (last {holeAt})" );
 
 		// The ship: every room reachable on foot, in a chain from the arrival pad (the breach, the hallway, a cabin,
 		// up the stairs to the dining saloon, the kitchen, up again to the deck), and you can stand in each.

@@ -492,6 +492,11 @@ line here with every change.
   key opens them (`OpenDoors`). After wave 20 the way on comes only with every key, at `ShipKeys.HoldCentre`, leaning
   with the ship (`ShipWreck.Turn`, set in `Teleporter.Spawn`). HUD: "Captain's keys n/5", then "Find the captain's
   keys to open the hold". Dev menu: World, Waves, Find every captain's key. Test: `--shipkeys`.
+  Playtest 12/10 (two keys not found: the bridge and the smoking room, both up the stern grand stair to the main deck):
+  the HUD names the rooms left once three or fewer keys are (`ShipKeys.LeftNote`); the main deck's opening over that stair
+  is the stair's own width (`StairHalf`; it was 0.4 m wider each side, a slot you fell through beside the stair's top).
+  `--shipkeys` also walks the robot to every key from the arrival with its own movement (`Test/BotInput.cs`, the test
+  holds the buttons; it keeps one route, as planning again every second flipped between two ways round the stair's top).
   Fights in the ship (issue #74, user's pick: both): on the wreck site walkers (`WaveDirector.ShipWalkers`: zombies, crabs,
   hermit crabs, spiders, pistol shrimp) can come out in the ship's rooms (`ShipWreck.SpawnRooms`, on the navmesh, the hold
   only once open, not the cabins with loot doors): `ShipSpawnChance` 0.2 while everyone is outside, `ShipSpawnInsideChance`
@@ -1141,6 +1146,8 @@ line here with every change.
   Eel count (user's ask): each pack rolls 3 to 6 eels (`RollEels`, `FewestEels`; tests pin it with `TestEels`) in random
   loops; the ring always has all six loops, the empty ones bare. Each eel has a sixth of the full pack's health and the
   pack's health is reset to their total; the surround spots are spread over the eels actually freed.
+  Ammo (user's ask 12/10): one ammo box per pack at most, ring and eels together (`SixPack.AmmoDropped`, checked in
+  `PerkPickup.MaybeDrop`); the other drops roll as before. `--sixpack` rolls a sure ammo drop on every eel and the ring.
   Surround (user's ask: surround the player quicker once broken apart): `Snap` gives each freed eel its own spot round
   the nearest player (`Release( push, angle )`, six spots evenly round from the pack's side, `SurroundRing` 3.2 m out); the
   burst off is short, then it races there (`SurroundSpot`: `SurroundBoost` 1.7x speed, 3x turn, little wiggle) for up to
@@ -1365,7 +1372,9 @@ line here with every change.
   the circle (none sent more than `MaxTurn` round); further off than `Near` (4 m) they head for a ring on their bearing
   (`RingShare` of the distance, at most `Radius` 9 m; one still far round from its bearing keeps its distance and circles), so they spiral in from all sides; close up they go straight in.
   Used by crabs and hermit crabs, spiders, Bloobers, Rocky Sharks and the pistol shrimp (the others already circle or
-  ambush). Test: `--flank`.
+  ambush). Test: `--flank`. Not in the ship (playtest 12/10, mobs lost in the ship): with the ship as the stage, or the
+  player or the chaser inside it, `Creature.Approach` is the player itself, no flank point or crowd offset (those landed
+  behind a bulkhead, in the next cabin or on another deck, and walkers went to that room).
 - Crowd spacing (`Creatures/Crowd.cs`, 12/3, user's ask: enemies spread out, not piled into one heap): once a physics
   frame living enemies narrower than `MaxMember` (2.2 m, so not bosses) go in a 3 m grid; `Crowd.Push` is the shove off
   neighbours closer than `Gap` (1.25) x their summed body radii (`RadiusOf`, from the spread of their hit parts, as the
@@ -1465,7 +1474,12 @@ line here with every change.
   `_Process`); `--perf` logs each hitch frame (its code labels, GC counts and render pipelines built; `--warmup` runs
   the dock warm-up as in play). Kept on purpose: `NavAgent` asks the navmesh's closest point only every `SnapEvery`
   (it cost ~0.5 ms a call) and keeps the feet on the floor by a ray (plus the navmesh's height) between, and plans paths
-  at most every `RepathEvery`; `Shapes.Tint` only touches a material when its colour changed; HUD labels go through
+  at most every `RepathEvery`; paths planned a frame are `PlansPerFrame` (1) and more while the frame's searches took under
+  `PlanBudgetUsec` (2.5 ms; one a frame starved a crowd in the ship, 12/10). Between plans the path's end follows the goal
+  only while its last corner still sees it (`NavAgent.Follow`, a ray), else the next plan comes as soon as there's time; in
+  the ship an agent with no path yet waits for one (outside it still heads straight at the goal); an agent with no half
+  metre of headway for `NoHeadway` (3 s) plans again (`NavAgent.Replans`). Ship chase test in `--shipfights`: walkers let
+  loose in every room find the player in the saloon (9 of 10 in 75 s; 2 to 4 of 7-9 in 45 s before); `Shapes.Tint` only touches a material when its colour changed; HUD labels go through
   `LabelSet.Show`/`FontColour` (setting a label's text relays it out); far sea mines, swaying plants and alien floaters
   update in turns; gib templates are shared between colour shades (`GibRecipe.Shape`, `GibKit.Recolour`), built
   at most two a frame, prewarmed when each creature spawns and in batches on the dock; `ShaderWarmup` draws the

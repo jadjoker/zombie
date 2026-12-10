@@ -98,6 +98,51 @@ public partial class AutoTest
 			GD.Print( $"[autotest] shipfights:   {kv.Key.GetType().Name} from the {rooms[kv.Key]}: {kv.Value:0.0} m to walk -> {Walk( kv.Key.GlobalPosition, me ):0.0} m, now by the {Room( kv.Key.GlobalPosition )}" );
 		GD.Print( $"[autotest] shipfights: after 15 s, {came} of {start.Count} had at least 5 m less to walk" );
 		Check( came * 2 >= start.Count, "walkers that came out in the ship did not come for the player" );
+
+		// The chase (playtest 12/10: mobs stuck on walls, lost in the ship): a crowd let loose through the ship's rooms
+		// while the player waits in the saloon; most must get to them, and few stand stuck far off.
+		foreach ( var c in Creature.Everyone.ToList() ) c.QueueFree();
+		await Wait( 0.3f );
+		var chasers = new List<Creature>();
+		var roomSpots = ShipWreck.SpawnSpots( player, 0f ).Where( s => s.DistanceTo( me ) > 14f ).OrderBy( _ => Rng.Float() ).Take( 18 ).ToList();
+		for ( var i = 0; i < roomSpots.Count; i++ )
+			if ( director.SpawnAt( kinds[i % kinds.Length], roomSpots[i], me ) is Creature c ) chasers.Add( c );
+		var startWalk = chasers.ToDictionary( c => c, c => Walk( c.GlobalPosition, me ) );
+		var lastAt = chasers.ToDictionary( c => c, c => c.GlobalPosition );
+		var stuckTime = chasers.ToDictionary( c => c, _ => 0f );
+		var reachedAt = new Dictionary<Creature, float>();
+		DevFlags.FreezeEnemies = false;
+		for ( var t = 0f; t < 75f && reachedAt.Count < chasers.Count; t += 0.5f )
+		{
+			director.FloatRound = false;
+			player.GlobalPosition = player.GlobalPosition with { X = me.X, Z = me.Z };
+			await Wait( 0.5f );
+			foreach ( var c in chasers )
+			{
+				if ( !IsInstanceValid( c ) || reachedAt.ContainsKey( c ) ) continue;
+				// Close enough to hit (a pistol shrimp shoots from its range, with a clear line).
+				var close = c.GlobalPosition.DistanceTo( me ) < 4f
+					|| c is PistolShrimp && c.GlobalPosition.DistanceTo( me ) < 25f && !Trace.Ray( c, c.GlobalPosition + Vector3.Up, me + Vector3.Up, Layers.World ).Hit;
+				if ( close ) { reachedAt[c] = t; continue; }
+				stuckTime[c] = c.GlobalPosition.DistanceTo( lastAt[c] ) < 0.25f ? stuckTime[c] + 0.5f : 0f;
+				lastAt[c] = c.GlobalPosition;
+			}
+		}
+		DevFlags.FreezeEnemies = true;
+		var live = chasers.Where( c => IsInstanceValid( c ) || reachedAt.ContainsKey( c ) ).ToList();
+		var stuck = live.Count( c => !reachedAt.ContainsKey( c ) && IsInstanceValid( c ) && stuckTime[c] >= 3f );
+		foreach ( var c in live.Where( c => !reachedAt.ContainsKey( c ) && IsInstanceValid( c ) && stuckTime[c] >= 3f ) )
+		{
+			var inv = ShipWreck.Frame.AffineInverse();
+			var r = Nav.Path( c, c.GlobalPosition, me );
+			GD.Print( $"[autotest] shipfights:   stuck {c.GetType().Name} at {inv * c.GlobalPosition:0.0}, nav at {inv * Nav.Closest( c, c.GlobalPosition ):0.0}, route {string.Join( " ", r.Take( 8 ).Select( q => (inv * q).ToString( "0.0" ) ) )}" );
+		}
+		foreach ( var c in live.Where( c => !reachedAt.ContainsKey( c ) && IsInstanceValid( c ) ) )
+			GD.Print( $"[autotest] shipfights:   not there: {c.GetType().Name} {startWalk[c]:0} m to walk -> {Walk( c.GlobalPosition, me ):0} m, still {stuckTime[c]:0.0} s, at ship {ShipWreck.Frame.AffineInverse() * c.GlobalPosition:0.0}" );
+		var times = reachedAt.Values.OrderBy( v => v ).ToList();
+		GD.Print( $"[autotest] shipfights: chase: {reachedAt.Count} of {live.Count} got to the player in 75 s (median {(times.Count > 0 ? times[times.Count / 2] : 0f):0.0} s), {stuck} stuck" );
+		Check( reachedAt.Count * 4 >= live.Count * 3, $"only {reachedAt.Count} of {live.Count} walkers found the player in the ship" );
+		Check( stuck <= live.Count / 10, $"{stuck} walkers stood stuck in the ship" );
 		GD.Print( "[autotest] done" );
 		GetTree().Quit();
 	}

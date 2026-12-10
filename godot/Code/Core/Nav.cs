@@ -385,10 +385,14 @@ public sealed class NavAgent
 	public const float RepathMove = 1.5f;
 	/// <summary> ...but only this often (seconds) while the goal is more than 20 m off. </summary>
 	public const float RepathFar = 1f;
-	/// <summary> Paths planned in one frame, all agents together. </summary>
+	/// <summary> Paths planned in one frame, all agents together, at least... </summary>
 	public const int PlansPerFrame = 1;
+	/// <summary> ...and more while the frame's searches took less than this (microseconds). One a frame starved a crowd
+	/// in the ship (playtest 12/10: mobs stuck on walls): most walked straight at the player through the bulkheads. </summary>
+	public const ulong PlanBudgetUsec = 2500;
 	static ulong budgetFrame;
 	static int plansThisFrame;
+	static ulong planUsec;
 	/// <summary> Tests: paths planned. </summary>
 	public static int Planned;
 
@@ -405,28 +409,57 @@ public sealed class NavAgent
 		var every = owner.GlobalPosition.DistanceSquaredTo( target ) > 20f * 20f ? RepathFar : RepathEvery;
 		if ( !force && pathAt >= 0 && path.Length > 0 && now - pathAt < every && target.DistanceSquaredTo( pathGoal ) < RepathMove * RepathMove )
 		{
-			path[^1] = target;
+			Follow( target );
 			return;
 		}
 		// A few plans a frame at most (a search toward somewhere it can't reach floods the whole ship and seabed): the
-		// rest keep their old path, or head straight for the goal, and plan on a later frame.
+		// rest keep their old path and plan on a later frame. In the ship one with no path yet waits (straight at the
+		// goal walks it into a wall); outside it heads straight for the goal.
 		var frame = Engine.GetProcessFrames();
-		if ( frame != budgetFrame ) { budgetFrame = frame; plansThisFrame = 0; }
-		if ( !force && plansThisFrame >= PlansPerFrame )
+		if ( frame != budgetFrame ) { budgetFrame = frame; plansThisFrame = 0; planUsec = 0; }
+		if ( !force && plansThisFrame >= PlansPerFrame && planUsec >= PlanBudgetUsec )
 		{
-			if ( path.Length > 0 ) path[^1] = target;
-			else { path = new[] { owner.GlobalPosition, target }; index = 0; pathAt = -1; }
+			if ( path.Length > 0 && !stale ) Follow( target );
+			else if ( path.Length == 0 && !InShip ) { path = new[] { owner.GlobalPosition, target }; index = 0; pathAt = -1; }
 			return;
 		}
 		plansThisFrame++;
+		var began = Time.GetTicksUsec();
 		// Spread the planning of a crowd over frames: each agent's next plan comes a little early or late.
 		pathAt = now - Rng.Float( 0f, RepathEvery * 0.3f );
 		pathGoal = target;
 		Planned++;
 		path = Nav.Path( owner, owner.GlobalPosition, target );
 		index = 0;
-		if ( path.Length == 0 ) path = new[] { owner.GlobalPosition, target };
+		stale = false;
+		planUsec += Time.GetTicksUsec() - began;
+		if ( path.Length == 0 ) path = InShip ? Array.Empty<Vector3>() : new[] { owner.GlobalPosition, target };
+		if ( path.Length == 0 ) pathAt = -1;
 	}
+
+	/// <summary> The goal moved a little since the plan: the path's end follows it while the last corner still sees it;
+	/// once it doesn't (round a corner, up a stair) the path stays as planned and the next plan comes as soon as there's
+	/// time, so it never walks straight through a wall at it. </summary>
+	void Follow( Vector3 target )
+	{
+		if ( path[^1].DistanceSquaredTo( target ) < 0.04f ) return;
+		var corner = path.Length > 1 ? path[^2] : owner.GlobalPosition;
+		if ( MathF.Abs( target.Y - corner.Y ) < 1.5f && !Trace.Ray( owner, corner + Vector3.Up * 0.5f, target + Vector3.Up * 0.5f, Layers.World ).Hit )
+		{
+			path[^1] = target;
+			if ( index >= path.Length ) index = path.Length - 1;   // it had got to the old end: on to the new one
+		}
+		else { stale = true; pathAt = -1; }
+	}
+
+	bool stale;
+	Vector3 headwayFrom;
+	double headwayAt;
+	/// <summary> Seconds without half a metre of headway before an agent plans again. </summary>
+	public const float NoHeadway = 3f;
+	/// <summary> Tests: plans forced by no headway. </summary>
+	public static int Replans;
+	bool InShip => ShipWreck.Placed && ShipWreck.Inside( owner.GlobalPosition );
 
 	public void Stop()
 	{
@@ -506,6 +539,13 @@ public sealed class NavAgent
 			if ( push != Vector3.Zero ) wanted += push.LimitLength( 1.5f ) * MathF.Max( MaxSpeed * 0.6f, 1.2f );
 		}
 		Velocity = Velocity.MoveToward( wanted, Acceleration * dt );
+		// No headway for a while though it wants to go (pressed into a wall by a path gone wrong): plan again at once.
+		if ( goal is not null && wanted.LengthSquared() > 0.25f )
+		{
+			if ( owner.GlobalPosition.DistanceSquaredTo( headwayFrom ) > 0.5f * 0.5f ) { headwayFrom = owner.GlobalPosition; headwayAt = Clock.Now; }
+			else if ( Clock.Now - headwayAt > NoHeadway ) { headwayAt = Clock.Now; stale = true; pathAt = -1; Replans++; }
+		}
+		else { headwayFrom = owner.GlobalPosition; headwayAt = Clock.Now; }
 		var next = owner.GlobalPosition + Velocity * dt;
 		// Stick to the navmesh (and so the ground).
 		// Stick to the navmesh (and so the ground). The navmesh's closest point costs about half a millisecond on the

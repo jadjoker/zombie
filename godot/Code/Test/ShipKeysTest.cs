@@ -1,8 +1,9 @@
 using Godot;
 
 /// <summary>
-/// The wreck's captain's keys and the hold (--shipkeys, issue #73): five keys laid in the ship's sections, each
-/// reachable on foot from the arrival; the hold's doors shut (solid) until every key is found; after wave 20 without
+/// The wreck's captain's keys and the hold (--shipkeys, issue #73): six keys laid in the ship's sections, each
+/// reachable on foot from the arrival (the navmesh reaches it, and the robot really walks there with its own movement,
+/// `BotInput`); the HUD names the rooms left once three or fewer are; the hold's doors shut (solid) until every key is found; after wave 20 without
 /// them no way on comes; walking into each key takes it and lights a lamp; the last opens the doors; then the way on
 /// zaps in inside the hold, leaning with the ship, and takes the player to the Abyss. With --shots: a key, the lamps, the open doors.
 /// </summary>
@@ -49,6 +50,60 @@ public partial class AutoTest
 		await Wait( 4f );
 		GD.Print( $"[autotest] shipkeys: after wave 20 with no keys, waiting {director.WaitingForTeleport}, teleporter {Teleporter.Current is not null}" );
 		Check( director.WaitingForTeleport && Teleporter.Current is null, "the way on came without the captain's keys" );
+
+		// Really walk to each key from the arrival, with the robot's own movement (user's playtest 12/10: two keys not
+		// found): a navmesh path alone can run where a robot can't go (too low, a gap, a ledge).
+		var bot = new BotInput();
+		var keyboard = player.In;
+		player.In = bot;
+		for ( var i = 0; i < AbyssKeys.Spots.Count; i++ )
+		{
+			var k = AbyssKeys.Spots[i];
+			player.GlobalPosition = from + Vector3.Up * 0.3f;
+			player.Velocity = Vector3.Zero;
+			await Wait( 0.3f );
+			var found = AbyssKeys.Found;
+			var stuckAt = player.GlobalPosition;
+			var stuckFor = 0f;
+			Vector3[] route = null;
+			var next = 0;
+			var repath = 0f;
+			for ( var t = 0f; t < 90f && AbyssKeys.Found == found; t += 0.05f )
+			{
+				// One route, kept (as a player keeps to the way they chose); planned again only when no headway for 4 s.
+				// Planning every second flipped between two ways round at the stern stair's top and it never left it.
+				if ( route is null || (repath -= 0.05f) <= 0f ) { route = Nav.Path( player, player.GlobalPosition, Nav.Closest( player, k ) ); next = 1; repath = 4f; }
+				if ( route is null || route.Length < 2 ) { bot.Move = Vector2.Zero; await Wait( 0.05f ); continue; }
+				while ( next < route.Length - 1 && (route[next] - player.GlobalPosition).Slide( Vector3.Up ).Length() < 0.9f ) next++;
+				var aim = (next >= route.Length - 1 ? k : route[next]) - player.GlobalPosition;
+				aim.Y = 0f;
+				if ( aim.LengthSquared() > 0.0001f ) player.EyeAngles = new Angles( 0f, MathX.Deg( MathF.Atan2( -aim.X, -aim.Z ) ), 0f );
+				// Slow into a corner, as a player does (at full speed it circled a hairpin's corner without touching it).
+				bot.Move = new Vector2( 0f, Math.Clamp( aim.Length() / 2.5f, 0.35f, 1f ) );
+				bot.Release();
+				stuckFor = player.GlobalPosition.DistanceTo( stuckAt ) < 0.3f ? stuckFor + 0.05f : 0f;
+				if ( stuckFor > 0.6f ) { bot.TapJump(); stuckFor = 0f; stuckAt = player.GlobalPosition; }
+				if ( player.GlobalPosition.DistanceTo( stuckAt ) > 1f ) { stuckAt = player.GlobalPosition; repath = 4f; }
+				await Wait( 0.05f );
+			}
+			bot.Move = Vector2.Zero;
+			var walked = AbyssKeys.Found > found;
+			if ( !walked && route is { Length: > 1 } )
+			{
+				var inv = ShipWreck.Frame.AffineInverse();
+				GD.Print( $"[autotest] shipkeys:   heading for {inv * route[Math.Min( next, route.Length - 1 )]:0.00}, after it {string.Join( " ", route.Skip( next + 1 ).Take( 4 ).Select( r => (inv * r).ToString( "0.0" ) ) )}" );
+				if ( shots is not null ) await Shot( $"shipkey_stuck_{i + 1}" );
+			}
+			GD.Print( $"[autotest] shipkeys: walked to key {i + 1} in the {ShipKeys.Spots[i].Room}: {(walked ? "took it" : $"stopped {player.GlobalPosition.DistanceTo( k ):0.0} m off at {ShipWreck.Frame.AffineInverse() * player.GlobalPosition:0.0}")}" );
+			Check( walked, $"walking to the captain's key in the {ShipKeys.Spots[i].Room} never got there" );
+			if ( i == 0 && AbyssKeys.Found == 1 ) Check( ShipKeys.LeftNote == "", $"the HUD names rooms with five keys out: \"{ShipKeys.LeftNote}\"" );
+			if ( i == 3 && AbyssKeys.Found == 4 )
+			{
+				GD.Print( $"[autotest] shipkeys: HUD with two left:{ShipKeys.LeftNote}" );
+				Check( ShipKeys.LeftNote.Contains( "the swimming pool" ) && ShipKeys.LeftNote.Contains( "the engine room" ) && !ShipKeys.LeftNote.Contains( "bridge" ), "the HUD does not name the two rooms whose keys are left" );
+			}
+		}
+		player.In = keyboard;
 
 		// Walk into each key.
 		for ( var i = 0; i < AbyssKeys.Spots.Count; i++ )

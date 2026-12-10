@@ -616,8 +616,12 @@ public static class ShipWreck
 		static void Floor( Kit kit, string key, float x, float y, float w, bool opening )
 		{
 			if ( !opening ) { kit.Box( key, new Vector3( x, y, 0f ), new Vector3( 2.54f, Slab, 2f * w ) ); return; }
+			// The opening is the stair's own width (its side boards' outer faces): it was 0.4 m wider each side, a slot
+			// you fell through beside the stair's top, and robots and walkers turning off the stair got lost in it
+			// (playtest 12/10: the bridge and smoking room keys never found).
+			const float half = StairHalf;
 			foreach ( var s in new[] { -1f, 1f } )
-				if ( w > 3.2f ) kit.Box( key, new Vector3( x, y, s * (3f + w) * 0.5f ), new Vector3( 2.54f, Slab, w - 3f ) );
+				if ( w > half + 0.2f ) kit.Box( key, new Vector3( x, y, s * (half + w) * 0.5f ), new Vector3( 2.54f, Slab, w - half ) );
 		}
 		// The grand staircase: from the end of the deck B hallway up toward the bow to the dining deck, and from the
 		// back of the kitchen up toward the stern to the main deck.
@@ -646,6 +650,9 @@ public static class ShipWreck
 	}
 
 	/// <summary> A carpeted ramp whose surface runs from one floor's top to the edge of the next floor's top, flush. </summary>
+	/// <summary> Half the grand stair's width to its side boards' outer faces (the decks' openings over it). </summary>
+	const float StairHalf = 4.6f * 0.5f + 0.15f + 0.125f;
+
 	static void Ramp( Kit kit, Vector3 from, Vector3 to, float width = 4.6f )
 	{
 		from.Y += Slab * 0.5f;

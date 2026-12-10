@@ -30,7 +30,14 @@ public partial class PerkPickup : Node3D
 	{
 		if ( at is null || !GodotObject.IsInstanceValid( at ) || at is HomingMissile or GardenEel ) return;   // scenery: they grow back
 		var roll = Rng.Float();
-		if ( roll < AmmoPickup.DropChance ) { AmmoPickup.Drop( at ); return; }
+		// A six-pack (the ring and its eels) drops one ammo box at most (user's ask 12/10).
+		var pack = at is Bloober { Pack: { } p } && GodotObject.IsInstanceValid( p ) ? p : at as SixPack;
+		if ( roll < AmmoPickup.DropChance )
+		{
+			if ( pack is not null ) { if ( pack.AmmoDropped ) return; pack.AmmoDropped = true; }
+			AmmoPickup.Drop( at );
+			return;
+		}
 		roll -= AmmoPickup.DropChance;
 		foreach ( var entry in PlayerPerks.Table )
 		{

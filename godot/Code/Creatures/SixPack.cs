@@ -44,6 +44,8 @@ public partial class SixPack : Creature
 	public override bool IsEnemy => false;
 	public override bool OwnGore => true;
 	public bool Broken { get; private set; }
+	/// <summary> The pack (ring or any of its eels) has dropped its one ammo box (`PerkPickup.MaybeDrop`). </summary>
+	public bool AmmoDropped;
 	/// <summary>
 	/// For this long after the plastic snaps the rest of that blow is soaked up too (user's ask: one anchor swing snapped
 	/// it on the first eel, then the same swing killed all six; it should only break the plastic).

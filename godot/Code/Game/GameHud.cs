@@ -214,7 +214,7 @@ public partial class GameHud : Control
 	Color lastGone = new( -1, -1, -1, -1 );
 
 	/// <summary> In the Abyss: how many of the keys are found, after the wave's line. </summary>
-	static string KeysNote => AbyssKeys.InPlay && !AbyssKeys.AllFound ? $"  |  {(AbyssKeys.OnShip ? "Captain's keys" : "Keys")} {AbyssKeys.Found}/{AbyssKeys.Count}" : "";
+	static string KeysNote => AbyssKeys.InPlay && !AbyssKeys.AllFound ? $"  |  {(AbyssKeys.OnShip ? "Captain's keys" : "Keys")} {AbyssKeys.Found}/{AbyssKeys.Count}{(AbyssKeys.OnShip ? ShipKeys.LeftNote : "")}" : "";
 
 	string StatusText
 	{
@@ -228,7 +228,7 @@ public partial class GameHud : Control
 			{
 				WaveState.Intermission when d.Wave == 0 => $"Enemies incoming in {MathF.Ceiling( d.SecondsUntilNextWave )}",
 				WaveState.Intermission when d.WaitingForTeleport && AbyssArea.Active => AbyssKeys.AllFound ? "Jump into the hole under the statue" : $"Find the keys to open the statue ({AbyssKeys.Found}/{AbyssKeys.Count})",
-				WaveState.Intermission when d.WaitingForTeleport && AreaTwo.Active && AbyssKeys.OnShip => AbyssKeys.AllFound ? "The way on is in the cargo hold" : $"Find the captain's keys to open the hold ({AbyssKeys.Found}/{AbyssKeys.Count})",
+				WaveState.Intermission when d.WaitingForTeleport && AreaTwo.Active && AbyssKeys.OnShip => AbyssKeys.AllFound ? "The way on is in the cargo hold" : $"Find the captain's keys to open the hold ({AbyssKeys.Found}/{AbyssKeys.Count}){ShipKeys.LeftNote}",
 				WaveState.Intermission when d.WaitingForTeleport => Teleporter.Current is { Breach: true } ? "Get into the wreck" : "Find the teleporter",
 				WaveState.Intermission => $"Next wave in {MathF.Ceiling( d.SecondsUntilNextWave )}{KeysNote}",
 				WaveState.Fighting => $"{d.ZombiesRemaining} enemies left{KeysNote}",

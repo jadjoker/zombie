@@ -22,6 +22,21 @@ public static class ShipKeys
 		("engine room", new Vector3( -40.5f, ShipWreck.FloorHold + ShipWreck.Slab * 0.5f, 1.2f )),
 	};
 
+	/// <summary> The rooms whose keys are still out, for the HUD once three or fewer are left (playtest 12/10: two keys not
+	/// found), e.g. " (left: the bridge, the smoking room)"; empty otherwise. Built again only when a key is taken. </summary>
+	public static string LeftNote
+	{
+		get
+		{
+			if ( AbyssKeys.Mask == noteMask ) return note;
+			noteMask = AbyssKeys.Mask;
+			var left = Enumerable.Range( 0, Count ).Where( i => (noteMask & (1 << i)) == 0 ).Select( i => "the " + Spots[i].Room ).ToList();
+			return note = left.Count is > 0 and <= 3 ? $" (left: {string.Join( ", ", left )})" : "";
+		}
+	}
+	static int noteMask = -1;
+	static string note = "";
+
 	static float HoldFloor => ShipWreck.FloorHold + ShipWreck.Slab * 0.5f;
 	/// <summary> The middle of the hold's floor (the way on goes here). </summary>
 	public static Vector3 HoldCentre => ShipWreck.World( new Vector3( (ShipWreck.EngineEnd + ShipWreck.HoldEnd) * 0.5f, HoldFloor, 0f ) );

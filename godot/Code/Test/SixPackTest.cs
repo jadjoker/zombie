@@ -37,6 +37,21 @@ public partial class AutoTest
 		GD.Print( $"[autotest] sixpack: a 3-eel pack: eels {small?.Eels.Count ?? 0}, packed {small?.Held ?? 0}, loops {loopsShown}, health {small?.Health.Current ?? 0f:0} of {small?.Health.MaxHealth ?? 0f:0}" );
 		Check( small is { Held: 3 } && small.Eels.Count == 3 && loopsShown == SixPack.Count, "a 3-eel pack did not hold 3 eels in a six-loop ring" );
 		Check( small is not null && small.Eels.All( e => MathF.Abs( e.Health.MaxHealth * 3f - small.Health.MaxHealth ) < 0.5f ), "a 3-eel pack's health is not its eels' total" );
+		// One ammo box per pack at most (user's ask 12/10): every eel and the ring roll a sure ammo drop, one lands.
+		if ( small is not null )
+		{
+			int Boxes() => GetTree().CurrentScene.GetChildren().Count( n => n is AmmoPickup );
+			var boxesBefore = Boxes();
+			var chance = AmmoPickup.DropChance;
+			AmmoPickup.DropChance = 1f;
+			foreach ( var e in small.Eels ) PerkPickup.MaybeDrop( e );
+			PerkPickup.MaybeDrop( small );
+			AmmoPickup.DropChance = chance;
+			var boxes = Boxes() - boxesBefore;
+			GD.Print( $"[autotest] sixpack: ammo boxes from one pack with every roll ammo {boxes}" );
+			Check( boxes == 1, $"a six-pack dropped {boxes} ammo boxes (one at most)" );
+			foreach ( var n in GetTree().CurrentScene.GetChildren() ) if ( n is AmmoPickup ) n.QueueFree();
+		}
 		if ( small is not null ) { foreach ( var e in small.Eels ) if ( IsInstanceValid( e ) ) e.QueueFree(); small.QueueFree(); }
 		await Wait( 0.2f );
 		SixPack.TestEels = SixPack.Count;

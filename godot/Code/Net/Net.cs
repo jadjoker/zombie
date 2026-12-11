@@ -52,6 +52,7 @@ public partial class Net : Node
 		Multiplayer.ConnectionFailed += OnConnectionFailed;
 		Multiplayer.ServerDisconnected += OnServerGone;
 		RobotClass.Changed += OnLocalRobotChanged;
+		RobotLooks.Changed += OnLocalLookChanged;
 		// Testing two copies on one machine: -- --host, or -- --join 127.0.0.1
 		var args = OS.GetCmdlineUserArgs();
 		if ( args.Contains( "--host" ) ) CallDeferred( MethodName.HostGame, DefaultPort );
@@ -62,6 +63,7 @@ public partial class Net : Node
 	public override void _ExitTree()
 	{
 		RobotClass.Changed -= OnLocalRobotChanged;
+		RobotLooks.Changed -= OnLocalLookChanged;
 		if ( Instance == this ) Instance = null;
 	}
 
@@ -112,7 +114,7 @@ public partial class Net : Node
 	{
 		SetStatus( "Connected" );
 		Patient( 1 );
-		RpcId( 1, MethodName.Hello, RobotClass.Current.Id, GameSettings.PlayerNameOrDefault, GameVersion.Number );
+		RpcId( 1, MethodName.Hello, RobotLooks.Tag( RobotClass.Current.Id ), GameSettings.PlayerNameOrDefault, GameVersion.Number );
 	}
 
 	void OnConnectionFailed() { SetStatus( "Couldn't connect" ); Leave(); }
@@ -182,7 +184,7 @@ public partial class Net : Node
 			return;
 		}
 		foreach ( var (other, otherRobot) in peers ) RpcId( id, MethodName.Joined, other, otherRobot, names.GetValueOrDefault( other, "" ) );
-		RpcId( id, MethodName.Joined, 1L, RobotClass.Current.Id, GameSettings.PlayerNameOrDefault );
+		RpcId( id, MethodName.Joined, 1L, RobotLooks.Tag( RobotClass.Current.Id ), GameSettings.PlayerNameOrDefault );
 		Rpc( MethodName.Joined, id, robot, name );
 		names[id] = name;
 		AddPeer( id, robot );
@@ -230,6 +232,7 @@ public partial class Net : Node
 		if ( local is null || !IsInstanceValid( local ) || RemoteOf( id ) is not null ) return;
 		var robot = RobotClass.Find( peers.TryGetValue( id, out var r ) ? r : null );
 		var p = PlayerFactory.CreateRemote( local.GetParent(), id, robot, local.GlobalPosition + Vector3.Right * 2f );
+		p.SetRemoteLook( RobotLooks.LookOf( r ) );
 		remotes[id] = p;
 	}
 
@@ -243,7 +246,22 @@ public partial class Net : Node
 
 	void OnLocalRobotChanged()
 	{
-		if ( Online ) Rpc( MethodName.RobotPicked, RobotClass.Current.Id );
+		if ( Online ) Rpc( MethodName.RobotPicked, RobotLooks.Tag( RobotClass.Current.Id ) );
+	}
+
+	/// <summary> A robot's look picked (RobotLooks): sent as "robotid/Look", the robot and its kit unchanged. </summary>
+	void OnLocalLookChanged()
+	{
+		if ( Online ) Rpc( MethodName.LookPicked, RobotLooks.Tag( RobotClass.Current.Id ) );
+	}
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable )]
+	void LookPicked( string tag )
+	{
+		var id = Multiplayer.GetRemoteSenderId();
+		if ( peers.TryGetValue( id, out var had ) && RobotClass.Find( had ) != RobotClass.Find( tag ) ) return;   // (a stale look for another robot)
+		peers[id] = tag;
+		RemoteOf( id )?.SetRemoteLook( RobotLooks.LookOf( tag ) );
 	}
 
 	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable )]
@@ -254,6 +272,7 @@ public partial class Net : Node
 		if ( RemoteOf( id ) is not { } p ) return;
 		var pick = RobotClass.Find( robot );
 		p.SetRemoteRobot( pick );
+		p.SetRemoteLook( RobotLooks.LookOf( robot ) );
 		p.GetNodeOrNull<WeaponInventory>( "WeaponInventory" )?.Replace( pick.Kit() );
 		p.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.OnRobotPicked();
 		p.GetNodeOrNull<PlayerSkills>( "PlayerSkills" )?.RobotChanged();

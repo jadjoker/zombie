@@ -55,6 +55,9 @@ public partial class PickerStage : SubViewportContainer
 		}
 	}
 
+	/// <summary> The tank of this robot (null until the picker first opens). </summary>
+	public PickerTank Tank( int index ) => tanks is not null && index >= 0 && index < tanks.Length ? tanks[index] : null;
+
 	/// <summary> Running only while the picker is up. </summary>
 	public void SetLive( bool live )
 	{
@@ -175,6 +178,34 @@ public partial class PickerTank : Node3D
 	float awake, wantAwake;
 
 	public RobotClass Robot => robot;
+	List<MeshInstance3D> meshes;
+	readonly List<Mesh> baseMeshes = new();
+	readonly List<Node> gear = new();
+	string dressedAs;
+
+	/// <summary> Dresses the robot in a look (RobotLooks): head or ear antennas, and its costume's hat and outfit. Captain-Bot always wears its uniform. </summary>
+	public void Dress( string look )
+	{
+		if ( look == dressedAs || meshes is null ) return;
+		dressedAs = look;
+		var ears = RobotLooks.EarAntennas( robot.Id, look );
+		for ( var i = 0; i < meshes.Count; i++ ) meshes[i].Mesh = ears ? RobotAntenna.Trimmed( baseMeshes[i] ) : baseMeshes[i];
+		PlayerRig.PaintRobot( meshes, robot.Paint ?? CharacterSkins.Current );
+		eyes.Clear();
+		foreach ( var mesh in meshes )
+			for ( var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++ )
+				if ( mesh.GetSurfaceOverrideMaterial( i ) is ShaderMaterial eye ) eyes.Add( eye );
+		foreach ( var g in gear ) if ( IsInstanceValid( g ) ) g.QueueFree();
+		gear.Clear();
+		if ( skeleton is null ) return;
+		// The rig's gear is built facing -Z; this model faces +Z.
+		var rigFrame = new Transform3D( model.Basis * (new Basis( Vector3.Up, MathF.PI ) * Basis.FromScale( Vector3.One * 2.54f )).Inverse(), model.Position );
+		var k = rigFrame.AffineInverse() * model.Transform * (model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform);
+		Node3D On( string bone, Vector3 offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, gear );
+		if ( robot.Paint == "Captain" ) PlayerRig.DressCaptain( On );
+		if ( RobotLooks.Dressed( robot.Id, look ) ) PlayerRig.DressHat( robot.Id, On );
+		if ( ears ) RobotAntenna.Ears( meshes, On );
+	}
 
 	public PickerTank( RobotClass robot, int index )
 	{
@@ -207,15 +238,8 @@ public partial class PickerTank : Node3D
 		model = GD.Load<PackedScene>( PlayerRig.RobotModel ).Instantiate<Node3D>();
 		AddChild( model );
 		model.Transform = new Transform3D( Basis.FromScale( Vector3.One * 2.54f ), new Vector3( 0f, 0.34f, 0f ) );
-		var meshes = model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().ToList();
-		foreach ( var m in meshes ) m.Mesh = RobotAntenna.Trimmed( m.Mesh );   // the antenna is on the ears now
-		PlayerRig.PaintRobot( meshes, robot.Paint ?? CharacterSkins.Current );
-		foreach ( var mesh in meshes )
-		{
-			mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-			for ( var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++ )
-				if ( mesh.GetSurfaceOverrideMaterial( i ) is ShaderMaterial eye ) eyes.Add( eye );
-		}
+		meshes = model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().ToList();
+		foreach ( var mesh in meshes ) { baseMeshes.Add( mesh.Mesh ); mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
 		skeleton = model.FindChildren( "*", "Skeleton3D", true, false ).OfType<Skeleton3D>().FirstOrDefault();
 		if ( skeleton is not null )
 		{
@@ -230,16 +254,7 @@ public partial class PickerTank : Node3D
 			pelvisRest = skeleton.GetBoneRest( Pelvis ).Origin;
 			pelvisParent = skeleton.GetBoneGlobalRest( skeleton.GetBoneParent( Pelvis ) ).Basis.Orthonormalized();
 		}
-		// Every robot wears its hat here too, Captain-Bot its uniform. The rig's gear is built facing -Z; this model faces +Z.
-		if ( skeleton is not null )
-		{
-			var rigFrame = new Transform3D( model.Basis * (new Basis( Vector3.Up, MathF.PI ) * Basis.FromScale( Vector3.One * 2.54f )).Inverse(), model.Position );
-			var k = rigFrame.AffineInverse() * model.Transform * (model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform);
-			var into = new List<Node>();
-			if ( robot.Paint == "Captain" ) PlayerRig.DressCaptain( ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
-			PlayerRig.DressHat( robot.Id, ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
-			RobotAntenna.Ears( meshes, ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
-		}
+		Dress( RobotLooks.Chosen( robot.Id ) );
 
 		// The glass, a faint charge in the water, rings of light sweeping up and bubbles.
 		var glass = new StandardMaterial3D

@@ -50,6 +50,8 @@ public static class GameSettings
 	/// <summary> The robot being played (RobotClass id), picked at the dock. `--class <name>` overrides it. </summary>
 	public static string RobotClass = Argument( "--class" ) ?? global::RobotClass.RamBot.Id;
 	/// <summary> The address last joined online (the picker's Join box remembers it). </summary>
+	/// <summary> The look picked for each robot (RobotLooks), "rambot=Aviator;hookbot=Pirate". </summary>
+	public static string RobotLooks = "";
 	public static string LastJoin = "";
 	/// <summary> The name other players see online (the picker's Name box). </summary>
 	public static string PlayerName = "";
@@ -95,6 +97,7 @@ public static class GameSettings
 		HudTheme = Argument( "--hudtheme" ) ?? (string)file.GetValue( "game", "hud_theme", HudTheme );
 		UiStyle.Theme = global::HudTheme.Find( HudTheme );
 		RobotClass = Argument( "--class" ) ?? (string)file.GetValue( "game", "robot_class", RobotClass );
+		RobotLooks = (string)file.GetValue( "game", "robot_looks", RobotLooks );
 		LastJoin = (string)file.GetValue( "net", "last_join", LastJoin );
 		PlayerName = (string)file.GetValue( "net", "name", PlayerName );
 	}
@@ -120,6 +123,7 @@ public static class GameSettings
 		file.SetValue( "game", "rifle", Rifle );
 		file.SetValue( "game", "hud_theme", HudTheme );
 		file.SetValue( "game", "robot_class", RobotClass );
+		file.SetValue( "game", "robot_looks", RobotLooks );
 		file.SetValue( "net", "last_join", LastJoin );
 		file.SetValue( "net", "name", PlayerName );
 		file.Save( Path );

@@ -32,6 +32,13 @@ public partial class AutoTest
 			picker.TurnTo( i );
 			await Wait( 1.6f );
 			if ( shots is not null ) await Shot( $"picker_{RobotClass.All[i].Id}" );
+			// The costume look (RobotLooks), swapped on the tank, then back to Classic.
+			if ( RobotLooks.Names( RobotClass.All[i].Id ).Length < 2 ) continue;
+			picker.CycleLook( 1 );
+			await Wait( 0.4f );
+			Check( RobotLooks.Chosen( RobotClass.All[i].Id ) != RobotLooks.Classic, $"{RobotClass.All[i].Name}'s look didn't swap in the picker" );
+			if ( shots is not null ) await Shot( $"picker_{RobotClass.All[i].Id}_costume" );
+			picker.CycleLook( 1 );
 		}
 		if ( shots is not null )
 			foreach ( var id in DanceList().Split( ',' ) )

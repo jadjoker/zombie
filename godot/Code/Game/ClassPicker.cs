@@ -5,7 +5,7 @@ using Godot;
 /// on the dock. A turntable of charging tanks (PickerStage), one robot in each; the one in front wakes up and dances
 /// (user's ask 12/3). Few words: its name, tagline and three chips (its weapons and move), arrows, a dot per robot and
 /// Play. Left and right (arrows, keys, stick, wheel) turn the table; 1 to 9 and 0 turn to a robot, the same key again
-/// picks it. The game waits behind it. The pick is saved and the player's weapons swapped (RobotClass.Pick).
+/// picks it; up and down (or the Look button) swap its look, Classic or its costume (RobotLooks). The game waits behind it. The pick is saved and the player's weapons swapped (RobotClass.Pick).
 /// </summary>
 public partial class ClassPicker : CanvasLayer
 {
@@ -17,7 +17,7 @@ public partial class ClassPicker : CanvasLayer
 	PickerStage stage;
 	Label nameLabel, tagline;
 	HBoxContainer chips;
-	Button play;
+	Button play, lookButton;
 	readonly List<Button> dots = new();
 	readonly List<(StyleBoxFlat Off, StyleBoxFlat On)> dotLooks = new();
 
@@ -72,7 +72,13 @@ public partial class ClassPicker : CanvasLayer
 		chips = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		chips.AddThemeConstantOverride( "separation", 12 );
 		info.AddChild( chips );
-		info.AddChild( new Control { CustomMinimumSize = new Vector2( 0, 6 ) } );
+		// The robot's look (RobotLooks): Classic or its costume, swapped here (or up and down).
+		var lookRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		info.AddChild( lookRow );
+		lookButton = new Button { Name = "Look", CustomMinimumSize = new Vector2( 300, 40 ), FocusMode = Control.FocusModeEnum.None };
+		lookButton.AddThemeFontSizeOverride( "font_size", 20 );
+		lookButton.Pressed += () => CycleLook( 1 );
+		lookRow.AddChild( lookButton );
 		var dotRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		dotRow.AddThemeConstantOverride( "separation", 12 );
 		info.AddChild( dotRow );
@@ -173,6 +179,7 @@ public partial class ClassPicker : CanvasLayer
 		foreach ( var c in chips.GetChildren() ) c.QueueFree();
 		foreach ( var weapon in robot.Weapons.Split( ',' ) ) Chip( weapon.Trim(), robot.Tint );
 		Chip( robot.Movement.Split( ':' )[0].Trim(), UiStyle.Gold );
+		ShowLook();
 		for ( var i = 0; i < dots.Count; i++ )
 		{
 			var look = i == index ? dotLooks[i].On : dotLooks[i].Off;
@@ -184,6 +191,30 @@ public partial class ClassPicker : CanvasLayer
 			info.Modulate = new Color( 1f, 1f, 1f, 0.2f );
 			CreateTween().TweenProperty( info, "modulate:a", 1f, 0.25f );
 		}
+	}
+
+	/// <summary> Swaps the front robot's look to the next (or last) one, saved for that robot. </summary>
+	public void CycleLook( int step )
+	{
+		var robot = Showing;
+		var looks = RobotLooks.Names( robot.Id );
+		if ( looks.Length < 2 ) return;
+		var at = Array.IndexOf( looks, RobotLooks.Chosen( robot.Id ) );
+		var look = looks[(((at + step) % looks.Length) + looks.Length) % looks.Length];
+		RobotLooks.Choose( robot.Id, look );
+		Sfx.Play2D( "ui_click", 0.5f, 1.2f );
+		ShowLook();
+	}
+
+	/// <summary> The Look button names the front robot's look, and its tank wears it. </summary>
+	void ShowLook()
+	{
+		var robot = Showing;
+		var looks = RobotLooks.Names( robot.Id );
+		var look = RobotLooks.Chosen( robot.Id );
+		lookButton.Visible = looks.Length > 1;
+		lookButton.Text = $"<  Look: {look}  >";
+		stage.Tank( stage.Selected )?.Dress( look );
 	}
 
 	/// <summary> A small rounded tag with one of the robot's things on it. </summary>
@@ -228,6 +259,9 @@ public partial class ClassPicker : CanvasLayer
 		// Left and right (keys, d-pad, stick) and the wheel turn the table.
 		if ( e.IsActionPressed( "ui_left", true ) || e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } ) { GetViewport().SetInputAsHandled(); Turn( -1 ); return; }
 		if ( e.IsActionPressed( "ui_right", true ) || e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } ) { GetViewport().SetInputAsHandled(); Turn( 1 ); return; }
+		// Up and down swap the front robot's look.
+		if ( e.IsActionPressed( "ui_up", true ) ) { GetViewport().SetInputAsHandled(); CycleLook( -1 ); return; }
+		if ( e.IsActionPressed( "ui_down", true ) ) { GetViewport().SetInputAsHandled(); CycleLook( 1 ); return; }
 		// Esc does nothing here: a robot has to be picked (the pause menu waits).
 		if ( e.IsActionPressed( "pause" ) ) GetViewport().SetInputAsHandled();
 	}

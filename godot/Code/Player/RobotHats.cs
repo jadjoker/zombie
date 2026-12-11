@@ -1,8 +1,8 @@
 using Godot;
 
 /// <summary>
-/// Every robot's own hat (user's ask 12/11), worn whatever skin is picked: Rocket-Bot an aviator cap with goggles and a
-/// rocket fin, Vac-Bot a trucker cap, Trident-Bot a crested Greek helmet, Hook-Bot a pirate tricorn, Eel-Bot a hard hat
+/// Every robot's own hat (user's ask 12/11), part of its costume look (RobotLooks.cs; Classic wears none): Rocket-Bot an aviator cap with goggles and a
+/// rocket fin, Vac-Bot a backwards trucker cap, Trident-Bot a crested Greek helmet, Hook-Bot a pirate tricorn, Eel-Bot a hard hat
 /// with a lightning bolt, Chef-Bot a toque, Pinball-Bot a propeller beanie, Kraken-Bot a little octopus. Rocket, Hook and
 /// Trident wear outfits to match (RobotOutfits.cs); Captain-Bot's cap comes with its uniform (PlayerRigCaptain.cs).
 /// Built in character inches (X ahead, Y left, Z up) on the bones, on the third person rig and the robot picker's tank
@@ -15,15 +15,17 @@ public partial class PlayerRig
 {
 	readonly List<Node> hatAttachments = new();
 	string hatFor;
+	bool hatOn;
 
-	/// <summary> Puts this robot's hat (and outfit) on, and takes the last one off. </summary>
-	void SetHat( string robot )
+	/// <summary> Puts this robot's hat (and outfit) on when its costume is worn (RobotLooks), and takes the last one off. </summary>
+	void SetHat( string robot, bool dressed )
 	{
-		if ( robot == hatFor || skeleton is null ) return;
+		if ( (robot == hatFor && dressed == hatOn) || skeleton is null ) return;
 		hatFor = robot;
+		hatOn = dressed;
 		foreach ( var a in hatAttachments ) if ( IsInstanceValid( a ) ) a.QueueFree();
 		hatAttachments.Clear();
-		DressHat( robot, ( bone, offset ) => OnBone( bone, offset, hatAttachments ) );
+		if ( dressed ) DressHat( robot, ( bone, offset ) => OnBone( bone, offset, hatAttachments ) );
 	}
 
 	static readonly Basis Upright = new( Vector3.Right, MathF.PI * 0.5f );   // a mesh's Y (Godot) turned to Z up
@@ -100,7 +102,8 @@ public partial class PlayerRig
 		GunKit.Block( hat, new Vector3( -3.6f, 0f, 6.4f ), new Vector3( 1.6f, 0.5f, 1.6f ), red, 0f, 0.2f );
 	}
 
-	// ---- Vac-Bot: a lime trucker cap, bill to the front, a white badge, the snapback strap behind. ----
+	// ---- Vac-Bot: a lime trucker cap worn backwards (user's pick 12/11): bill and badge behind, the snapback strap over
+	// the visor. ----
 	static void Trucker( Node3D hat )
 	{
 		var lime = GunKit.Paint( new Color( 0.45f, 0.85f, 0.2f ), 0.6f );
@@ -110,15 +113,16 @@ public partial class PlayerRig
 		Dome( hat, Vector3.Zero, 7.1f, 4.8f, lime );
 		Ring( hat, new Vector3( 0f, 0f, 0.15f ), 6.9f, 7.45f, dark );
 		GunKit.Ball( hat, new Vector3( 0f, 0f, 4.8f ), 0.8f, dark );
-		// The bill out the front over the visor, tipped down a little.
-		var bill = new Node3D { Name = "Bill", Position = new Vector3( 6.4f, 0f, 0.4f ), Basis = new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( 12f ) ) };
+		// The bill out the back, tipped down a little.
+		var bill = new Node3D { Name = "Bill", Position = new Vector3( -6.4f, 0f, 0.4f ), Basis = new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( -12f ) ) };
 		hat.AddChild( bill );
-		var brim = GunKit.Part( bill, new CylinderMesh { TopRadius = 5.6f, BottomRadius = 5.6f, Height = 0.45f, RadialSegments = 24 }, lime, new Vector3( 1.4f, 0f, 0f ), Upright );
+		var brim = GunKit.Part( bill, new CylinderMesh { TopRadius = 5.6f, BottomRadius = 5.6f, Height = 0.45f, RadialSegments = 24 }, lime, new Vector3( -1.4f, 0f, 0f ), Upright );
 		brim.Scale = new Vector3( 0.6f, 1f, 1f );
-		// A white badge on the front with a purple swirl (the Vac-Bot's camo purple), the snapback strap behind.
-		Ellipsoid( hat, new Vector3( 6.15f, 0f, 2.4f ), 1.7f, new Vector3( 0.3f, 1.1f, 0.85f ), white );
-		Ring( hat, new Vector3( 6.6f, 0f, 2.4f ), 0.5f, 0.85f, purple, FacingAhead );
-		GunKit.Block( hat, new Vector3( -6.9f, 0f, 1f ), new Vector3( 0.5f, 3.6f, 1f ), dark, 0f, 0.2f );
+		// The white badge (purple swirl, the Vac-Bot's camo purple) at the back, the snapback strap and its gap in front.
+		Ellipsoid( hat, new Vector3( -6.15f, 0f, 2.4f ), 1.7f, new Vector3( 0.3f, 1.1f, 0.85f ), white );
+		Ring( hat, new Vector3( -6.6f, 0f, 2.4f ), 0.5f, 0.85f, purple, FacingAhead );
+		GunKit.Block( hat, new Vector3( 6.9f, 0f, 1f ), new Vector3( 0.5f, 3.6f, 1f ), dark, 0f, 0.2f );
+		GunKit.Block( hat, new Vector3( 6.6f, 0f, 2.1f ), new Vector3( 0.4f, 2.2f, 0.9f ), dark, 0f, 0.2f );
 	}
 
 	// ---- Trident-Bot: a bronze Greek helmet with cheek guards and a tall red crest, a teal band. ----
@@ -213,8 +217,8 @@ public partial class PlayerRig
 			Slab( spin, new Vector3( s * 2.9f, 0f, 0f ), new Vector3( 4.8f, 1.3f, 0.2f ), new Basis( Vector3.Right, MathX.Rad( s * 18f ) ), paint );
 	}
 
-	// ---- Kraken-Bot: a little maroon octopus sat on the head: its webbed skirt over the crown, tentacles draped down the
-	// back half (off the visor and the ear antennas), big round eyes. ----
+	// ---- Kraken-Bot: a little maroon octopus sat on the head: its webbed skirt over the crown, eight tentacles draped down
+	// the sides and back (off the visor and clear of the ear antennas), big round eyes. ----
 	static void Octopus( Node3D hat )
 	{
 		var hide = GunKit.Paint( new Color( 0.62f, 0.16f, 0.24f ), 0.5f );
@@ -230,7 +234,7 @@ public partial class PlayerRig
 			GunKit.Ball( hat, new Vector3( 4.8f, s * 1.9f, 5.7f ), 0.7f, black );
 			GunKit.Ball( hat, new Vector3( 5.3f, s * 1.75f, 6f ), 0.22f, white );   // a glint
 		}
-		foreach ( var deg in new[] { 112f, 138f, 164f, 196f, 222f, 248f } )
+		foreach ( var deg in new[] { 55f, 125f, 150f, 170f, 190f, 210f, 235f, 305f } )   // 8 arms: 4 at the sides (user's ask), 4 behind
 		{
 			var a = MathX.Rad( deg );
 			var d = new Vector3( MathF.Cos( a ), MathF.Sin( a ), 0f );

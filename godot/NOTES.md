@@ -955,8 +955,9 @@ line here with every change.
   ties knotted behind, spoon in the pocket, skirt panels, red hem) and red neckerchief, Pinball-Bot red suspenders crossing
   behind with gold clips, a pink bow tie and token buttons, Kraken-Bot a yellow rain slicker (high collar, storm flap with
   toggles, patch pockets, a 12 panel skirt, wide cuffs). Vests are `Shell`s (12/11, user's ask: the cone vests clipped, the flannel most): a lofted mesh that follows the
-  measured torso cross section (`ProfileZ`/`ProfileSide`/`ProfileFront`, back `ProfileBack`) `ShellGrow` 0.45 in out, two sided; bands,
-  straps and pockets sit on it through `Face`, `Side`, `Band`, `Strap`, `OnFace`. `PlayerRig.TestHideGun` hides the gun for the outfit shots. Measured body: chest front 6.8 in ahead of the spine bone, waist 5.2 round,
+  measured torso (`Torso`: its reach every 15 degrees round, an inch a row, from the model's spine and pelvis vertices, backpack left out; an ellipse let the
+  chest's square corners and knobs poke through, user's ask) `ShellGrow` 0.45 in out, two sided; bands,
+  straps and pockets sit on it through `Reach`, `Round`, `Face(z, off, y)`, `Side`, `Band`, `Strap`, `OnFace`. `PlayerRig.TestHideGun` hides the gun for the outfit shots. Measured body: chest front 6.8 in ahead of the spine bone, waist 5.2 round,
   hips 8, backpack out to 10 behind, shins about 4.8, forearms 3. Test: `--hats` (each robot wears exactly its hat, both ear
   antennas, the three outfits; `--shots` takes head close-ups and outfit front and back shots; `--front` for straight on).
 - Captain-Bot (robot 11, id `captainbot`, 12/11, user's ask: split from Kraken-Bot; 225 health, `Paint` "Captain": navy

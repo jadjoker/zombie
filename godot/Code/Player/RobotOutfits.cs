@@ -25,27 +25,71 @@ public static class RobotOutfits
 		else if ( robot == RobotClass.KrakenBot.Id ) Slicker( on );
 	}
 
-	// The torso, measured off the model (12/11; the round tube the vests were first cut from stuck out at the waist and sank
-	// into the chest's sides): at each height above the spine bone (character inches) its half width and how far its front
-	// is ahead, each the larger of the two 2 in slices either side, so a straight line between them never cuts inside.
-	static readonly float[] ProfileZ = { -1f, 1f, 3f, 5f, 7f, 9f, 11f, 13f, 15f, 17f, 19f };
-	static readonly float[] ProfileSide = { 5.0f, 5.2f, 6.0f, 8.1f, 8.6f, 8.6f, 8.6f, 8.6f, 8.3f, 7.2f, 5.2f };
-	static readonly float[] ProfileFront = { 4.7f, 4.7f, 5.6f, 6.0f, 6.6f, 6.7f, 6.8f, 6.8f, 5.9f, 4.7f, 3.8f };
-	const float ProfileBack = 5f, ShellGrow = 0.45f;
-
-	static float Profile( float[] table, float z )
+	// The torso, measured off the model (12/11, user's asks: a round tube stuck out at the waist and sank into the chest's
+	// sides; an ellipse still let the chest's square corners and knobs poke through).
+	/// <summary> The robot's torso measured round the spine bone (survivor.fbx, spine and pelvis vertices, the backpack left out): inches out at every 15 degrees from straight ahead (0) round to straight back (180), a row an inch up from -2 to 18, each the most of its rows either side so cloth drapes over the bumps. </summary>
+	static readonly float[,] Torso =
 	{
-		if ( z <= ProfileZ[0] ) return table[0];
-		for ( var i = 1; i < ProfileZ.Length; i++ )
-			if ( z <= ProfileZ[i] ) return MathX.Lerp( table[i - 1], table[i], (z - ProfileZ[i - 1]) / (ProfileZ[i] - ProfileZ[i - 1]) );
-		return table[^1];
+		{ 6.0f, 6.1f, 6.5f, 7.2f, 7.4f, 7.4f, 7.0f, 7.1f, 7.1f, 6.8f, 6.0f, 4.4f, 4.9f },   // -2
+		{ 6.0f, 6.1f, 6.5f, 7.2f, 7.4f, 7.4f, 7.0f, 7.1f, 7.1f, 6.8f, 6.0f, 4.4f, 4.9f },   // -1
+		{ 6.0f, 6.0f, 6.3f, 7.0f, 7.2f, 7.2f, 6.9f, 7.0f, 7.0f, 6.7f, 5.9f, 4.3f, 4.7f },   // 0
+		{ 4.7f, 4.8f, 5.2f, 5.4f, 5.5f, 5.5f, 5.3f, 5.3f, 5.3f, 5.2f, 4.5f, 4.3f, 4.1f },   // 1
+		{ 5.5f, 5.8f, 5.8f, 6.2f, 6.3f, 6.3f, 6.0f, 6.1f, 6.1f, 5.7f, 5.0f, 4.6f, 4.3f },   // 2
+		{ 5.6f, 6.1f, 6.2f, 6.2f, 6.3f, 6.3f, 6.0f, 6.1f, 6.1f, 6.3f, 6.3f, 5.4f, 5.1f },   // 3
+		{ 5.7f, 6.1f, 6.9f, 7.3f, 7.4f, 8.2f, 8.2f, 7.0f, 6.9f, 6.8f, 6.8f, 5.4f, 5.1f },   // 4
+		{ 6.0f, 6.1f, 6.9f, 7.4f, 7.4f, 8.2f, 8.2f, 7.0f, 6.9f, 6.8f, 6.8f, 5.4f, 5.1f },   // 5
+		{ 6.6f, 7.2f, 8.5f, 8.5f, 7.4f, 8.2f, 8.2f, 7.0f, 6.9f, 6.8f, 6.8f, 5.4f, 5.1f },   // 6
+		{ 6.6f, 7.3f, 8.6f, 8.6f, 8.5f, 8.7f, 8.7f, 7.9f, 7.8f, 6.9f, 6.8f, 5.2f, 4.7f },   // 7
+		{ 6.6f, 7.3f, 8.6f, 8.6f, 8.5f, 8.7f, 8.7f, 7.9f, 7.8f, 7.3f, 6.8f, 5.2f, 5.0f },   // 8
+		{ 6.8f, 7.3f, 8.6f, 8.6f, 8.5f, 8.7f, 8.7f, 7.9f, 7.8f, 7.3f, 6.3f, 5.2f, 5.0f },   // 9
+		{ 6.9f, 7.3f, 8.6f, 8.6f, 8.5f, 8.7f, 8.7f, 8.5f, 8.4f, 7.8f, 6.8f, 5.2f, 5.1f },   // 10
+		{ 6.9f, 7.2f, 8.5f, 8.8f, 8.9f, 8.9f, 8.6f, 8.5f, 8.4f, 7.8f, 6.8f, 5.2f, 5.1f },   // 11
+		{ 6.9f, 7.0f, 7.6f, 8.8f, 8.9f, 8.9f, 8.6f, 8.5f, 8.4f, 7.8f, 6.8f, 5.4f, 5.1f },   // 12
+		{ 6.9f, 7.0f, 7.6f, 8.8f, 8.9f, 8.9f, 8.6f, 8.5f, 8.4f, 7.8f, 6.8f, 5.4f, 5.1f },   // 13
+		{ 6.8f, 7.0f, 7.6f, 8.8f, 8.9f, 8.9f, 8.6f, 8.5f, 8.4f, 7.1f, 6.8f, 5.4f, 5.1f },   // 14
+		{ 5.9f, 6.4f, 7.2f, 8.1f, 8.6f, 8.6f, 8.4f, 8.4f, 8.2f, 7.1f, 6.3f, 5.4f, 5.1f },   // 15
+		{ 5.7f, 5.7f, 7.0f, 8.1f, 8.6f, 8.6f, 8.4f, 8.4f, 8.2f, 7.1f, 4.7f, 4.2f, 4.1f },   // 16
+		{ 4.7f, 5.2f, 5.7f, 6.7f, 7.3f, 7.3f, 7.2f, 7.2f, 7.0f, 5.8f, 4.7f, 4.2f, 4.1f },   // 17
+		{ 4.7f, 5.2f, 5.7f, 6.7f, 7.2f, 7.2f, 5.8f, 5.8f, 5.8f, 5.4f, 4.7f, 4.2f, 3.9f },   // 18
+	};
+	const float TorsoLow = -2f, TorsoStep = 15f, ProfileBack = 5f, ShellGrow = 0.45f;
+
+	/// <summary> The torso's reach `degrees` round from straight ahead (either side) at height `z`, from `Torso`. </summary>
+	static float Reach( float z, float degrees )
+	{
+		var rows = Torso.GetLength( 0 );
+		var cols = Torso.GetLength( 1 );
+		var fz = MathX.Clamp( z - TorsoLow, 0f, rows - 1.001f );
+		var fa = MathX.Clamp( MathF.Abs( degrees ) / TorsoStep, 0f, cols - 1.001f );
+		int r = (int)fz, c = (int)fa;
+		float u = fz - r, v = fa - c;
+		var low = MathX.Lerp( Torso[r, c], Torso[r, c + 1], v );
+		var high = MathX.Lerp( Torso[r + 1, c], Torso[r + 1, c + 1], v );
+		return MathX.Lerp( low, high, u );
 	}
 
-	/// <summary> How far ahead of the spine bone the cloth's face is at height `z` (character inches), `off` past the shell. </summary>
-	static float Face( float z, float off = 0f ) => Profile( ProfileFront, z ) + ShellGrow + off;
+	/// <summary> The cloth at height `z`, `degrees` round from straight ahead (left positive), `off` past the shell. </summary>
+	static Vector3 Round( float z, float degrees, float off = 0f )
+	{
+		var a = MathX.Rad( degrees );
+		var r = Reach( z, degrees ) + ShellGrow + off;
+		return new Vector3( MathF.Cos( a ) * r, MathF.Sin( a ) * r, z );
+	}
+
+	/// <summary> How far ahead of the spine bone the cloth's face is at height `z` and `y` to the side (character inches), `off` past the shell. </summary>
+	static float Face( float z, float off = 0f, float y = 0f )
+	{
+		var ahead = Reach( z, 0f ) + ShellGrow + off;
+		for ( var i = 0; i < 4; i++ )
+		{
+			var r = Reach( z, MathX.Deg( MathF.Atan2( MathF.Abs( y ), ahead ) ) ) + ShellGrow + off;
+			ahead = MathF.Sqrt( MathF.Max( 0.01f, r * r - y * y ) );
+		}
+		return ahead;
+	}
 
 	/// <summary> The cloth's side at height `z`, `off` past the shell. </summary>
-	static float Side( float z, float off = 0f ) => Profile( ProfileSide, z ) + ShellGrow + off;
+	static float Side( float z, float off = 0f ) => Reach( z, 90f ) + ShellGrow + off;
 
 	/// <summary>
 	/// Cloth wrapped round the torso from `low` to `high` inches up the spine bone, following its measured shape `off` past
@@ -62,10 +106,15 @@ public static class RobotOutfits
 		{
 			var z = MathX.Lerp( low, high, r / (float)(rings - 1) );
 			var a = full ? k / (float)seg * MathF.Tau : MathX.Rad( MathX.Lerp( -arc, arc, k / (float)seg ) );
-			var ahead = MathF.Cos( a ) >= 0f ? Face( z, off ) : ProfileBack + ShellGrow + off;
-			var side = Side( z, off );
-			normal = new Vector3( MathF.Cos( a ) / ahead, MathF.Sin( a ) / side, 0f ).Normalized();
-			return new Vector3( MathF.Cos( a ) * ahead, MathF.Sin( a ) * side, z );
+			var deg = MathX.Deg( a );
+			if ( deg > 180f ) deg -= 360f;
+			// Normal from the surface's slope round and up.
+			var round = Round( z, deg + 2f, off ) - Round( z, deg - 2f, off );
+			var up = Round( z + 0.4f, deg, off ) - Round( z - 0.4f, deg, off );
+			var at = Round( z, deg, off );
+			normal = round.Cross( up ).Normalized();
+			if ( normal.Dot( new Vector3( at.X, at.Y, 0f ) ) < 0f ) normal = -normal;
+			return at;
 		}
 		for ( var r = 0; r < rings - 1; r++ )
 			for ( var k = 0; k < seg; k++ )
@@ -96,15 +145,15 @@ public static class RobotOutfits
 	static void Strap( Node3D spine, float y, float zFront, float radius, Material material, float off = 0f )
 	{
 		GunKit.Pipe( spine, new[] {
-			new Vector3( Face( zFront, off + radius ), y, zFront ), new Vector3( Face( 16f, off + radius ), y * 1.05f, 16.6f ),
+			new Vector3( Face( zFront, off + radius, y ), y, zFront ), new Vector3( Face( 16f, off + radius, y * 1.05f ), y * 1.05f, 16.6f ),
 			new Vector3( 2f, y * 1.1f, 19.4f ), new Vector3( -4f, y * 1.1f, 19f ), new Vector3( -9.6f, y, 15f ) }, radius, material );
 	}
 
 	/// <summary> A flat thing on the cloth's face at height `z`, `y` across, standing `off` off it, tilted to the chest. </summary>
 	static MeshInstance3D OnFace( Node3D spine, float y, float z, Vector3 size, Material material, float off = 0f )
 	{
-		var lean = MathF.Atan2( Face( z + 1f ) - Face( z - 1f ), 2f );
-		return GunKit.Block( spine, new Vector3( Face( z, off + size.X * 0.5f ) - MathF.Abs( y ) * 0.06f, y, z ), size, material, MathX.Deg( lean ), MathF.Min( 0.15f, size.X * 0.4f ) );
+		var lean = MathF.Atan2( Face( z + 1f, 0f, y ) - Face( z - 1f, 0f, y ), 2f );
+		return GunKit.Block( spine, new Vector3( Face( z, off + size.X * 0.5f, y ), y, z ), size, material, MathX.Deg( lean ), MathF.Min( 0.15f, size.X * 0.4f ) );
 	}
 
 	// ---- Vac-Bot: a red flannel work vest. ----
@@ -126,7 +175,7 @@ public static class RobotOutfits
 		// The open front, snap buttons, two chest pockets with flaps.
 		for ( var z = 2f; z < 15.5f; z += 1.5f ) OnFace( spine, 0f, z, new Vector3( 0.15f, 2.2f, 1.6f ), denim );
 		foreach ( var y in new[] { 1.4f, -1.4f } )
-			foreach ( var z in new[] { 4f, 7.5f, 11f } ) GunKit.Ball( spine, new Vector3( Face( z, 0.25f ), y, z ), 0.35f, steel );
+			foreach ( var z in new[] { 4f, 7.5f, 11f } ) GunKit.Ball( spine, new Vector3( Face( z, 0.25f, y ), y, z ), 0.35f, steel );
 		foreach ( var y in new[] { 4.4f, -4.4f } )
 		{
 			OnFace( spine, y, 11f, new Vector3( 0.3f, 2.6f, 2.6f ), flannel, 0.05f );
@@ -180,19 +229,19 @@ public static class RobotOutfits
 		// The bib over the chest, following it; its neck strap round the back of the neck; the ties round the waist knotted behind.
 		Shell( spine, 1f, 14f, white, 0f, 38f, "Bib" );
 		foreach ( var s in new[] { 1f, -1f } )
-			GunKit.Pipe( spine, new[] { new Vector3( Face( 13.6f, 0.3f ), s * 3.6f, 13.6f ), new Vector3( Face( 16f, 0.4f ), s * 4.4f, 16.6f ), new Vector3( 1f, s * 4.2f, 19.6f ), new Vector3( -2f, s * 2.4f, 20f ), new Vector3( -3f, 0f, 20f ) }, 0.4f, white );
+			GunKit.Pipe( spine, new[] { new Vector3( Face( 13.6f, 0.3f, s * 3.6f ), s * 3.6f, 13.6f ), new Vector3( Face( 16f, 0.4f, s * 4.4f ), s * 4.4f, 16.6f ), new Vector3( 1f, s * 4.2f, 19.6f ), new Vector3( -2f, s * 2.4f, 20f ), new Vector3( -3f, 0f, 20f ) }, 0.4f, white );
 		Band( spine, 1.6f, 1.2f, white, 0.1f );
 		GunKit.Ball( spine, new Vector3( -ProfileBack - ShellGrow - 4.8f, 0f, 1.6f ), 0.9f, white );   // the bow, on the backpack's foot
 		foreach ( var s in new[] { 1f, -1f } ) GunKit.Pipe( spine, new[] { new Vector3( -10.2f, 0f, 1.6f ), new Vector3( -10.8f, s * 1.8f, -0.8f ), new Vector3( -10.6f, s * 2.4f, -3.6f ) }, 0.35f, white );
 		// A pocket on the bib with a wooden spoon in it.
 		OnFace( spine, 0f, 6.5f, new Vector3( 0.25f, 4f, 2.6f ), white, 0.1f );
-		GunKit.Rod( spine, new Vector3( Face( 6f, 0.4f ), 1.2f, 6f ), new Vector3( Face( 11f, 0.6f ), 1.6f, 11f ), 0.25f, wood, 6 );
-		PlayerRig.Ellipsoid( spine, new Vector3( Face( 11.6f, 0.7f ), 1.65f, 11.6f ), 0.9f, new Vector3( 0.5f, 0.8f, 1.2f ), wood );
+		GunKit.Rod( spine, new Vector3( Face( 6f, 0.4f, 1.2f ), 1.2f, 6f ), new Vector3( Face( 11f, 0.6f, 1.6f ), 1.6f, 11f ), 0.25f, wood, 6 );
+		PlayerRig.Ellipsoid( spine, new Vector3( Face( 11.6f, 0.7f, 1.65f ), 1.65f, 11.6f ), 0.9f, new Vector3( 0.5f, 0.8f, 1.2f ), wood );
 		// The red neckerchief, knotted at the throat with its two points out to one side.
 		GunKit.Part( spine, new TorusMesh { InnerRadius = 4.4f, OuterRadius = 5.5f, Rings = 28, RingSegments = 8 }, red, new Vector3( 0.2f, 0f, 17.6f ), Upright ).Scale = new Vector3( 1f, 1.3f, 1.05f );
 		GunKit.Ball( spine, new Vector3( 5.2f, -1f, 16.8f ), 1.1f, red );
-		GunKit.Pipe( spine, new[] { new Vector3( 5.4f, -1.2f, 16.6f ), new Vector3( Face( 15f, 0.8f ), -2.4f, 15f ), new Vector3( Face( 13.4f, 0.9f ), -2.6f, 13.4f ) }, 0.6f, red );
-		GunKit.Pipe( spine, new[] { new Vector3( 5.4f, -1.4f, 16.8f ), new Vector3( Face( 15.8f, 0.8f ), -3.2f, 15.8f ), new Vector3( Face( 14.6f, 0.9f ), -4f, 14.6f ) }, 0.5f, red );
+		GunKit.Pipe( spine, new[] { new Vector3( 5.4f, -1.2f, 16.6f ), new Vector3( Face( 15f, 0.8f, -2.4f ), -2.4f, 15f ), new Vector3( Face( 13.4f, 0.9f, -2.6f ), -2.6f, 13.4f ) }, 0.6f, red );
+		GunKit.Pipe( spine, new[] { new Vector3( 5.4f, -1.4f, 16.8f ), new Vector3( Face( 15.8f, 0.8f, -3.2f ), -3.2f, 15.8f ), new Vector3( Face( 14.6f, 0.9f, -4f ), -4f, 14.6f ) }, 0.5f, red );
 		// The apron skirt from the waist down over the thighs, a panel in front and narrower ones at the sides.
 		if ( on( "pelvis", Vector3.Zero ) is { } hips )
 		{
@@ -216,8 +265,8 @@ public static class RobotOutfits
 		foreach ( var s in new[] { 1f, -1f } )
 		{
 			var front = new List<Vector3>();
-			for ( var z = 0.6f; z <= 15f; z += 2f ) front.Add( new Vector3( Face( z, 0.1f ), s * 3.4f, z ) );
-			front.AddRange( new[] { new Vector3( Face( 16f, 0.5f ), s * 4f, 16.8f ), new Vector3( 2f, s * 4.6f, 19.6f ), new Vector3( -4f, s * 4.6f, 19.2f ), new Vector3( -9.4f, s * 2.6f, 15f ), new Vector3( -10.4f, -s * 1.6f, 8f ), new Vector3( -9.6f, -s * 3.4f, 1f ) } );
+			for ( var z = 0.6f; z <= 15f; z += 2f ) front.Add( new Vector3( Face( z, 0.1f, s * 3.4f ), s * 3.4f, z ) );
+			front.AddRange( new[] { new Vector3( Face( 16f, 0.5f, s * 4f ), s * 4f, 16.8f ), new Vector3( 2f, s * 4.6f, 19.6f ), new Vector3( -4f, s * 4.6f, 19.2f ), new Vector3( -9.4f, s * 2.6f, 15f ), new Vector3( -10.4f, -s * 1.6f, 8f ), new Vector3( -9.6f, -s * 3.4f, 1f ) } );
 			GunKit.Pipe( spine, front.ToArray(), 0.55f, red );
 			// Gold clips where they meet the band, front and back.
 			OnFace( spine, s * 3.4f, 1.6f, new Vector3( 0.4f, 1.6f, 1.2f ), gold, 0.5f );
@@ -227,7 +276,7 @@ public static class RobotOutfits
 		Belt( spine, 0.6f, black, gold );
 		// A pink bow tie with a gold knot, at the collar.
 		foreach ( var s in new[] { 1f, -1f } )
-			GunKit.Part( spine, new CylinderMesh { BottomRadius = 0.2f, TopRadius = 1.4f, Height = 2.4f, RadialSegments = 12 }, pink, new Vector3( Face( 16f, 0.6f ), s * 1.3f, 16.2f ), new Basis( new Vector3( 1f, 0f, 0f ), s * MathF.PI * 0.5f ) ).Scale = new Vector3( 1f, 1f, 0.6f );
+			GunKit.Part( spine, new CylinderMesh { BottomRadius = 0.2f, TopRadius = 1.4f, Height = 2.4f, RadialSegments = 12 }, pink, new Vector3( Face( 16f, 0.6f, s * 1.3f ), s * 1.3f, 16.2f ), new Basis( new Vector3( 1f, 0f, 0f ), s * MathF.PI * 0.5f ) ).Scale = new Vector3( 1f, 1f, 0.6f );
 		GunKit.Ball( spine, new Vector3( Face( 16f, 0.9f ), 0f, 16.2f ), 0.75f, gold );
 		// A row of arcade token buttons down the front.
 		foreach ( var z in new[] { 12f, 8.8f, 5.6f } ) GunKit.Cap( spine, new Vector3( Face( z, 0.05f ), 0f, z ), new Vector3( 1f, 0f, 0f ), 0.6f, 0.2f, gold );
@@ -247,7 +296,7 @@ public static class RobotOutfits
 		// The storm flap down the front with black toggles, two big patch pockets low down.
 		for ( var z = -0.4f; z < 16f; z += 1.4f ) OnFace( spine, -0.6f, z, new Vector3( 0.3f, 2f, 1.5f ), yellow, 0.15f );
 		foreach ( var z in new[] { 13f, 9.4f, 5.8f, 2.2f } )
-			GunKit.Rod( spine, new Vector3( Face( z, 0.65f ), -1.6f, z ), new Vector3( Face( z, 0.65f ), 0.4f, z ), 0.32f, black, 6 );
+			GunKit.Rod( spine, new Vector3( Face( z, 0.65f, -1.6f ), -1.6f, z ), new Vector3( Face( z, 0.65f, 0.4f ), 0.4f, z ), 0.32f, black, 6 );
 		foreach ( var s in new[] { 1f, -1f } )
 		{
 			OnFace( spine, s * 4f, 2f, new Vector3( 0.3f, 3.2f, 3.4f ), yellow, 0.15f );

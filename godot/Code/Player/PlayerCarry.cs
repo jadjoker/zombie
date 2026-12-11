@@ -74,6 +74,23 @@ public partial class PlayerSurvivor
 		Controller.MoveOverride = flying ? CarryMove : null;
 	}
 
+	/// <summary> This machine's robot is thrown about by a teammate's tool (`TeamPlay`): up, it takes the velocity and leaves the floor; downed, it tumbles like a throw. </summary>
+	public void Shoved( Vector3 velocity )
+	{
+		var c = Controller;
+		if ( c is null || c.IsRemote || CarriedBy is not null ) return;
+		if ( Downed )
+		{
+			flying = true;
+			flyTime = 0f;
+			c.Velocity = velocity;
+			c.MoveOverride = CarryMove;
+			return;
+		}
+		c.PreventGrounding( 0.25f );
+		c.Velocity = velocity;
+	}
+
 	/// <summary> The downed robot's own machine: hung on its carrier, or flying from a throw. </summary>
 	bool CarryMove( float dt )
 	{

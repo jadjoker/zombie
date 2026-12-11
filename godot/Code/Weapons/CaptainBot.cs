@@ -126,6 +126,12 @@ public partial class PlayerWeapon
 		CaptainFx.Shots++;
 		cannonShots++;
 		var aim = Aim;
+		// Fastball special (#97): a teammate at the cannon's mouth is fired instead of the shot.
+		if ( controller.IsRemote ? TeamPlay.Loaded( controller, aim ) : TeamPlay.Fastball( controller, aim ) )
+		{
+			juice?.Shake( 0.5f );
+			return true;
+		}
 		var eye = controller.Camera is { } cam && !controller.IsRemote ? cam.GlobalPosition : controller.EyeTransform.Origin;
 		var from = ShotFrom( aim, 0.7f );
 		var damage = CurrentDamage * (1f + CaptainFx.HeavyShotPer * Skill( SkillId.HeavyShot ));

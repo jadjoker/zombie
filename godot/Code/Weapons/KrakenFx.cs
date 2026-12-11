@@ -888,6 +888,8 @@ public partial class KrakenEruption : Node3D
 		// `damage` already carries the gun's upgrades (FireStake's ShotScale). With Squeezin' the tentacles wrap what they
 		// would throw instead (user's ask 12/4); an aftershock leaves the wrapped ones wrapped.
 		var squeezin = aftershock ? 0 : Skills.Rank( owner, SkillId.Squeezin );
+		// A teammate standing in it goes up with the mobs (#97).
+		TeamPlay.Burst( owner, ground + Vector3.Up * 0.6f, radius + 0.5f, aftershock ? 5f : 9f, 1.5f );
 		foreach ( var c in KrakenFx.Near( ground + Vector3.Up * 0.6f, radius ) )
 		{
 			if ( !hit.Add( c ) ) continue;
@@ -1044,6 +1046,7 @@ public partial class KrakenCall : Node3D
 		struck = true;
 		var scale = 1f;
 		Creature boss = null;
+		TeamPlay.Burst( owner, ground + Vector3.Up * 0.6f, KrakenFx.CallRadius + 0.5f, 9f, 4f );
 		foreach ( var c in KrakenFx.Near( ground + Vector3.Up * 0.6f, KrakenFx.CallRadius ) )
 		{
 			SkillFx.HitPart( c, damage * scale, ground, owner );

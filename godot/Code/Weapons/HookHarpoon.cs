@@ -96,7 +96,7 @@ public partial class PlayerWeapon
 		var forward = -(controller.Camera?.GlobalBasis ?? controller.EyeTransform.Basis).Z;
 		SeaStir.Shot( eye, 1.2f );
 		var exclude = new Godot.Collections.Array<Rid> { controller.GetRid() };
-		var aim = Trace.Ray( controller, eye, eye + forward * HarpoonReach, Layers.World | Layers.Creature, exclude );
+		var aim = Trace.Ray( controller, eye, eye + forward * HarpoonReach, Layers.World | Layers.Creature | Layers.Player, exclude );
 		var target = aim.Hit ? aim.HitPosition : eye + forward * HarpoonReach;
 		// It leaves the gun's mouth for whatever is under the crosshair (in third person, from in front of the robot).
 		var from = controller.SeenFromOutside && controller.GetNodeOrNull<PlayerRig>( "PlayerRig" )?.WorldMuzzle() is null ? controller.EyeTransform.Origin + forward * 0.6f : LinePoint();
@@ -319,7 +319,7 @@ public partial class HarpoonLine : Node3D
 	{
 		var at = GlobalPosition;
 		var step = HookFx.HarpoonSpeed * dt;
-		var tr = Trace.Sphere( owner, HookFx.HeadRadius, at, at + dir * step, Layers.World | Layers.Creature, exclude );
+		var tr = Trace.Sphere( owner, HookFx.HeadRadius, at, at + dir * step, Layers.World | Layers.Creature | Layers.Player, exclude );
 		// Enemies are caught by a fatter head, so a near miss on a crab low on the sand still latches.
 		var wide = Trace.Sphere( owner, HookFx.CatchRadius, at, at + dir * step, Layers.Creature, exclude );
 		if ( wide.Hit && Shootables.Find( wide.Node )?.ShotOwner is Creature { IsEnemy: true }
@@ -337,6 +337,14 @@ public partial class HarpoonLine : Node3D
 
 	void Strike( TraceResult tr )
 	{
+		// A teammate (friendslop, #97): the harpoon sticks in them and reels them over to you, no harm done.
+		if ( TeamPlay.Of( tr.Node ) is { } mate && mate.Controller != owner )
+		{
+			Sfx.Play( "trident_pierce", tr.HitPosition, 0.5f, 1.3f );
+			Lodge( mate.Controller, tr.HitPosition );
+			TeamPlay.Yank( owner, mate );
+			return;
+		}
 		var shootable = Shootables.Find( tr.Node );
 		var damage = weapon.HarpoonDamage;
 		// A junk pile wears down, and the harpoon hits it like the sea floor.

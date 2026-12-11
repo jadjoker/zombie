@@ -1059,6 +1059,27 @@ def build():
     s["plate_smash"] = reverb(mix((spectral(noise(0.25), lo=2500, hi=11000) * env(int(SR * 0.25), 0.0005, 0.12), 0, 0.9),
                                   (mix(*[(click(rng.uniform(3500, 7000), 0.02, 0.004), 0.01 + k * 0.025, 0.5) for k in range(8)]), 0, 0.8),
                                   (tone(0.3, 2600, 2500) * env(int(SR * 0.3), 0.001, 0.15) * 0.3, 0, 1.0)), room=0.35, wet=0.25)
+    # Teammate horseplay (friendslop patch): cartoon and short, quiet enough to hear often without grating.
+    def slide(seconds, f0, f1, wobble=0.015):
+        n = int(SR * seconds)
+        x = np.arange(n) / SR
+        f = np.geomspace(f0, f1, n) * (1 + wobble * np.sin(2 * np.pi * 6 * x))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return (np.sin(ph) + 0.15 * np.sin(2 * ph)) * bell(n, 0.2)
+    def boing(seconds, f0, rise=1.25):
+        n = int(SR * seconds)
+        x = np.arange(n) / SR
+        f = f0 * np.geomspace(1, rise, n) * (1 + 0.35 * np.sin(2 * np.pi * 16 * x) * np.exp(-7 * x))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return spectral(np.sin(ph) + 0.3 * np.sin(2 * ph) + 0.1 * np.sin(3 * ph), hi=3000) * env(n, 0.003, seconds * 0.8)
+    s["team_yoink"] = reverb(mix((slide(0.32, 420, 1500), 0, 0.55), (click(2600, 0.03, 0.01), 0.3, 0.35)), room=0.12, wet=0.12)
+    s["team_fling"] = reverb(mix((slide(0.22, 600, 1700), 0, 0.5), (slide(0.38, 1700, 520), 0.2, 0.45)), room=0.15, wet=0.15)
+    s["team_boing"] = reverb(boing(0.5, 190), room=0.1, wet=0.1)
+    s["team_squash"] = reverb(mix((thump(0.14, 220, 70, 0.05), 0, 0.7), (squelch(0.22, 300, 1500, 1.2), 0.0, 0.5), (slide(0.3, 900, 260, 0.02), 0.03, 0.35)), room=0.1, wet=0.1)
+    n = int(SR * 0.32)
+    x = np.arange(n) / SR
+    buzz = np.sign(np.sin(2 * np.pi * np.cumsum(110 * (1 + 0.25 * np.sin(2 * np.pi * 23 * x))) / SR))
+    s["team_zap"] = mix((spectral(buzz, lo=200, hi=2600) * env(n, 0.002, 0.25) * 0.45, 0, 1.0), (zap(0.08, 2400, 900, 0.5), 0, 0.3))
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

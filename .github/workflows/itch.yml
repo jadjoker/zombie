@@ -82,7 +82,7 @@ jobs:
           chmod +x build/linux/RiskOfCopyright.x86_64
           failed=0
 
-          for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--poseidonatlantis" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--bossshove" "--bossmusic" "--saucer" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--mainmenu" "--pickershots" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--sixpack" "--bagjelly" "--stingray" "--kingray" "--warden" "--wardenplace" "--lanternmother" "--shrimp" "--mantis" "--charioteer" "--philosopher" "--turtle" "--flank" "--leviathan" "--queen" "--lighthouse" "--diver" "--eels" "--barrels" "--lootrooms" "--shipkeys" "--shipfights" "--divership" "--crew" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--wallprobe" "--tridentseek" "--playtest44" "--skills" "--treeshots" "--hookbot" "--emotes" "--eelbot" "--chefbot" "--krakenbot" "--captainbot" "--hats" "--pinballbot" "--rocketbot" "--moveposes"; do
+          for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--poseidonatlantis" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--bossshove" "--bossmusic" "--saucer" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--mainmenu" "--pickershots" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--sixpack" "--bagjelly" "--stingray" "--kingray" "--warden" "--wardenplace" "--lanternmother" "--shrimp" "--mantis" "--charioteer" "--philosopher" "--turtle" "--flank" "--leviathan" "--queen" "--lighthouse" "--diver" "--eels" "--barrels" "--lootrooms" "--shipkeys" "--shipfights" "--divership" "--crew" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--wallprobe" "--tridentseek" "--playtest44" "--skills" "--treeshots" "--hookbot" "--emotes" "--eelbot" "--chefbot" "--krakenbot" "--captainbot" "--hats" "--pinballbot" "--rocketbot" "--moveposes" "--teamplay"; do
             name=$(echo "$flags" | tr -d '-' | tr ' ' '_')
             log="$PWD/build/test_$name.log"
             # Most tests finish well inside 5 min; --shipkeys walks a bot to all six keys in real time (about 5.5 min).
@@ -145,6 +145,19 @@ jobs:
             echo "::warning::revive test attempt $attempt failed"; grep -E "revive:|down:|FAIL|ERROR" "$host" "$join" | head -40
           done
           echo "::error::revive test failed"; exit 1
+
+      - name: Online teammate horseplay test (harpoon, whip, rocket, surf, pancake, fastball)
+        run: |
+          host="$PWD/build/test_team_host.log"; join="$PWD/build/test_team_join.log"
+          for attempt in 1 2; do
+            timeout -k 15 420 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$host" -- --autotest --netteamplay --host > "$host.out" 2>&1 &
+            sleep 8
+            timeout -k 15 410 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --netteamplay --join 127.0.0.1 > "$join.out" 2>&1 || true
+            wait || true
+            if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "teammate test passed"; grep "teamplay:" "$host" "$join"; exit 0; fi
+            echo "::warning::teammate test attempt $attempt failed"; grep -E "teamplay:|FAIL|ERROR" "$host" "$join" | head -40
+          done
+          echo "::error::teammate test failed"; exit 1
 
       # Only main goes to players; a work branch is built and tested (and gets its screenshots) but not uploaded.
       - name: Push to itch.io

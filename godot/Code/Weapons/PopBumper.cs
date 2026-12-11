@@ -163,6 +163,10 @@ public partial class PopBumper : Node3D
 			if ( lastPop.TryGetValue( c, out var at ) && Clock.Now - at < PinballFx.PopRehit ) continue;
 			PopOne( c );
 		}
+		// A teammate who walks into it is popped off it (#97).
+		var sent = TeamPlay.Sent;
+		TeamPlay.Bumper( owner, Top, GlobalPosition, Reach + 0.4f, 8f );
+		if ( TeamPlay.Sent != sent ) { Flash( PinballFx.Neon, 1.1f ); Sfx.Play( "pinball_ding", Top, 0.7f, 1.3f ); }
 		// Your pinballs that reach it are kicked on.
 		foreach ( var ball in BotBall.All.OfType<Pinball>().ToList() )
 			if ( ball.Owner == owner && !ball.Ended && ball.GlobalPosition.DistanceTo( Top ) < PinballFx.BumperRadius + PinballFx.Radius + 0.15f && ball.SinceBumper > 0.15f )
@@ -202,6 +206,7 @@ public partial class PopBumper : Node3D
 		var reachNow = reach * (1f + PinballFx.BigBumperPer * Skill( SkillId.BigBumper ));
 		foreach ( var c in Creature.Everyone.ToList() )
 			if ( IsInstanceValid( c ) && c.IsEnemy && !c.IsDead && !c.Grabbed && SkillFx.NearestPart( c, Top ).DistanceTo( Top ) < reachNow ) PopOne( c );
+		TeamPlay.Bumper( owner, Top, GlobalPosition, reachNow + 0.4f, 11f );
 		Shockwave.Spawn( GetTree().CurrentScene, GlobalPosition + Vector3.Up * 0.2f, reachNow, PinballFx.Yellow );
 		Flash( PinballFx.Yellow, 1.4f );
 		Sfx.Play( "pinball_ding", Top, 0.9f, 1.2f );

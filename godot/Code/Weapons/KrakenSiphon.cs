@@ -94,10 +94,10 @@ public partial class PlayerWeapon
 		var aim = Aim;
 		var eye = controller.Camera is { } cam && !controller.IsRemote ? cam.GlobalPosition : controller.EyeTransform.Origin;
 		// A light aim assist like the pinball's: an enemy close beside the line is aimed at.
-		var ray = Trace.Ray( controller, eye, eye + aim * 60f, Layers.World | Layers.Creature, new Godot.Collections.Array<Rid> { controller.GetRid() } );
+		var ray = Trace.Ray( controller, eye, eye + aim * 60f, Layers.World | Layers.Creature | Layers.Player, new Godot.Collections.Array<Rid> { controller.GetRid() } );
 		var from = ShotFrom( aim, 0.6f );
 		var dir = aim;
-		if ( Shootables.Find( ray.Node )?.ShotOwner is not Creature && CaptainFx.AimTarget( controller, eye, aim, 4f ) is { } helped )
+		if ( Shootables.Find( ray.Node )?.ShotOwner is not Creature && TeamPlay.Of( ray.Node ) is null && CaptainFx.AimTarget( controller, eye, aim, 4f ) is { } helped )
 			dir = (PinballFx.AimPoint( helped ) - from).SafeNormal();
 		else if ( ray.Hit ) dir = (ray.HitPosition - from).SafeNormal();
 		SuckerDart.Fire( this, controller, from, dir * SiphonFx.DartSpeed );
@@ -201,8 +201,15 @@ public partial class SuckerDart : Node3D
 		velocity += Vector3.Down * SiphonFx.DartGravity * dt;
 		var from = GlobalPosition;
 		var to = from + velocity * dt;
-		var tr = Trace.Ray( owner, from, to, Layers.World | Layers.Creature, exclude );
+		var tr = Trace.Ray( owner, from, to, Layers.World | Layers.Creature | Layers.Player, exclude );
 		if ( !tr.Hit ) { GlobalPosition = to; Face(); return; }
+		// A teammate (a troll, #97): a sucker on them drains their health into this robot's Siphon Gun ammo.
+		if ( TeamPlay.Of( tr.Node ) is { } mate )
+		{
+			TeamPlay.Siphon( owner, mate, tr.HitPosition );
+			QueueFree();
+			return;
+		}
 		if ( SkillFx.EnemyOf( tr.Node ) is { } c && tr.Node is Node3D part )
 		{
 			var dir = velocity.SafeNormal();

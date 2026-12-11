@@ -1059,6 +1059,31 @@ line here with every change.
   `MoveOverride`), other machines hang their copy on the carrier (`NetPlayer.Follow`). HUD: TAP E TO PICK UP, CARRYING
   with CLICK THROW / E PUT DOWN, CARRIED BY on the downed screen. `--revive` carries, throws and checks it (with `--shots`
   on the host, `carry_*` shots; windowed, the slow host can let the joiner bleed out).
+  Teammate horseplay (friendslop patch, user's ask 12/11, issue #97; `Player/TeamPlay.cs`): tools shove, yank, fling,
+  squash and zap teammates, never hurting them. The tool owner's machine decides (`TeamPlay.Runs`: its own shot hit the
+  teammate's copy) and `Send`s a `Kind` to every machine (`Net.SendTeam`, channel 3); `Do` plays the sound and look on
+  that robot everywhere and only its own machine moves it (`PlayerSurvivor.Shoved`: up, it takes the velocity off the
+  floor; downed, it tumbles like a carry throw). Copies of other robots' weapons are not trusted for this (a harpoon
+  fired by a copy never hit). Hook: the harpoon traces `Layers.Player` and lodges in a teammate, `Yank` lobs them to 1.4 m
+  in front of you; Whiplash puts a teammate in the cone on the last hook (`SeekMate`), `ThrowInto` lobs them onto the
+  slam (or reels them in with no enemy hooked) and the slam pops them back out. Pinball: a bumper pops a teammate who
+  touches it (`Bumper`, 8 m/s, 11 on a manual pop, `BumpRehit` 0.8 s). Kraken: eruptions and Call of the Deep launch
+  teammates in the ring (`Burst`). Vac: the black hole (open on every machine) sucks this machine's own robot round and
+  in to hover by the core and spits it out (`BlackHole.Suck`). Eel: the arc jumps from the last enemy to a teammate within
+  `ChainReach` (`Zap`: buzz, sparks, `ZapStun` 0.5 s via `PlayerController.StunLeft`, at most every 2 s). Rocket: a burst
+  throws teammates like the rocket jump (`Rocket`, plus 2 m/s up). Trident: a teammate just behind (up to `SurfBehind`
+  3 m, `SurfSide` 1.6 m) a surging Trident-Bot rides along in its wake (`Surf`, worked out on the rider's machine from the
+  copy's speed, over `SurfSpeed` 11 m/s). Chef: the mallet's smash squashes a teammate in the blow flat (`Mallet`,
+  `PlayerRig.Pancake`: `Flatness` scales the rig wide and flat about its feet for `PancakeTime` 1 s then a wobbly spring
+  back, seen on every machine; stunned 1 s; "PANCAKE!"). Captain: a teammate within `LoadReach` 2.2 m in front of the
+  cannon is fired instead of the shot (`Fastball`, 22 m/s along the aim + 4 up; a copy firing skips the ball too,
+  `Loaded`). Kraken (a troll, user's ask): a Siphon Gun dart that hits a teammate sticks a `TeamSucker` on them (seen on
+  every machine, "SLURP!") that drains `SiphonDrain` 8 health a second for `SiphonTime` 4 s, never below `SiphonFloor` 20%
+  (it can't down anyone), and their machine sends it back as Siphon Gun ammo (`Kind.Refuel`, a dart per `HealthPerDart`
+  4). Sounds (cartoon, quiet): `team_yoink` slide whistle, `team_fling`, `team_boing`, `team_zap`, `team_squash`. With `--shots` the host takes `team_*` stills of the joiner.
+  `--teamplay` (one machine, `TestSelf`: bumper, eruption, black hole, Eel arc on your own robot); `--netteamplay`
+  (`--host` / `--join 127.0.0.1`): harpoon, Whiplash, rocket, surf, pancake, fastball, siphon, each checked on the teammate's
+  machine (it moved, unhurt) and on the host's (it saw it move or go flat).
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both). `--netrobots`
   (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, bumper, roll, arc beam, ride, fryer and mallet on the
   host's crabs (600 hp: 1000+ is too heavy to reel), the Warden hearing it, Davey's sink. `--netsoak` (bug hunting, not

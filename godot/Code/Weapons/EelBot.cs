@@ -168,7 +168,10 @@ public partial class PlayerWeapon
 		if ( !held ) { beam.Hide(); beamTick = 0f; return; }
 		beamTick -= dt;
 		var targets = BeamTargets();
-		beam.Show( BeamFrom(), targets );
+		// The arc jumps on to a teammate near the last enemy it holds (#97): a buzz and a jolt, no harm.
+		var mate = targets.Count > 0 && IsInstanceValid( targets[^1] ) ? TeamPlay.Nearest( controller, targets[^1].GlobalPosition + Vector3.Up * 0.5f, EelFx.ChainReach ) : null;
+		beam.Show( BeamFrom(), targets, mate is not null ? TeamPlay.Body( mate ) : null );
+		if ( mate is not null ) TeamPlay.Zap( controller, mate, targets[^1].GlobalPosition );
 		if ( beamTick > 0f ) return;
 		beamTick += EelFx.TickTime;
 		if ( beamTick < 0f ) beamTick = 0f;
@@ -306,7 +309,7 @@ public partial class EelBeam : Node3D
 		return b;
 	}
 
-	public void Show( Vector3 from, List<Creature> chain )
+	public void Show( Vector3 from, List<Creature> chain, Vector3? extra = null )
 	{
 		Visible = true;
 		var used = 0;
@@ -314,6 +317,7 @@ public partial class EelBeam : Node3D
 		var points = new List<Vector3>();
 		if ( chain.Count == 0 ) points.Add( from + (GetParent<PlayerController>().Camera is { } cam ? -cam.GlobalBasis.Z : Vector3.Forward) * 3f );
 		foreach ( var c in chain ) if ( IsInstanceValid( c ) ) points.Add( SkillFx.NearestPart( c, start ) );
+		if ( extra is { } e ) points.Add( e );
 		foreach ( var end in points.Take( MaxLinks ) )
 		{
 			var last = start;

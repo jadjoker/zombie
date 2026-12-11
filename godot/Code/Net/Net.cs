@@ -716,6 +716,15 @@ public partial class Net : Node
 		if ( PlayerSurvivor.OfPeer( downed ) is { } d ) d.Thrown( velocity );
 	}
 
+	/// <summary> Every machine: a teammate's tool did `kind` to `peer`'s robot (`TeamPlay.Do`; its own machine moves it). </summary>
+	public void SendTeam( long peer, int kind, Vector3 a, Vector3 b, float f ) { if ( Connected ) Rpc( MethodName.TeamOf, peer, kind, a, b, f ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void TeamOf( long peer, int kind, Vector3 a, Vector3 b, float f )
+	{
+		if ( PlayerSurvivor.OfPeer( peer ) is { } s ) TeamPlay.Do( s, (TeamPlay.Kind)kind, a, b, f );
+	}
+
 	// ---- Chef's Kiss meals: every machine gets the plate, each robot eats its own ----
 
 	public void SendMeal( Vector3 at, float heal ) { if ( Connected ) Rpc( MethodName.MealAt, at, heal ); }

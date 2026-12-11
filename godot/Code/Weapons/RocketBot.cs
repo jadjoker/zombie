@@ -62,6 +62,8 @@ public static class RocketFx
 		Sfx.Play( "missile_boom", at, 1.1f, Rng.Float( 0.92f, 1.05f ) );
 		PlayerPerks.HurtCreatures( at, Radius, damage, shooter );
 		if ( shooter is null || !GodotObject.IsInstanceValid( shooter ) ) return;
+		// Teammates in the blast are thrown the same way, never hurt (#97: the rocket jump takes friends along).
+		TeamPlay.Rocket( shooter, at );
 		var body = shooter.GlobalPosition + Vector3.Up * 0.9f;
 		var distance = body.DistanceTo( at );
 		if ( distance < 12f && !shooter.IsRemote ) shooter.GetNodeOrNull<CameraJuice>( "CameraJuice" )?.Shake( MathX.Lerp( 1.2f, 0.15f, distance / 12f ) );

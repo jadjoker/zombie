@@ -267,6 +267,7 @@ public partial class PlayerRig : Node
 		if ( downed && floppy is null ) floppy = RobotRagdoll.Floppy( skeleton, controller.Velocity, () => controller.GlobalPosition + Vector3.Up * FloppyLift );
 		else if ( !downed && floppy is not null && alive ) FreeFloppy( true );
 		var show = alive && (ShowsBody || DevFlags.FreeCam && ShowsBody) && !(jet is not null && jet.Rolling && Jetpack.RollHidesRobot);   // inside a solid roll ball
+		Flatten( dt );   // timed even in first person, where the body isn't drawn
 		rigRoot.Visible = show;
 		UpdateCamera( dt );
 		if ( !show )
@@ -276,6 +277,7 @@ public partial class PlayerRig : Node
 		}
 		ApplySkin();
 		PlaceFrame( dt );
+		Squash( dt );
 		if ( floppy is not null )
 		{
 			// The bodies pose the skeleton: no gun in a floppy hand.
@@ -283,6 +285,32 @@ public partial class PlayerRig : Node
 			return;
 		}
 		Pose( dt );
+	}
+
+	float pancakeAge = 99f, pancakeTime;
+
+	/// <summary> Squashed flat by a teammate's mallet (`TeamPlay`, #97): flat for `seconds`, then it springs back up. Every machine. </summary>
+	public void Pancake( float seconds ) { pancakeAge = 0f; pancakeTime = seconds; }
+
+	/// <summary> How flat the robot is now (0 normal, 1 a pancake; a little below 0 as it springs back). </summary>
+	public float Flatness { get; private set; }
+
+	void Flatten( float dt )
+	{
+		pancakeAge += dt;
+		if ( pancakeAge > pancakeTime + 0.6f || floppy is not null ) { Flatness = 0f; return; }
+		var t = pancakeAge;
+		Flatness = t < 0.06f ? t / 0.06f
+			: t < pancakeTime ? 1f
+			: MathF.Max( 0f, 1f - (t - pancakeTime) / 0.12f ) - 0.3f * MathF.Sin( (t - pancakeTime) * 22f ) * MathF.Exp( -(t - pancakeTime) * 7f ) * MathX.Clamp( (t - pancakeTime) / 0.12f, 0f, 1f );
+	}
+
+	/// <summary> The pancake: the whole body squashed about its feet (wide and flat), held, then a wobbly spring back. </summary>
+	void Squash( float dt )
+	{
+		var a = Flatness;
+		if ( a == 0f ) return;
+		rigRoot.GlobalBasis = Basis.FromScale( new Vector3( 1f + 0.6f * a, MathF.Max( 0.15f, 1f - 0.8f * a ), 1f + 0.6f * a ) ) * rigRoot.GlobalBasis;
 	}
 
 	void FreeFloppy( bool resetPose )

@@ -158,6 +158,7 @@ public partial class PlayerSurvivor : Node
 	public override void _Process( double delta )
 	{
 		DownedStep( (float)delta );
+		if ( !Controller.IsRemote ) TeamPlay.Surf( this, (float)delta );
 		if ( !IsAlive ) return;
 		if ( Health.TimeSinceDamaged > RegenDelay ) Health.Heal( RegenPerSecond * (1f + SkillFx.PlecoPer * Skills.Rank( Controller, SkillId.PlecoPals )) * (float)delta );
 		// A heartbeat when nearly dead.

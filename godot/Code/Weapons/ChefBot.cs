@@ -265,6 +265,8 @@ public partial class PlayerWeapon
 			malletStruck = true;
 			Flipping = false;
 			melee?.StrikeWith( reach, ChefFx.MalletRadius, CurrentDamage * (1f + ChefFx.HeavyMalletPer * Skill( SkillId.HeavyMallet )), this, ChefFx.MalletArc, ChefFx.MalletPitchUp, ChefFx.MalletPitchDown );
+			// A teammate under it is squashed flat for a second (#97, the tenderiser bonk), never hurt.
+			TeamPlay.Mallet( controller, reach, ChefFx.MalletArc );
 			juice?.Shake( 0.4f );
 			juice?.KickFov( 4f );
 			Controls.Rumble( 0.35f );

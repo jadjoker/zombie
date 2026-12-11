@@ -628,6 +628,9 @@ public partial class BlackHole : Node3D
 			}
 		}
 
+		// A teammate is sucked in like the mobs (#97, user's ask), never hurt, and spat out when it goes.
+		if ( TeamPlay.Mine( shooter ) is { } mate ) Suck( mate, centre, pull, dt );
+
 		// The player feels the tug too (never hurt by it).
 		if ( who is not null )
 		{
@@ -638,12 +641,36 @@ public partial class BlackHole : Node3D
 		}
 	}
 
+	bool suckedMate;
+
+	/// <summary> This machine's robot, a teammate of the shooter, drawn round and in to hover by the core. </summary>
+	void Suck( PlayerSurvivor mate, Vector3 centre, float pull, float dt )
+	{
+		var c = mate.Controller;
+		var to = centre - TeamPlay.Body( mate );
+		var d = to.Length();
+		if ( d > reach || d < 0.01f ) return;
+		if ( !suckedMate ) { suckedMate = true; TeamPlay.Sucks++; Sfx.Play( "team_yoink", TeamPlay.Body( mate ), 0.7f, 0.75f ); if ( AutoTest.Requested ) GD.Print( $"[autotest] teamplay: {c.Name} sucked into a black hole" ); }
+		var dir = to / d;
+		var tangent = dir.Cross( Vector3.Up ).SafeNormal();
+		var speed = MathX.Lerp( 3.5f, 11f, 1f - d / reach ) * pull;
+		var inward = MathF.Min( speed, MathF.Max( 0f, d - 0.9f ) * 6f );
+		var want = dir * inward + tangent * speed * 0.45f * MathX.Clamp( d / 2f, 0f, 1f ) + Vector3.Up * c.Gravity * c.GravityScale * dt;
+		var v = c.Velocity.Lerp( want, MathF.Min( 1f, 5f * dt ) );
+		if ( mate.Downed ) mate.Shoved( v );
+		else { c.PreventGrounding( 0.15f ); c.Velocity = v; }
+		mate.Juice?.Shake( 0.04f );
+	}
+
 	void Detonate()
 	{
 		if ( detonated ) return;
 		detonated = true;
 		Detonated++;
 		var at = GlobalPosition;
+		// A teammate in it is spat out (unhurt).
+		// (The hole is open on every machine: each spits out its own robot.)
+		if ( TeamPlay.MineNear( shooter, at, reach ) is { } spat ) { TeamPlay.Spits++; TeamPlay.Do( spat, TeamPlay.Kind.Launch, at, new Vector3( 7f, 9f, 0f ), 0f ); }
 		// How tight it pulled them: the mean distance of the enemies it had in reach.
 		var near = Creature.Everyone.Where( c => IsInstanceValid( c ) && c.IsEnemy && !c.IsDead && c.GlobalPosition.DistanceTo( at ) < reach ).ToList();
 		LastPulledIn = near.Count > 0 ? near.Average( c => (c.GlobalPosition + Vector3.Up * 0.4f).DistanceTo( at ) ) : -1f;

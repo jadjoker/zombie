@@ -87,6 +87,8 @@ public partial class PlayerController : CharacterBody3D
 	public const float CrawlSpeed = 0.9f, DownedEyeDrop = 1.05f;
 	/// <summary> Carrying a downed teammate (`PlayerSurvivor.Carrying`, every machine): guns and melee put away. </summary>
 	public bool HandsFull;
+	/// <summary> Seconds the robot can't steer or jump (an Eel teammate's zap, `TeamPlay.Zap`). </summary>
+	public float StunLeft;
 	float downDrop;
 	/// <summary> Seconds since last standing on the ground (counts up while airborne). </summary>
 	public TimeSince TimeSinceGrounded { get; private set; }
@@ -337,7 +339,8 @@ public partial class PlayerController : CharacterBody3D
 
 		// Wish velocity from the movement keys (yaw only), or the active ground move's velocity.
 		var padMove = !IsRemote && Controls.IsController;
-		var input = !UseInputControls ? Vector2.Zero : padMove ? PadStick() : In.GetVector( "left", "right", "backward", "forward" );
+		StunLeft = MathF.Max( 0f, StunLeft - dt );
+		var input = !UseInputControls || StunLeft > 0f ? Vector2.Zero : padMove ? PadStick() : In.GetVector( "left", "right", "backward", "forward" );
 		var yaw = new Angles( 0f, EyeAngles.Yaw, 0f );
 		var direction = (yaw.Forward * input.Y + yaw.Right * input.X).ClampLength( 1f );
 		var run = UseInputControls && In.Pressed( "run" ) && !Downed;
@@ -349,7 +352,7 @@ public partial class PlayerController : CharacterBody3D
 		if ( ground is { } g ) WishVelocity = g.Flat();
 
 		UpdateDuck( UseInputControls && In.Pressed( "duck" ), dt );
-		if ( UseInputControls && In.JustPressed( "jump" ) && !Downed ) jumpRequested = true;
+		if ( UseInputControls && In.JustPressed( "jump" ) && !Downed && StunLeft <= 0f ) jumpRequested = true;
 
 		var v = Velocity;
 		var wish = WishVelocity;

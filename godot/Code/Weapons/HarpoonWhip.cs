@@ -36,6 +36,8 @@ public partial class HarpoonWhip : Node3D
 		public Vector3 Bow, LastEnd;
 		public bool HasLast;
 		public Creature Target;
+		/// <summary> A teammate on this hook (friendslop, #97): reeled in, or thrown into the slam. </summary>
+		public PlayerSurvivor Mate;
 		public Vector3 Offset, Point, From;
 	}
 
@@ -43,6 +45,29 @@ public partial class HarpoonWhip : Node3D
 	const int RopePieces = 12;
 	const float BowLag = 0.07f, BowMax = 0.3f, CrackWaves = 1.6f, CrackSpeed = 6f, CrackDecay = 4.5f;
 	float crackClock = 99f;
+
+	PlayerSurvivor mate;
+
+	/// <summary> The teammate in the cone nearest the crosshair, with a clear line to them, or null. </summary>
+	PlayerSurvivor SeekMate( Vector3 eye, Vector3 forward, float reach, float cos, Godot.Collections.Array<Rid> exclude )
+	{
+		PlayerSurvivor best = null;
+		var bestScore = float.MaxValue;
+		foreach ( var s in PlayerSurvivor.All )
+		{
+			if ( s.Controller is null || s.Controller == owner || s.Health is null || s.Health.IsDead || s.CarriedBy is not null ) continue;
+			var at = TeamPlay.Body( s );
+			var to = at - eye;
+			var d = to.Length();
+			if ( d > reach || d < 0.5f ) continue;
+			var along = to.Dot( forward ) / d;
+			if ( along < cos ) continue;
+			if ( Trace.Ray( owner, eye, at, Layers.World, exclude ).Hit ) continue;
+			var score = (1f - along) * 40f + d * 0.05f;
+			if ( score < bestScore ) { bestScore = score; best = s; }
+		}
+		return best;
+	}
 
 	public static HarpoonWhip Fire( PlayerWeapon weapon, PlayerController owner, Vector3 eye, Vector3 forward )
 	{
@@ -84,7 +109,10 @@ public partial class HarpoonWhip : Node3D
 			found.Add( (c, (1f - along) * 40f + d * 0.05f) );
 		}
 		found.Sort( ( a, b ) => a.score.CompareTo( b.score ) );
-		for ( var i = 0; i < found.Count && i < HarpoonModel.Barrels; i++ ) targets.Add( found[i].c );
+		// A teammate in the cone gets the last hook (#97).
+		mate = SeekMate( eye, forward, reach, cos, exclude );
+		var enemyHooks = mate is not null ? HarpoonModel.Barrels - 1 : HarpoonModel.Barrels;
+		for ( var i = 0; i < found.Count && i < enemyHooks; i++ ) targets.Add( found[i].c );
 
 		var side = forward.Cross( Vector3.Up ).SafeNormal();
 		if ( side == Vector3.Zero ) side = Vector3.Right;
@@ -99,9 +127,14 @@ public partial class HarpoonWhip : Node3D
 			h.Line.Visible = false;
 			h.Rope = new MeshInstance3D[RopePieces];
 			for ( var k = 0; k < RopePieces; k++ ) h.Rope[k] = GunKit.Line( this, Rope, 0.009f );
-			if ( targets.Count > 0 )
+			if ( mate is not null && i == HarpoonModel.Barrels - 1 )
 			{
-				h.Target = targets[i % targets.Count];
+				h.Mate = mate;
+				h.Offset = Vector3.Zero;
+			}
+			else if ( targets.Count > 0 )
+			{
+				h.Target = targets[i % (mate is not null ? Math.Min( targets.Count, HarpoonModel.Barrels - 1 ) : targets.Count)];
 				h.Offset = Rng.OnSphere() * 0.2f;
 			}
 			else
@@ -208,6 +241,7 @@ public partial class HarpoonWhip : Node3D
 
 	Vector3 Aim( Hook h )
 	{
+		if ( h.Mate is not null && IsInstanceValid( h.Mate ) && h.Mate.Controller is not null ) { h.Point = TeamPlay.Body( h.Mate ); return h.Point; }
 		if ( h.Target is not null && IsInstanceValid( h.Target ) && !h.Target.IsDead ) h.Point = SkillFx.NearestPart( h.Target, weapon.LinePoint() ) + h.Offset;
 		return h.Point;
 	}
@@ -223,6 +257,8 @@ public partial class HarpoonWhip : Node3D
 	{
 		phase = Phase.Taut;
 		clock = 0f;
+		// A teammate on the last hook with no enemy to throw them at: reeled in to you like the one harpoon does.
+		if ( mate is not null && IsInstanceValid( mate ) && targets.Count == 0 ) TeamPlay.Yank( owner, mate );
 		if ( targets.Count == 0 ) { Sfx.Play2D( "harpoon_unhook", 0.6f ); Back(); return; }
 		foreach ( var h in hooks )
 		{
@@ -284,6 +320,8 @@ public partial class HarpoonWhip : Node3D
 		}
 		Sfx.Play2D( "whip_swing", 1.6f, Rng.Float( 0.95f, 1.08f ) );
 		crackClock = 0f;
+		// The teammate on the last hook is thrown in to land on the slam (#97, user's ask: into the explosion).
+		if ( mate is not null && IsInstanceValid( mate ) ) TeamPlay.ThrowInto( owner, mate, meet + Vector3.Down * 0.6f, (HookFx.WhipSwingTime + HookFx.WhipTime * 0.6f) / Quick );
 	}
 
 	void Swing( float dt )
@@ -392,6 +430,8 @@ public partial class HarpoonWhip : Node3D
 		}
 		pulled.Clear();
 		foreach ( var c in targets ) if ( IsInstanceValid( c ) && !c.IsDead && !c.Grabbed ) c.Stun( HookFx.ReelStun );
+		// A teammate caught in it ricochets out too (unhurt).
+		TeamPlay.Burst( owner, meet, HookFx.WhipRadius + 1.5f, 7f, Fling * 0.6f );
 		Back();
 	}
 

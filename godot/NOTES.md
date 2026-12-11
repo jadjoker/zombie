@@ -1077,7 +1077,7 @@ line here with every change.
   `PlayerRig.Pancake`: `Flatness` scales the rig wide and flat about its feet for `PancakeTime` 1 s then a wobbly spring
   back, seen on every machine; stunned 1 s; "PANCAKE!"). Captain: a teammate within `LoadReach` 2.2 m in front of the
   cannon is fired instead of the shot (`Fastball`, 22 m/s along the aim + 4 up; a copy firing skips the ball too,
-  `Loaded`). Kraken (a troll, user's ask): a Siphon Gun dart that hits a teammate sticks a `TeamSucker` on them (seen on
+  `Loaded`). Kraken (a troll, user's ask): a Siphon Gun dart that hits a teammate sticks a `TeamSucker` on them (a pale cup with a red hose back to the Kraken-Bot, seen on
   every machine, "SLURP!") that drains `SiphonDrain` 8 health a second for `SiphonTime` 4 s, never below `SiphonFloor` 20%
   (it can't down anyone), and their machine sends it back as Siphon Gun ammo (`Kind.Refuel`, a dart per `HealthPerDart`
   4). Sounds (cartoon, quiet): `team_yoink` slide whistle, `team_fling`, `team_boing`, `team_zap`, `team_squash`. With `--shots` the host takes `team_*` stills of the joiner.

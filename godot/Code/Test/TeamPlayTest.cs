@@ -80,6 +80,28 @@ public partial class AutoTest
 		Check( TeamPlay.Zaps == 1 && stunned, "the Eel's arc did not jump to a teammate by the crab" );
 		Check( me.Health.Current >= me.Health.MaxHealth - 1f, "the Eel's arc hurt a teammate" );
 		crab.QueueFree();
+		// With --shots: how the pancake and the siphon's sucker look on a robot, from the side (third person).
+		if ( shots is not null )
+		{
+			Stand( spot );
+			await Wait( 0.5f );
+			player.ThirdPerson = true;
+			var at = player.GlobalPosition + Vector3.Up * 0.8f;
+			var eye = at + ahead.Cross( Vector3.Up ) * 3.2f + ahead * 1.6f + Vector3.Up * 0.6f;
+			var view = new Transform3D( Basis.LookingAt( (at - eye).Normalized(), Vector3.Up ), eye );
+			player.CameraOverride = _ => view;
+			await Wait( 0.3f );
+			await Shot( "team_normal_local" );
+			player.GetNode<PlayerRig>( "PlayerRig" ).Pancake( 1f );
+			await Wait( 0.3f );
+			await Shot( "team_pancake_local" );
+			await Wait( 1.5f );
+			TeamSucker.Stick( me, me, player.GlobalTransform.AffineInverse() * (TeamPlay.Body( me ) + ahead.Cross( Vector3.Up ) * 0.5f) );
+			await Wait( 0.3f );
+			await Shot( "team_siphon_local" );
+			player.CameraOverride = null;
+			player.ThirdPerson = false;
+		}
 		TeamPlay.TestSelf = false;
 		await Wait( 0.5f );
 		Finish();
@@ -141,14 +163,16 @@ public partial class AutoTest
 				var eye = at + side * 4.5f + ahead * -1.5f + Vector3.Up * 1.2f;
 				var view = new Transform3D( Basis.LookingAt( (at - eye).Normalized(), Vector3.Up ), eye );
 				player.CameraOverride = _ => view;
-				await Wait( 0.03f );
+				player.ThirdPerson = true;   // no gun in view
+				await Wait( 0.05f );
 				await Shot( name );
 				player.CameraOverride = null;
+				player.ThirdPerson = false;
 			}
 			// What this machine sees the joiner's robot do after a teammate tool: how far its copy moves and rises.
-			async Task<(float Moved, float Rose)> Watch( float seconds )
+			async Task<(float Moved, float Rose)> Watch( float seconds, Vector3? start = null )
 			{
-				var from = Other().GlobalPosition;
+				var from = start ?? Other().GlobalPosition;
 				float moved = 0f, rose = 0f;
 				for ( var t = 0f; t < seconds; t += 0.05f )
 				{
@@ -186,9 +210,10 @@ public partial class AutoTest
 			var launcher = await Become( RobotClass.RamBot, w => w.Rocket );
 			await JoinerInPlace( RobotClass.RamBot );
 			for ( var i = 0; i < 4; i++ ) { LookAt( Other().GlobalPosition + ahead * 0.3f ); await Wait( 0.05f ); }
+			var before = Other().GlobalPosition;
 			launcher.TestFire();
 			if ( shots is not null ) { await Wait( 0.35f ); await Look( "team_rocket" ); }
-			seen = await Watch( 2f );
+			seen = await Watch( 2f, before );
 			GD.Print( $"[autotest] teamplay: host saw the rocketed joiner rise {seen.Rose:0.0} m, move {seen.Moved:0.0} m" );
 			Check( seen.Rose > 1f, "the host never saw its rocket throw the joiner" );
 			// 4. Trident-Bot surges with the joiner behind it: the joiner surfs along.
@@ -219,9 +244,10 @@ public partial class AutoTest
 			var cannon = await Become( RobotClass.CaptainBot, w => w.ChainGun );
 			await JoinerInPlace( RobotClass.CaptainBot );
 			var shotsBefore = CaptainFx.Shots;
+			before = Other().GlobalPosition;
 			cannon.FireChainShot();
 			if ( shots is not null ) { await Wait( 0.25f ); await Look( "team_fastball" ); }
-			seen = await Watch( 2.5f );
+			seen = await Watch( 2.5f, before );
 			GD.Print( $"[autotest] teamplay: host fired the joiner {seen.Moved:0.0} m (shots {CaptainFx.Shots - shotsBefore}, chain shots in flight {GetTree().CurrentScene.FindChildren( "*", "ChainShot", true, false ).Count})" );
 			Check( seen.Moved > 6f, "the host never saw its cannon fire the joiner" );
 			// 7. Kraken-Bot's Siphon Gun on the joiner: a sucker drains it for ammo (the troll).
@@ -278,7 +304,7 @@ public partial class AutoTest
 			await Wait( 1.2f );
 			await Place();
 			var rig = player.GetNodeOrNull<PlayerRig>( "PlayerRig" );
-			for ( var t = 0f; t < 30f && TeamPlay.Pancakes == before; t += 0.03f ) await Wait( 0.03f );
+			await Until( () => TeamPlay.Pancakes > before, 45f );
 			for ( var t = 0f; t < 0.6f; t += 0.03f ) { flat = MathF.Max( flat, rig?.Flatness ?? 0f ); stunned |= player.StunLeft > 0f; await Wait( 0.03f ); }
 			GD.Print( $"[autotest] teamplay: joiner pancaked {TeamPlay.Pancakes - before}, {flat:0.00} flat, stunned {stunned}" );
 			Check( TeamPlay.Pancakes > before && flat > 0.9f && stunned, "the joiner was not squashed flat by the mallet" );

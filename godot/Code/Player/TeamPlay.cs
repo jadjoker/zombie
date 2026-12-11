@@ -384,9 +384,9 @@ public partial class TeamSucker : Node3D
 {
 	PlayerSurvivor victim, siphoner;
 	float age, tick, owed;
-	MeshInstance3D pulse;
+	MeshInstance3D pulse, hose;
 	static SphereMesh cupMesh, pulseMesh;
-	static CylinderMesh stalkMesh;
+	static CylinderMesh stalkMesh, hoseMesh;
 	static StandardMaterial3D glow;
 
 	public static void Stick( PlayerSurvivor victim, PlayerSurvivor siphoner, Vector3 local )
@@ -401,14 +401,18 @@ public partial class TeamSucker : Node3D
 		if ( outward == Vector3.Zero ) outward = Vector3.Back;
 		t.GlobalPosition = middle + outward * 0.32f;
 		t.GlobalBasis = Basis.LookingAt( outward, MathF.Abs( outward.Y ) > 0.95f ? Vector3.Forward : Vector3.Up );
-		cupMesh ??= new SphereMesh { Radius = 0.07f, Height = 0.08f, RadialSegments = 12, Rings = 4 };
-		stalkMesh ??= new CylinderMesh { TopRadius = 0.015f, BottomRadius = 0.025f, Height = 0.35f, RadialSegments = 6, Rings = 1 };
-		pulseMesh ??= new SphereMesh { Radius = 0.035f, Height = 0.07f, RadialSegments = 8, Rings = 4 };
+		cupMesh ??= new SphereMesh { Radius = 0.12f, Height = 0.13f, RadialSegments = 12, Rings = 4 };
+		stalkMesh ??= new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.05f, Height = 0.5f, RadialSegments = 8, Rings = 1 };
+		pulseMesh ??= new SphereMesh { Radius = 0.06f, Height = 0.12f, RadialSegments = 8, Rings = 4 };
+		hoseMesh ??= new CylinderMesh { TopRadius = 0.025f, BottomRadius = 0.025f, Height = 1f, RadialSegments = 6, Rings = 1 };
 		glow ??= new StandardMaterial3D { AlbedoColor = SiphonFx.Blood, EmissionEnabled = true, Emission = SiphonFx.Blood, EmissionEnergyMultiplier = 2.5f, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
 		t.AddChild( new MeshInstance3D { Mesh = cupMesh, MaterialOverride = KrakenModels.Pale, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
-		t.AddChild( new MeshInstance3D { Mesh = stalkMesh, MaterialOverride = KrakenModels.Hide, Position = new Vector3( 0f, 0f, -0.2f ), Rotation = new Vector3( MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+		t.AddChild( new MeshInstance3D { Mesh = stalkMesh, MaterialOverride = KrakenModels.Hide, Position = new Vector3( 0f, 0f, -0.28f ), Rotation = new Vector3( MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
 		t.pulse = new MeshInstance3D { Mesh = pulseMesh, MaterialOverride = glow, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		t.AddChild( t.pulse );
+		// A red hose back to the Kraken-Bot, so everyone can see who is draining whom.
+		t.hose = new MeshInstance3D { Mesh = hoseMesh, MaterialOverride = glow, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true };
+		t.AddChild( t.hose );
 	}
 
 	public override void _Process( double delta )
@@ -419,8 +423,9 @@ public partial class TeamSucker : Node3D
 		if ( age >= TeamPlay.SiphonTime || gone ) { Pay( true ); QueueFree(); return; }
 		// The pulse runs out along the stalk, toward the Kraken-Bot.
 		var p = (age * 2.5f) % 1f;
-		pulse.Position = new Vector3( 0f, 0f, -0.04f - 0.34f * p );
+		pulse.Position = new Vector3( 0f, 0f, -0.06f - 0.5f * p );
 		pulse.Scale = Vector3.One * (1f - 0.5f * p);
+		Hose( p );
 		if ( victim.Controller.IsRemote ) return;
 		// The teammate's own machine drains it.
 		tick -= dt;
@@ -435,6 +440,21 @@ public partial class TeamSucker : Node3D
 		owed += take;
 		victim.Juice?.Shake( 0.04f );
 		Pay( false );
+	}
+
+	/// <summary> The hose from the stalk's end to the siphoner's chest (hidden when they are far apart). </summary>
+	void Hose( float p )
+	{
+		var a = GlobalTransform * new Vector3( 0f, 0f, -0.53f );
+		var b = siphoner is not null && IsInstanceValid( siphoner ) && siphoner.Controller is not null ? siphoner.Controller.GlobalPosition + Vector3.Up * 1.1f : a;
+		var d = a.DistanceTo( b );
+		hose.Visible = d > 0.3f && d < 30f;
+		if ( !hose.Visible ) return;
+		var dir = (b - a) / d;
+		var basis = Basis.LookingAt( dir, MathF.Abs( dir.Y ) > 0.95f ? Vector3.Forward : Vector3.Up ) * Basis.FromEuler( new Vector3( MathF.PI * 0.5f, 0f, 0f ) );
+		// It swells in a gulp travelling down it.
+		var w = 1f + 0.6f * MathF.Max( 0f, MathF.Sin( p * MathF.Tau ) );
+		hose.GlobalTransform = new Transform3D( basis * Basis.FromScale( new Vector3( w, d, w ) ), (a + b) * 0.5f );
 	}
 
 	/// <summary> Sends the siphoner its ammo for the health taken (whole darts; the rest at the end, rounded up). </summary>

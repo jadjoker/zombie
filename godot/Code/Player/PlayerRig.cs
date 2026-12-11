@@ -128,7 +128,7 @@ public partial class PlayerRig : Node
 		foreach ( var mesh in model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() )
 		{
 			// Paint pinned to the skin once, first or third person (it slid over the limbs as they bent, see PaintUv).
-			mesh.Mesh = PaintUv.Pinned( mesh.Mesh, PaintedSlot );
+			mesh.Mesh = PaintUv.Pinned( RobotAntenna.Trimmed( mesh.Mesh ), PaintedSlot );   // the antenna is on the ears now
 			meshes.Add( mesh );
 		}
 
@@ -316,13 +316,17 @@ public partial class PlayerRig : Node
 		["Default"] = new[] { new Color( 0.17f, 0.18f, 0.21f ), new Color( 0.74f, 0.78f, 0.82f ), new Color( 0.95f, 0.52f, 0.14f ), new Color( 0.88f, 0.90f, 0.93f ) },
 		["Rust"] = new[] { new Color( 0.20f, 0.16f, 0.14f ), new Color( 0.58f, 0.36f, 0.22f ), new Color( 0.78f, 0.66f, 0.30f ), new Color( 0.62f, 0.50f, 0.40f ) },
 		["Stealth"] = new[] { new Color( 0.08f, 0.08f, 0.10f ), new Color( 0.20f, 0.21f, 0.25f ), new Color( 0.75f, 0.12f, 0.14f ), new Color( 0.40f, 0.41f, 0.46f ) },
-		// The Trident-Bot: the white suit teal, the shoulders #CB4154.
-		["Trident"] = new[] { new Color( 1f, 0.82f, 0.1f ),   // frame: the trident's yellow (was yellow and black camo)
-			 new Color( 0.13f, 0.62f, 0.62f ), new Color( 0.796f, 0.255f, 0.329f ), new Color( 0.035f, 0.035f, 0.045f ) },   // metal: black, so the frame reads yellow and black
+		// The Trident-Bot, a Greek hoplite to match its helmet (user's ask 12/11): a bronze cuirass, a red tunic frame, teal
+		// shoulders, dark bronze fittings (RobotOutfits.cs adds the cape, the skirt, greaves and bracers).
+		["Trident"] = new[] { new Color( 0.58f, 0.1f, 0.1f ), new Color( 0.78f, 0.55f, 0.25f ), new Color( 0.12f, 0.6f, 0.58f ), new Color( 0.5f, 0.34f, 0.16f ) },
+		// The Rocket-Bot, an aviator to match its flight cap (user's ask 12/11): a brown leather jacket, a dark frame, fleece
+		// shoulders, steel fittings.
+		["Rocket"] = new[] { new Color( 0.13f, 0.1f, 0.09f ), new Color( 0.45f, 0.28f, 0.15f ), new Color( 0.92f, 0.86f, 0.74f ), new Color( 0.7f, 0.72f, 0.76f ) },
 		// The Vac-Bot: the white suit green camo with purple (Camo), the shoulders yellow.
 		["Vac"] = new[] { new Color( 0.10f, 0.16f, 0.09f ), new Color( 0.24f, 0.70f, 0.20f ), new Color( 1f, 0.84f, 0.10f ), new Color( 0.55f, 0.80f, 0.45f ) },
-		// The Hook-Bot: a fisherman's orange suit, navy frame, rope tan shoulders, brass fittings.
-		["Hook"] = new[] { new Color( 0.08f, 0.12f, 0.22f ), new Color( 0.95f, 0.50f, 0.16f ), new Color( 0.86f, 0.73f, 0.46f ), new Color( 0.80f, 0.64f, 0.30f ) },
+		// The Hook-Bot, a pirate to match its tricorn (user's ask 12/11; was a fisherman's orange buoy suit): a crimson coat, a
+		// near black frame, gold shoulders, brass fittings.
+		["Hook"] = new[] { new Color( 0.12f, 0.08f, 0.06f ), new Color( 0.55f, 0.09f, 0.1f ), new Color( 0.92f, 0.72f, 0.28f ), new Color( 0.80f, 0.64f, 0.30f ) },
 		// The Eel-Bot: a deep navy moray hide with yellow spots and electric blue streaks, a black frame, copper shoulders.
 		["Eel"] = new[] { new Color( 0.05f, 0.06f, 0.09f ), new Color( 0.10f, 0.18f, 0.32f ), new Color( 0.85f, 0.50f, 0.25f ), new Color( 0.55f, 0.85f, 1f ) },
 		// The Chef-Bot: chef's whites with red gingham, a steel frame, red shoulders, chrome.
@@ -582,6 +586,8 @@ public partial class PlayerRig : Node
 		return version is not ("" or "none") && ResourceLoader.Exists( path ) ? path : OriginalRobot;
 	}
 
+	readonly List<Node> earAttachments = new();
+
 	static bool PaintedSlot( Material m ) => m?.ResourceName is "frame" or "body" or "accent" or "metal";
 
 	void ApplySkin()
@@ -593,6 +599,10 @@ public partial class PlayerRig : Node
 		appliedSkin = wanted;
 		PaintRobot( meshes, appliedSkin );
 		SetCaptainGear( appliedSkin == "Captain" );
+		// The ear antennas, in this paint's metal and glow (RobotAntenna.cs).
+		foreach ( var a in earAttachments ) if ( IsInstanceValid( a ) ) a.QueueFree();
+		earAttachments.Clear();
+		RobotAntenna.Ears( meshes, ( bone, offset ) => OnBone( bone, offset, earAttachments ) );
 	}
 
 	/// <summary> Paints the robot model's meshes in a skin (its frame, body, accent and metal slots, camo and glow). The rig and the robot picker's tanks. </summary>
@@ -601,7 +611,6 @@ public partial class PlayerRig : Node
 		var paint = Paint.TryGetValue( appliedSkin, out var p ) ? p : Paint["Default"];
 		var frameCamo = FrameCamo.Contains( appliedSkin );
 		var camo = Camo.TryGetValue( appliedSkin, out var camoColours ) ? CamoTexture( paint[1], camoColours[0], camoColours[1] )
-			: appliedSkin == "Hook" ? BuoyTexture( paint[1], new Color( 0.96f, 0.94f, 0.88f ), paint[0] )
 			: appliedSkin == "Eel" ? EelTexture( paint[1], new Color( 0.98f, 0.85f, 0.25f ), new Color( 0.55f, 0.9f, 1f ) )
 			: appliedSkin == "Chef" ? GinghamTexture( paint[1], new Color( 0.82f, 0.14f, 0.16f ) )
 			: appliedSkin == "Pinball" ? PlayfieldTexture( paint[1], new Color( 1f, 0.86f, 0.12f ), new Color( 1f, 0.3f, 0.85f ), new Color( 0.2f, 0.9f, 1f ) )
@@ -634,7 +643,7 @@ public partial class PlayerRig : Node
 					m.Uv1Triplanar = true;
 					m.Uv1WorldTriplanar = false;
 					m.Uv1Scale = Vector3.One * 3f / MathF.Max( 0.01f, extent );
-					m.Metallic = appliedSkin is "Hook" or "Eel" or "Chef" or "Pinball" or "Kraken" or "Captain" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
+					m.Metallic = appliedSkin is "Hook" or "Rocket" or "Eel" or "Chef" or "Pinball" or "Kraken" or "Captain" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
 				}
 				if ( slot == "frame" && frameCamo )
 				{

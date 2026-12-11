@@ -208,6 +208,7 @@ public partial class PickerTank : Node3D
 		AddChild( model );
 		model.Transform = new Transform3D( Basis.FromScale( Vector3.One * 2.54f ), new Vector3( 0f, 0.34f, 0f ) );
 		var meshes = model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>().ToList();
+		foreach ( var m in meshes ) m.Mesh = RobotAntenna.Trimmed( m.Mesh );   // the antenna is on the ears now
 		PlayerRig.PaintRobot( meshes, robot.Paint ?? CharacterSkins.Current );
 		foreach ( var mesh in meshes )
 		{
@@ -237,6 +238,7 @@ public partial class PickerTank : Node3D
 			var into = new List<Node>();
 			if ( robot.Paint == "Captain" ) PlayerRig.DressCaptain( ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
 			PlayerRig.DressHat( robot.Id, ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
+			RobotAntenna.Ears( meshes, ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
 		}
 
 		// The glass, a faint charge in the water, rings of light sweeping up and bubbles.

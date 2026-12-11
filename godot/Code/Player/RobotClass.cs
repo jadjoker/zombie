@@ -41,7 +41,7 @@ public sealed class RobotClass
 	{
 		Id = "rambot", Name = "Rocket-Bot" /* was Ram-Bot; the id stays for saves (user's ask 12/4) */, Tagline = "Blast off.",
 		Weapons = "Rifle, Shotgun, Rocket Launcher", Movement = "Charged surge: hold mouse 4, let go to ram through enemies. Rocket jump: a rocket at your feet throws you",
-		Tint = new Color( 0.3f, 0.85f, 1f ), BaseHealth = 175f /* user's ask */,
+		Tint = new Color( 0.3f, 0.85f, 1f ), BaseHealth = 175f /* user's ask */, Paint = "Rocket" /* the aviator, 12/11 */,
 		// The rocket jump robot (user's ask 12/4): the rifle and shotgun stay, the Rocket Launcher is slot 3 (RocketBot.cs).
 		Kit = () => new[] { PlayerWeapon.Rifle(), PlayerWeapon.Shotgun(), PlayerWeapon.RocketLauncher( 3 ) },
 	};

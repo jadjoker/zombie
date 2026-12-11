@@ -914,12 +914,28 @@ line here with every change.
   Tests: `--krakenbot` siphon section, `--netrobots` "siphon" step.
 - Robot hats (user's ask 12/11, `Player/RobotHats.cs`): every robot wears its own hat whatever skin is picked, keyed by
   robot id (`PlayerRig.SetHat`, from `ApplySkin`; `PlayerRig.DressHat` on the picker tanks too), so online every machine
-  draws the same ones. Rocket-Bot a leather aviator cap with goggles and a red rocket fin, Vac-Bot a lime trucker cap
-  worn backwards, Trident-Bot a bronze Greek helmet with a red half-disc crest, Hook-Bot a pirate tricorn with gold trim
-  and an orange feather, Eel-Bot a blue hard hat with a glowing bolt, Chef-Bot a toque, Pinball-Bot a propeller beanie
-  (`HatSpinner`, faster as the robot moves), Kraken-Bot a little octopus with tentacles down the sides and back (kept off
-  the visor); Captain-Bot's cap is in its uniform. All on the head bone at (0.3, 0, 12.6) in, about 7 in round. No two
-  surfaces flush (the barrel lesson). Test: `--hats` (each robot wears exactly its hat; `--shots` takes a close-up of each).
+  draws the same ones. Rocket-Bot a leather aviator cap with fleece rim, ear flaps outside the ear pods, goggles and a red
+  rocket fin; Vac-Bot a lime trucker cap, bill to the front, white badge; Trident-Bot a bronze Greek helmet with a red
+  half-disc crest and cheek guards; Hook-Bot a pirate tricorn with gold trim and an orange feather; Eel-Bot a deep navy
+  hard hat (its hide's colour) with an electric stripe and a glowing bolt; Chef-Bot a toque; Pinball-Bot a propeller beanie
+  (`HatSpinner`, faster as the robot moves); Kraken-Bot a little octopus, its skirt over the crown and its tentacles down
+  the back half (off the visor and antennas); Captain-Bot's cap is in its uniform. On the head bone at (0.3, 0, 12.6) in.
+  The head there is about 6 in round (7.7 at the ear pods lower down), its top 3.9 in higher: domes are open half spheres
+  (`Dome`) from the rim up, about 7 in round; whole balls cut back into the head under the rim and showed it through (user's
+  note). No two surfaces flush (the barrel lesson).
+  Antennas (`Player/RobotAntenna.cs`): the model's antenna on top of the head poked through the hats, so `Trimmed` folds its
+  vertices (the metal stalk, frame collar and glow ball in a small column over the head) down inside the head, rig and
+  picker, and `Ears` builds two (user's pick over one) out of the ear pods, angled up and back, in the paint's metal and glow,
+  each on an `AntennaSpring` that lags the head and springs back.
+  Outfits (`Player/RobotOutfits.cs`, user's ask: like Captain-Bot's) with new paints to match the hats: Rocket-Bot
+  (Paint "Rocket", its first own paint, so the dev menu skins no longer show on it) a brown leather flight jacket: fleece
+  collar, white scarf with tails streaming back, zip, red rocket patch, gold wings, belt, fleece cuffs. Hook-Bot (Paint
+  "Hook", was an orange buoy suit) a pirate: crimson coat, jabot, baldric, gold buttons, black belt, orange sash, big gold
+  edged cuffs, black boot tops. Trident-Bot (Paint "Trident", was teal and yellow) a Greek hoplite: bronze cuirass with chest
+  muscles, red frame, teal shoulders, a red cape of five folded panels round the backpack, a skirt of 16 leather strips
+  (pteruges), leather bracers, bronze greaves. Measured body: chest front 6.8 in ahead of the spine bone, waist 5.2 round,
+  hips 8, backpack out to 10 behind, shins about 4.8, forearms 3. Test: `--hats` (each robot wears exactly its hat, both ear
+  antennas, the three outfits; `--shots` takes head close-ups and outfit front and back shots; `--front` for straight on).
 - Captain-Bot (robot 11, id `captainbot`, 12/11, user's ask: split from Kraken-Bot; 225 health, `Paint` "Captain": navy
   with gold pinstripes, `PinstripeTexture`; uniform in `Player/PlayerRigCaptain.cs`: peaked cap (sits down over the crown,
   2.6 in lower and 8% smaller after the first look), epaulettes, shirt and tie, gold buttons, aiguillette, cuffs; the picker

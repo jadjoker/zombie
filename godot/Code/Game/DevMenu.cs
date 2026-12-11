@@ -1060,6 +1060,7 @@ public static class CharacterSkins
 		"Pinball" => new Color( 1f, 0.3f, 0.85f ), // neon pink
 		"Kraken" => new Color( 0.86f, 0.66f, 0.3f ), // brass
 		"Captain" => new Color( 1f, 0.82f, 0.35f ), // gold braid
+		"Rocket" => new Color( 1f, 0.62f, 0.22f ),  // the rocket's flame
 		_ => new Color( 0.3f, 1f, 0.9f ),
 	};
 }

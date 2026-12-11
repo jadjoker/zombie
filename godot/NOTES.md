@@ -829,7 +829,7 @@ line here with every change.
   click smashes (100, stuns), right click flips them up (45). The mallet is 6x longer (12/4: head 90 in out, `MalletHeadAt`,
   `ChefModels.MalletHead` with a spiked steel head; built on a "Mallet Axis" node whose handle, `MalletHandle` 1.05 in thick,
   runs up through the fist like a gun grip, `MalletGrip`, raked `MalletRake` 16; rest `MalletRest` 0.5 keeps the fist where
-  guns are held, third person turns it down by `MalletTilt`), swung one-handed (`OneHandGrip` shrinks the left arm): `MalletAngle`
+  guns are held, third person turns it down by `MalletTilt`), swung one-handed (`OneHandGrip` shrinks the left arm, and the right upper arm with the elbow kept in place so no shoulder shows after a smash, user's ask 12/11): `MalletAngle`
   (rest raised over the shoulder, wound back, slammed onto the crosshair, held, lifted) poses first person (`PoseMallet`
   turns the whole holder, arm and all) and third person (`PlayerRig` turns the gun about the chest). The hitbox follows
   the head: 3.2 m reach, 0.5 m radius, a 16 degree yaw fan and a pitch fan (`StrikeWith` pitchUp 36, pitchDown 10); one

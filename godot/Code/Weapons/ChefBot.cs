@@ -635,13 +635,23 @@ public static class ChefModels
 /// </summary>
 public partial class OneHandGrip : SkeletonModifier3D
 {
-	int upper = -1;
+	int upper = -1, upperR = -1, lowerR = -1;
+	const float Tiny = 0.001f;
 
 	public override void _ProcessModificationWithDelta( double delta )
 	{
 		var skeleton = GetSkeleton();
 		if ( skeleton is null ) return;
-		if ( upper < 0 ) upper = skeleton.FindBone( "upper_L" );
-		if ( upper >= 0 ) skeleton.SetBonePoseScale( upper, Vector3.One * 0.001f );
+		if ( upper < 0 ) { upper = skeleton.FindBone( "upper_L" ); upperR = skeleton.FindBone( "upper_R" ); lowerR = skeleton.FindBone( "lower_R" ); }
+		if ( upper >= 0 ) skeleton.SetBonePoseScale( upper, Vector3.One * Tiny );
+		// The right upper arm and shoulder too (user's ask: no shoulder in view after a smash): the forearm is scaled and
+		// moved back so the elbow, fist and handle stay exactly where they were; only the upper arm goes.
+		if ( upperR >= 0 && lowerR >= 0 )
+		{
+			var elbow = skeleton.GetBonePosePosition( lowerR );
+			skeleton.SetBonePoseScale( upperR, Vector3.One * Tiny );
+			skeleton.SetBonePoseScale( lowerR, Vector3.One / Tiny );
+			skeleton.SetBonePosePosition( lowerR, elbow / Tiny );
+		}
 	}
 }

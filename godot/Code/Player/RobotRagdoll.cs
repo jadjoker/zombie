@@ -60,7 +60,47 @@ public partial class RobotRagdoll : Node3D
 		return rag;
 	}
 
+	/// <summary>
+	/// A downed robot gone floppy (co-op, user's ask 12/11): bodies on the robot's own skeleton (so its hat, costume and hook
+	/// come along), the pelvis held by a spring to `anchor` (where the robot is: lying, carried, thrown), the rest hanging off it.
+	/// </summary>
+	public static RobotRagdoll Floppy( Skeleton3D rigSkeleton, Vector3 velocity, Func<Vector3> anchor )
+	{
+		var rag = new RobotRagdoll { Name = "Floppy Robot", skeleton = rigSkeleton, Anchor = anchor };
+		rigSkeleton.GetTree().CurrentScene.AddChild( rag );
+		rag.Build( velocity );
+		return rag;
+	}
+
+	/// <summary> Floppy: where the pelvis is pulled (null: a free ragdoll). </summary>
+	public Func<Vector3> Anchor;
+	/// <summary> Floppy: the pelvis spring's angular frequency (rad/s), critically damped. </summary>
+	const float AnchorStiffness = 16f;
+
+	public override void _PhysicsProcess( double delta )
+	{
+		if ( Anchor is null || limbs.Count == 0 || !IsInstanceValid( limbs[0].Body ) ) return;
+		var pelvis = limbs[0].Body;
+		var to = Anchor() - pelvis.GlobalPosition;
+		// Far off (a teleporter, a respawned copy): the whole body moves there.
+		if ( to.Length() > 3f )
+		{
+			foreach ( var limb in limbs )
+			{
+				limb.Body.GlobalPosition += to;
+				limb.Body.LinearVelocity = Vector3.Zero;
+				limb.Body.ResetPhysicsInterpolation();
+			}
+			return;
+		}
+		var w = AnchorStiffness;
+		pelvis.ApplyCentralForce( (to * w * w - pelvis.LinearVelocity * 2f * w) * pelvis.Mass );
+	}
+
 	/// <summary> Where the body is (its pelvis): what the death camera watches. </summary>
+	/// <summary> How fast the body (its pelvis) is going. </summary>
+	public Vector3 Velocity => limbs.Count > 0 && IsInstanceValid( limbs[0].Body ) ? limbs[0].Body.LinearVelocity : Vector3.Zero;
+
 	public Vector3 Centre => limbs.Count > 0 && IsInstanceValid( limbs[0].Body ) ? limbs[0].Body.GlobalPosition : GlobalPosition;
 
 	Transform3D BoneWorld( int bone ) => skeleton.GlobalTransform * skeleton.GetBoneGlobalPose( bone );
@@ -131,7 +171,7 @@ public partial class RobotRagdoll : Node3D
 
 	public override void _Process( double delta )
 	{
-		if ( skeleton is null ) return;
+		if ( skeleton is null || !IsInstanceValid( skeleton ) ) return;
 		var inv = skeleton.GlobalTransform.AffineInverse();
 		// Parents before children (the layout is in that order), so each bone's pose lands where its body is.
 		foreach ( var limb in limbs )

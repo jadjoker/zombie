@@ -38,6 +38,10 @@ public partial class PlayerRig : Node
 	readonly Dictionary<string, Basis> restRot = new();     // s&box character space
 	bool ready;
 	RobotRagdoll ragdoll;
+	/// <summary> Downed: the robot's own skeleton gone floppy (`RobotRagdoll.Floppy`, user's ask 12/11). </summary>
+	RobotRagdoll floppy;
+	/// <summary> How far above the robot's feet its floppy pelvis is held. </summary>
+	const float FloppyLift = 0.35f;
 	string appliedSkin;
 
 	float slidePropTime, slideHeading, diveTime, diveAmount;
@@ -66,6 +70,7 @@ public partial class PlayerRig : Node
 	public override void _ExitTree()
 	{
 		if ( rigRoot is not null && IsInstanceValid( rigRoot ) ) rigRoot.QueueFree();
+		if ( floppy is not null && IsInstanceValid( floppy ) ) floppy.QueueFree();
 	}
 
 	// ---- s&box space helpers (the same axes as the s&box code; converted at the end) ----
@@ -224,8 +229,11 @@ public partial class PlayerRig : Node
 		{
 			ApplySkin();
 			PlaceFrame( dt );
-			Pose( dt );
-			ragdoll = RobotRagdoll.Create( model, controller.Velocity, meshes );
+			// Bled out floppy: the death ragdoll takes over from the pose the floppy body is in.
+			var from = controller.Velocity;
+			if ( floppy is not null ) { from = floppy.Velocity; FreeFloppy( false ); }
+			else Pose( dt );
+			ragdoll = RobotRagdoll.Create( model, from, meshes );
 			// The robot comes apart: a couple of limbs at least, the head now and then, oil everywhere.
 			ragdoll.BreakApart( Rng.Int( 2, 4 ), Rng.Float() < 0.45f, controller.Velocity + Rng.OnSphere().Flat() * 2f );
 			// The camera leaves the eyes and watches the body (issues #34 and #40).
@@ -254,6 +262,10 @@ public partial class PlayerRig : Node
 			controller.CameraOverride = null;
 			if ( !controller.IsRemote ) Spectate.Stop();
 		}
+		// Downed: the body goes floppy, held where the robot is (lying, carried, thrown); back up, it stands again.
+		var downed = alive && survivor is { Downed: true };
+		if ( downed && floppy is null ) floppy = RobotRagdoll.Floppy( skeleton, controller.Velocity, () => controller.GlobalPosition + Vector3.Up * FloppyLift );
+		else if ( !downed && floppy is not null && alive ) FreeFloppy( true );
 		var show = alive && (ShowsBody || DevFlags.FreeCam && ShowsBody) && !(jet is not null && jet.Rolling && Jetpack.RollHidesRobot);   // inside a solid roll ball
 		rigRoot.Visible = show;
 		UpdateCamera( dt );
@@ -264,8 +276,22 @@ public partial class PlayerRig : Node
 		}
 		ApplySkin();
 		PlaceFrame( dt );
+		if ( floppy is not null )
+		{
+			// The bodies pose the skeleton: no gun in a floppy hand.
+			foreach ( var (_, gun) in worldGuns ) gun.Root.Visible = false;
+			return;
+		}
 		Pose( dt );
 	}
+
+	void FreeFloppy( bool resetPose )
+	{
+		if ( IsInstanceValid( floppy ) ) floppy.QueueFree();
+		floppy = null;
+		if ( resetPose && IsInstanceValid( skeleton ) ) skeleton.ResetBonePoses();
+	}
+
 
 	/// <summary> Our own over-the-shoulder camera, tightening in while aiming (PlayerAppearance). </summary>
 	Vector3 deathCamAt;
@@ -836,7 +862,7 @@ public partial class PlayerRig : Node
 
 		// The gun in hand: held at the chest and pointing along the aim; the hands go where the gun's hands are.
 		var held = Held;
-		var gunShown = held is not null && !(worldAxe?.Visible ?? false) && !MoveHidesGun && !EmoteHidesGun && !TestHideGun;
+		var gunShown = held is not null && !(worldAxe?.Visible ?? false) && !MoveHidesGun && !EmoteHidesGun && !TestHideGun && !controller.HandsFull;
 		// Guns of weapons the robot no longer carries (another robot was picked): gone, not left hanging in the water.
 		foreach ( var stale in worldGuns.Keys.Where( w => !IsInstanceValid( w ) || w.GetParent() != controller ).ToList() )
 		{

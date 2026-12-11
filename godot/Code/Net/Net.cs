@@ -698,6 +698,24 @@ public partial class Net : Node
 		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.RevivingSeen( progress );
 	}
 
+	/// <summary> Every machine: `carrier` picked up the downed robot of `downed` (0: let go). </summary>
+	public void SendCarry( long downed, long carrier ) { if ( Connected ) Rpc( MethodName.CarryOf, downed, carrier ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void CarryOf( long downed, long carrier )
+	{
+		if ( PlayerSurvivor.OfPeer( downed ) is { } d ) d.SetCarried( carrier == 0 ? null : PlayerSurvivor.OfPeer( carrier ) );
+	}
+
+	/// <summary> Every machine: the carrier let go of `downed`'s robot with this velocity (a throw; zero puts it down). </summary>
+	public void SendThrow( long downed, Vector3 velocity ) { if ( Connected ) Rpc( MethodName.ThrownOf, downed, velocity ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void ThrownOf( long downed, Vector3 velocity )
+	{
+		if ( PlayerSurvivor.OfPeer( downed ) is { } d ) d.Thrown( velocity );
+	}
+
 	// ---- Chef's Kiss meals: every machine gets the plate, each robot eats its own ----
 
 	public void SendMeal( Vector3 at, float heal ) { if ( Connected ) Rpc( MethodName.MealAt, at, heal ); }

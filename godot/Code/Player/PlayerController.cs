@@ -85,6 +85,8 @@ public partial class PlayerController : CharacterBody3D
 	/// <summary> Downed (co-op, `PlayerSurvivor.Downed`): it crawls on its back, no running or jumping, the view near the sand. </summary>
 	public bool Downed;
 	public const float CrawlSpeed = 0.9f, DownedEyeDrop = 1.05f;
+	/// <summary> Carrying a downed teammate (`PlayerSurvivor.Carrying`, every machine): guns and melee put away. </summary>
+	public bool HandsFull;
 	float downDrop;
 	/// <summary> Seconds since last standing on the ground (counts up while airborne). </summary>
 	public TimeSince TimeSinceGrounded { get; private set; }

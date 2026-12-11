@@ -1048,6 +1048,17 @@ line here with every change.
   Davey's locker. Each machine downs and raises its own robot (state flag 16); the reviver's machine runs the hold
   (`Net.SendReviving`, `SendRevive`). HUD: DOWNED with the bleed-out and the revive bar, HOLD E TO REVIVE, and DOWNED:
   REVIVE! over teammates (`TeamHud`). Test: `--revive` (host and joiner; CI runs it).
+  Floppy, carried and thrown (user's ask 12/11, issue #79; `Player/PlayerCarry.cs`): a downed robot goes floppy
+  (`RobotRagdoll.Floppy`: bodies on the rig's own skeleton, so hat, costume and hook stay on; the pelvis on a critically
+  damped spring, `AnchorStiffness` 16, to the robot's feet + `FloppyLift` 0.35 m; `PlayerRig` skips `Pose` and hides the
+  world gun; bled out, the death ragdoll takes over from that pose). A teammate taps use (under `TapTime` 0.25 s; holding
+  still revives) beside it to pick it up: it hangs at `HoldPoint` (`CarryAhead` 0.6 m ahead, `CarryDrop` 0.5 m below the
+  eye), `PlayerController.HandsFull` puts guns and melee away, the bleed-out pauses. Left click throws it (`ThrowSpeed` 11
+  along the aim, `ThrowUp` 5, plus the carrier's speed), use puts it down. Online the carrier's machine tells every machine
+  (`Net.SendCarry`, `SendThrow`); the owner hangs its robot on the carrier or flies the throw (`CarryMove`, a
+  `MoveOverride`), other machines hang their copy on the carrier (`NetPlayer.Follow`). HUD: TAP E TO PICK UP, CARRYING
+  with CLICK THROW / E PUT DOWN, CARRIED BY on the downed screen. `--revive` carries, throws and checks it (with `--shots`
+  on the host, `carry_*` shots; windowed, the slow host can let the joiner bleed out).
   Test: `--nettest` with one copy `--host` and one `--join 127.0.0.1 --class vacbot` (CI runs both). `--netrobots`
   (CI too; join `--class hookbot`): the joiner's harpoon reel, cutlass, lure, grapple, pinball, bumper, roll, arc beam, ride, fryer and mallet on the
   host's crabs (600 hp: 1000+ is too heavy to reel), the Warden hearing it, Davey's sink. `--netsoak` (bug hunting, not

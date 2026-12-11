@@ -158,6 +158,8 @@ public partial class NetPlayer : Node
 	{
 		if ( controller.In is RemoteInput input ) input.Apply();
 		if ( !hasState ) return;
+		// Carried: hung on its carrier here too (the owner's packets would trail a round trip behind).
+		if ( survivor?.CarriedBy is { } carrier && IsInstanceValid( carrier ) ) { controller.GlobalPosition = carrier.HoldPoint(); controller.Velocity = carrier.Controller.Velocity; return; }
 		if ( Net.IsHost && HostSide( dt ) ) return;
 		// Just let go: it stays where the host put it until the owner has heard (its fling went with the let-go).
 		if ( Net.IsHost && Clock.Real < settleUntil ) { lastSetVelocity = controller.Velocity; return; }

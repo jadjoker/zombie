@@ -477,6 +477,16 @@ public partial class HudOverlays : Control
 				ReviveBar( downY + UiStyle.S( 62f ), being );
 			}
 			else UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), $"BLEEDING OUT  {MathF.Ceiling( downed.BleedLeft ):0}   A TEAMMATE CAN REVIVE YOU", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			if ( downed.CarriedBy is { Controller: { } carrier } )
+				UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 86f ) ), $"CARRIED BY {(carrier.IsRemote ? Net.PlayerName( carrier.PeerId ) : "TEAMMATE").ToUpperInvariant()}", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+		}
+		// Carrying a downed teammate: throw or put down.
+		else if ( PlayerSurvivor.Local is { IsAlive: true, Carrying: { } carried } )
+		{
+			var who = carried.Controller is { IsRemote: true } pc ? Net.PlayerName( pc.PeerId ) : "TEAMMATE";
+			var carryY = Size.Y * 0.62f;
+			UiStyle.DrawBig( this, new Vector2( 0f, carryY ), $"CARRYING {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			UiStyle.DrawTag( this, new Vector2( 0f, carryY + UiStyle.S( 30f ) ), $"{Controls.Label( "attack1" )} THROW   {Controls.Label( "use" )} PUT DOWN", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
 		// Beside a downed teammate: hold use to bring them back.
 		else if ( PlayerSurvivor.Local is { IsAlive: true, ReviveTarget: { } patient } reviver )
@@ -485,6 +495,7 @@ public partial class HudOverlays : Control
 			var who = patient.Controller is { IsRemote: true } pc ? Net.PlayerName( pc.PeerId ) : "TEAMMATE";
 			UiStyle.DrawBig( this, new Vector2( 0f, reviveY ), reviver.ReviveProgress > 0f ? $"REVIVING {who.ToUpperInvariant()}" : $"HOLD {Controls.Label( "use" )} TO REVIVE {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), new Color( "5cff6e" ), HorizontalAlignment.Center, Size.X );
 			if ( reviver.ReviveProgress > 0f ) ReviveBar( reviveY + UiStyle.S( 26f ), reviver.ReviveProgress );
+			else if ( patient.CarriedBy is null ) UiStyle.DrawTag( this, new Vector2( 0f, reviveY + UiStyle.S( 30f ) ), $"TAP {Controls.Label( "use" )} TO PICK UP", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
 
 		// Held by a mimic octopus: any melee strike cuts the arm off.

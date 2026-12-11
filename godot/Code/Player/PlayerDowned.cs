@@ -42,6 +42,7 @@ public partial class PlayerSurvivor
 		var teammateUp = false;
 		foreach ( var p in All ) if ( p != this && p.IsAlive ) { teammateUp = true; break; }
 		if ( !teammateUp ) return false;
+		DropCarry();
 		Downed = true;
 		Downs++;
 		BleedLeft = BleedOutTime;
@@ -65,6 +66,7 @@ public partial class PlayerSurvivor
 	void GetUp( float share )
 	{
 		if ( !Downed ) return;
+		DropCarry();
 		Downed = false;
 		Controller.Downed = false;
 		Health.Current = MathF.Max( 1f, Health.MaxHealth * MathX.Clamp( share, 0.05f, 1f ) );
@@ -79,6 +81,7 @@ public partial class PlayerSurvivor
 	public void SetDownedRemote( bool down )
 	{
 		if ( down == Downed || !Controller.IsRemote ) return;
+		if ( !down ) DropCarry();
 		Downed = down;
 		Controller.Downed = down;
 		if ( down ) Sfx.Play( "death", Controller.GlobalPosition + Vector3.Up * 0.5f, 0.6f, 1.25f );
@@ -95,7 +98,7 @@ public partial class PlayerSurvivor
 		{
 			ReviveTarget = null;
 			ReviveProgress = 0f;
-			if ( BeingRevived <= 0f ) BleedLeft -= dt;   // a teammate at it holds the clock
+			if ( BeingRevived <= 0f && CarriedBy is null ) BleedLeft -= dt;   // a teammate reviving or carrying it holds the clock
 			// Nobody left to come: no point waiting it out.
 			var anyoneUp = false;
 			foreach ( var p in All ) if ( p != this && p.IsAlive ) { anyoneUp = true; break; }
@@ -106,6 +109,8 @@ public partial class PlayerSurvivor
 			}
 			return;
 		}
+		// Carrying a downed teammate (or just picked one up): no reviving with full hands.
+		if ( CarryStep( dt ) ) { ReviveTarget = null; ReviveProgress = 0f; return; }
 		if ( !IsAlive ) { ReviveTarget = null; ReviveProgress = 0f; return; }
 		// A downed teammate in reach: hold use to bring them back.
 		PlayerSurvivor near = null;
@@ -134,6 +139,7 @@ public partial class PlayerSurvivor
 
 	void BleedOut()
 	{
+		DropCarry();
 		Downed = false;
 		Controller.Downed = false;
 		BleedOuts++;
@@ -144,6 +150,7 @@ public partial class PlayerSurvivor
 	/// <summary> A respawn or a new run: never come back down. </summary>
 	void ClearDowned()
 	{
+		DropCarry();
 		Downed = false;
 		if ( Controller is not null ) Controller.Downed = false;
 		ReviveTarget = null;

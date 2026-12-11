@@ -912,6 +912,14 @@ line here with every change.
   heal, 35 s cooldown less 5 a rank). Core: Bottom Feeder (replaced Anchored) sticks a sucker on every enemy near a vault
   landing. Heals only on the owner's machine; drains are hits, so online they go through `NetCreatures.Intercept`.
   Tests: `--krakenbot` siphon section, `--netrobots` "siphon" step.
+- Robot hats (user's ask 12/11, `Player/RobotHats.cs`): every robot wears its own hat whatever skin is picked, keyed by
+  robot id (`PlayerRig.SetHat`, from `ApplySkin`; `PlayerRig.DressHat` on the picker tanks too), so online every machine
+  draws the same ones. Rocket-Bot a leather aviator cap with goggles and a red rocket fin, Vac-Bot a lime trucker cap
+  worn backwards, Trident-Bot a bronze Greek helmet with a red half-disc crest, Hook-Bot a pirate tricorn with gold trim
+  and an orange feather, Eel-Bot a blue hard hat with a glowing bolt, Chef-Bot a toque, Pinball-Bot a propeller beanie
+  (`HatSpinner`, faster as the robot moves), Kraken-Bot a little octopus with tentacles down the sides and back (kept off
+  the visor); Captain-Bot's cap is in its uniform. All on the head bone at (0.3, 0, 12.6) in, about 7 in round. No two
+  surfaces flush (the barrel lesson). Test: `--hats` (each robot wears exactly its hat; `--shots` takes a close-up of each).
 - Captain-Bot (robot 11, id `captainbot`, 12/11, user's ask: split from Kraken-Bot; 225 health, `Paint` "Captain": navy
   with gold pinstripes, `PinstripeTexture`; uniform in `Player/PlayerRigCaptain.cs`: peaked cap (sits down over the crown,
   2.6 in lower and 8% smaller after the first look), epaulettes, shirt and tie, gold buttons, aiguillette, cuffs; the picker

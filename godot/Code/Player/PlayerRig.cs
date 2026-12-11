@@ -587,6 +587,7 @@ public partial class PlayerRig : Node
 	void ApplySkin()
 	{
 		// A robot with its own paint (the Trident-Bot's teal and red) wears it whatever skin is picked.
+		SetHat( controller.Robot.Id );   // every robot's own hat (RobotHats.cs), whatever the skin
 		var wanted = controller.Robot.Paint ?? CharacterSkins.Current;
 		if ( appliedSkin == wanted ) return;
 		appliedSkin = wanted;

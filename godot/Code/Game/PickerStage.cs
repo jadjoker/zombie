@@ -229,13 +229,14 @@ public partial class PickerTank : Node3D
 			pelvisRest = skeleton.GetBoneRest( Pelvis ).Origin;
 			pelvisParent = skeleton.GetBoneGlobalRest( skeleton.GetBoneParent( Pelvis ) ).Basis.Orthonormalized();
 		}
-		// Captain-Bot wears its uniform here too. The rig's gear is built facing -Z; this model faces +Z.
-		if ( skeleton is not null && robot.Paint == "Captain" )
+		// Every robot wears its hat here too, Captain-Bot its uniform. The rig's gear is built facing -Z; this model faces +Z.
+		if ( skeleton is not null )
 		{
 			var rigFrame = new Transform3D( model.Basis * (new Basis( Vector3.Up, MathF.PI ) * Basis.FromScale( Vector3.One * 2.54f )).Inverse(), model.Position );
 			var k = rigFrame.AffineInverse() * model.Transform * (model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform);
 			var into = new List<Node>();
-			PlayerRig.DressCaptain( ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
+			if ( robot.Paint == "Captain" ) PlayerRig.DressCaptain( ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
+			PlayerRig.DressHat( robot.Id, ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
 		}
 
 		// The glass, a faint charge in the water, rings of light sweeping up and bubbles.

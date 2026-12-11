@@ -61,7 +61,7 @@ change this file for a new rule or a new entry in the index below.
   ray, Cave Warden, pistol shrimp, the Champ, mermaids, Atlantean mobs; scenery mobs (garden eels, mimic octopus);
   flanking.
 - Robots (`RobotClass`): Rocket (id rambot), Vac, Trident, Hook (4 Barrel Harpoon, Whiplash), Pinball, Eel, Chef, Kraken (Siphon Gun), Captain (Chain Shot Cannon, Anchor Flail, Drop Anchor);
-  third person move poses; skill trees; Gore Vac; Bubble Cannon; pickups and perks; robot oil.
+  third person move poses; robot hats; skill trees; Gore Vac; Bubble Cannon; pickups and perks; robot oil.
 - Systems: online co-op and downed/revive, controller support, main menu, UI themes, gibs, sounds, radio, emotes,
   performance and shader warmup, playtest batches, model viewer and model review board.
 - Tools: Blender scripts write to `godot/assets` (`Tools/blender/*.py`); desktop shortcut

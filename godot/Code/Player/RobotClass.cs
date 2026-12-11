@@ -29,10 +29,12 @@ public sealed class RobotClass
 	public bool Truck;
 	/// <summary> Mouse 4 curls you into a ball that bowls enemies over (Pinball-Bot). </summary>
 	public bool Roll;
-	/// <summary> Mouse 4 is a tap move of its own, not the charged surge. </summary>
 	/// <summary> Kraken-Bot: mouse 4 is a tentacle vault (JetpackKraken.cs). </summary>
 	public bool Vault;
-	public bool OwnMove => Blink || Grapple || Ride || Truck || Roll || Vault;
+	/// <summary> Captain-Bot: mouse 4 drops anchor, a plunge to the floor that slams (JetpackCaptain.cs). </summary>
+	public bool DropAnchor;
+	/// <summary> Mouse 4 is a tap move of its own, not the charged surge. </summary>
+	public bool OwnMove => Blink || Grapple || Ride || Truck || Roll || Vault || DropAnchor;
 	public Func<PlayerWeapon[]> Kit;
 
 	public static readonly RobotClass RamBot = new()
@@ -99,13 +101,23 @@ public sealed class RobotClass
 	public static readonly RobotClass KrakenBot = new()
 	{
 		Id = "krakenbot", Name = "Kraken-Bot", Tagline = "Release me.",
-		Weapons = "Octopus Gun, Anchor Flail", Movement = "Tentacle Vault: tap mouse 4 to fling yourself forward off a tentacle",
-		Tint = new Color( 0.62f, 0.16f, 0.24f ), BaseHealth = 250f, Paint = "Kraken", Vault = true,
-		Kit = () => new[] { PlayerWeapon.OctopusGun( 1 ), PlayerWeapon.AnchorFlail( 2 ) },
+		Weapons = "Octopus Gun, Siphon Gun", Movement = "Tentacle Vault: tap mouse 4 to fling yourself forward off a tentacle",
+		// 12/11 (user's ask): the Anchor Flail went to Captain-Bot, the Siphon Gun is slot 2, health a little lower (was 250).
+		Tint = new Color( 0.62f, 0.16f, 0.24f ), BaseHealth = 225f, Paint = "Kraken", Vault = true,
+		Kit = () => new[] { PlayerWeapon.OctopusGun( 1 ), PlayerWeapon.SiphonGun( 2 ) },
+	};
+
+	/// <summary> Captain-Bot (user's ask 12/11): the Chain Shot cannon and the Anchor Flail (from Kraken-Bot), drops anchor on mouse 4. </summary>
+	public static readonly RobotClass CaptainBot = new()
+	{
+		Id = "captainbot", Name = "Captain-Bot", Tagline = "All hands on deck.",
+		Weapons = "Chain Shot Cannon, Anchor Flail", Movement = "Drop Anchor: tap mouse 4 to hop and plunge, slamming down on whatever is below",
+		Tint = new Color( 0.95f, 0.75f, 0.25f ), BaseHealth = 225f, Paint = "Captain", DropAnchor = true,
+		Kit = () => new[] { PlayerWeapon.ChainCannon( 1 ), PlayerWeapon.AnchorFlail( 2 ) },
 	};
 
 	// An unknown saved pick (a cut robot) falls back to Rocket-Bot.
-	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, PinballBot, EelBot, ChefBot, KrakenBot };
+	public static readonly RobotClass[] All = { RamBot, VacBot, TridentBot, HookBot, PinballBot, EelBot, ChefBot, KrakenBot, CaptainBot };
 
 	public static RobotClass Find( string id ) => string.Equals( id, "plungerbot", StringComparison.OrdinalIgnoreCase ) ? EelBot : All.FirstOrDefault( c => string.Equals( c.Id, id, StringComparison.OrdinalIgnoreCase ) || string.Equals( c.Name, id, StringComparison.OrdinalIgnoreCase ) ) ?? RamBot;
 

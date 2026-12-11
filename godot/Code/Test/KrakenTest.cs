@@ -5,8 +5,8 @@ using Godot;
 /// --krakenbot (issue #52): a left hold grips the crab in front (lifted, not hurt), the power bar runs to red and back, letting
 /// go slams it for more the fuller the bar, a tap slams for little and costs a shared round, a Cave Warden is never gripped; an eruption launches a crab and only
 /// staggers a heavy one (the shared boss stagger refuses a second inside its gap); a right click tap fires a stake and a
-/// hold squeezes (a crush kill pops and splashes the crab beside it, an airborne crab can't be squeezed); the anchor's
-/// swing, cast (out and back) and Sunken Ship land; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; nothing is squeezed before Squeezin', and a squeezed mob is held still, then thrown by an eruption.
+/// hold squeezes (a crush kill pops and splashes the crab beside it, an airborne crab can't be squeezed); siphon darts
+/// stick (three a mob) and drain, healing within the cap, a rip pops them all and pulls, Spreading Suckers jump, Feeding Frenzy heals; the vault flings the robot forward and lands; Call of the Deep comes with the vault and lands where it lands; nothing is squeezed before Squeezin', and a squeezed mob is held still, then thrown by an eruption.
 /// What flies is the Whiplash's list (`HookFx.WhipThrowable`), whatever its health: a Cave Warden only staggers.
 /// </summary>
 public partial class AutoTest
@@ -17,11 +17,12 @@ public partial class AutoTest
 		var a = await ToyArena( RobotClass.KrakenBot, "krakenbot_portrait" );
 		var me = player.GetNode<PlayerSurvivor>( "PlayerSurvivor" );
 		var gun = inventory.Weapons.FirstOrDefault( w => w.OctoGun );
-		var anchor = inventory.Weapons.FirstOrDefault( w => w.Anchor );
-		Check( gun is not null && anchor is not null, "Kraken-Bot has no octopus gun or anchor flail" );
+		var siphon = inventory.Weapons.FirstOrDefault( w => w.Siphon );
+		Check( gun is not null && siphon is not null, "Kraken-Bot has no octopus gun or siphon gun" );
+		Check( inventory.Weapons.All( w => !w.Anchor ), "Kraken-Bot still carries the anchor (it is Captain-Bot's)" );
 		Check( me.Health.MaxHealth == RobotClass.KrakenBot.BaseHealth, $"Kraken-Bot's health is {me.Health.MaxHealth}" );
 		Check( MathF.Abs( KrakenFx.Bonus( 2f, 2f, 2f ) - KrakenFx.BonusCap ) < 0.001f, "stacked kraken bonuses are not capped" );
-		if ( gun is null || anchor is null ) { Done(); return; }
+		if ( gun is null || siphon is null ) { Done(); return; }
 		var skills = PlayerSkills.Of( player );
 		var jet = player.GetNode<Jetpack>( "Jetpack" );
 		inventory.Select( gun, force: true );
@@ -335,60 +336,81 @@ public partial class AutoTest
 		await Wait( KrakenFx.SqueezeHold );
 		Clear( a );
 
-		// ---- The anchor: a swing hits, a cast goes out and comes back, Sunken Ship lands ----
-		inventory.Select( anchor, force: true );
+		// ---- The Siphon Gun: darts stick and drain (healing, capped), three a mob at most; a rip pops them all and pulls ----
+		foreach ( var c in Creature.Everyone.ToList() ) if ( IsInstanceValid( c ) && c.IsEnemy ) c.QueueFree();   // the warden from the eruption
+		inventory.Select( siphon, force: true );
+		siphon.InfiniteAmmo = true;
 		await Wait( 0.5f );
-		var batted = Crab( a, a.Spot + a.Ahead * 3.2f, 800f );   // under the anchor head, not the robot's nose (#54)
-		var chained = Crab( a, a.Spot + a.Ahead * 1.5f + a.Side * 0.6f, 800f );   // close in, on the floor: the chain hits it (12/4)
+		var leech = Crab( a, a.Spot + a.Ahead * 6f, 800f );
 		await Wait( 0.8f );
-		await Face( a, CrabBody( batted ) );
-		hp = Hp( batted );
-		var chainedHp = Hp( chained );
-		anchor.StartAnchorSwing();
-		await Wait( 0.35f );
-		var swingSlow = anchor.SwingSlowNow;
-		await Wait( 0.35f );
-		if ( shots is not null ) await Shot( "kraken_anchor" );
-		GD.Print( $"[autotest] krakenbot: swings {KrakenFx.Swings}, swing hits {KrakenFx.SwingHits}; the crab lost {hp - Hp( batted ):0}, the close one {chainedHp - Hp( chained ):0}" );
-		Check( KrakenFx.SwingHits >= 1 && hp - Hp( batted ) >= KrakenFx.SwingDamage * 0.9f, "the anchor swing did not hit the crab" );
-		Check( chainedHp - Hp( chained ) >= KrakenFx.SwingDamage * 0.9f, "the anchor's chain did not hit the crab close in on the floor" );
-		await Wait( 1.2f );
-		GD.Print( $"[autotest] krakenbot: move speed while swinging x{swingSlow:0.00}, after x{anchor.SwingSlowNow:0.00}" );
-		Check( swingSlow < 0.9f && swingSlow > 0.75f && anchor.SwingSlowNow > 0.98f, "the Kraken did not slow a touch while swinging, or stayed slow" );
+		await Face( a, CrabBody( leech ) );
+		hp = Hp( leech );
+		var stuck = SiphonFx.Stuck;
+		for ( var i = 0; i < 5; i++ ) { siphon.FireDart(); await Wait( 0.36f ); }
+		await Wait( 0.3f );
+		if ( shots is not null ) await Shot( "kraken_siphon" );
+		int On( Creature c ) => Sucker.Of( player ).Count( s => s.Victim == c );
+		GD.Print( $"[autotest] krakenbot: darts {SiphonFx.Darts}, stuck {SiphonFx.Stuck - stuck}, refused {SiphonFx.Refused}, on the crab {On( leech )}; it lost {hp - Hp( leech ):0}" );
+		Check( On( leech ) == SiphonFx.MaxPerMob && SiphonFx.Refused >= 1, $"the siphon darts did not stick {SiphonFx.MaxPerMob} suckers on the crab (and no more)" );
+		Check( hp - Hp( leech ) >= SiphonFx.DartDamage * SiphonFx.MaxPerMob * 0.9f, "the siphon darts did not hurt the crab" );
+		me.Health.Current = 100f;
+		var healed = SiphonFx.Healed;
+		hp = Hp( leech );
+		await Wait( 2f );
+		var gotBack = SiphonFx.Healed - healed;
+		GD.Print( $"[autotest] krakenbot: in 2 s the suckers drained {hp - Hp( leech ):0} and healed {gotBack:0} (health {me.Health.Current:0})" );
+		Check( hp - Hp( leech ) >= SiphonFx.Drain * SiphonFx.MaxPerMob * 1.5f, "the suckers did not drain the crab" );
+		Check( gotBack > 5f && me.Health.Current > 100f, "the drain did not heal the robot" );
+		Check( gotBack <= SiphonFx.HealCap * 3.05f, $"the drain healed past its cap ({gotBack:0} in 2 s)" );
+		var from_ = (leech.GlobalPosition - player.GlobalPosition).Flat().Length();
+		hp = Hp( leech );
+		var popped = siphon.Rip();
+		await Wait( 0.5f );
+		var nowAt = (leech.GlobalPosition - player.GlobalPosition).Flat().Length();
+		GD.Print( $"[autotest] krakenbot: rip popped {popped}, the crab lost {hp - Hp( leech ):0} and came {from_ - nowAt:0.0} m closer" );
+		Check( popped == SiphonFx.MaxPerMob && Sucker.Of( player ).Count == 0, "the rip did not pop every sucker" );
+		Check( hp - Hp( leech ) >= SiphonFx.RipDamage * popped * 0.9f, "the rip did not hurt the crab once a sucker" );
+		Check( from_ - nowAt > 0.8f, "the rip did not pull the crab in" );
 		Clear( a );
-		var cast = Crab( a, a.Spot + a.Ahead * 7f, 800f );
+		await Wait( 0.5f );
+		// Spreading Suckers: a sucker on a dying crab leaps to the one beside it.
+		skills.Set( SkillId.SpreadingSuckers, 1 );
+		var dying = Crab( a, a.Spot + a.Ahead * 6f, 30f );
+		var next = Crab( a, a.Spot + a.Ahead * 6f + a.Side * 2.5f, 800f );
 		await Wait( 0.8f );
-		await Face( a, CrabBody( cast ) );
-		hp = Hp( cast );
-		anchor.CastAnchor();
-		var wentOut = false;
-		for ( var t = 0f; t < 3f; t += 0.05f ) { await Wait( 0.05f ); wentOut |= anchor.CastLeg is 2 or 3; if ( wentOut && anchor.CastLeg == 0 ) break; }
-		GD.Print( $"[autotest] krakenbot: casts {KrakenFx.Casts}, cast hits {KrakenFx.CastHits}, leg {anchor.CastLeg}; the crab lost {hp - Hp( cast ):0}" );
-		Check( wentOut && anchor.CastLeg == 0, "the cast anchor did not go out and come back" );
-		Check( KrakenFx.CastHits >= 1 && hp - Hp( cast ) >= KrakenFx.CastDamage * 0.9f, "the cast anchor did not hit the crab" );
+		await Face( a, CrabBody( dying ) );
+		siphon.FireDart();
+		var spread = SiphonFx.Spread;
+		for ( var t = 0f; t < 6f && SiphonFx.Spread == spread; t += 0.1f ) await Wait( 0.1f );
+		GD.Print( $"[autotest] krakenbot: spread {SiphonFx.Spread - spread}, dying crab dead {dying.IsDead}, suckers on the next {On( next )}" );
+		Check( SiphonFx.Spread > spread && On( next ) >= 1, "Spreading Suckers did not jump to the crab beside" );
 		Clear( a );
-		skills.Set( SkillId.SunkenShip, 1 );
-		var sunk = Crab( a, a.Spot + a.Ahead * 8f, 800f );
+		Sucker.Of( player ).ForEach( s => s.QueueFree() );
+		await Wait( 0.5f );
+		// Feeding Frenzy: a rip of six or more heals to full.
+		skills.Set( SkillId.FeedingFrenzy, 1 );
+		var f1 = Crab( a, a.Spot + a.Ahead * 6f, 800f );
+		var f2 = Crab( a, a.Spot + a.Ahead * 6f + a.Side * 2f, 800f );
 		await Wait( 0.8f );
-		await Face( a, sunk.GlobalPosition );
-		hp = Hp( sunk );
-		anchor.TestRight = true;   // right click fires Sunken Ship when it's ready (#54), not the cast
-		await Wait( 0.06f );
-		anchor.TestRight = false;
-		for ( var t = 0f; t < 2f && KrakenFx.Sinks == 0; t += 0.05f ) await Wait( 0.05f );
-		await Wait( 0.1f );
-		GD.Print( $"[autotest] krakenbot: sinks {KrakenFx.Sinks}, cooldown {anchor.SinkCooldownLeft:0.0} s; the crab lost {hp - Hp( sunk ):0}" );
-		Check( KrakenFx.Sinks == 1 && KrakenFx.Casts == 1 && hp - Hp( sunk ) >= KrakenFx.SinkDamage( 1 ) * 0.9f, "Sunken Ship did not land on the crab" );
-		Check( anchor.SinkCooldownLeft > KrakenFx.SinkCooldown - 3f, "Sunken Ship has no cooldown" );
-		for ( var t = 0f; t < 3f && anchor.CastLeg != 0; t += 0.05f ) await Wait( 0.05f );
-		anchor.TestRight = true;   // cooling down: right click no longer falls back to the cast (12/4)
-		await Wait( 0.06f );
-		anchor.TestRight = false;
+		foreach ( var c in new[] { f1, f2 } )
+		{
+			await Face( a, CrabBody( c ) );
+			for ( var i = 0; i < SiphonFx.MaxPerMob; i++ ) { siphon.FireDart(); await Wait( 0.36f ); }
+		}
+		await Wait( 0.3f );
+		GD.Print( $"[autotest] krakenbot: frenzy suckers {On( f1 )} and {On( f2 )}" );
+		me.Health.Current = 60f;
+		var frenzies = SiphonFx.Frenzies;
+		await Wait( SiphonFx.RipCooldown );
+		var ripped = siphon.Rip();
+		GD.Print( $"[autotest] krakenbot: frenzy rip of {ripped}, frenzies {SiphonFx.Frenzies - frenzies}, health {me.Health.Current:0}/{me.Health.MaxHealth:0}, cooldown {siphon.FrenzyCooldownLeft:0} s" );
+		Check( ripped >= SiphonFx.FrenzyNeeds && SiphonFx.Frenzies == frenzies + 1 && me.Health.Current >= me.Health.MaxHealth - 0.5f, "Feeding Frenzy did not heal to full on a big rip" );
+		Check( siphon.FrenzyCooldownLeft > SiphonFx.FrenzyCooldown( 1 ) - 3f, "Feeding Frenzy has no cooldown" );
+		skills.Set( SkillId.BigDrum, 2 );
 		await Wait( 0.2f );
-		Check( KrakenFx.Casts == 1 && anchor.CastLeg == 0, "right click cast the anchor after Sunken Ship was learned" );
-		for ( var t = 0f; t < 3f && anchor.CastLeg != 0; t += 0.05f ) await Wait( 0.05f );
-		Check( anchor.CastLeg == 0, "the anchor was not hauled back after Sunken Ship" );
+		Check( siphon.MagazineSize == SiphonFx.Drum + 2, $"Big Drum did not add darts ({siphon.MagazineSize})" );
 		Clear( a );
+		await Wait( 0.3f );
 
 		// ---- Tentacle Vault: forward and up, then down ----
 		Stand( a );
@@ -406,6 +428,8 @@ public partial class AutoTest
 
 		// ---- Call of the Deep (#54): rises with the vault and crashes down where it lands ----
 		skills.Set( SkillId.CallOfTheDeep, 1 );
+		skills.Set( SkillId.BottomFeeder, 1 );
+		var fed = SiphonFx.Fed;
 		Stand( a );
 		var called = Crab( a, a.Spot + a.Ahead * MathF.Max( went, 2f ), 800f );
 		await Wait( 0.8f );
@@ -415,9 +439,11 @@ public partial class AutoTest
 		jet.TestVault();
 		for ( var t = 0f; t < 3f && (jet.Vaulting || t < 0.3f); t += 0.05f ) await Wait( 0.05f );
 		var landed = player.GlobalPosition;
-		for ( var t = 0f; t < 1.5f && hp - Hp( called ) < 1f; t += 0.05f ) await Wait( 0.05f );
+		for ( var t = 0f; t < 1.5f && hp - Hp( called ) < KrakenFx.CallDamage( 1 ) * 0.9f; t += 0.05f ) await Wait( 0.05f );   // (a Bottom Feeder sucker drains it too)
 		if ( shots is not null ) await Shot( "kraken_call" );
 		GD.Print( $"[autotest] krakenbot: calls {KrakenFx.Calls - calls}, cooldown {jet.CallCooldownLeft:0} s, landed {(landed - called.GlobalPosition).Flat().Length():0.0} m from the crab; it lost {hp - Hp( called ):0}" );
+		GD.Print( $"[autotest] krakenbot: bottom feeder stuck {SiphonFx.Fed - fed}" );
+		Check( SiphonFx.Fed > fed, "Bottom Feeder did not stick a sucker on the crab by the landing" );
 		Check( KrakenFx.Calls == calls + 1 && hp - Hp( called ) >= KrakenFx.CallDamage( 1 ) * 0.9f, "Call of the Deep did not come with the vault and crash down where it landed" );
 		Clear( a );
 		skills.Set( SkillId.ThickHide, 2 );

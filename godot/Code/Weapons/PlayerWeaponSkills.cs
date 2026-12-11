@@ -36,7 +36,8 @@ public partial class PlayerWeapon
 			: Lance ? (int)MathF.Round( baseMagazine * (1f + EelFx.BatteryPer * Skill( SkillId.BigBattery )) )
 			: CapMine ? baseMagazine + Skill( SkillId.SpareCells )
 			: Fryer ? (int)MathF.Round( baseMagazine * (1f + ChefFx.BigTankPer * Skill( SkillId.BigTank )) )
-			: Pinball ? baseMagazine + Skill( SkillId.ExtraBall ) : baseMagazine;
+			: Pinball ? baseMagazine + Skill( SkillId.ExtraBall )
+			: Siphon ? baseMagazine + Skill( SkillId.BigDrum ) : baseMagazine;
 		if ( Ammo > MagazineSize ) Ammo = MagazineSize;
 		Pellets = ModelName == "shotgun" ? basePellets + Skill( SkillId.WideLoad ) : basePellets;
 		SpearReach = Spear ? baseSpearReach * (1f + SkillFx.LongSpearPer * Skill( SkillId.LongSpear )) : baseSpearReach;

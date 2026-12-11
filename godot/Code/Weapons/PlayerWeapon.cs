@@ -130,8 +130,9 @@ public partial class PlayerWeapon : Node
 	/// <summary> Reload time and rate of fire with the player's pickups counted in. </summary>
 	/// <summary> The rifle's tree (Fire Rate, Faster Reload, Overclock) is the only one that speeds these up. </summary>
 	public float CurrentReloadTime => ReloadTime * (ModelName == "rifle" ? Perks?.ReloadScale ?? 1f : 1f)
-		* (HarpoonGun ? 1f - HookFx.QuickBreakPer * Skill( SkillId.DeepQuiver ) : 1f);
-	public float CurrentFireRate => FireRate * (ModelName == "rifle" ? (Perks?.FireRateScale ?? 1f) * (overclockLeft > 0 ? 1f + SkillFx.OverclockRate : 1f) : 1f);
+		* (HarpoonGun ? 1f - HookFx.QuickBreakPer * Skill( SkillId.DeepQuiver ) : 1f) * (ChainGun ? PowderScale : 1f);
+	public float CurrentFireRate => FireRate * (ModelName == "rifle" ? (Perks?.FireRateScale ?? 1f) * (overclockLeft > 0 ? 1f + SkillFx.OverclockRate : 1f) : 1f)
+		/ (ChainGun ? PowderScale : 1f);
 	public float ReloadProgress => !IsReloading ? 0f : ShellReload ? (float)Ammo / MagazineSize : 1f - MathX.Clamp( reloadFinished / MathF.Max( 0.01f, CurrentReloadTime ), 0f, 1f );
 
 	public bool HasScope => DisplayName == "Rifle" && RifleModels.Get().Scope && !(controller?.SeenFromOutside ?? false);
@@ -333,6 +334,22 @@ public partial class PlayerWeapon : Node
 		{
 			// The Hook-Bot's harpoon shotgun and cutlass (HookHarpoon.cs): right click fires, left click swings; no aiming.
 			UpdateHarpoonGun( dt, !(DevFlags.Placing || melee || LocalBlocked) );
+			return;
+		}
+
+		if ( ChainGun )
+		{
+			// Captain-Bot's Chain Shot Cannon (CaptainBot.cs).
+			UpdateChainCannon( dt, !(DevFlags.Placing || melee || LocalBlocked) );
+			ShowLoaded();
+			return;
+		}
+
+		if ( Siphon )
+		{
+			// Kraken-Bot's Siphon Gun (KrakenSiphon.cs).
+			UpdateSiphon( dt, !(DevFlags.Placing || melee || LocalBlocked) );
+			ShowLoaded();
 			return;
 		}
 

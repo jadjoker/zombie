@@ -156,8 +156,8 @@ public partial class AlienBarrel : Node3D
 		else body.Transform = new Transform3D( new Basis( Vector3.Forward, MathF.PI * 0.5f - 0.1f ) * new Basis( Vector3.Up, 0.6f ), Vector3.Up * (radius - 0.1f) );
 		var half = length * 0.5f;
 		Sculpt.Limb( body, Vector3.Down * half, Vector3.Up * half, radius, radius, metal, "Body" );
-		// Rolled rims at each end and two ribs, a glowing hazard band round the middle.
-		foreach ( var y in new[] { -half + 0.03f, half - 0.03f } ) Sculpt.Limb( body, Vector3.Up * (y - 0.035f), Vector3.Up * (y + 0.035f), radius * 1.07f, radius * 1.07f, rim, "Rim" );
+		// Rolled rims at each end (2 cm proud of the ends: 5 mm, they flickered, #27) and two ribs, a glowing hazard band round the middle.
+		foreach ( var s in new[] { -1f, 1f } ) Sculpt.Limb( body, Vector3.Up * s * (half - 0.05f), Vector3.Up * s * (half + 0.02f), radius * 1.07f, radius * 1.07f, rim, "Rim" );
 		foreach ( var y in new[] { -0.3f, 0.3f } ) Sculpt.Limb( body, Vector3.Up * (y - 0.025f), Vector3.Up * (y + 0.025f), radius * 1.04f, radius * 1.04f, rim, "Rib" );
 		Sculpt.Limb( body, Vector3.Up * -0.11f, Vector3.Up * 0.11f, radius * 1.015f, radius * 1.015f, band, "Band" );
 		// The lids, a bung, and the alien mark (three glowing dots round an eye) on its side.

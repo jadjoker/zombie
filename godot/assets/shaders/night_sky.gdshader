@@ -14,6 +14,7 @@ uniform float surface_y = 812.8;
 // The horizon blends into the level's haze.
 uniform vec3 haze = vec3(0.06, 0.12, 0.16);
 uniform vec3 planet_dir = vec3(-0.78, 0.19, 0.58);
+uniform float planet_radius = 0.06;   // half the old 0.12 (user's ask)
 
 float hash13(vec3 p) {
 	uvec3 q = uvec3(ivec3(floor(p)) + ivec3(100000));
@@ -139,7 +140,7 @@ vec3 night(vec3 d, vec3 light, bool moon) {
 	vec3 P = normalize(planet_dir);
 	vec3 T = normalize(cross(P, vec3(0.0, 1.0, 0.0)));
 	vec3 B = cross(T, P);
-	float r = 0.12;
+	float r = planet_radius;
 	float x = dot(d, T) / r, y = dot(d, B) / r;
 	float rr = x * x + y * y;
 	vec3 axis = normalize(B * 0.78 + T * 0.32 - P * 0.55);

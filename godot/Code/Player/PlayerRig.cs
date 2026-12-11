@@ -331,6 +331,8 @@ public partial class PlayerRig : Node
 		["Pinball"] = new[] { new Color( 0.10f, 0.08f, 0.16f ), new Color( 0.36f, 0.14f, 0.72f ), new Color( 1f, 0.86f, 0.12f ), new Color( 0.90f, 0.92f, 0.95f ) },
 		// The Kraken-Bot: a maroon hide with pale sucker rings, a dark wine frame, brass shoulders and trim.
 		["Kraken"] = new[] { new Color( 0.18f, 0.05f, 0.08f ), new Color( 0.47f, 0.1f, 0.17f ), new Color( 0.86f, 0.66f, 0.3f ), new Color( 0.86f, 0.7f, 0.4f ) },
+		// The Captain-Bot: a navy coat, a dark navy frame, gold shoulders, steel trim (the uniform is gear, PlayerRigCaptain.cs).
+		["Captain"] = new[] { new Color( 0.05f, 0.06f, 0.14f ), new Color( 0.1f, 0.14f, 0.32f ), new Color( 0.95f, 0.75f, 0.25f ), new Color( 0.62f, 0.65f, 0.72f ) },
 		["Hazard"] = new[] { new Color( 0.14f, 0.14f, 0.16f ), new Color( 0.96f, 0.80f, 0.14f ), new Color( 0.12f, 0.12f, 0.14f ), new Color( 0.80f, 0.80f, 0.84f ) },
 		["Frost"] = new[] { new Color( 0.30f, 0.38f, 0.50f ), new Color( 0.90f, 0.94f, 0.98f ), new Color( 0.30f, 0.58f, 0.90f ), new Color( 0.80f, 0.88f, 0.96f ) },
 		["Gold"] = new[] { new Color( 0.20f, 0.17f, 0.14f ), new Color( 0.92f, 0.70f, 0.22f ), new Color( 0.70f, 0.12f, 0.14f ), new Color( 0.98f, 0.86f, 0.50f ) },
@@ -418,8 +420,12 @@ public partial class PlayerRig : Node
 	/// so what is built under it in character inches (X ahead, Y left, Z up) sits there and moves with the bone. The
 	/// bone attachment goes in `into`, to be freed with the gear.
 	/// </summary>
-	Node3D OnBone( string bone, Vector3 offset, List<Node> into )
+	Node3D OnBone( string bone, Vector3 offset, List<Node> into ) => GearOn( skeleton, K, bone, offset, into );
+
+	/// <summary> `OnBone` for any robot model (the picker's too): `k` is the rig root (robot facing -Z, metres) to skeleton space. </summary>
+	public static Node3D GearOn( Skeleton3D skeleton, Transform3D k, string bone, Vector3 offset, List<Node> into )
 	{
+		var K = k;
 		var b = skeleton.FindBone( bone );
 		if ( b < 0 ) return null;
 		// A bone attachment only follows its bone as a direct child of the skeleton.
@@ -464,6 +470,22 @@ public partial class PlayerRig : Node
 	}
 
 	/// <summary> The Chef-Bot's suit: chef's whites crossed with red gingham bands, like a kitchen cloth. </summary>
+	/// <summary> The Captain-Bot's coat: navy wool with faint pinstripes. </summary>
+	public static ImageTexture PinstripeTexture( Color navy, Color stripe )
+	{
+		const int size = 128, stripes = 10;
+		var image = Image.CreateEmpty( size, size, false, Image.Format.Rgba8 );
+		for ( var y = 0; y < size; y++ )
+			for ( var x = 0; x < size; x++ )
+			{
+				var u = x / (float)size * stripes % 1f;
+				var weave = ((x + y) % 4 == 0 ? 0.03f : 0f);
+				image.SetPixel( x, y, (u < 0.08f ? stripe : navy).Lightened( weave ) );
+			}
+		image.GenerateMipmaps();
+		return ImageTexture.CreateFromImage( image );
+	}
+
 	public static ImageTexture GinghamTexture( Color white, Color red )
 	{
 		const int size = 256, cells = 8;
@@ -569,6 +591,7 @@ public partial class PlayerRig : Node
 		if ( appliedSkin == wanted ) return;
 		appliedSkin = wanted;
 		PaintRobot( meshes, appliedSkin );
+		SetCaptainGear( appliedSkin == "Captain" );
 	}
 
 	/// <summary> Paints the robot model's meshes in a skin (its frame, body, accent and metal slots, camo and glow). The rig and the robot picker's tanks. </summary>
@@ -581,7 +604,8 @@ public partial class PlayerRig : Node
 			: appliedSkin == "Eel" ? EelTexture( paint[1], new Color( 0.98f, 0.85f, 0.25f ), new Color( 0.55f, 0.9f, 1f ) )
 			: appliedSkin == "Chef" ? GinghamTexture( paint[1], new Color( 0.82f, 0.14f, 0.16f ) )
 			: appliedSkin == "Pinball" ? PlayfieldTexture( paint[1], new Color( 1f, 0.86f, 0.12f ), new Color( 1f, 0.3f, 0.85f ), new Color( 0.2f, 0.9f, 1f ) )
-			: appliedSkin == "Kraken" ? SuckerTexture( paint[1], new Color( 0.96f, 0.7f, 0.72f ) ) : null;
+			: appliedSkin == "Kraken" ? SuckerTexture( paint[1], new Color( 0.96f, 0.7f, 0.72f ) )
+			: appliedSkin == "Captain" ? PinstripeTexture( paint[1], new Color( 0.22f, 0.28f, 0.5f ) ) : null;
 		// About three tiles of camo from head to foot, whatever units the model's meshes are in.
 		var extent = meshes.Select( m => m.Mesh.GetAabb().GetLongestAxisSize() ).DefaultIfEmpty( 1f ).Max();
 		foreach ( var mesh in meshes )
@@ -609,7 +633,7 @@ public partial class PlayerRig : Node
 					m.Uv1Triplanar = true;
 					m.Uv1WorldTriplanar = false;
 					m.Uv1Scale = Vector3.One * 3f / MathF.Max( 0.01f, extent );
-					m.Metallic = appliedSkin is "Hook" or "Eel" or "Chef" or "Pinball" or "Kraken" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
+					m.Metallic = appliedSkin is "Hook" or "Eel" or "Chef" or "Pinball" or "Kraken" or "Captain" ? 0.05f : 0.25f;   // the stripes and polyps read brighter less metallic
 				}
 				if ( slot == "frame" && frameCamo )
 				{
@@ -851,6 +875,8 @@ public partial class PlayerRig : Node
 			}
 			if ( weapon.Bumpers || weapon.Pinball ) PinballParts( weapon, gun.Root );
 			if ( weapon.OctoGun || weapon.Anchor ) KrakenModels.Pose( weapon, gun.Root );
+			if ( weapon.Siphon ) SiphonModels.Pose( weapon, gun.Root );
+			if ( weapon.ChainGun ) CaptainModels.PoseCannon( gun.Root, weapon.TimeSinceShot, 1f / weapon.CurrentFireRate );
 			if ( weapon.HarpoonGun ) HarpoonParts( weapon, gun.Root, pivot, aimS, ref gripL );
 			var anim = weapon.IsReloading && !weapon.HarpoonGun ? "reload" : "idle";
 			if ( gun.Player.HasAnimation( anim ) && gun.Player.CurrentAnimation != anim ) gun.Player.Play( anim );

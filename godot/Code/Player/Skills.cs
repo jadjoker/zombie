@@ -47,10 +47,18 @@ public enum SkillId
 	Apron, OvenMitts, DriveThru, RushHour, RoadRage, TipJar, GreaseTrail,
 	// Kraken-Bot: Octopus Gun
 	HeavyArm, LongReach, BowlingAlley, DeepRoots, HeavyStakes, Aftershock, Squeezin,
-	// Kraken-Bot: Anchor Flail
+	// Captain-Bot: Anchor Flail (Kraken-Bot's until 12/11; the ids stay)
 	IronWeight, LongChain, Broadside, QuickHaul, BarnacleCrust, AnchorUndertow, SunkenShip,
-	// Kraken-Bot: core
+	// Kraken-Bot: core (Anchored went to Captain-Bot's core 12/11)
 	LongLeap, QuickRecoil, CrashLanding, ThickHide, DoubleJump, Anchored, CallOfTheDeep,
+	// Captain-Bot: Chain Shot
+	HeavyShot, PowderMonkey, LongTether, HogTied, PowderKeg, SkipShot, Cannonade,
+	// Captain-Bot: core (with Anchored)
+	DeepDraft, BrassButtons, ManOverboard, QuickMoor, ShipsBell, FireAtWill,
+	// Kraken-Bot: Siphon Gun
+	DeepSuckers, BigDrum, Bloodthirst, BarbedSuckers, SpreadingSuckers, Yank, FeedingFrenzy,
+	// Kraken-Bot: core (in Anchored's place)
+	BottomFeeder,
 }
 
 /// <summary> One skill: where it sits, how far it goes, and what each point does. </summary>
@@ -97,7 +105,8 @@ public static class Skills
 		new[] { "High Voltage", "Power Grid", "Live Wire" },
 		new[] { "Silver Ball", "Bumper Crop", "Tilt" },
 		new[] { "Deep Fried", "Butcher's Block", "Meals on Wheels" },
-		new[] { "Brawler", "Anchor", "Abyss" },
+		new[] { "Brawler", "Leech", "Abyss" },
+		new[] { "Chain Shot", "Anchor", "Admiralty" },
 	};
 	public static readonly string[][] TreeKit =
 	{
@@ -108,16 +117,17 @@ public static class Skills
 		new[] { "Arc Lance", "Capacitor Mine", "Ride the Current, survival" },
 		new[] { "Pinball Launcher", "Pop Bumper", "Roll, survival" },
 		new[] { "Fish Fryer", "Meat Tenderiser", "Food Truck, survival" },
-		new[] { "Octopus Gun", "Anchor Flail", "Tentacle Vault, survival" },
+		new[] { "Octopus Gun", "Siphon Gun", "Tentacle Vault, survival" },
+		new[] { "Chain Shot Cannon", "Anchor Flail", "Drop Anchor, survival" },
 	};
 
 	static int RobotIndex( string robot ) => robot == RobotClass.TridentBot.Id ? 1 : robot == RobotClass.VacBot.Id ? 2
 		: robot == RobotClass.HookBot.Id ? 3 : robot == RobotClass.EelBot.Id ? 4 : robot == RobotClass.PinballBot.Id ? 5
-		: robot == RobotClass.ChefBot.Id ? 6 : robot == RobotClass.KrakenBot.Id ? 7 : 0;
+		: robot == RobotClass.ChefBot.Id ? 6 : robot == RobotClass.KrakenBot.Id ? 7 : robot == RobotClass.CaptainBot.Id ? 8 : 0;
 
 	/// <summary> The skills that add max health (bought: more health at once). </summary>
 	public static bool AddsHealth( SkillId id ) => id is SkillId.ThickPlating or SkillId.ThickLine
-		or SkillId.Insulation or SkillId.Apron or SkillId.ChromePlating or SkillId.ThickHide;
+		or SkillId.Insulation or SkillId.Apron or SkillId.ChromePlating or SkillId.ThickHide or SkillId.BrassButtons;
 	public static string TreeName( string robot, int tree ) => TreeNames[RobotIndex( robot )][tree];
 	public static string TreeKitName( string robot, int tree ) => TreeKit[RobotIndex( robot )][tree];
 
@@ -141,6 +151,7 @@ public static class Skills
 		var eel = RobotClass.EelBot.Id;
 		var chef = RobotClass.ChefBot.Id;
 		var kraken = RobotClass.KrakenBot.Id;
+		var captain = RobotClass.CaptainBot.Id;
 		var pin = RobotClass.PinballBot.Id;
 		var Magenta = new Color( 1f, 0.3f, 0.85f );
 		return new[]
@@ -321,22 +332,46 @@ public static class Skills
 			S( SkillId.HeavyStakes, kraken, 0, 2, "Heavy Stakes", "heavyhitter", Pink, "Stronger eruptions.", n => $"+{Pct( KrakenFx.HeavyStakesPer * n )}" ),
 			S( SkillId.Aftershock, kraken, 0, 2, "Aftershock", "upheaval", Orange, $"Eruptions burst again {KrakenFx.AftershockDelay:0.0} s later.", n => $"{Pct( KrakenFx.AftershockShare + KrakenFx.AftershockPer * n )} damage" ),
 			S( SkillId.Squeezin, kraken, 0, 3, "Squeezin'", "towline", Ink, "Eruption tentacles grab enemies and crush them, then erupt.", n => $"{KrakenFx.SqueezeHold + KrakenFx.SqueezeHoldPer * (n - 1):0.#} s, up to {KrakenFx.CrushMax * (1f + KrakenFx.CrushPer * (n - 1)):0}/s", max: 3 ),
-			// ---- Kraken-Bot: Anchor Flail ----
-			S( SkillId.IronWeight, kraken, 1, 0, "Iron Weight", "cannonball", Steel, "Anchor hits harder.", n => $"+{Pct( KrakenFx.IronWeightPer * n )}" ),
-			S( SkillId.LongChain, kraken, 1, 0, "Long Chain", "chain", Teal, "Longer cast, bigger anchor swing.", n => $"+{KrakenFx.LongChainPer * n:0} m, +{Pct( KrakenFx.SwingBoxBase - 1f + KrakenFx.LongChainSwingPer * n )} hit box" ),
-			S( SkillId.Broadside, kraken, 1, 1, "Broadside", "heavyhitter", Orange, "Wider swing, more knockback.", n => $"+{KrakenFx.BroadsidePer * n:0}°, +{Pct( KrakenFx.BroadsideKnockPer * n )}" ),
-			S( SkillId.QuickHaul, kraken, 1, 1, "Quick Haul", "quickcharge", Blue, "Faster swing and cast.", n => $"-{Pct( KrakenFx.QuickHaulPer * n )}" ),
-			S( SkillId.BarnacleCrust, kraken, 1, 2, "Tetanus Bleed", "barbed", Lime, $"Anchor hits give enemies a rusty bleed ({KrakenFx.BarnacleTime:0} s, +{KrakenFx.BarnacleTimePer:0.0} s a rank).", n => $"{KrakenFx.BarnaclePer * n:0}/s, {KrakenFx.BarnacleTimeAt( n ):0.0} s" ),
-			S( SkillId.AnchorUndertow, kraken, 1, 2, "Undertow", "undertow", Sky, "The cast drags what it hits back with it.", n => $"{Pct( KrakenFx.UndertowPull( n ) )} pull" ),
-			S( SkillId.SunkenShip, kraken, 1, 3, "Sunken Ship", "leviathan", Gold, $"Right click slams the anchor down where you aim ({KrakenFx.SinkCooldown:0} s cooldown).", n => $"{KrakenFx.SinkDamage( n ):0} in {KrakenFx.SinkRadius:0} m", max: 3 ),
+			// ---- Kraken-Bot: Siphon Gun (Leech, 12/11) ----
+			S( SkillId.DeepSuckers, kraken, 1, 0, "Deep Suckers", "sucker", Red, "Suckers drain faster.", n => $"+{Pct( SiphonFx.DeepSuckersPer * n )} (from {SiphonFx.Drain:0}/s)" ),
+			S( SkillId.BigDrum, kraken, 1, 0, "Big Drum", "deepmag", Steel, "More darts a drum.", n => $"+{n} (from {SiphonFx.Drum})" ),
+			S( SkillId.Bloodthirst, kraken, 1, 1, "Bloodthirst", "heal", Green, $"More of the drain heals you (up to {SiphonFx.HealCap:0} a second).", n => $"{Pct( SiphonFx.HealShare + SiphonFx.BloodthirstPer * n )} of it" ),
+			S( SkillId.BarbedSuckers, kraken, 1, 1, "Barbed Suckers", "barbed", Pink, "Ripping suckers out hurts more.", n => $"+{Pct( SiphonFx.BarbedPer * n )} (from {SiphonFx.RipDamage:0} each)" ),
+			S( SkillId.SpreadingSuckers, kraken, 1, 2, "Spreading Suckers", "suckerspread", Lime, "A sucker on a dying enemy jumps to the nearest one.", n => $"{SiphonFx.SpreadRange( n ):0} m", max: 3 ),
+			S( SkillId.Yank, kraken, 1, 2, "Yank", "towline", Sky, "Ripping pulls enemies harder toward you.", n => $"+{Pct( SiphonFx.YankPer * n )}" ),
+			S( SkillId.FeedingFrenzy, kraken, 1, 3, "Feeding Frenzy", "frenzy", Gold, $"Ripping {SiphonFx.FrenzyNeeds} or more suckers at once heals you to full.", n => $"{SiphonFx.FrenzyCooldown( n ):0} s cooldown", max: 3 ),
 			// ---- Kraken-Bot: core (Abyss) ----
 			S( SkillId.LongLeap, kraken, 2, 0, "Long Leap", "spring", Green, "Longer vault.", n => $"+{Pct( KrakenFx.LongLeapPer * n )}" ),
 			S( SkillId.QuickRecoil, kraken, 2, 0, "Quick Recoil", "jets", Sky, "Cheaper vault.", n => $"-{Pct( KrakenFx.QuickRecoilPer * n )}" ),
 			S( SkillId.CrashLanding, kraken, 2, 1, "Crash Landing", "softlanding", Orange, "Vault landings slam and toss small enemies.", n => $"{KrakenFx.CrashDamage( n ):0} in {KrakenFx.CrashRadius:0.0} m" ),
 			S( SkillId.ThickHide, kraken, 2, 1, "Thick Hide", "plating", Steel, "More max health.", n => $"+{SkillFx.PlatingPer * n:0}" ),
 			S( SkillId.DoubleJump, kraken, 2, 2, "Double Jump", "sealegs", Teal, $"Vault again in midair, {Pct( KrakenFx.AirVaultDiscount )} cheaper.", n => $"{n} extra", max: 3 ),
-			S( SkillId.Anchored, kraken, 2, 2, "Anchored", "shield", Blue, "Take less damage while swinging.", n => $"-{Pct( KrakenFx.AnchoredPer * n )}" ),
+			S( SkillId.BottomFeeder, kraken, 2, 2, "Bottom Feeder", "bottomfeeder", Red, $"Vault landings stick a sucker on every enemy close by.", n => $"in {SiphonFx.FeederRadius( n ):0.0} m", max: 3 ),
 			S( SkillId.CallOfTheDeep, kraken, 2, 3, "Call of the Deep", "kraken", Violet, $"Vaults call a giant tentacle that slams where you land ({KrakenFx.CallCooldown:0} s cooldown).", n => $"{KrakenFx.CallDamage( n ):0} in {KrakenFx.CallRadius:0.0} m", max: 3 ),
+			// ---- Captain-Bot: Anchor Flail (Kraken-Bot's until 12/11, user's ask: every point moved over) ----
+			S( SkillId.IronWeight, captain, 1, 0, "Iron Weight", "cannonball", Steel, "Anchor hits harder.", n => $"+{Pct( KrakenFx.IronWeightPer * n )}" ),
+			S( SkillId.LongChain, captain, 1, 0, "Long Chain", "chain", Teal, "Longer cast, bigger anchor swing.", n => $"+{KrakenFx.LongChainPer * n:0} m, +{Pct( KrakenFx.SwingBoxBase - 1f + KrakenFx.LongChainSwingPer * n )} hit box" ),
+			S( SkillId.Broadside, captain, 1, 1, "Broadside", "heavyhitter", Orange, "Wider swing, more knockback.", n => $"+{KrakenFx.BroadsidePer * n:0}°, +{Pct( KrakenFx.BroadsideKnockPer * n )}" ),
+			S( SkillId.QuickHaul, captain, 1, 1, "Quick Haul", "quickcharge", Blue, "Faster swing and cast.", n => $"-{Pct( KrakenFx.QuickHaulPer * n )}" ),
+			S( SkillId.BarnacleCrust, captain, 1, 2, "Tetanus Bleed", "barbed", Lime, $"Anchor hits give enemies a rusty bleed ({KrakenFx.BarnacleTime:0} s, +{KrakenFx.BarnacleTimePer:0.0} s a rank).", n => $"{KrakenFx.BarnaclePer * n:0}/s, {KrakenFx.BarnacleTimeAt( n ):0.0} s" ),
+			S( SkillId.AnchorUndertow, captain, 1, 2, "Undertow", "undertow", Sky, "The cast drags what it hits back with it.", n => $"{Pct( KrakenFx.UndertowPull( n ) )} pull" ),
+			S( SkillId.SunkenShip, captain, 1, 3, "Sunken Ship", "leviathan", Gold, $"Right click slams the anchor down where you aim ({KrakenFx.SinkCooldown:0} s cooldown).", n => $"{KrakenFx.SinkDamage( n ):0} in {KrakenFx.SinkRadius:0} m", max: 3 ),
+			// ---- Captain-Bot: Chain Shot ----
+			S( SkillId.HeavyShot, captain, 0, 0, "Heavy Shot", "cannonball", Steel, "Each ball hits harder.", n => $"+{Pct( CaptainFx.HeavyShotPer * n )}" ),
+			S( SkillId.PowderMonkey, captain, 0, 0, "Powder Monkey", "reload", Blue, "Faster loading and reloads.", n => $"-{Pct( CaptainFx.PowderMonkeyPer * n )}" ),
+			S( SkillId.LongTether, captain, 0, 1, "Long Tether", "chain", Teal, "The second ball reaches farther for its target.", n => $"{CaptainFx.TetherReach( n ):0.#} m (from {CaptainFx.TetherReach( 0 ):0} m)" ),
+			S( SkillId.HogTied, captain, 0, 1, "Hog-Tied", "bola", Orange, "The chain ties up the enemies it joins.", n => $"held {CaptainFx.HogTiedTime( n ):0.00} s" ),
+			S( SkillId.PowderKeg, captain, 0, 2, "Powder Keg", "explosive", Red, "Each ball explodes where it hits.", n => $"{CaptainFx.KegDamage( n ):0} in {CaptainFx.KegRadius:0.0} m" ),
+			S( SkillId.SkipShot, captain, 0, 2, "Skip Shot", "ricochet", Sky, $"The pair skips on to more enemies ({Pct( CaptainFx.SkipShare )} damage a skip).", n => $"{n} more", max: 3 ),
+			S( SkillId.Cannonade, captain, 0, 3, "Cannonade", "cannonade", Gold, "Every few shots fires a fan of three chain shots.", n => $"every {CaptainFx.CannonadeEvery( n )} shots", max: 3 ),
+			// ---- Captain-Bot: core (Admiralty) ----
+			S( SkillId.DeepDraft, captain, 2, 0, "Deep Draft", "anchordrop", Steel, "Drop Anchor slams harder.", n => $"+{Pct( CaptainFx.DeepDraftPer * n )}" ),
+			S( SkillId.BrassButtons, captain, 2, 0, "Brass Buttons", "buttons", Gold, "More max health.", n => $"+{SkillFx.PlatingPer * n:0}" ),
+			S( SkillId.ManOverboard, captain, 2, 1, "Man Overboard", "upheaval", Orange, "The slam throws enemies higher and they land dazed.", n => $"+{Pct( CaptainFx.OverboardPer * n )}, {CaptainFx.OverboardDaze( n ):0.0} s" ),
+			S( SkillId.QuickMoor, captain, 2, 1, "Quick Moor", "quickcharge", Sky, "Drop Anchor costs less power.", n => $"-{Pct( CaptainFx.QuickMoorPer * n )}" ),
+			S( SkillId.Anchored, captain, 2, 2, "Anchored", "shield", Blue, "Take less damage while swinging the anchor.", n => $"-{Pct( KrakenFx.AnchoredPer * n )}" ),
+			S( SkillId.ShipsBell, captain, 2, 2, "Ship's Bell", "bell", Teal, "The plunge rings a bell that drags enemies to where you land.", n => $"from {CaptainFx.BellRange( n ):0} m" ),
+			S( SkillId.FireAtWill, captain, 2, 3, "Fire at Will", "broadside", Red, "Each Drop Anchor fires chain shots at the nearest enemies.", n => $"{n} shot{(n > 1 ? "s" : "")}", max: 3 ),
 		};
 	}
 

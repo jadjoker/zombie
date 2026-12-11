@@ -21,7 +21,7 @@ public partial class MainMenu : CanvasLayer
 	LineEdit nameBox, address;
 	Label status;
 	readonly HashSet<Node3D> hidden = new();
-	bool inSettings, joining;
+	bool inSettings, joining, planetFramed;
 	float time;
 
 	public static MainMenu Find( SceneTree tree ) => tree.Root.FindChild( "MainMenu", true, false ) as MainMenu;
@@ -164,6 +164,7 @@ public partial class MainMenu : CanvasLayer
 		if ( !open && sign is not null && IsInstanceValid( sign ) ) { sign.QueueFree(); sign = null; }
 		if ( open ) HideGuns();
 		else { foreach ( var g in hidden ) if ( IsInstanceValid( g ) ) g.Visible = true; hidden.Clear(); }
+		if ( !open && planetFramed ) { NightSky.Current?.Frame( null ); planetFramed = false; }
 		GetTree().Paused = open && !Net.Online;
 		Input.MouseMode = open ? Controls.MenuMouse : Input.MouseModeEnum.Captured;
 		joining = false;
@@ -253,6 +254,13 @@ public partial class MainMenu : CanvasLayer
 			var view = dock.MenuView( time * 0.5f );
 			view.Basis = new Basis( Vector3.Up, ViewTurn ) * view.Basis;
 			camera.GlobalTransform = view;
+			// The dock's gas giant, framed in the open sky above the dock (it sits off the edge of this view otherwise).
+			if ( !planetFramed && NightSky.Current is { } sky )
+			{
+				var screen = camera.GetViewport().GetVisibleRect().Size;
+				sky.Frame( camera.ProjectRayNormal( new Vector2( screen.X * 0.66f, screen.Y * 0.2f ) ) );
+				planetFramed = true;
+			}
 			if ( sign is not null && IsInstanceValid( sign ) )
 			{
 				sign.Hold( view, (float)delta );

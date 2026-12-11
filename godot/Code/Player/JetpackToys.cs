@@ -483,6 +483,7 @@ void fragment() {
 	void ToySkills( float dt )
 	{
 		if ( controller.Robot.Vault ) KrakenSkills( dt );
+		if ( controller.Robot.DropAnchor ) CaptainSkills( dt );
 		if ( Rolling )
 		{
 			if ( !HoldingRoll ) rollLeft -= dt;

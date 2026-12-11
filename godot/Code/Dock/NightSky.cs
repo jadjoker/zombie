@@ -13,7 +13,17 @@ public partial class NightSky : Node
 	/// <summary> And from underwater: enough fog that the far murk still swallows the sky, little enough that the surface window and the far ridges show. </summary>
 	const float UnderFog = 0.55f;
 	Godot.Environment env;
+	ShaderMaterial mat;
 	float surface, underwaterFog;
+	static readonly Vector3 PlanetHome = new( -0.78f, 0.19f, 0.58f );
+	/// <summary> The dock's sky, while there is one. </summary>
+	public static NightSky Current { get; private set; }
+
+	/// <summary> Puts the gas giant along `dir` (the title screen frames it above the dock), or back where it lives (null). </summary>
+	public void Frame( Vector3? dir ) => mat?.SetShaderParameter( "planet_dir", dir ?? PlanetHome );
+
+	public override void _EnterTree() => Current = this;
+	public override void _ExitTree() { if ( Current == this ) Current = null; }
 
 	public static NightSky Add( Node parent, float surfaceY )
 	{
@@ -26,7 +36,7 @@ public partial class NightSky : Node
 	{
 		env = GetTree().Root.FindChildren( "*", "WorldEnvironment", true, false ).OfType<WorldEnvironment>().FirstOrDefault()?.Environment;
 		if ( env is null ) { SetProcess( false ); return; }
-		var mat = new ShaderMaterial { Shader = Code };
+		mat = new ShaderMaterial { Shader = Code };
 		if ( env.Sky?.SkyMaterial is ProceduralSkyMaterial old )
 		{
 			mat.SetShaderParameter( "murk_top", old.SkyTopColor );

@@ -126,7 +126,7 @@ public partial class Jetpack : Node
 		using var remoteSounds = Sfx.Remote( controller );   // online: another player's robot is heard where it is
 		var dt = (float)delta;
 		if ( hitStopUntil > 0 && Clock.Real >= hitStopUntil ) { Engine.TimeScale = 1f; hitStopUntil = 0; }
-		if ( !CanAct ) { Thrusting = false; Charging = false; Charge = 0f; return; }
+		if ( !CanAct ) { Thrusting = false; Charging = false; Charge = 0f; if ( Dropping ) EndDrop(); return; }
 
 		var airborne = !controller.IsOnGround && controller.TimeSinceGrounded > ThrustDelay;
 		var wantThrust = (controller.In.Pressed( "jump" ) || TestHold) && airborne && !(movement?.IsFloating ?? false) && !(movement?.IsMantling ?? false);
@@ -205,6 +205,7 @@ public partial class Jetpack : Node
 			else if ( pressed && robot.Ride ) TryRide();
 			else if ( pressed && robot.Truck ) TryTruck();
 			else if ( pressed && robot.Vault ) TryVault();
+			else if ( pressed && robot.DropAnchor ) TryDropAnchor();
 			return;
 		}
 		if ( !Charging && pressed && !Surging )

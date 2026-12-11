@@ -92,9 +92,9 @@ def barrel():
         rr = r * (1.0 + 0.14 * (1 - t * t)) + 0.006
         bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=0.012, major_segments=32, minor_segments=8, location=(0, 0, z))
         parts.append(done(bpy.context.active_object, iron))
-    # Lid: a slightly inset disc with a bung.
+    # Lid: a disc standing 8 mm proud of the staves (flush, it z-fought and flickered, #27), with a bung.
     for s in (-1, 1):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r * 0.92, depth=0.02, location=(0, 0, s * (h / 2 - 0.01)))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r * 0.92, depth=0.02, location=(0, 0, s * (h / 2 - 0.002)))
         parts.append(done(bpy.context.active_object, iron, 0.004))
     bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.04, depth=0.03, location=(0.12, 0, h / 2 + 0.005))
     parts.append(done(bpy.context.active_object, wood, 0.004))

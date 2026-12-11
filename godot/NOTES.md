@@ -207,6 +207,7 @@ line here with every change.
   (drop more .mp3 or .ogg files in and they join; playtest 12/3: the three old songs are gone, the user's own
   `dock_song.mp3` is the only one and repeats when it ends; replaced by the user's new version 12/4), on its own `Music` bus with the pause menu's Music volume slider (0 to 50%, `GameSettings.MusicMax`; 12/4, the old 100% was too loud, so the old 50% is now the top; default 35%); the
   dock builds the radio model (`Tools/blender/dock_props.py`, `DOCK_ONLY=radio`) on the hut table and starts it. Test: `--radio`.
+  The dock's floating barrels (`dock_props.py` barrel): the iron lids stand 8 mm proud of the staves (12/11: flush, they z-fought and flickered; the glb was patched in place, the script matches). The alien drums' end rims stand 2 cm proud of the ends for the same reason.
   Boss song (12/7, the user's track, new version 12/8 `assets/boss_music/boss_song.mp3`, kept out of `assets/music` so it never shuffles in):
   while any boss with a health bar lives (`HudOverlays.BossUp`, the same bosses as the bars, looked at 4 times a second)
   the radio fades out (`Radio.RadioOut` 1 s) and pauses in place, and the boss song fades in (`BossIn` 1.5 s) on a loop.
@@ -245,7 +246,7 @@ line here with every change.
   pass (`stylize_compute`) saw the stilts under it; `depth_draw_always` fixes it. The blocky squares in the foam and glow (there
   before too) were `hash21` running out of float precision far from the origin; it wraps the cell index (mod 289) first.
   Sky (user's ask): `Dock/NightSky.cs` swaps the level's murk-only sky for `night_sky.gdshader` (two star layers, a galaxy band
-  with dust lanes, a teal aurora low on one side, a ringed gas giant at `planet_dir`, a moon at the level's light). Underwater it
+  with dust lanes, a teal aurora low on one side, a ringed gas giant at `planet_dir`, `planet_radius` 0.06 (12/11: half the old size, user's ask), a moon at the level's light). Underwater it
   draws the level's murk gradient (same maths as the procedural sky) with what lies past the fog (`under()`, user's ask): the
   surface overhead as a rippled Snell's window (about 49 degrees round straight up) with the moon in it and a bright rim, light
   rays fanning down, a hazy far range and a darker near range of ridges and spires on the horizon, a dark deep with faint specks.
@@ -839,7 +840,7 @@ line here with every change.
   `fry_sizzle`/`fry_start` remade as water thrown into hot oil, `spatter`; later 12/4 soft clipped (`dense`) and played at 0.6/0.7 so it carries over the music), `mallet_*`, `spatula_flip`, `flambe`, `meal_*`, `truck_*`, `grease_burn`; both tests check each one played and had a file. Tests:
   `--eelbot`, `--chefbot` (each prints its damage a second on paper); `--netrobots` runs the beam, ride, fryer and mallet
   from the joiner.
-- Kraken-Bot (robot 10, issue #52; 250 health, `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,
+- Kraken-Bot (robot 10, issue #52; 225 health (12/11, was 250), `Paint` "Kraken": maroon hide with pale sucker rings, `SuckerTexture`,
   brass trim; picked with 0). Numbers in `KrakenFx` (`Weapons/KrakenFx.cs`), models `KrakenModels` (`KrakenTentacle`,
   `KrakenFlail`). Octopus Gun (slot 1, `Weapons/KrakenBot.cs`): left click Grip (12/5, user's ask; replaced the Swat): hold left
   click and the tentacle shoots out (`GripReachSpeed` 45 m/s) to one mob, auto aimed (`TryGrip`: the throwable mob
@@ -874,7 +875,7 @@ line here with every change.
   long, low body (shark, fish, ray, crab) is wrapped round its length, over the back and under the belly; a tall one
   round the waist. The band is 40% of the body, so the head and tail stay out; those swell up like balloons (half
   again at full pressure, wobbling) and are pushed out of the ends, the middle is pinched thin (`Deform`, after the
-  mob poses, since a mob's rig copies only its rotation). Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`; the anchor has small rust spots, `KrakenModels.Rust`, user's ask 12/10):
+  mob poses, since a mob's rig copies only its rotation). 12/11 (user's ask): the Anchor Flail and its whole tree moved to Captain-Bot (below; the text here still describes it), and Kraken-Bot's slot 2 is the Siphon Gun. Anchor Flail (slot 2, `Weapons/KrakenAnchor.cs`; the anchor has small rust spots, `KrakenModels.Rust`, user's ask 12/10):
   left click a slow swing (90, 12/10; 87 12/8; 83 12/5; 100 degrees, `SwingCooldown` 1.44 s with wind up 0.288 and strike 0.211, 4% faster 12/10 (1.5 s, user's ask 12/4); the robot moves at `SwingMoveScale` 0.85 through the wind up, strike and follow, eased, `AnchorSwingSlow`, user's ask 12/6: more open) with the anchor drawn in the world
   where the sweep is; right click Cast Anchor (12 m out at 30 m/s, 50 out and 30 back, Undertow drags what it hit back
   in); once Sunken Ship is learned right click is only that (12/4; a click while it cools down clanks) (capstone: arcs
@@ -902,12 +903,36 @@ line here with every change.
   hidden (its glowing tip showed as a blue line between the gun and the arm, 12/4). Call of the Deep rises with a Tentacle Vault, follows it and crashes down where the robot lands
   (`KrakenCall.Summon( follow )`, `Track`, `Land`). A "purple oval" chasing a player is Poseidon's whirlpool
   (`PoseidonVortex`), not a Kraken move.
+- Siphon Gun (Kraken-Bot slot 2, 12/11, `Weapons/KrakenSiphon.cs`, numbers `SiphonFx`, model `SiphonModels`): left click fires
+  sucker darts (8 each, 4 a drum, 3/s, 1.6 s reload); a dart that hits sticks a `Sucker` (up to 3 of yours a mob) that drains
+  8/s for 8 s, half of it healing you, at most `HealCap` 20/s from all suckers (so crowds can't make it unkillable). Suckers are
+  top level and follow their part (`Anchor`, `Follow`): when the part is shot off they move to the nearest part left, or drop.
+  Right click Rip: every sucker comes out for 35 each and pulls the mob toward you. Leech tree: Deep Suckers, Big Drum,
+  Bloodthirst, Barbed Suckers, Spreading Suckers (a dying mob's sucker jumps on), Yank, Feeding Frenzy (rip 6+ at once: full
+  heal, 35 s cooldown less 5 a rank). Core: Bottom Feeder (replaced Anchored) sticks a sucker on every enemy near a vault
+  landing. Heals only on the owner's machine; drains are hits, so online they go through `NetCreatures.Intercept`.
+  Tests: `--krakenbot` siphon section, `--netrobots` "siphon" step.
+- Captain-Bot (robot 11, id `captainbot`, 12/11, user's ask: split from Kraken-Bot; 225 health, `Paint` "Captain": navy
+  with gold pinstripes, `PinstripeTexture`; uniform in `Player/PlayerRigCaptain.cs`: peaked cap (sits down over the crown,
+  2.6 in lower and 8% smaller after the first look), epaulettes, shirt and tie, gold buttons, aiguillette, cuffs; the picker
+  dance is a hornpipe). Numbers in `CaptainFx` (`Weapons/CaptainBot.cs`). Chain Shot Cannon (slot 1): two spinning iron balls
+  on a chain (`ChainShot`, 40 a ball, 4 a load, 1.25/s, 2 s reload) home on the enemy nearest the crosshair; after the first
+  hit the chain swings the second ball into the nearest other enemy in `TetherReach` (or round the same one again for half).
+  Chain Shot tree: Heavy Shot, Powder Monkey, Long Tether, Hog-Tied (holds the pair it joins), Powder Keg (each ball explodes),
+  Skip Shot (skips on to more, 70% a skip), Cannonade (every few shots a fan of three). Anchor Flail (slot 2) and the whole
+  Anchor tree came from Kraken-Bot (ids unchanged). Drop Anchor on mouse 4 (`Player/JetpackCaptain.cs`, 30 power): a hop,
+  then a plunge at 28 m/s; the landing hits 70 in 3.2 m, throws or staggers. Admiralty tree: Deep Draft, Brass Buttons
+  (health), Man Overboard (higher throw and daze), Quick Moor, Anchored (moved from Kraken), Ship's Bell (rung at the hop,
+  drags enemies to the landing spot), Fire at Will (chain shots at the nearest enemies on landing, `FreeChainShot`).
+  Online: every machine runs the cannon and the drop; hits go through `NetCreatures.Intercept`. Tests: `--captainbot`,
+  `--netrobots` steps "chainshot", "anchor", "dropanchor" (the joiner is Captain-Bot there).
 - Third person poses for the mouse 4 moves (`Player/PlayerRigMoves.cs`, hooked into `PlayerRig.PlaceFrame` and `Pose`):
   the grapple reaches along the line, the Eel-Bot's ride flies superman, the roll tucks into a ball that rolls along the ground. The Pinball-Bot's third person guns
   flip and squash like the ones in view (`PinballParts`). Test: `--moveposes` (shots need a window; it slows time).
 - The main menu (issue 49, `Game/MainMenu.cs`): opens once a launch on the dock (`DockHouse.MenuView`): Single player (the robots),
   Multiplayer (name, host, join, then the robots), Settings (the pause menu's page), Quit. `ClassPicker.IsOpen` covers it too, so
   everything that waits for the picker waits for it. The picker's Back and the pause menu's Main menu return to it. Test: `--mainmenu`.
+  12/11 (user's ask): the dock's stars and planet show behind the title: `NightSky.Frame` points the planet up and right of the view while it is open, `Frame( null )` puts it back.
   The look (user's ask 12/3, the game to be called NO DUMPING; lore: aliens dumped radioactive garbage in our water, the robots clean
   it up): a close-up NO DUMPING sign (`Game/NoDumpingSign.cs`, built in code: glowing cream enamel, red border and header, "violators
   will be liquidated", rusty bolts, alien goo dripping over the top, a pier post) held left of the camera with a slow sway, the view

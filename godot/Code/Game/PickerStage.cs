@@ -229,6 +229,14 @@ public partial class PickerTank : Node3D
 			pelvisRest = skeleton.GetBoneRest( Pelvis ).Origin;
 			pelvisParent = skeleton.GetBoneGlobalRest( skeleton.GetBoneParent( Pelvis ) ).Basis.Orthonormalized();
 		}
+		// Captain-Bot wears its uniform here too. The rig's gear is built facing -Z; this model faces +Z.
+		if ( skeleton is not null && robot.Paint == "Captain" )
+		{
+			var rigFrame = new Transform3D( model.Basis * (new Basis( Vector3.Up, MathF.PI ) * Basis.FromScale( Vector3.One * 2.54f )).Inverse(), model.Position );
+			var k = rigFrame.AffineInverse() * model.Transform * (model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform);
+			var into = new List<Node>();
+			PlayerRig.DressCaptain( ( bone, offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, into ) );
+		}
 
 		// The glass, a faint charge in the water, rings of light sweeping up and bubbles.
 		var glass = new StandardMaterial3D
@@ -386,6 +394,7 @@ public partial class PickerTank : Node3D
 			"chefbot" => Stir( b ),
 			"pinballbot" => Flippers( b ),
 			"krakenbot" => Tentacles( b ),
+			"captainbot" => Hornpipe( b ),
 			_ => Groove( b ),
 		};
 	}
@@ -496,6 +505,26 @@ public partial class PickerTank : Node3D
 			Sway = 0.05f * Sin( w * 2f ), HipRoll = 0.1f * Sin( w * 2f ), SpineRoll = -0.14f * Sin( w * 2f - 0.1f ), HeadRoll = 0.16f * Sin( w * 2f - 0.2f ),
 			Drop = 0.03f * OnBeat( b ), HeadPitch = -0.15f,
 		};
+	}
+
+	/// <summary> Captain-Bot: a sailor's hornpipe, arms folded and heels kicking, and every eight beats a salute. </summary>
+	static Pose Hornpipe( float b )
+	{
+		var kick = Sin( b * 0.5f );
+		var jig = new Pose
+		{
+			LFwd = 1.1f, LOut = -0.35f, LElbow = 2.1f, RFwd = 1.05f, ROut = -0.3f, RElbow = 2.2f,
+			LKick = 0.4f * MathF.Max( 0f, kick ), RKick = 0.4f * MathF.Max( 0f, -kick ),
+			Hop = 0.03f * OnBeat( b ), HipRoll = 0.06f * kick, SpineRoll = -0.05f * kick, HeadPitch = -0.08f, HeadRoll = 0.08f * kick,
+		};
+		var salute = new Pose
+		{
+			LFwd = 0.05f, LOut = 0.08f, LElbow = 0.1f, RFwd = 1.5f, ROut = 1.05f, RElbow = 2.45f, RTwist = 0.4f,
+			HeadPitch = -0.12f, HeadYaw = -0.08f, SpinePitch = -0.05f,
+		};
+		var u = b % 8f;
+		var t = u < 6f ? 0f : Smooth( MathF.Min( (u - 6f) / 0.35f, (8f - u) / 0.35f ) );
+		return Pose.Lerp( jig, salute, t );
 	}
 
 	// ---- posing the skeleton ----

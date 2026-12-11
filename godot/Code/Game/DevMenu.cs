@@ -1059,6 +1059,7 @@ public static class CharacterSkins
 		"Chef" => new Color( 1f, 0.55f, 0.15f ),   // the fryer's flame
 		"Pinball" => new Color( 1f, 0.3f, 0.85f ), // neon pink
 		"Kraken" => new Color( 0.86f, 0.66f, 0.3f ), // brass
+		"Captain" => new Color( 1f, 0.82f, 0.35f ), // gold braid
 		_ => new Color( 0.3f, 1f, 0.9f ),
 	};
 }

@@ -64,7 +64,7 @@ public partial class Jetpack
 		if ( n <= 0 || Clock.Now - callAt < KrakenFx.CallCooldown ) return;
 		if ( pendingCall is not null && GodotObject.IsInstanceValid( pendingCall ) && pendingCall.Waiting ) { pendingCall.Track( KrakenFx.Ground( controller, controller.GlobalPosition ), forward ); return; }   // a second (air) vault keeps the same one
 		callAt = Clock.Now;
-		var weapon = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.OctoGun || w.Anchor );
+		var weapon = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.OctoGun || w.Siphon );
 		pendingCall = KrakenCall.Summon( controller, weapon, KrakenFx.Ground( controller, controller.GlobalPosition ), forward, KrakenFx.CallDamage( n ) * (weapon?.UpgradeScale ?? 1f), true );
 	}
 
@@ -94,11 +94,12 @@ public partial class Jetpack
 		VaultLanded = Clock.Now;
 		if ( pendingCall is not null && GodotObject.IsInstanceValid( pendingCall ) ) pendingCall.Land( KrakenFx.Ground( controller, controller.GlobalPosition ) );
 		pendingCall = null;
+		BottomFeeder();
 		var n = Skill( SkillId.CrashLanding );
 		if ( n <= 0 ) return;
 		KrakenFx.Crashes++;
 		var at = controller.GlobalPosition;
-		var weapon = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.OctoGun || w.Anchor );
+		var weapon = controller.GetChildren().OfType<PlayerWeapon>().FirstOrDefault( w => w.OctoGun || w.Siphon );
 		var scale = weapon?.UpgradeScale ?? 1f;
 		foreach ( var c in KrakenFx.Near( at + Vector3.Up * 0.5f, KrakenFx.CrashRadius ) )
 		{
@@ -112,5 +113,15 @@ public partial class Jetpack
 		SeaStir.SiltRing( at, 0.6f );
 		Sfx.Play( "anchor_slam", at, 0.8f, 0.8f );
 		Juice?.Shake( 0.35f );
+	}
+
+	/// <summary> Bottom Feeder (Abyss tree): a vault landing sticks a Siphon sucker on every enemy close by. </summary>
+	void BottomFeeder()
+	{
+		var n = Skill( SkillId.BottomFeeder );
+		if ( n <= 0 ) return;
+		var at = controller.GlobalPosition;
+		foreach ( var c in KrakenFx.Near( at + Vector3.Up * 0.5f, SiphonFx.FeederRadius( n ) ) )
+			if ( Sucker.StickNear( controller, c, at + Vector3.Up * 0.5f ) is not null ) SiphonFx.Fed++;
 	}
 }

@@ -1028,6 +1028,141 @@ def greasetrail():
     circle(d, 92, 80, 6, fill=W)
     return img
 
+
+# ---- Captain-Bot and the Kraken-Bot's Siphon Gun ----
+IRON = (60, 62, 70, 255)
+GOLDC = (245, 195, 65, 255)
+NAVY = (30, 40, 90, 255)
+PINK = (245, 180, 185, 255)
+BLOOD = (200, 20, 35, 255)
+
+
+def bola():
+    # Two iron balls on a chain wrapped round a crab's legs.
+    img, d = badge((150, 110, 70))
+    line(d, [(30, 48), (50, 70), (64, 62), (78, 70), (98, 48)], 5, GOLDC)
+    for x in (34, 54, 74, 94):
+        line(d, [(x, 70), (x - 6, 100)], 6, (230, 90, 60, 255))
+    circle(d, 26, 42, 13, fill=IRON)
+    circle(d, 102, 42, 13, fill=IRON)
+    return img
+
+
+def cannonade():
+    # Three chain shots fanning out.
+    img, d = badge((200, 70, 50))
+    for a in (-0.45, 0.0, 0.45):
+        x0, y0 = 64, 104
+        x1, y1 = 64 + math.sin(a) * 70, 104 - math.cos(a) * 70
+        line(d, [(x0, y0), (x1, y1)], 4, (255, 220, 150, 255))
+        circle(d, x1 - 7, y1, 7, fill=IRON)
+        circle(d, x1 + 7, y1, 7, fill=IRON)
+    circle(d, 64, 104, 12, fill=IRON)
+    return img
+
+
+def buttons():
+    # A navy coat front with two rows of gold buttons.
+    img, d = badge((90, 110, 170))
+    poly(d, [(30, 24), (98, 24), (104, 110), (24, 110)], NAVY)
+    poly(d, [(50, 24), (78, 24), (64, 52)], W)
+    for y in (64, 82, 100):
+        circle(d, 50, y, 6, fill=GOLDC)
+        circle(d, 78, y, 6, fill=GOLDC)
+    return img
+
+
+def anchor_shape(d, x, y, s=1.0, fill=W, w=7):
+    line(d, [(x, y - 34 * s), (x, y + 30 * s)], w, fill)
+    line(d, [(x - 16 * s, y - 22 * s), (x + 16 * s, y - 22 * s)], w, fill)
+    circle(d, x, y - 40 * s, 7 * s, outline=fill, width=4)
+    line(d, [(x - 30 * s, y + 8 * s), (x - 24 * s, y + 24 * s), (x, y + 32 * s), (x + 24 * s, y + 24 * s), (x + 30 * s, y + 8 * s)], w, fill)
+
+
+def anchordrop():
+    # An anchor plunging onto the floor, the floor cracking.
+    img, d = badge((70, 110, 200))
+    anchor_shape(d, 64, 50, 0.8)
+    d.rectangle((p(14, 98), p(114, 114)), fill=(160, 120, 70, 255))
+    for x0, x1 in ((64, 40), (64, 88), (64, 64)):
+        line(d, [(x0, 98), ((x0 + x1) / 2, 104), (x1, 112)], 3, DARK)
+    for x in (28, 100):
+        line(d, [(x, 84), (x + (8 if x < 64 else -8), 92)], 4, W)
+    return img
+
+
+def bell():
+    # A ship's bell ringing.
+    img, d = badge((40, 170, 170))
+    poly(d, [(48, 36), (80, 36), (92, 86), (36, 86)], GOLDC)
+    d.ellipse((p(32, 80), p(96, 94)), fill=GOLDC)
+    circle(d, 64, 98, 7, fill=IRON)
+    line(d, [(64, 22), (64, 36)], 6, IRON)
+    for r in (0, 1):
+        line(d, [(24 - r * 8, 50), (18 - r * 8, 64), (24 - r * 8, 78)], 4, W)
+        line(d, [(104 + r * 8, 50), (110 + r * 8, 64), (104 + r * 8, 78)], 4, W)
+    return img
+
+
+def broadside():
+    # A row of cannons firing.
+    img, d = badge((210, 60, 50))
+    d.rectangle((p(16, 74), p(112, 108)), fill=(130, 80, 40, 255))
+    for x in (34, 64, 94):
+        d.rectangle((p(x - 10, 60), p(x + 10, 74)), fill=IRON)
+        poly(d, [(x - 8, 58), (x, 30), (x + 8, 58)], (255, 200, 60, 255))
+        poly(d, [(x - 4, 58), (x, 42), (x + 4, 58)], W)
+    return img
+
+
+def sucker_shape(d, x, y, r):
+    circle(d, x, y, r, fill=PINK)
+    circle(d, x, y, r * 0.62, fill=(200, 120, 130, 255))
+    circle(d, x, y, r * 0.3, fill=(90, 30, 40, 255))
+
+
+def sucker():
+    # A pale sucker with a dart through it, dripping.
+    img, d = badge((150, 40, 60))
+    sucker_shape(d, 62, 62, 30)
+    line(d, [(96, 28), (74, 50)], 6, IRON)
+    poly(d, [(102, 22), (90, 28), (96, 34)], W)
+    for x in (54, 70):
+        poly(d, [(x - 5, 96), (x, 112), (x + 5, 96)], BLOOD)
+    return img
+
+
+def suckerspread():
+    # One sucker jumping to two others.
+    img, d = badge((170, 60, 90))
+    sucker_shape(d, 40, 82, 18)
+    sucker_shape(d, 92, 40, 14)
+    sucker_shape(d, 96, 92, 14)
+    arrow(d, 56, 72, 80, 48, 5, 10)
+    arrow(d, 58, 84, 80, 90, 5, 10)
+    return img
+
+
+def frenzy():
+    # A heart with a blood drop: the Feeding Frenzy heal.
+    img, d = badge((200, 40, 50))
+    circle(d, 50, 54, 20, fill=W)
+    circle(d, 78, 54, 20, fill=W)
+    poly(d, [(31, 60), (97, 60), (64, 104)], W)
+    poly(d, [(56, 66), (64, 50), (72, 66)], BLOOD)
+    circle(d, 64, 70, 8, fill=BLOOD)
+    return img
+
+
+def bottomfeeder():
+    # A tentacle slapping the floor, suckers springing off it.
+    img, d = badge((110, 40, 80))
+    d.rectangle((p(14, 98), p(114, 114)), fill=(160, 120, 70, 255))
+    line(d, [(64, 24), (58, 50), (66, 74), (64, 96)], 14, (150, 40, 60, 255))
+    for x, y in ((28, 70), (100, 70), (40, 44), (88, 44)):
+        sucker_shape(d, x, y, 9)
+    return img
+
 ICONS = {
     "deepmag": deepmag, "headhunter": headhunter, "overclock": overclock, "wideload": wideload, "pointblank": pointblank,
     "shellshuffle": shellshuffle, "kickback": kickback, "dragon": dragon, "limbripper": limbripper, "fullchoke": fullchoke,
@@ -1049,6 +1184,8 @@ ICONS = {
     "jackpot": jackpot, "multiball": multiball, "flipper": flipper, "combo": combo, "ramp": ramp, "highscore": highscore,
     "jiggle": jiggle, "softlanding": softlanding, "sweetspot": sweetspot,
     "overload": overload, "thunderhead": thunderhead, "stormtrail": stormtrail, "flambe": flambe, "chefskiss": chefskiss, "greasetrail": greasetrail,
+    "bola": bola, "cannonade": cannonade, "buttons": buttons, "anchordrop": anchordrop, "bell": bell, "broadside": broadside,
+    "sucker": sucker, "suckerspread": suckerspread, "frenzy": frenzy, "bottomfeeder": bottomfeeder,
 }
 
 if __name__ == "__main__":

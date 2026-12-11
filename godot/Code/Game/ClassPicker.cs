@@ -238,7 +238,7 @@ public partial class ClassPicker : CanvasLayer
 			name.VerticalAlignment = VerticalAlignment.Center;
 			Button Arrow( string text, int step )
 			{
-				var b = new Button { Text = text, Name = step < 0 ? "Back" : "On", CustomMinimumSize = new Vector2( 36, 36 ), FocusMode = Control.FocusModeEnum.None };
+				var b = new Button { Text = text, Name = step < 0 ? "Prev" : "Next", CustomMinimumSize = new Vector2( 36, 36 ), FocusMode = Control.FocusModeEnum.None };
 				b.Pressed += () => CycleSlot( s, step );
 				line.AddChild( b );
 				return b;

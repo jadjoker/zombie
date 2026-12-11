@@ -114,14 +114,14 @@ public partial class AutoTest
 		var endGap = IsInstanceValid( crab ) ? (crab.GlobalPosition - player.GlobalPosition).Flat().Length() : 0f;
 		GD.Print( $"[autotest] hookbot: harpoons {HookFx.Harpoons}, hits {HookFx.HarpoonHits}, reels {HookFx.Reels}, reeled in {HookFx.Reeled}; the crab {startGap:0.0} m -> {endGap:0.0} m, {before:0} -> {(IsInstanceValid( crab ) ? crab.Health.Current : 0f):0} hp" );
 		Check( HookFx.Reeled == 1 && endGap < 3.8f, $"the crab was not reeled in (it ended {endGap:0.0} m away)" );
-		// Barbed Hooks: a reeled enemy takes 5% more cutlass damage a point (user's ask).
+		// Barbed Hooks: a reeled enemy takes 5% more hook damage a point (user's ask).
 		if ( PlayerSkills.Of( player ) is { } hookSkills && IsInstanceValid( crab ) && !crab.IsDead )
 		{
 			hookSkills.Set( SkillId.Crusher, 5 );
 			var tender = HookFx.SwordScale( player, crab );
 			hookSkills.Set( SkillId.Crusher, 0 );
-			GD.Print( $"[autotest] hookbot: a reeled crab takes x{tender:0.00} cutlass damage with Barbed Hooks 5" );
-			Check( MathF.Abs( tender - 1.25f ) < 0.01f, $"a reeled crab took x{tender:0.00} cutlass damage with Barbed Hooks 5, not x1.25" );
+			GD.Print( $"[autotest] hookbot: a reeled crab takes x{tender:0.00} hook damage with Barbed Hooks 5" );
+			Check( MathF.Abs( tender - 1.25f ) < 0.01f, $"a reeled crab took x{tender:0.00} hook damage with Barbed Hooks 5, not x1.25" );
 		}
 		Check( !IsInstanceValid( crab ) || crab.IsDead || before - crab.Health.Current >= gun.Damage * 0.9f, "the harpoon did not hurt the crab it hooked" );
 		for ( var i = 0; i < 40 && gun.ActiveHarpoon is not null; i++ ) await Wait( 0.05f );
@@ -176,7 +176,7 @@ public partial class AutoTest
 		Check( gun.Ammo == 4 && gun.Reserve == 44, $"the reload left {gun.Ammo}/{gun.Reserve}, not 4/44" );   // 48 spare, 4 loaded
 		Check( opened > 30f && MathF.Abs( vmBarrels?.RotationDegrees.Y ?? 99f ) < 1f, "the barrels did not break open and shut again" );
 
-		// ---- The cutlass: a click is a swipe; clicks in a row swipe, swipe back, jab ----
+		// ---- The hook hand: a click is a slash; clicks in a row slash, backhand, hook and yank ----
 		var dummy = Crab( spot + ahead * 2.4f, 3000f );
 		await Wait( 0.8f );
 		Stand();
@@ -197,7 +197,7 @@ public partial class AutoTest
 			{
 				Engine.TimeScale = 0.001;
 				for ( var f = 0; f < 2; f++ ) await ToSignal( RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw );
-				await Shot( $"cutlass_{(k == 2 ? "jab" : k == 0 ? "swipe" : "swipe_back")}" );
+				await Shot( $"hook_{(k == 2 ? "yank" : k == 0 ? "slash" : "backhand")}" );
 				Engine.TimeScale = 0.08;
 			}
 		}
@@ -234,8 +234,24 @@ public partial class AutoTest
 		gun.TestSwing();
 		await Wait( 0.9f );
 		Check( gun.SwingStep == -1 && HookFx.Jabs == 1, "slow clicks went on into the jab" );
+		// The yank (user's ask 12/11): a crab the hook catches out at 3.8 m is dragged in to the robot's feet.
+		ClearCrabs();
+		var far = Crab( spot + ahead * 3.8f, 600f ); // light enough to pull (weight is max health)
+		await Wait( 0.8f );
+		Stand();
+		AimAt( far.GlobalPosition + Vector3.Up * 0.3f );
+		await Wait( 0.2f );
+		AimAt( far.GlobalPosition + Vector3.Up * 0.3f );
+		var farFrom = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
+		var yanked = HookFx.Yanked;
+		gun.TestYank();
+		for ( var i = 0; i < 150 && HookFx.Yanked == yanked; i++ ) await Wait( 0.02f );
+		await Wait( 0.3f );
+		var farTo = (far.GlobalPosition - player.GlobalPosition).Flat().Length();
+		GD.Print( $"[autotest] hookbot: the yank dragged a crab from {farFrom:0.0} m to {farTo:0.0} m (yanks {HookFx.Yanks}, done {HookFx.Yanked})" );
+		Check( HookFx.Yanked > yanked && farTo < farFrom - 1f, $"the hook's yank did not drag the crab in ({farFrom:0.0} m to {farTo:0.0} m)" );
 		// Third person: the strike goes from the robot along the crosshair (it was traced from the camera, 6.5 m back,
-		// and fell short of the robot itself), and the cutlass is drawn out along the aim.
+		// and fell short of the robot itself), and the hook hand goes out along the aim.
 		// A fresh crab at 2.4 m: the combo's hits can knock the old one back out of reach.
 		ClearCrabs();
 		dummy = Crab( spot + ahead * 2.4f, 3000f );
@@ -248,19 +264,19 @@ public partial class AutoTest
 		var before3p = dummy.Health.Current;
 		gun.TestSwing();
 		for ( var i = 0; i < 400 && !(gun.SwingStep == 0 && gun.SwingClock >= HookFx.SwipeHit + 0.02f); i++ ) await Wait( 0.001f );
-		var cutlass = GetTree().Root.FindChildren( "World Cutlass", "Node3D", true, false ).OfType<Node3D>().FirstOrDefault( c => c.IsVisibleInTree() );
+		var hookHand = player.FindChildren( "Hook Hand", "Node3D", true, false ).OfType<Node3D>().FirstOrDefault( c => c.IsVisibleInTree() );
 		var eye3p = player.EyeTransform.Origin;
 		var aimLine = player.EyeAngles.Forward;
-		var off = cutlass is null ? 99f : (cutlass.GlobalPosition - eye3p - aimLine * aimLine.Dot( cutlass.GlobalPosition - eye3p )).Length();
+		var off = hookHand is null ? 99f : (hookHand.GlobalPosition - eye3p - aimLine * aimLine.Dot( hookHand.GlobalPosition - eye3p )).Length();
 		for ( var i = 0; i < 100 && gun.Swinging; i++ ) await Wait( 0.02f );
-		GD.Print( $"[autotest] hookbot: third person swipe took {before3p - dummy.Health.Current:0}, cutlass {off:0.00} m off the aim line" );
+		GD.Print( $"[autotest] hookbot: third person swipe took {before3p - dummy.Health.Current:0}, hook {off:0.00} m off the aim line" );
 		Check( dummy.Health.Current < before3p - 1f, "a third person swipe at a crab 2.4 m ahead missed it" );
-		Check( off < 0.8f, $"the third person cutlass is {off:0.00} m off the aim line mid swipe" );
+		Check( off < 0.8f, $"the third person hook is {off:0.00} m off the aim line mid slash" );
 		player.ThirdPerson = false;
 		await Wait( 0.5f );
 		if ( shots is not null )
 		{
-			// The cutlass in third person, mid swipe, and the gun broken open.
+			// The hook in third person, mid slash, and the gun broken open.
 			player.ThirdPerson = true;
 			await Wait( 0.9f );
 			var side3p = new Angles( 0f, player.EyeAngles.Yaw, 0f ).Forward;
@@ -272,8 +288,7 @@ public partial class AutoTest
 			for ( var i = 0; i < 400 && !(gun.SwingStep == 0 && gun.SwingClock >= HookFx.SwipeHit); i++ ) await Wait( 0.001f );
 			Engine.TimeScale = 0.001;
 			for ( var f = 0; f < 2; f++ ) await ToSignal( RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw );
-			await Shot( "cutlass_3p" );
-			foreach ( var cut in GetTree().Root.FindChildren( "World Cutlass", "Node3D", true, false ).OfType<Node3D>() ) GD.Print( $"[autotest] hookbot: third person cutlass shown {cut.IsVisibleInTree()} {cut.Visible}, {cut.GlobalPosition.DistanceTo( player.GlobalPosition + Vector3.Up ):0.00} m from the chest" );
+			await Shot( "hook_3p" );
 			Engine.TimeScale = 1.0;
 			player.CameraOverride = null;
 			player.ThirdPerson = false;

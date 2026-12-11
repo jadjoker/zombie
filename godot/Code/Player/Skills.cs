@@ -113,7 +113,7 @@ public static class Skills
 		new[] { "Rifle", "Shotgun", "Surge, axe, survival" },
 		new[] { "Trident Shooter", "Spear and Shield", "Surge, survival" },
 		new[] { "Gore Vac", "Bubble Cannon", "Blink, survival" },
-		new[] { "Harpoon & Cutlass", "Lantern Lure", "Grapple, survival" },
+		new[] { "Harpoon & Hook", "Lantern Lure", "Grapple, survival" },
 		new[] { "Arc Lance", "Capacitor Mine", "Ride the Current, survival" },
 		new[] { "Pinball Launcher", "Pop Bumper", "Roll, survival" },
 		new[] { "Fish Fryer", "Meat Tenderiser", "Food Truck, survival" },
@@ -228,11 +228,11 @@ public static class Skills
 			S( SkillId.ToxicTrail, vac, 2, 2, "Toxic Trail", "toxic", Lime, "Blinks leave toxic goo. Double with gunk.", n => $"{SkillFx.ToxicDps( n ):0}/s" ),
 			S( SkillId.Slipstream, vac, 2, 2, "Slipstream", "slipstream", Teal, $"Speed boost for {SkillFx.SlipTime:0} s after a blink.", n => $"+{Pct( SkillFx.SlipPer * n )}" ),
 			S( SkillId.PhaseShift, vac, 2, 3, "Phase Shift", "phase", Violet, "Blinks make you untouchable and leave a decoy.", n => $"{SkillFx.PhaseTime( n ):0.0} s, decoy {SkillFx.DecoyTime( n ):0.0} s", max: 3 ),
-			// ---- Hook-Bot: 4 Barrel Harpoon & Cutlass ----
-			S( SkillId.HeavyHands, hook, 0, 0, "Heavy Hands", "heavyhitter", Red, "Harpoon and cutlass hit harder.", n => $"+{Pct( HookFx.HeavyHandsPer * n )}" ),
+			// ---- Hook-Bot: 4 Barrel Harpoon & Hook Hand ----
+			S( SkillId.HeavyHands, hook, 0, 0, "Heavy Hands", "heavyhitter", Red, "Harpoon and hook hit harder.", n => $"+{Pct( HookFx.HeavyHandsPer * n )}" ),
 			S( SkillId.LongArm, hook, 0, 0, "Long Line", "reel", Sky, "Longer harpoon range.", n => $"+{HookFx.LongArmPer * n:0} m" ),
 			S( SkillId.StrongArm, hook, 0, 1, "Strong Arm", "trawler", Orange, "Faster reel. Whiplash too.", n => $"+{Pct( HookFx.StrongArm( n ) )}" ),
-			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, $"Hooked enemies bleed and take more cutlass damage for {HookFx.TenderTime:0} s.", n => $"{HookFx.CrusherPer * n:0}/s, +{Pct( HookFx.TenderPer * n )}" ),
+			S( SkillId.Crusher, hook, 0, 1, "Barbed Hooks", "gutting", Pink, $"Hooked enemies bleed and take more hook damage for {HookFx.TenderTime:0} s.", n => $"{HookFx.CrusherPer * n:0}/s, +{Pct( HookFx.TenderPer * n )}" ),
 			S( SkillId.Bowling, hook, 0, 2, "Bowling", "towline", Gold, "Reeled enemies smash into others harder.", n => $"+{Pct( HookFx.BowlingPer * n )}" ),
 			S( SkillId.DeepQuiver, hook, 0, 2, "Quick Break", "deepmag", Steel, "Faster harpoon reload.", n => $"-{Pct( HookFx.QuickBreakPer * n )}" ),
 			S( SkillId.Whiplash, hook, 0, 3, "Whiplash", "cluster", Lime, "With all 4 loaded, right click fires them all. They yank enemies together into a shockwave.", n => $"{HookFx.WhipDamage( n ):0} in {HookFx.WhipRadius:0} m", max: 3 ),

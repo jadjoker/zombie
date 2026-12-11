@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// The playable robots. Each has its own weapons and its own mouse 4 move; both swing the axe. Rocket-Bot (id rambot)
 /// has the rifle, shotgun and Rocket Launcher and the charged surge. Vac-Bot carries the Gore Vac and the Bubble Cannon
-/// and blinks with a reverse-thrust burst instead. Hook-Bot harpoons enemies in to its cutlass, lures them to a lantern
+/// and blinks with a reverse-thrust burst instead. Hook-Bot harpoons enemies in to its hook hand, lures them to a lantern
 /// and grapples about; Eel-Bot charges them up with a chaining beam and cashes it in; Chef-Bot fries them Well Done and
 /// mallets them; Pinball-Bot bounces steel balls and flips them. Picked at the dock before the dive (ClassPicker),
 /// or any time in the dev menu; saved with the settings (`game/robot_class`); `--class <name>` forces one.
@@ -66,8 +66,8 @@ public sealed class RobotClass
 	public static readonly RobotClass HookBot = new()
 	{
 		Id = "hookbot", Name = "Hook-Bot", Tagline = "Reel 'em in.",
-		Weapons = "4 Barrel Harpoon & Cutlass, Lantern Lure", Movement = "Grapple zip: tap mouse 4 to cast a line and zip to where it bites (an enemy gets a boot)",
-		Melee = "Cutlass in the left hand: left click swipes; keep clicking to swipe, swipe back, jab. Right click fires a harpoon that reels them in",
+		Weapons = "4 Barrel Harpoon & Hook Hand, Lantern Lure", Movement = "Grapple zip: tap mouse 4 to cast a line and zip to where it bites (an enemy gets a boot)",
+		Melee = "A pirate hook for a left hand: left click slashes; keep clicking to slash, backhand, then hook one in and yank it to you. Right click fires a harpoon that reels them in",
 		Tint = new Color( 1f, 0.58f, 0.2f ), BaseHealth = 250f, Paint = "Hook", Grapple = true,
 		Kit = () => new[] { PlayerWeapon.HarpoonShotgun( 1 ), PlayerWeapon.LanternLure( 2 ) },
 	};

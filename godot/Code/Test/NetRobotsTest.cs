@@ -4,12 +4,12 @@ using Godot;
 /// --netrobots: online co-op with the joiner on Hook-Bot, then Pinball-Bot, Eel-Bot, Chef-Bot, Kraken-Bot and Captain-Bot. Run one copy with `--host` and one with
 /// `--join 127.0.0.1 --class hookbot`. The host puts a crab in front of the joiner's robot for each step; the joiner
 /// presses the real buttons (so they go over the wire), and both check what came of it: the harpoon reels the host's
-/// crab in, the cutlass, lure, grapple kick, pinball, bumper and roll hurt it on the host, and the joiner's puppet
+/// crab in, the hook hand, lure, grapple kick, pinball, bumper and roll hurt it on the host, and the joiner's puppet
 /// shows it. Then the bosses go for the joiner (the Cave Warden hears its shots, Davey sinks it).
 /// </summary>
 public partial class AutoTest
 {
-	static readonly string[] RobotSteps = { "harpoon", "cutlass", "lure", "grapple", "pinball", "bumper", "roll", "arc", "ride", "fryer", "mallet", "grip", "erupt", "siphon", "chainshot", "anchor", "dropanchor" };
+	static readonly string[] RobotSteps = { "harpoon", "hook", "lure", "grapple", "pinball", "bumper", "roll", "arc", "ride", "fryer", "mallet", "grip", "erupt", "siphon", "chainshot", "anchor", "dropanchor" };
 
 	async Task NetRobotsTest()
 	{
@@ -53,7 +53,7 @@ public partial class AutoTest
 			if ( step == "chainshot" )
 				for ( var t = 0f; t < 15f && other.Robot != RobotClass.CaptainBot; t += 0.25f ) await Wait( 0.25f );
 			var forward = new Angles( 0f, other.EyeAngles.Yaw, 0f ).Forward.Flat().SafeNormal();
-			var gap = step switch { "cutlass" or "mallet" or "grip" or "anchor" or "dropanchor" => 1.9f, "erupt" or "siphon" => 6f, "bumper" => 4.5f, "fryer" => 3.5f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
+			var gap = step switch { "hook" or "mallet" or "grip" or "anchor" or "dropanchor" => 1.9f, "erupt" or "siphon" => 6f, "bumper" => 4.5f, "fryer" => 3.5f, "grapple" => 11f, "lure" => 9f, "roll" => 6f, _ => 7f };
 			var at = Nav.Closest( player, other.GlobalPosition + forward * gap ) + Vector3.Up * 0.3f;
 			var crab = WaveDirector.Current.SpawnAt( WaveDirector.EnemyKind.Crab, at, other.GlobalPosition ) as Creature;
 			if ( crab is null ) { Check( false, $"{step}: no crab" ); continue; }
@@ -138,7 +138,7 @@ public partial class AutoTest
 			// Each step's weapon in hand before the crab comes.
 			var pick = step switch
 			{
-				"harpoon" or "cutlass" => inventory.Weapons.FirstOrDefault( w => w.HarpoonGun ),
+				"harpoon" or "hook" => inventory.Weapons.FirstOrDefault( w => w.HarpoonGun ),
 				"lure" => inventory.Weapons.FirstOrDefault( w => w.Lure ),
 				"pinball" => inventory.Weapons.FirstOrDefault( w => w.Pinball ),
 				"bumper" => inventory.Weapons.FirstOrDefault( w => w.Bumpers ),
@@ -172,7 +172,7 @@ public partial class AutoTest
 			switch ( step )
 			{
 				case "harpoon": await Press( "attack2" ); break;
-				case "cutlass":
+				case "hook":
 					for ( var i = 0; i < 3; i++ ) { Aim( crab ); await Press( "attack1" ); await Wait( 0.35f ); }
 					break;
 				case "lure":

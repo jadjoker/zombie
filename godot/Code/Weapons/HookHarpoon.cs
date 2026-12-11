@@ -1,12 +1,13 @@
 using Godot;
 
 /// <summary>
-/// The Hook-Bot's slot 1 (user's design): the 4 Barrel Harpoon (a sawn-off four barrel harpoon gun, playtest 12/2) in the right hand and a cutlass in
-/// the left. Right click fires one harpoon on a line (one out at a time, `HarpoonLine`): a light enemy it hits is reeled
+/// The Hook-Bot's slot 1 (user's design): the 4 Barrel Harpoon (a sawn-off four barrel harpoon gun, playtest 12/2) in the right hand, and his left
+/// hand is a pirate's hook (`HookHand`, user's ask 12/11; a cutlass before). Right click fires one harpoon on a line (one out at a time, `HarpoonLine`): a light enemy it hits is reeled
 /// in to the player and dropped dazed in front of them; a heavy one or a boss pulls the player to it instead. Left
-/// click swings the cutlass: one click is a swipe; keep clicking for a swipe, a swipe back and a jab. Four harpoons in
-/// the barrels, 44 spare: the reload breaks the gun open, kicks the spent shells out, puts the sword away a moment to
-/// push new shells in and snaps it shut (`HarpoonModel.PoseView`).
+/// click swings the hook: one click is a slash; keep clicking for a slash, a backhand rake and a hook and yank that drags
+/// a light enemy in to the robot's feet (`HookYank`). Four harpoons in the barrels, 48 spare: the reload breaks the gun
+/// open, kicks the spent shells out, brings new shells speared on the hook to the breech and snaps it shut
+/// (`HarpoonModel.PoseView`).
 /// </summary>
 public partial class PlayerWeapon
 {
@@ -16,7 +17,7 @@ public partial class PlayerWeapon
 	/// <summary> Whiplash under way (every harpoon out at once), or null. </summary>
 	public HarpoonWhip ActiveWhip => whip is not null && IsInstanceValid( whip ) && !whip.IsQueuedForDeletion() ? whip : null;
 	/// <summary>
-	/// The cutlass: which swing is going (0 swipe, 1 swipe back, 2 jab; -1 none) and how far in it is. Clicks swipe left and
+	/// The hook: which swing is going (0 slash, 1 backhand, 2 hook and yank; -1 none) and how far in it is. Clicks swipe left and
 	/// right; holding left click runs the whole combo (swipe, swipe back, jab) over and over (playtest 11/30).
 	/// </summary>
 	int swingStep = -1, nextSwing;
@@ -43,6 +44,8 @@ public partial class PlayerWeapon
 	/// <summary> Testing aid: left click held down (true) or let go. </summary>
 	public void TestHold( bool down ) { testHold = down; if ( down ) forceSwing = true; }
 	public void TestHarpoon() => forceHarpoon = true;
+	/// <summary> Testing aid: the hook and yank straight away. </summary>
+	public void TestYank() => BeginSwing( 2 );
 	public void TestReload() => StartReload();
 
 	public static PlayerWeapon HarpoonShotgun( int slot = 1 ) => new()
@@ -58,7 +61,7 @@ public partial class PlayerWeapon
 		ReloadCues();
 		if ( free && controller.In.JustPressed( "reload" ) && ActiveHarpoon is null && ActiveWhip is null ) StartReload();
 
-		// The cutlass. A click during the reload stops it (with a harpoon still in), so the sword is never locked away.
+		// The hook. A click during the reload stops it (with a harpoon still in), so the hook is never busy for long.
 		var swing = forceSwing || (free && controller.In.JustPressed( "attack1" ));
 		forceSwing = false;
 		if ( swing && IsReloading && Ammo > 0 ) CancelReload();
@@ -186,7 +189,7 @@ public partial class PlayerWeapon
 		swingQueued = false;
 		HookFx.Swings++;
 		if ( step == 2 ) HookFx.Jabs++;
-		Sfx.Play2D( step == 2 ? "sword_jab" : "sword_swish", 0.9f, Rng.Float( 0.94f, 1.08f ) );
+		Sfx.Play2D( step == 2 ? "hook_lunge" : "hook_swish", 0.9f, Rng.Float( 0.94f, 1.08f ) );
 	}
 
 	void StepSword( float dt )
@@ -203,6 +206,11 @@ public partial class PlayerWeapon
 			melee?.StrikeWith( jab ? HookFx.JabReach : HookFx.SwipeReach, jab ? HookFx.JabRadius : HookFx.SwipeRadius, damage, this, jab ? HookFx.JabArc : HookFx.SwipeArc );
 			var landed = TimeSinceHit < 0.05f;
 			if ( landed ) HookFx.SwordHits++;
+			// The yank: the first enemy the hook caught is dragged in (a light one this machine runs; online the host's copy of
+			// this robot drags the real one).
+			if ( jab && melee is not null )
+				foreach ( var c in melee.Struck )
+					if ( HookYank.Try( this, controller, c ) ) { Sfx.Play2D( "hook_yank", 0.9f, Rng.Float( 0.95f, 1.05f ) ); Controls.Rumble( 0.4f ); break; }
 			juice?.Shake( landed ? (jab ? 0.4f : 0.3f) : 0.08f );
 			juice?.KickFov( landed ? (jab ? 3.5f : 2f) : 0.5f );
 			if ( landed ) Controls.Rumble( jab ? 0.35f : 0.22f );
@@ -431,9 +439,8 @@ public partial class HarpoonLine : Node3D
 /// <summary>
 /// The harpoon shotgun's look (built in code on the Blaster's rig like the trident shooter): a sawn-off double barrel in
 /// navy steel with a brass rib and orange muzzle bands, a barbed harpoon head poking out of each loaded barrel, a walnut
-/// pistol grip and fore-end, twin hammers, a brass line reel; and the cutlass (a curved steel blade, a brass D-guard, a
-/// navy grip with orange cord). The barrels hinge open at `Barrels` for the reload. `SwordArm` puts the left hand on the
-/// cutlass. Gun space is the Blender rifle's: inches, +X forward, +Z up, the grip at the origin.
+/// pistol grip and fore-end, twin hammers, a brass line reel; and the left hand's hook (`HookHand`). The barrels hinge
+/// open at `Barrels` for the reload. `SwordArm` puts the hook on the left wrist. Gun space is the Blender rifle's: inches, +X forward, +Z up, the grip at the origin.
 /// </summary>
 public static class HarpoonModel
 {
@@ -636,99 +643,6 @@ public static class HarpoonModel
 		GunKit.Ball( parent, new Vector3( 0f, 0.12f * s, 0f ), 0.014f * s, Core );
 	}
 
-	// ---- The cutlass ----
-
-	/// <summary> The cutlass along +Y from its grip's middle (metres), the edge toward -Z. </summary>
-	public static Node3D BuildCutlass( Node parent, string name, float size )
-	{
-		var root = new Node3D { Name = name };
-		parent.AddChild( root );
-		var s = size;
-		var brass = GunKit.Paint( Brass, 0.3f, 0.75f );
-		var navy = GunKit.Paint( Navy, 0.6f );
-		var orange = GunKit.Paint( Orange, 0.45f );
-		var blade = new StandardMaterial3D { AlbedoColor = new Color( 0.82f, 0.86f, 0.9f ), Metallic = 0.9f, Roughness = 0.22f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, RimEnabled = true, Rim = 0.4f };
-		root.AddChild( new MeshInstance3D { Name = "Blade", Mesh = BladeMesh( 0.42f * s, 0.038f * s, 0.0045f * s ), MaterialOverride = blade } );
-		// The grip, wrapped navy with orange cord rings, a brass pommel; a brass guard and D-shaped knuckle bow.
-		Sculpt.Limb( root, new Vector3( 0f, -0.065f * s, 0f ), new Vector3( 0f, 0.05f * s, 0f ), 0.016f * s, 0.014f * s, navy, "Grip" );
-		foreach ( var y in new[] { -0.04f, -0.005f, 0.03f } )
-			Sculpt.Limb( root, new Vector3( 0f, (y - 0.004f) * s, 0f ), new Vector3( 0f, (y + 0.004f) * s, 0f ), 0.018f * s, 0.018f * s, orange, "Cord" );
-		Sculpt.Blob( root, new Vector3( 0f, -0.075f * s, 0f ), Vector3.One * 0.034f * s, brass, name: "Pommel" );
-		Sculpt.Limb( root, new Vector3( 0f, 0.06f * s, 0.035f * s ), new Vector3( 0f, 0.06f * s, -0.05f * s ), 0.009f * s, 0.009f * s, brass, "Guard" );
-		var bow = new[] { new Vector3( 0f, 0.06f, -0.05f ), new Vector3( 0f, 0.03f, -0.065f ), new Vector3( 0f, -0.02f, -0.068f ), new Vector3( 0f, -0.06f, -0.05f ), new Vector3( 0f, -0.075f, -0.02f ) };
-		for ( var i = 0; i < bow.Length - 1; i++ ) Sculpt.Limb( root, bow[i] * s, bow[i + 1] * s, 0.006f * s, 0.006f * s, brass, "Knuckle Bow" );
-		Sculpt.Blob( root, new Vector3( 0f, 0.06f * s, 0.035f * s ), Vector3.One * 0.018f * s, brass, name: "Quillon" );
-		return root;
-	}
-
-	/// <summary> A closed robot fist round the grip (white plates, black joints), for the view, where the rig's open hand is hidden. </summary>
-	static Node3D BuildFist( Node parent, string name, float s )
-	{
-		var root = new Node3D { Name = name };
-		parent.AddChild( root );
-		var white = GunKit.Paint( new Color( 0.92f, 0.93f, 0.95f ), 0.4f );
-		var black = GunKit.Paint( new Color( 0.07f, 0.07f, 0.08f ), 0.5f );
-		var hand = new Node3D { Name = "Fist", Scale = Vector3.One * s * 1.25f };
-		root.AddChild( hand );
-		Sculpt.Blob( hand, new Vector3( 0.004f, -0.004f, 0.034f ), new Vector3( 0.058f, 0.088f, 0.042f ), white, name: "Palm" );
-		Sculpt.Blob( hand, new Vector3( 0.004f, -0.004f, 0.056f ), new Vector3( 0.042f, 0.05f, 0.02f ), black, name: "Wrist Joint" );
-		for ( var j = 0; j < 4; j++ )
-		{
-			var y = -0.033f + j * 0.021f;
-			var a = new Vector3( 0.026f, y, 0.026f );
-			var b = new Vector3( 0.03f, y, -0.006f );
-			var c = new Vector3( 0.012f, y, -0.028f );
-			var d = new Vector3( -0.012f, y, -0.022f );
-			Sculpt.Limb( hand, a, b, 0.0105f, 0.0105f, white, "Finger" );
-			Sculpt.Limb( hand, b, c, 0.0105f, 0.0095f, white, "Finger" );
-			Sculpt.Limb( hand, c, d, 0.0095f, 0.009f, white, "Finger" );
-			Sculpt.Blob( hand, b, Vector3.One * 0.0215f, black, name: "Knuckle" );
-			Sculpt.Blob( hand, c, Vector3.One * 0.0195f, black, name: "Knuckle" );
-		}
-		var t0 = new Vector3( -0.022f, 0.03f, 0.03f );
-		var t1 = new Vector3( -0.026f, 0.042f, 0.002f );
-		var t2 = new Vector3( -0.01f, 0.046f, -0.016f );
-		Sculpt.Limb( hand, t0, t1, 0.012f, 0.011f, white, "Thumb" );
-		Sculpt.Limb( hand, t1, t2, 0.011f, 0.0095f, white, "Thumb" );
-		Sculpt.Blob( hand, t1, Vector3.One * 0.022f, black, name: "Knuckle" );
-		return root;
-	}
-
-	/// <summary> A curved, tapering single-edged blade (spine toward +Z, edge toward -Z) from y = 0.06 to `length`. </summary>
-	static ArrayMesh BladeMesh( float length, float width, float thick )
-	{
-		var st = new SurfaceTool();
-		st.Begin( Mesh.PrimitiveType.Triangles );
-		const int n = 16;
-		var spineL = new Vector3[n + 1];
-		var spineR = new Vector3[n + 1];
-		var edge = new Vector3[n + 1];
-		var start = length * 0.13f;
-		for ( var i = 0; i <= n; i++ )
-		{
-			var t = i / (float)n;
-			var y = start + (length - start) * t;
-			var curve = 0.18f * width * t * t * 4f;            // the blade sweeps back toward its spine
-			var w = width * (t < 0.82f ? 1f - 0.2f * t : MathX.Lerp( 0.84f, 0f, (t - 0.82f) / 0.18f ));
-			var spineZ = curve + w * 0.35f;
-			var edgeZ = curve - w * 0.65f + (t > 0.82f ? (t - 0.82f) / 0.18f * w * 0.5f : 0f);   // the point rises to the spine
-			var th = thick * (1f - 0.6f * t);
-			spineL[i] = new Vector3( -th, y, spineZ );
-			spineR[i] = new Vector3( th, y, spineZ );
-			edge[i] = new Vector3( 0f, y, edgeZ );
-		}
-		void Tri( Vector3 a, Vector3 b, Vector3 c ) { st.AddVertex( a ); st.AddVertex( b ); st.AddVertex( c ); }
-		for ( var i = 0; i < n; i++ )
-		{
-			Tri( spineR[i], edge[i], edge[i + 1] ); Tri( spineR[i], edge[i + 1], spineR[i + 1] );
-			Tri( edge[i], spineL[i], spineL[i + 1] ); Tri( edge[i], spineL[i + 1], edge[i + 1] );
-			Tri( spineL[i], spineR[i], spineR[i + 1] ); Tri( spineL[i], spineR[i + 1], spineL[i + 1] );
-		}
-		Tri( spineL[0], edge[0], spineR[0] );
-		st.GenerateNormals();
-		return st.Commit();
-	}
-
 	/// <summary> Fresh harpoon shells held together (metres), pointing along +Y: one, a pair, or up to four in a block (one a barrel). </summary>
 	static Node3D BuildShells( Node parent, string name, int count = 2 )
 	{
@@ -758,25 +672,26 @@ public static class HarpoonModel
 		new Key[]   // the swipe: wound up high on the right, across the middle to low on the left
 		{
 			new( 0f, RestAt, RestBlade, RestEdge ),
-			new( 0.07f, new Vector3( 0.14f, 0.02f, -0.42f ), new Vector3( 0.6f, 0.75f, -0.25f ), new Vector3( -0.6f, 0.3f, -0.75f ) ),
-			new( 0.15f, new Vector3( -0.18f, -0.08f, -0.52f ), new Vector3( -0.9f, 0.2f, -0.4f ), new Vector3( -0.4f, -0.3f, -0.85f ) ),
-			new( 0.22f, new Vector3( -0.38f, -0.22f, -0.4f ), new Vector3( -0.8f, -0.3f, -0.3f ), new Vector3( -0.3f, -0.6f, -0.3f ) ),
+			new( 0.07f, new Vector3( 0.14f, 0.02f, -0.42f ), new Vector3( 0.6f, 0.75f, -0.25f ), new Vector3( -0.5f, 1f, 0f ) ),
+			new( 0.15f, new Vector3( -0.18f, -0.08f, -0.52f ), new Vector3( -0.9f, 0.2f, -0.4f ), new Vector3( -1f, 0.35f, 0f ) ),
+			new( 0.22f, new Vector3( -0.38f, -0.22f, -0.4f ), new Vector3( -0.8f, -0.3f, -0.3f ), new Vector3( -0.8f, -0.4f, 0f ) ),
 			new( HookFx.SwipeTime, RestAt, RestBlade, RestEdge ),
 		},
 		new Key[]   // the swipe back: from high on the left, across the middle to the right
 		{
 			new( 0f, RestAt, RestBlade, RestEdge ),
-			new( 0.07f, new Vector3( -0.4f, 0.02f, -0.4f ), new Vector3( -0.6f, 0.75f, -0.25f ), new Vector3( 0.6f, 0.3f, -0.75f ) ),
-			new( 0.15f, new Vector3( 0.1f, -0.08f, -0.52f ), new Vector3( 0.9f, 0.2f, -0.4f ), new Vector3( 0.4f, -0.3f, -0.85f ) ),
-			new( 0.22f, new Vector3( 0.2f, -0.22f, -0.4f ), new Vector3( 0.8f, -0.3f, -0.3f ), new Vector3( 0.3f, -0.6f, -0.3f ) ),
+			new( 0.07f, new Vector3( -0.4f, 0.02f, -0.4f ), new Vector3( -0.6f, 0.75f, -0.25f ), new Vector3( 0.5f, 1f, 0f ) ),
+			new( 0.15f, new Vector3( 0.1f, -0.08f, -0.52f ), new Vector3( 0.9f, 0.2f, -0.4f ), new Vector3( 1f, 0.35f, 0f ) ),
+			new( 0.22f, new Vector3( 0.2f, -0.22f, -0.4f ), new Vector3( 0.8f, -0.3f, -0.3f ), new Vector3( 0.8f, -0.4f, 0f ) ),
 			new( HookFx.SwipeTime, RestAt, RestBlade, RestEdge ),
 		},
-		new Key[]   // the jab: drawn back, then driven straight out at the crosshair
+		new Key[]   // the hook and yank: drawn back, punched straight out at the crosshair, the curl up, then wrenched back in
 		{
 			new( 0f, RestAt, RestBlade, RestEdge ),
-			new( 0.09f, new Vector3( -0.2f, -0.17f, -0.32f ), new Vector3( 0.12f, 0.12f, -1f ), new Vector3( 0f, -1f, 0f ) ),
-			new( 0.16f, new Vector3( -0.07f, -0.09f, -0.64f ), new Vector3( 0.1f, 0.06f, -1f ), new Vector3( 0f, -1f, 0f ) ),
-			new( 0.27f, new Vector3( -0.08f, -0.1f, -0.6f ), new Vector3( 0.1f, 0.06f, -1f ), new Vector3( 0f, -1f, 0f ) ),
+			new( 0.09f, new Vector3( -0.2f, -0.17f, -0.32f ), new Vector3( 0.12f, 0.12f, -1f ), new Vector3( 0f, 1f, 0f ) ),
+			new( 0.16f, new Vector3( -0.07f, -0.09f, -0.64f ), new Vector3( 0.1f, 0.06f, -1f ), new Vector3( 0f, 1f, 0f ) ),
+			new( 0.21f, new Vector3( -0.08f, -0.12f, -0.6f ), new Vector3( 0.1f, 0.3f, -1f ), new Vector3( 0f, 1f, 0.4f ) ),
+			new( 0.32f, new Vector3( -0.16f, -0.18f, -0.3f ), new Vector3( 0.2f, 0.7f, -0.7f ), new Vector3( 0f, 0.6f, 1f ) ),
 			new( HookFx.JabTime, RestAt, RestBlade, RestEdge ),
 		},
 	};
@@ -805,7 +720,7 @@ public static class HarpoonModel
 		return (a.At.Lerp( b.At, u ), new Basis( qa.Slerp( qb, u ) ));
 	}
 
-	/// <summary> Where the cutlass hand is in the weapon's swing (view space), whatever the reload is doing. </summary>
+	/// <summary> Where the hook is in the weapon's swing (view space), whatever the reload is doing. </summary>
 	public static (Vector3 At, Basis Rot) SwingPose( PlayerWeapon w )
 	{
 		if ( w.SwingStep >= 0 ) return Sample( Swings[w.SwingStep], w.SwingClock );
@@ -841,8 +756,8 @@ public static class HarpoonModel
 	}
 
 	/// <summary>
-	/// The first person pose each frame: the cutlass (or, mid reload, the hand fetching two shells) where `SwordArm` puts
-	/// the left hand, and the gun tipped and broken open for the reload.
+	/// The first person pose each frame: the hook where `SwordArm` puts the left wrist (mid reload, fetching the shells speared
+	/// on it), and the gun tipped and broken open for the reload.
 	/// </summary>
 	public static void PoseView( ViewModel vm, PlayerWeapon w, float dt )
 	{
@@ -861,8 +776,7 @@ public static class HarpoonModel
 
 		var target = vm.GetNodeOrNull<Node3D>( "Sword Target" );
 		if ( target is null ) { target = new Node3D { Name = "Sword Target" }; vm.AddChild( target ); }
-		var cutlass = vm.GetNodeOrNull<Node3D>( "Hook Cutlass" ) ?? ViewLayered( BuildCutlass( vm, "Hook Cutlass", 1f ) );
-		var fist = vm.GetNodeOrNull<Node3D>( "Hook Fist" ) ?? ViewLayered( BuildFist( vm, "Hook Fist", 1f ) );
+		var hook = vm.GetNodeOrNull<Node3D>( "Hook Hand" ) ?? ViewLayered( HookHand.Build( vm, "Hook Hand", 1f ) );
 		// The hand brings as many shells as barrels it fills (up to four, user's ask 12/3).
 		var fill = Math.Clamp( Math.Min( Barrels - w.Ammo, w.Reserve ), 1, Barrels );
 		var shells = vm.GetNodeOrNull<Node3D>( "Hand Shells" );
@@ -873,7 +787,7 @@ public static class HarpoonModel
 		var showShells = false;
 		if ( w.IsReloading )
 		{
-			// Sword down and away, the hand back up with two shells, in at the breech, away again, the sword back.
+			// The hook down and away, back up with the shells speared on it, in at the breech, away again, back up.
 			var away = (AwayAt, SwordBasis( AwayBlade, AwayEdge ));
 			var breech = model.FindChild( "Breech", true, false ) is Node3D b ? vm.ToLocal( b.GlobalPosition ) : RestAt;
 			var barrelDir = model.FindChild( "Barrels", true, false ) is Node3D bar ? (vm.GlobalBasis.Inverse() * (bar.GlobalBasis * Vector3.Right)).Normalized() : Vector3.Forward;
@@ -890,9 +804,8 @@ public static class HarpoonModel
 			else { at = A( 0.82f, 1f, away.AwayAt, RestAt ); rot = R( 0.82f, 1f, away.Item2, SwordBasis( RestBlade, RestEdge ) ); showSword = p > 0.86f; }
 		}
 		target.Transform = new Transform3D( rot, at );
-		cutlass.Visible = showSword;
+		hook.Visible = true;   // it is the hand: never put away
 		shells.Visible = showShells;
-		fist.Visible = showSword || showShells;
 		// Spent shells flying out.
 		foreach ( var node in vm.GetChildren() )
 			if ( node is Node3D { Name: var n } spent && ((string)n).StartsWith( "Spent" ) )
@@ -934,13 +847,13 @@ public static class HarpoonModel
 
 /// <summary>
 /// Bends the rig's left arm (upper_L, lower_L, hand_L) to the view model's "Sword Target" after the animation has posed
-/// it, then puts the cutlass (and, mid reload, the hand's two shells) in the fist where the wrist really got to, turned
-/// as the target says. Without it the left hand would stay on the gun's fore-end.
+/// it, folds the hand away and puts the hook (and, mid reload, the shells speared on it) on the wrist where it really got
+/// to, turned as the target says. Without it the left hand would stay on the gun's fore-end.
 /// </summary>
 public partial class SwordArm : SkeletonModifier3D
 {
-	/// <summary> From the wrist to the middle of the grip, in the target's (the sword's) own frame. </summary>
-	public static Vector3 GripOffset = new( 0.0f, 0.0f, 0.045f );
+	/// <summary> From the wrist to the hook's origin, in the target's own frame. </summary>
+	public static Vector3 GripOffset = new( 0f, HookHand.Reach, 0f );
 	int upper = -1, lower = -1, hand = -1;
 	ViewModel vm;
 
@@ -956,14 +869,19 @@ public partial class SwordArm : SkeletonModifier3D
 		var goal = target.GlobalTransform;
 		var wristGoal = goal * -GripOffset;
 		var pole = (toSkeleton.Basis * (vm.GlobalBasis * new Vector3( -1f, -1.1f, 0.4f ))).Normalized();
-		if ( !ShieldArm.ReachTo( skeleton, upper, lower, hand, toSkeleton * wristGoal, pole, out var wrist, out _ ) ) return;
-		// The rig's hand is shaped for a fore-end (open): the cutlass brings its own closed fist.
+		if ( !ShieldArm.ReachTo( skeleton, upper, lower, hand, toSkeleton * wristGoal, pole, out var wrist, out var elbow ) ) return;
+		// The hook is the hand.
 		skeleton.SetBonePoseScale( hand, Vector3.One * 0.001f );
 		var reached = skeleton.GlobalTransform * wrist;
-		var held = new Transform3D( goal.Basis, reached + goal.Basis * GripOffset );
-		if ( vm.GetNodeOrNull<Node3D>( "Hook Cutlass" ) is { } cutlass ) cutlass.GlobalTransform = held;
-		if ( vm.GetNodeOrNull<Node3D>( "Hand Shells" ) is { } shells ) shells.GlobalTransform = held.TranslatedLocal( new Vector3( 0f, 0.045f, -0.01f ) );
-		if ( vm.GetNodeOrNull<Node3D>( "Hook Fist" ) is { } fist ) fist.GlobalTransform = held;
+		var shells = vm.GetNodeOrNull<Node3D>( "Hand Shells" );
+		// It sticks out along the forearm (the keys only say which way the curl faces); mid reload, with shells on it, it
+		// takes the target's turn so the shells line up with the breech.
+		var forearm = (reached - skeleton.GlobalTransform * elbow).Normalized();
+		var turn = shells is { Visible: true } || forearm == Vector3.Zero ? goal.Basis : HarpoonModel.SwordBasis( forearm, -goal.Basis.Z );
+		var held = new Transform3D( turn, reached + turn * GripOffset );
+		if ( vm.GetNodeOrNull<Node3D>( "Hook Hand" ) is { } hook ) hook.GlobalTransform = held;
+		// Speared on the hook's bend.
+		if ( shells is not null ) shells.GlobalTransform = held.TranslatedLocal( new Vector3( 0f, 0.09f, -0.05f ) );
 	}
 
 	ViewModel FindViewModel()

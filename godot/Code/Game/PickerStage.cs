@@ -203,6 +203,7 @@ public partial class PickerTank : Node3D
 		var k = rigFrame.AffineInverse() * model.Transform * (model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform);
 		Node3D On( string bone, Vector3 offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, gear );
 		if ( robot.Paint == "Captain" ) PlayerRig.DressCaptain( On );
+		if ( robot == RobotClass.HookBot ) HookHand.OnArm( skeleton, k, gear );   // his left hand is a hook (HookWrist folds the hand)
 		if ( look.Costume ) RobotOutfits.Dress( robot.Id, On );
 		if ( look.Hat ) PlayerRig.DressHat( robot.Id, On );
 		RobotAntenna.Ears( meshes, On, look.Antenna );
@@ -255,6 +256,7 @@ public partial class PickerTank : Node3D
 			pelvisRest = skeleton.GetBoneRest( Pelvis ).Origin;
 			pelvisParent = skeleton.GetBoneGlobalRest( skeleton.GetBoneParent( Pelvis ) ).Basis.Orthonormalized();
 		}
+		if ( robot == RobotClass.HookBot && skeleton is not null ) skeleton.AddChild( new HookWrist { Name = "Hook Wrist" } );
 		Dress( RobotLooks.Chosen( robot.Id ) );
 
 		// The glass, a faint charge in the water, rings of light sweeping up and bubbles.

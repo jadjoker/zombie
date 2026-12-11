@@ -332,7 +332,7 @@ public partial class PlayerWeapon : Node
 
 		if ( HarpoonGun )
 		{
-			// The Hook-Bot's harpoon shotgun and cutlass (HookHarpoon.cs): right click fires, left click swings; no aiming.
+			// The Hook-Bot's harpoon shotgun and hook hand (HookHarpoon.cs): right click fires, left click swings; no aiming.
 			UpdateHarpoonGun( dt, !(DevFlags.Placing || melee || LocalBlocked) );
 			return;
 		}

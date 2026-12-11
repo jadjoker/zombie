@@ -65,7 +65,7 @@ public partial class PlayerMelee : Node
 		axe?.Play( leftSwing );
 	}
 
-	/// <summary> A strike from another weapon (the Trident-Bot's spear, the Hook-Bot's cutlass): its own reach, width, damage and fan, hits marked on it. </summary>
+	/// <summary> A strike from another weapon (the Trident-Bot's spear, the Hook-Bot's hook hand): its own reach, width, damage and fan, hits marked on it. </summary>
 	public void StrikeWith( float reach, float radius, float damage, PlayerWeapon weapon, float arcDegrees = -1f, float pitchUp = 0f, float pitchDown = 0f )
 	{
 		var (oldReach, oldRadius, oldDamage, oldArc) = (Reach, Radius, Damage, ArcDegrees);
@@ -73,6 +73,7 @@ public partial class PlayerMelee : Node
 		if ( arcDegrees >= 0f ) ArcDegrees = arcDegrees;
 		(this.pitchUp, this.pitchDown) = (pitchUp, pitchDown);
 		hitThisSwing.Clear();
+		struckThis.Clear();
 		strikeWeapon = weapon;
 		Strike();
 		strikeWeapon = null;
@@ -84,6 +85,9 @@ public partial class PlayerMelee : Node
 	float pitchUp, pitchDown;
 
 	PlayerWeapon strikeWeapon;
+	readonly List<Creature> struckThis = new();
+	/// <summary> The enemies the last `StrikeWith` hit, the crosshair's first (the Hook-Bot's yank takes that one). </summary>
+	public IReadOnlyList<Creature> Struck => struckThis;
 
 	/// <summary>
 	/// Every melee strike, by any robot's melee weapon (the axe swing, the spear's thrust, anything added later that
@@ -141,6 +145,7 @@ public partial class PlayerMelee : Node
 			var axe = strikeWeapon is null;
 			var victim = SkillFx.EnemyOf( tr.Node );
 			var firstOnIt = hitThisSwing.Add( shootable.ShotOwner );
+			if ( victim is not null && !struckThis.Contains( victim ) ) struckThis.Add( victim );
 			if ( !firstOnIt && strikeWeapon is { Mallet: true } ) return true;   // its fan of traces can find several parts of one mob: one blow each
 			var tender = strikeWeapon is { HarpoonGun: true } ? HookFx.SwordScale( controller, victim ) : strikeWeapon is { Mallet: true } ? ChefCook.Scale( controller, victim ) : 1f;   // Barbed Hooks: reeled enemies; cooked ones take more from the mallet
 			shootable.ReceiveShot( Damage * tender * (axe ? 1f + SkillFx.AxePer * Skills.Rank( controller, SkillId.Lumberjack ) : 1f), tr.Node, direction, tr.HitPosition, start, controller, firstOnIt );

@@ -650,6 +650,11 @@ def build():
     s["harpoon_reel"] = reverb(mix(*[(click(2400 + 300 * (i % 3), 0.025, 0.015), i * 0.045, 0.55 + 0.1 * (i % 2)) for i in range(16)], (tone(0.75, 160, 260, "saw") * 0.12 * bell(int(SR * 0.75), 0.5), 0, 1.0)), room=0.2, wet=0.2)
     s["sword_swish"] = mix((whoosh(0.28, 600, 3200, 0.7, 0.35), 0, 1.0), (spectral(noise(0.2), lo=3000, hi=9000) * bell(int(SR * 0.2), 0.45) * 0.3, 0.04, 1.0))
     s["sword_jab"] = mix((whoosh(0.18, 1200, 3800, 0.7, 0.3), 0, 1.0), (click(3200, 0.03, 0.02), 0.12, 0.4))
+    # The Hook-Bot's hook hand (12/11, in place of the cutlass): a heavier, lower iron whoosh with a faint ring of the hook, a
+    # punched lunge, and the catch and yank: a meaty hook bite, a creaking pull, a wet tug.
+    s["hook_swish"] = mix((whoosh(0.3, 420, 2400, 0.65, 0.4), 0, 1.0), (steel(1350, 0.18), 0.06, 0.12), (spectral(noise(0.16), lo=1800, hi=6000) * bell(int(SR * 0.16), 0.5) * 0.25, 0.05, 1.0))
+    s["hook_lunge"] = mix((whoosh(0.2, 700, 3000, 0.7, 0.3), 0, 1.0), (steel(1100, 0.12), 0.1, 0.15), (thump(0.1, 140, 70, 0.04), 0.1, 0.3))
+    s["hook_yank"] = reverb(mix((thump(0.16, 160, 60, 0.06), 0, 0.9), (squelch(0.3, 200, 1200, 1.6), 0.01, 0.9), (steel(820, 0.2), 0.0, 0.3), (whoosh(0.25, 900, 300, 0.4, 0.5), 0.06, 0.7), (click(1400, 0.05, 0.03), 0.02, 0.5)), room=0.1, wet=0.1)
     # Eel-Bot: the Arc Lance's crackling beam, its discharge, the capacitor mines, the ride and the capstones.
     def crackle(seconds, rate=260, lo=1800, hi=9000):
         """Electric crackle: sparse sharp sparks of random size through a high band."""

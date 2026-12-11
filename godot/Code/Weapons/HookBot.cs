@@ -20,19 +20,21 @@ public static class HookFx
 	public const float ImpactMax = 2f, ImpactEvery = 0.3f;    // the most a blow can be worth (x damage); slams this far apart
 	public const float Gravity = 7f, Drag = 0.35f, FlightMax = 4f;
 	public const float BowlRadius = 1.1f, BowlShare = 0.6f, BowlSelf = 0.5f, LandStun = 0.6f;
-	// The cutlass in the left hand (left click): a swipe; keep clicking for swipe, swipe back, jab.
+	// The hook hand (left click; a cutlass until 12/11, user's ask: a classic pirate's hook): a slash; keep clicking for
+	// slash, backhand rake, hook and yank. The yank drags a light enemy it catches in to the robot's feet, dazed (`HookYank`).
 	// User's asks: +10 damage and +0.3 m reach on every swing, and the swings 5% faster (`SwordSpeed` runs the swing clock).
 	public const float SwipeDamage = 67f, JabDamage = 122f;   // +2 base, user's ask 12/3
 	public const float SwipeReach = 150f * U.In + 0.3f, JabReach = 200f * U.In + 0.3f, SwipeRadius = 18f * U.In, JabRadius = 12f * U.In;
 	public const float SwipeArc = 50f, JabArc = 8f;
 	public const float SwipeTime = 0.34f, JabTime = 0.44f, SwipeHit = 0.13f, JabHit = 0.17f, ComboWindow = 0.5f, SwordSpeed = 1.05f;
+	public const float YankSpeed = 24f, YankStop = 2f, YankStun = 1f, YankTime = 0.7f;
 	// Catch of the Day.
 	// Heavy Hands 8/16/24/32/40%, Strong Arm 15/25/35/45/55% (user's ask 12/3).
 	public const float HeavyHandsPer = 0.08f, LongArmPer = 2f, CrusherPer = 6f, BowlingPer = 0.2f, QuickBreakPer = 0.1f;
 	public static float StrongArm( int n ) => n <= 0 ? 0f : 0.05f + 0.1f * n;
 	/// <summary> A harpoon in a boss pulls the player to it this much slower (user's ask 12/3: 30% slower). </summary>
 	public const float BossPullScale = 0.7f;
-	// Barbed Hooks also tenderises: a reeled enemy takes TenderPer a point more cutlass damage while on the line and TenderTime after (user's ask).
+	// Barbed Hooks also tenderises: a reeled enemy takes TenderPer a point more hook damage while on the line and TenderTime after (user's ask).
 	public const float TenderPer = 0.05f, TenderTime = 4f;
 	static readonly Dictionary<Creature, double> tender = new();
 	public static void Tenderise( Creature c, float seconds = TenderTime ) { if ( c is not null ) tender[c] = Math.Max( tender.GetValueOrDefault( c ), Clock.Now + seconds ); }
@@ -67,7 +69,7 @@ public static class HookFx
 	public static float LeviathanDamage( int n ) => 100f + 60f * n;
 
 	/// <summary> Tests: how often each thing happened. </summary>
-	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, GrabSlams, Bowled, Landings, Whips, WhipTargets, WhipHooks, WhipSlams, WhipGore, WhipBarbs, WhipSwats;
+	public static int Harpoons, HarpoonHits, Reels, Reeled, Lodged, Returns, Reloads, Swings, Jabs, SwordHits, Yanks, Yanked, GrabSlams, Bowled, Landings, Whips, WhipTargets, WhipHooks, WhipSlams, WhipGore, WhipBarbs, WhipSwats;
 	public static int Lures, Zaps, Bursts, Blooms, Zips, Kicks, Slams, SeaDogHeals, BossPulls;
 }
 

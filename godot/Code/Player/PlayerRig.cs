@@ -260,7 +260,6 @@ public partial class PlayerRig : Node
 		if ( !show )
 		{
 			foreach ( var (_, gun) in worldGuns ) gun.Root.Visible = false;
-			if ( worldCutlass is not null && IsInstanceValid( worldCutlass ) ) worldCutlass.Visible = false;
 			return;
 		}
 		ApplySkin();
@@ -601,6 +600,7 @@ public partial class PlayerRig : Node
 		var robot = controller.Robot;
 		var look = controller.Look;
 		SetHat( robot.Id, look.Hat, look.Costume );
+		SetHookHand( robot == RobotClass.HookBot );
 		var wanted = robot.Paint ?? CharacterSkins.Current;
 		if ( appliedSkin == wanted && appliedAntenna == look.Antenna ) return;
 		appliedSkin = wanted;
@@ -849,7 +849,7 @@ public partial class PlayerRig : Node
 			var gun = WorldGun( weapon );
 			var on = gunShown && weapon == held;
 			gun.Root.Visible = on;
-			if ( !on ) { if ( weapon.HarpoonGun && worldCutlass is not null ) worldCutlass.Visible = false; continue; }
+			if ( !on ) continue;
 			var aimS = SAng( aimPitch * 0.85f, aimYawChar, 0f );
 			var pivot = spinePos + spineRot * new Vector3( 4f, -2f, 10f );    // upper chest, a touch right
 			var handAt = pivot + aimS * new Vector3( 10f, -4.5f, -7f );

@@ -64,17 +64,19 @@ public partial class AutoTest
 				var hidden = GetTree().Root.FindChildren( "*", "", true, false ).OfType<CanvasLayer>().Where( c => c.Visible ).ToList();
 				foreach ( var cl in hidden ) cl.Visible = false;
 				var face = new Angles( 0f, player.EyeAngles.Yaw, 0f ).Forward;
-				// The whole costume, from the front and from behind.
-				var body = player.GlobalPosition + Vector3.Up * 1.05f;
-				foreach ( var (tag, dir) in new[] { ("front", face + face.Cross( Vector3.Up ) * 0.45f), ("back", -face + face.Cross( Vector3.Up ) * 0.45f) } )
+				// The whole costume, gun put away, from the front, the side and behind, close.
+				PlayerRig.TestHideGun = true;
+				var body = player.GlobalPosition + Vector3.Up * 1.15f;
+				foreach ( var (tag, dir) in new[] { ("front", face + face.Cross( Vector3.Up ) * 0.3f), ("side", face.Cross( Vector3.Up ) + face * 0.25f), ("back", -face + face.Cross( Vector3.Up ) * 0.3f) } )
 				{
-					var eye = body + dir.Normalized() * 2.6f + Vector3.Up * 0.35f;
+					var eye = body + dir.Normalized() * 1.7f + Vector3.Up * 0.2f;
 					var view = new Transform3D( Basis.LookingAt( (body - eye).Normalized(), Vector3.Up ), eye );
 					player.CameraOverride = _ => view;
 					await Wait( 0.3f );
 					await Shot( $"outfit_{id}_{tag}" );
 				}
 				player.CameraOverride = null;
+				PlayerRig.TestHideGun = false;
 				foreach ( var cl in hidden ) cl.Visible = true;
 			}
 			// Back to its default: everything comes off again.

@@ -25,28 +25,86 @@ public static class RobotOutfits
 		else if ( robot == RobotClass.KrakenBot.Id ) Slicker( on );
 	}
 
-	/// <summary> A sleeveless body of cloth round the torso, from `low` to `high` inches up the spine bone (an open cone, wider at the chest). </summary>
-	static MeshInstance3D Shell( Node3D spine, float low, float high, Material material, float grow = ShellGrow )
+	// The torso, measured off the model (12/11; the round tube the vests were first cut from stuck out at the waist and sank
+	// into the chest's sides): at each height above the spine bone (character inches) its half width and how far its front
+	// is ahead, each the larger of the two 2 in slices either side, so a straight line between them never cuts inside.
+	static readonly float[] ProfileZ = { -1f, 1f, 3f, 5f, 7f, 9f, 11f, 13f, 15f, 17f, 19f };
+	static readonly float[] ProfileSide = { 5.0f, 5.2f, 6.0f, 8.1f, 8.6f, 8.6f, 8.6f, 8.6f, 8.3f, 7.2f, 5.2f };
+	static readonly float[] ProfileFront = { 4.7f, 4.7f, 5.6f, 6.0f, 6.6f, 6.7f, 6.8f, 6.8f, 5.9f, 4.7f, 3.8f };
+	const float ProfileBack = 5f, ShellGrow = 0.45f;
+
+	static float Profile( float[] table, float z )
 	{
-		var shell = GunKit.Part( spine, new CylinderMesh { BottomRadius = WaistR + grow, TopRadius = ChestR + grow, Height = high - low, RadialSegments = 32, CapTop = false, CapBottom = false }, material, new Vector3( 0.2f, 0f, (low + high) * 0.5f ), Upright );
-		shell.Scale = new Vector3( 1f, 1f, ShellWide );
-		return shell;
+		if ( z <= ProfileZ[0] ) return table[0];
+		for ( var i = 1; i < ProfileZ.Length; i++ )
+			if ( z <= ProfileZ[i] ) return MathX.Lerp( table[i - 1], table[i], (z - ProfileZ[i - 1]) / (ProfileZ[i] - ProfileZ[i - 1]) );
+		return table[^1];
 	}
 
-	const float WaistR = 5.7f, ChestR = 7f, ShellWide = 1.08f, ShellGrow = 0.7f;
+	/// <summary> How far ahead of the spine bone the cloth's face is at height `z` (character inches), `off` past the shell. </summary>
+	static float Face( float z, float off = 0f ) => Profile( ProfileFront, z ) + ShellGrow + off;
 
-	/// <summary> A band of trim round a Shell from `low` to `high`, centred `z` up, `height` tall, just outside it. </summary>
-	static void Band( Node3D spine, float low, float high, float z, float height, Material material, float grow = ShellGrow )
+	/// <summary> The cloth's side at height `z`, `off` past the shell. </summary>
+	static float Side( float z, float off = 0f ) => Profile( ProfileSide, z ) + ShellGrow + off;
+
+	/// <summary>
+	/// Cloth wrapped round the torso from `low` to `high` inches up the spine bone, following its measured shape `off` past
+	/// it: all the way round, or only the front `arc` degrees either side (a bib). Character inches on the spine bone.
+	/// </summary>
+	static MeshInstance3D Shell( Node3D spine, float low, float high, Material material, float off = 0f, float arc = 180f, string name = "Shell" )
 	{
-		float R( float at ) => WaistR + grow + 0.08f + (at - low) / (high - low) * (ChestR - WaistR);
-		GunKit.Part( spine, new CylinderMesh { BottomRadius = R( z - height * 0.5f ), TopRadius = R( z + height * 0.5f ), Height = height, RadialSegments = 32, CapTop = false, CapBottom = false }, material, new Vector3( 0.2f, 0f, z ), Upright ).Scale = new Vector3( 1f, 1f, ShellWide );
+		var st = new SurfaceTool();
+		st.Begin( Mesh.PrimitiveType.Triangles );
+		var rings = Math.Max( 2, (int)MathF.Ceiling( (high - low) / 0.8f ) + 1 );
+		var full = arc >= 180f;
+		var seg = full ? 40 : Math.Max( 6, (int)(arc / 6f) );
+		Vector3 At( int r, int k, out Vector3 normal )
+		{
+			var z = MathX.Lerp( low, high, r / (float)(rings - 1) );
+			var a = full ? k / (float)seg * MathF.Tau : MathX.Rad( MathX.Lerp( -arc, arc, k / (float)seg ) );
+			var ahead = MathF.Cos( a ) >= 0f ? Face( z, off ) : ProfileBack + ShellGrow + off;
+			var side = Side( z, off );
+			normal = new Vector3( MathF.Cos( a ) / ahead, MathF.Sin( a ) / side, 0f ).Normalized();
+			return new Vector3( MathF.Cos( a ) * ahead, MathF.Sin( a ) * side, z );
+		}
+		for ( var r = 0; r < rings - 1; r++ )
+			for ( var k = 0; k < seg; k++ )
+			{
+				var p00 = At( r, k, out var n00 ); var p01 = At( r, k + 1, out var n01 );
+				var p10 = At( r + 1, k, out var n10 ); var p11 = At( r + 1, k + 1, out var n11 );
+				void V( Vector3 p, Vector3 n ) { st.SetNormal( n ); st.AddVertex( p ); }
+				V( p00, n00 ); V( p10, n10 ); V( p11, n11 );
+				V( p00, n00 ); V( p11, n11 ); V( p01, n01 );
+			}
+		var m = new MeshInstance3D { Name = name, Mesh = st.Commit(), MaterialOverride = TwoSided( material ) };
+		spine.AddChild( m );
+		return m;
 	}
 
-	/// <summary> The two straps of a vest or apron, from the chest front over the shoulders and down the back. </summary>
-	static void Straps( Node3D spine, float y, float radius, Material material )
+	static Material TwoSided( Material m )
 	{
-		foreach ( var s in new[] { 1f, -1f } )
-			GunKit.Pipe( spine, new[] { new Vector3( 6.6f, s * y, 13.5f ), new Vector3( 4.6f, s * (y + 0.6f), 17.4f ), new Vector3( -2f, s * (y + 0.8f), 18.6f ), new Vector3( -8.6f, s * (y + 0.4f), 15f ) }, radius, material );
+		if ( m is not StandardMaterial3D s ) return m;
+		var copy = (StandardMaterial3D)s.Duplicate();
+		copy.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+		return copy;
+	}
+
+	/// <summary> A band of trim round the shell, `height` tall, centred `z` up. </summary>
+	static void Band( Node3D spine, float z, float height, Material material, float off = 0.12f ) => Shell( spine, z - height * 0.5f, z + height * 0.5f, material, off, 180f, "Band" );
+
+	/// <summary> A strap from the chest's face at `zFront`, `y` out, over the shoulder and down the back, `off` past the shell. </summary>
+	static void Strap( Node3D spine, float y, float zFront, float radius, Material material, float off = 0f )
+	{
+		GunKit.Pipe( spine, new[] {
+			new Vector3( Face( zFront, off + radius ), y, zFront ), new Vector3( Face( 16f, off + radius ), y * 1.05f, 16.6f ),
+			new Vector3( 2f, y * 1.1f, 19.4f ), new Vector3( -4f, y * 1.1f, 19f ), new Vector3( -9.6f, y, 15f ) }, radius, material );
+	}
+
+	/// <summary> A flat thing on the cloth's face at height `z`, `y` across, standing `off` off it, tilted to the chest. </summary>
+	static MeshInstance3D OnFace( Node3D spine, float y, float z, Vector3 size, Material material, float off = 0f )
+	{
+		var lean = MathF.Atan2( Face( z + 1f ) - Face( z - 1f ), 2f );
+		return GunKit.Block( spine, new Vector3( Face( z, off + size.X * 0.5f ) - MathF.Abs( y ) * 0.06f, y, z ), size, material, MathX.Deg( lean ), MathF.Min( 0.15f, size.X * 0.4f ) );
 	}
 
 	// ---- Vac-Bot: a red flannel work vest. ----
@@ -60,26 +118,24 @@ public static class RobotOutfits
 		var yellow = GunKit.Paint( new Color( 0.98f, 0.78f, 0.15f ), 0.5f );
 		if ( on( "spine", Vector3.Zero ) is not { } spine ) return;
 		spine.Name = "Outfit vacbot";
-		var front = new Node3D { Name = "Front", Position = new Vector3( 0.75f, 0f, 0f ) };   // the details out on the vest's face
-		spine.AddChild( front );
-		Shell( spine, 2f, 15.5f, flannel );
-		// The plaid: dark bands round the vest and down the front.
-		foreach ( var z in new[] { 5f, 10f } ) Band( spine, 2f, 15.5f, z, 0.9f, check );
-		foreach ( var y in new[] { 2.8f, -2.8f } )
-			GunKit.Block( front, new Vector3( 6.65f, y, 9f ), new Vector3( 0.3f, 0.7f, 12f ), check, 6f, 0.1f );
-		// The open front, snap buttons and two chest pockets with flaps.
-		GunKit.Block( front, new Vector3( 6.75f, 0f, 9f ), new Vector3( 0.3f, 2.2f, 13f ), denim, 6f, 0.1f );
-		foreach ( var y in new[] { 1.3f, -1.3f } )
-			for ( var k = 0; k < 4; k++ ) GunKit.Ball( front, new Vector3( 6.9f + k * 0.12f, y, 4f + k * 3f ), 0.35f, steel );
-		foreach ( var y in new[] { 4f, -4f } )
+		Shell( spine, 1.5f, 16f, flannel );
+		// The plaid: dark bands round the vest and dark stripes down the front.
+		foreach ( var z in new[] { 4.5f, 9f, 13.5f } ) Band( spine, z, 0.9f, check );
+		foreach ( var y in new[] { 3.2f, -3.2f } )
+			for ( var z = 2f; z < 15.5f; z += 1.5f ) OnFace( spine, y, z, new Vector3( 0.12f, 0.7f, 1.6f ), check );
+		// The open front, snap buttons, two chest pockets with flaps.
+		for ( var z = 2f; z < 15.5f; z += 1.5f ) OnFace( spine, 0f, z, new Vector3( 0.15f, 2.2f, 1.6f ), denim );
+		foreach ( var y in new[] { 1.4f, -1.4f } )
+			foreach ( var z in new[] { 4f, 7.5f, 11f } ) GunKit.Ball( spine, new Vector3( Face( z, 0.25f ), y, z ), 0.35f, steel );
+		foreach ( var y in new[] { 4.4f, -4.4f } )
 		{
-			GunKit.Block( spine, new Vector3( 7f, y, 11f ), new Vector3( 0.4f, 2.6f, 2.6f ), flannel, 6f, 0.15f );
-			GunKit.Block( front, new Vector3( 7.25f, y, 12.2f ), new Vector3( 0.4f, 2.8f, 0.8f ), check, 6f, 0.15f );
+			OnFace( spine, y, 11f, new Vector3( 0.3f, 2.6f, 2.6f ), flannel, 0.05f );
+			OnFace( spine, y, 12.4f, new Vector3( 0.3f, 2.8f, 0.8f ), check, 0.3f );
 		}
 		// A work belt with a tape measure on the hip.
-		Belt( spine, 1f, leather, steel );
-		GunKit.Block( spine, new Vector3( 1.5f, -6.4f, -1.4f ), new Vector3( 2.4f, 1.2f, 2.4f ), yellow, 0f, 0.4f );
-		GunKit.Cap( spine, new Vector3( 1.5f, -7.05f, -1.4f ), new Vector3( 0f, -1f, 0f ), 0.8f, 0.15f, check );
+		Belt( spine, 0.6f, leather, steel );
+		GunKit.Block( spine, new Vector3( 1.5f, -6.6f, -1.4f ), new Vector3( 2.4f, 1.2f, 2.4f ), yellow, 0f, 0.4f );
+		GunKit.Cap( spine, new Vector3( 1.5f, -7.25f, -1.4f ), new Vector3( 0f, -1f, 0f ), 0.8f, 0.15f, check );
 	}
 
 	// ---- Eel-Bot: a hi-vis vest with silver stripes and a tool belt. ----
@@ -92,27 +148,25 @@ public static class RobotOutfits
 		var red = GunKit.Paint( new Color( 0.8f, 0.14f, 0.12f ), 0.5f );
 		if ( on( "spine", Vector3.Zero ) is not { } spine ) return;
 		spine.Name = "Outfit eelbot";
-		var front = new Node3D { Name = "Front", Position = new Vector3( 0.75f, 0f, 0f ) };   // the details out on the vest's face
-		spine.AddChild( front );
-		Shell( spine, 2.5f, 15f, orange );
-		Straps( spine, 4f, 0.9f, orange );
-		// Two silver bands round the body and up over the shoulders.
-		foreach ( var z in new[] { 5f, 9f } ) Band( spine, 2.5f, 15f, z, 1f, silver );
-		Straps( spine, 4f, 0.45f, silver );
+		Shell( spine, 2f, 15.5f, orange );
+		foreach ( var y in new[] { 4.2f, -4.2f } ) Strap( spine, y, 14.5f, 0.9f, orange );
+		// Two silver bands round the body and silver stripes up over the shoulders.
+		foreach ( var z in new[] { 5f, 9f } ) Band( spine, z, 1f, silver );
+		foreach ( var y in new[] { 4.2f, -4.2f } ) Strap( spine, y, 14.5f, 0.45f, silver, 0.55f );
 		// The zip and a name badge.
-		GunKit.Block( front, new Vector3( 6.8f, 0f, 8.8f ), new Vector3( 0.2f, 0.4f, 12.5f ), steel, 6f, 0.05f );
-		GunKit.Block( front, new Vector3( 7.1f, 3.6f, 11.6f ), new Vector3( 0.3f, 2.2f, 1.2f ), silver, 6f, 0.1f );
+		for ( var z = 2.4f; z < 15f; z += 1.2f ) OnFace( spine, 0f, z, new Vector3( 0.12f, 0.4f, 1.25f ), steel );
+		OnFace( spine, 3.8f, 12f, new Vector3( 0.2f, 2.2f, 1.2f ), silver );
 		// The tool belt: pouches on both hips, a hammer and a red screwdriver.
-		Belt( spine, 1.2f, leather, steel );
+		Belt( spine, 0.8f, leather, steel );
 		foreach ( var s in new[] { 1f, -1f } )
 		{
-			GunKit.Block( spine, new Vector3( 3.2f, s * 6.1f, -3.2f ), new Vector3( 3f, 1.6f, 3.4f ), leather, 0f, 0.4f );
-			GunKit.Block( spine, new Vector3( 3.2f, s * 6.5f, -1.8f ), new Vector3( 3.2f, 1.2f, 0.8f ), leather, 0f, 0.3f );
+			GunKit.Block( spine, new Vector3( 3.2f, s * 6.4f, -3.2f ), new Vector3( 3f, 1.6f, 3.4f ), leather, 0f, 0.4f );
+			GunKit.Block( spine, new Vector3( 3.2f, s * 6.8f, -1.8f ), new Vector3( 3.2f, 1.2f, 0.8f ), leather, 0f, 0.3f );
 		}
-		GunKit.Rod( spine, new Vector3( 1.2f, 6.9f, -0.6f ), new Vector3( 1.2f, 7.2f, -7f ), 0.35f, leather, 8 );
-		GunKit.Block( spine, new Vector3( 1.2f, 7.1f, -0.4f ), new Vector3( 3.2f, 0.8f, 0.9f ), steel, 0f, 0.2f );
-		GunKit.Rod( spine, new Vector3( 5f, -6.9f, -1.2f ), new Vector3( 5f, -7.1f, -4.4f ), 0.4f, red, 8 );
-		GunKit.Rod( spine, new Vector3( 5f, -7.1f, -4.4f ), new Vector3( 5f, -7.2f, -6.4f ), 0.12f, steel, 6 );
+		GunKit.Rod( spine, new Vector3( 1.2f, 7.2f, -0.6f ), new Vector3( 1.2f, 7.5f, -7f ), 0.35f, leather, 8 );
+		GunKit.Block( spine, new Vector3( 1.2f, 7.4f, -0.4f ), new Vector3( 3.2f, 0.8f, 0.9f ), steel, 0f, 0.2f );
+		GunKit.Rod( spine, new Vector3( 5f, -7.2f, -1.2f ), new Vector3( 5f, -7.4f, -4.4f ), 0.4f, red, 8 );
+		GunKit.Rod( spine, new Vector3( 5f, -7.4f, -4.4f ), new Vector3( 5f, -7.5f, -6.4f ), 0.12f, steel, 6 );
 	}
 
 	// ---- Chef-Bot: a white apron and a red neckerchief. ----
@@ -123,22 +177,22 @@ public static class RobotOutfits
 		var wood = GunKit.Paint( new Color( 0.6f, 0.4f, 0.2f ), 0.7f );
 		if ( on( "spine", Vector3.Zero ) is not { } spine ) return;
 		spine.Name = "Outfit chefbot";
-		// The bib over the chest, its neck strap round the back of the neck, the ties round the waist knotted behind.
-		GunKit.Block( spine, new Vector3( 6.85f, 0f, 9f ), new Vector3( 0.4f, 7.4f, 10f ), white, 6f, 0.15f );
-		GunKit.Pipe( spine, new[] { new Vector3( 7f, 3.5f, 13.8f ), new Vector3( 5f, 4.6f, 17.6f ), new Vector3( 0f, 3.8f, 19.4f ), new Vector3( -2f, 0f, 19.6f ), new Vector3( 0f, -3.8f, 19.4f ), new Vector3( 5f, -4.6f, 17.6f ), new Vector3( 7f, -3.5f, 13.8f ) }, 0.4f, white );
-		var tie = GunKit.Part( spine, new TorusMesh { InnerRadius = 5.6f, OuterRadius = 6.2f, Rings = 32, RingSegments = 6 }, white, new Vector3( 0f, 0f, 2.6f ), Upright );
-		tie.Scale = new Vector3( 1.05f, 1f, 1.1f );
-		GunKit.Ball( spine, new Vector3( -10.2f, 0f, 2.6f ), 0.9f, white );
-		foreach ( var s in new[] { 1f, -1f } ) GunKit.Pipe( spine, new[] { new Vector3( -10.2f, 0f, 2.6f ), new Vector3( -10.8f, s * 1.8f, 0f ), new Vector3( -10.6f, s * 2.4f, -3f ) }, 0.35f, white );
+		// The bib over the chest, following it; its neck strap round the back of the neck; the ties round the waist knotted behind.
+		Shell( spine, 1f, 14f, white, 0f, 38f, "Bib" );
+		foreach ( var s in new[] { 1f, -1f } )
+			GunKit.Pipe( spine, new[] { new Vector3( Face( 13.6f, 0.3f ), s * 3.6f, 13.6f ), new Vector3( Face( 16f, 0.4f ), s * 4.4f, 16.6f ), new Vector3( 1f, s * 4.2f, 19.6f ), new Vector3( -2f, s * 2.4f, 20f ), new Vector3( -3f, 0f, 20f ) }, 0.4f, white );
+		Band( spine, 1.6f, 1.2f, white, 0.1f );
+		GunKit.Ball( spine, new Vector3( -ProfileBack - ShellGrow - 4.8f, 0f, 1.6f ), 0.9f, white );   // the bow, on the backpack's foot
+		foreach ( var s in new[] { 1f, -1f } ) GunKit.Pipe( spine, new[] { new Vector3( -10.2f, 0f, 1.6f ), new Vector3( -10.8f, s * 1.8f, -0.8f ), new Vector3( -10.6f, s * 2.4f, -3.6f ) }, 0.35f, white );
 		// A pocket on the bib with a wooden spoon in it.
-		GunKit.Block( spine, new Vector3( 7.2f, 0f, 7f ), new Vector3( 0.3f, 4f, 2.6f ), white, 6f, 0.1f );
-		GunKit.Rod( spine, new Vector3( 7.3f, 1.2f, 6f ), new Vector3( 7.5f, 1.6f, 11f ), 0.25f, wood, 6 );
-		PlayerRig.Ellipsoid( spine, new Vector3( 7.5f, 1.65f, 11.6f ), 0.9f, new Vector3( 0.5f, 0.8f, 1.2f ), wood );
+		OnFace( spine, 0f, 6.5f, new Vector3( 0.25f, 4f, 2.6f ), white, 0.1f );
+		GunKit.Rod( spine, new Vector3( Face( 6f, 0.4f ), 1.2f, 6f ), new Vector3( Face( 11f, 0.6f ), 1.6f, 11f ), 0.25f, wood, 6 );
+		PlayerRig.Ellipsoid( spine, new Vector3( Face( 11.6f, 0.7f ), 1.65f, 11.6f ), 0.9f, new Vector3( 0.5f, 0.8f, 1.2f ), wood );
 		// The red neckerchief, knotted at the throat with its two points out to one side.
-		GunKit.Part( spine, new TorusMesh { InnerRadius = 4.4f, OuterRadius = 5.5f, Rings = 28, RingSegments = 8 }, red, new Vector3( 0.4f, 0f, 17.4f ), Upright ).Scale = new Vector3( 1f, 1.3f, 1f );
-		GunKit.Ball( spine, new Vector3( 5.4f, -1f, 16.6f ), 1.1f, red );
-		GunKit.Pipe( spine, new[] { new Vector3( 5.6f, -1.2f, 16.4f ), new Vector3( 6.4f, -2.4f, 14.6f ), new Vector3( 6.6f, -2.6f, 13.2f ) }, 0.6f, red );
-		GunKit.Pipe( spine, new[] { new Vector3( 5.6f, -1.4f, 16.6f ), new Vector3( 6.2f, -3.2f, 15.6f ), new Vector3( 6.4f, -4f, 14.4f ) }, 0.5f, red );
+		GunKit.Part( spine, new TorusMesh { InnerRadius = 4.4f, OuterRadius = 5.5f, Rings = 28, RingSegments = 8 }, red, new Vector3( 0.2f, 0f, 17.6f ), Upright ).Scale = new Vector3( 1f, 1.3f, 1.05f );
+		GunKit.Ball( spine, new Vector3( 5.2f, -1f, 16.8f ), 1.1f, red );
+		GunKit.Pipe( spine, new[] { new Vector3( 5.4f, -1.2f, 16.6f ), new Vector3( Face( 15f, 0.8f ), -2.4f, 15f ), new Vector3( Face( 13.4f, 0.9f ), -2.6f, 13.4f ) }, 0.6f, red );
+		GunKit.Pipe( spine, new[] { new Vector3( 5.4f, -1.4f, 16.8f ), new Vector3( Face( 15.8f, 0.8f ), -3.2f, 15.8f ), new Vector3( Face( 14.6f, 0.9f ), -4f, 14.6f ) }, 0.5f, red );
 		// The apron skirt from the waist down over the thighs, a panel in front and narrower ones at the sides.
 		if ( on( "pelvis", Vector3.Zero ) is { } hips )
 		{
@@ -158,23 +212,25 @@ public static class RobotOutfits
 		var black = GunKit.Paint( new Color( 0.06f, 0.06f, 0.07f ), 0.5f );
 		if ( on( "spine", Vector3.Zero ) is not { } spine ) return;
 		spine.Name = "Outfit pinballbot";
-		// Two red straps from the trouser band up over the shoulders, crossing in an X on the back.
+		// Two red straps from the trouser band up the chest's face, over the shoulders, crossing in an X on the back.
 		foreach ( var s in new[] { 1f, -1f } )
 		{
-			GunKit.Pipe( spine, new[] { new Vector3( 5.9f, s * 3.2f, 0.6f ), new Vector3( 6.85f, s * 3.4f, 8f ), new Vector3( 6.6f, s * 3.6f, 13.6f ), new Vector3( 4.4f, s * 4.2f, 17.6f ), new Vector3( -2f, s * 4.4f, 18.8f ), new Vector3( -8.6f, s * 2.6f, 15f ), new Vector3( -10.2f, -s * 1.6f, 8f ), new Vector3( -9.4f, -s * 3.4f, 1f ) }, 0.55f, red );
+			var front = new List<Vector3>();
+			for ( var z = 0.6f; z <= 15f; z += 2f ) front.Add( new Vector3( Face( z, 0.1f ), s * 3.4f, z ) );
+			front.AddRange( new[] { new Vector3( Face( 16f, 0.5f ), s * 4f, 16.8f ), new Vector3( 2f, s * 4.6f, 19.6f ), new Vector3( -4f, s * 4.6f, 19.2f ), new Vector3( -9.4f, s * 2.6f, 15f ), new Vector3( -10.4f, -s * 1.6f, 8f ), new Vector3( -9.6f, -s * 3.4f, 1f ) } );
+			GunKit.Pipe( spine, front.ToArray(), 0.55f, red );
 			// Gold clips where they meet the band, front and back.
-			GunKit.Block( spine, new Vector3( 6.1f, s * 3.2f, 1.6f ), new Vector3( 0.4f, 1.6f, 1.2f ), gold, 6f, 0.15f );
-			GunKit.Block( spine, new Vector3( -9.6f, -s * 3.4f, 1.8f ), new Vector3( 0.4f, 1.6f, 1.2f ), gold, -8f, 0.15f );
+			OnFace( spine, s * 3.4f, 1.6f, new Vector3( 0.4f, 1.6f, 1.2f ), gold, 0.5f );
+			GunKit.Block( spine, new Vector3( -9.8f, -s * 3.4f, 1.8f ), new Vector3( 0.4f, 1.6f, 1.2f ), gold, -8f, 0.15f );
 		}
-		GunKit.Ball( spine, new Vector3( -10.2f, 0f, 8.6f ), 0.7f, gold );   // where the X crosses
-		// The trouser band.
-		Belt( spine, 0.8f, black, gold );
-		// A pink bow tie with a gold knot.
+		GunKit.Ball( spine, new Vector3( -10.4f, 0f, 8.6f ), 0.7f, gold );   // where the X crosses
+		Belt( spine, 0.6f, black, gold );
+		// A pink bow tie with a gold knot, at the collar.
 		foreach ( var s in new[] { 1f, -1f } )
-			GunKit.Part( spine, new CylinderMesh { BottomRadius = 0.2f, TopRadius = 1.4f, Height = 2.4f, RadialSegments = 12 }, pink, new Vector3( 6.6f, s * 1.3f, 15.4f ), new Basis( new Vector3( 1f, 0f, 0f ), s * MathF.PI * 0.5f ) ).Scale = new Vector3( 1f, 1f, 0.6f );
-		GunKit.Ball( spine, new Vector3( 6.8f, 0f, 15.4f ), 0.75f, gold );
+			GunKit.Part( spine, new CylinderMesh { BottomRadius = 0.2f, TopRadius = 1.4f, Height = 2.4f, RadialSegments = 12 }, pink, new Vector3( Face( 16f, 0.6f ), s * 1.3f, 16.2f ), new Basis( new Vector3( 1f, 0f, 0f ), s * MathF.PI * 0.5f ) ).Scale = new Vector3( 1f, 1f, 0.6f );
+		GunKit.Ball( spine, new Vector3( Face( 16f, 0.9f ), 0f, 16.2f ), 0.75f, gold );
 		// A row of arcade token buttons down the front.
-		for ( var k = 0; k < 3; k++ ) GunKit.Cap( spine, new Vector3( 6.9f - k * 0.18f, 0f, 11.6f - k * 3.2f ), new Vector3( 1f, 0f, 0f ), 0.6f, 0.2f, gold );
+		foreach ( var z in new[] { 12f, 8.8f, 5.6f } ) GunKit.Cap( spine, new Vector3( Face( z, 0.05f ), 0f, z ), new Vector3( 1f, 0f, 0f ), 0.6f, 0.2f, gold );
 	}
 
 	// ---- Kraken-Bot: a yellow fisherman's rain slicker. ----
@@ -185,23 +241,17 @@ public static class RobotOutfits
 		var black = GunKit.Paint( new Color( 0.06f, 0.06f, 0.07f ), 0.4f );
 		if ( on( "spine", Vector3.Zero ) is not { } spine ) return;
 		spine.Name = "Outfit krakenbot";
-		var front = new Node3D { Name = "Front", Position = new Vector3( 0.7f, 0f, 0f ) };   // the details out on the vest's face
-		spine.AddChild( front );
-		Shell( spine, -1f, 15.8f, yellow, 0.6f );
+		Shell( spine, -1f, 16.5f, yellow, 0.15f );
 		// A high collar turned up round the neck.
-		var collar = GunKit.Part( spine, new CylinderMesh { BottomRadius = 6f, TopRadius = 6.6f, Height = 3.2f, RadialSegments = 28, CapTop = false, CapBottom = false }, yellow, new Vector3( 0.4f, 0f, 17.4f ), Upright );
-		collar.Scale = new Vector3( 1f, 1f, 1.05f );
-		// The storm flap down the front with black toggle clasps, two big patch pockets low down.
-		GunKit.Block( front, new Vector3( 7.35f, -0.6f, 7.4f ), new Vector3( 0.4f, 2f, 16f ), yellow, 6f, 0.15f );
-		for ( var k = 0; k < 4; k++ )
-		{
-			var z = 13f - k * 3.6f;
-			GunKit.Rod( front, new Vector3( 7.7f - k * 0.38f * 0.1f, -1.6f, z ), new Vector3( 7.7f - k * 0.04f, 0.4f, z ), 0.32f, black, 6 );
-		}
+		GunKit.Part( spine, new CylinderMesh { BottomRadius = 5.6f, TopRadius = 6.3f, Height = 3f, RadialSegments = 28, CapTop = false, CapBottom = false }, yellow, new Vector3( 0.2f, 0f, 17.8f ), Upright ).Scale = new Vector3( 1f, 1f, 1.1f );
+		// The storm flap down the front with black toggles, two big patch pockets low down.
+		for ( var z = -0.4f; z < 16f; z += 1.4f ) OnFace( spine, -0.6f, z, new Vector3( 0.3f, 2f, 1.5f ), yellow, 0.15f );
+		foreach ( var z in new[] { 13f, 9.4f, 5.8f, 2.2f } )
+			GunKit.Rod( spine, new Vector3( Face( z, 0.65f ), -1.6f, z ), new Vector3( Face( z, 0.65f ), 0.4f, z ), 0.32f, black, 6 );
 		foreach ( var s in new[] { 1f, -1f } )
 		{
-			GunKit.Block( front, new Vector3( 6.9f, s * 4f, 1.8f ), new Vector3( 0.4f, 3.2f, 3.4f ), yellow, 6f, 0.15f );
-			GunKit.Block( front, new Vector3( 7.15f, s * 4f, 3.6f ), new Vector3( 0.4f, 3.4f, 0.9f ), dark, 6f, 0.15f );
+			OnFace( spine, s * 4f, 2f, new Vector3( 0.3f, 3.2f, 3.4f ), yellow, 0.15f );
+			OnFace( spine, s * 4f, 3.8f, new Vector3( 0.3f, 3.4f, 0.9f ), dark, 0.4f );
 		}
 		// The coat's skirt flaring over the hips, in panels so the legs swing through.
 		if ( on( "pelvis", Vector3.Zero ) is { } hips )

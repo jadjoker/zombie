@@ -836,7 +836,7 @@ public partial class PlayerRig : Node
 
 		// The gun in hand: held at the chest and pointing along the aim; the hands go where the gun's hands are.
 		var held = Held;
-		var gunShown = held is not null && !(worldAxe?.Visible ?? false) && !MoveHidesGun && !EmoteHidesGun;
+		var gunShown = held is not null && !(worldAxe?.Visible ?? false) && !MoveHidesGun && !EmoteHidesGun && !TestHideGun;
 		// Guns of weapons the robot no longer carries (another robot was picked): gone, not left hanging in the water.
 		foreach ( var stale in worldGuns.Keys.Where( w => !IsInstanceValid( w ) || w.GetParent() != controller ).ToList() )
 		{
@@ -1009,6 +1009,9 @@ public partial class PlayerRig : Node
 	}
 
 	const float PlayerMelee_Cooldown = 0.55f;
+
+	/// <summary> Tests: the gun put away (the costume shots, so it doesn't hide the chest). </summary>
+	public static bool TestHideGun;
 
 	(Node3D Root, AnimationPlayer Player, Skeleton3D Skeleton) WorldGun( PlayerWeapon weapon )
 	{

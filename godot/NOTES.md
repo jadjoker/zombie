@@ -496,7 +496,7 @@ line here with every change.
   the HUD names the rooms left once three or fewer keys are (`ShipKeys.LeftNote`); the main deck's opening over that stair
   is the stair's own width (`StairHalf`; it was 0.4 m wider each side, a slot you fell through beside the stair's top).
   `--shipkeys` also walks the robot to every key from the arrival with its own movement (`Test/BotInput.cs`, the test
-  holds the buttons; it keeps one route, as planning again every second flipped between two ways round the stair's top).
+  holds the buttons; it keeps one route, as planning again every second flipped between two ways round the stair's top). That takes about 5.5 min, so CI gives `--shipkeys` 600 s (other tests 300).
   Fights in the ship (issue #74, user's pick: both): on the wreck site walkers (`WaveDirector.ShipWalkers`: zombies, crabs,
   hermit crabs, spiders, pistol shrimp) can come out in the ship's rooms (`ShipWreck.SpawnRooms`, on the navmesh, the hold
   only once open, not the cabins with loot doors): `ShipSpawnChance` 0.2 while everyone is outside, `ShipSpawnInsideChance`

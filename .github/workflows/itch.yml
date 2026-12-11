@@ -85,13 +85,15 @@ jobs:
           for flags in "--waves --waveflow" "--teleport" "--abyss" "--atlantis" "--poseidon" "--poseidonatlantis" "--mermaids" "--missiles" "--pickups" "--crab" "--mc51" "--bossshove" "--bossmusic" "--saucer" "--terrain" "--shark" "--stations" "--pad" "--padmenus" "--mainmenu" "--pickershots" "--slam" "--bite" "--sea" "--bulbs" "--alive" "--clarity" "--gibs" "--classes" "--tridentbot" "--davey" "--jelly" "--angler" "--sixpack" "--bagjelly" "--stingray" "--kingray" "--warden" "--wardenplace" "--lanternmother" "--shrimp" "--mantis" "--charioteer" "--philosopher" "--turtle" "--flank" "--leviathan" "--queen" "--lighthouse" "--diver" "--eels" "--barrels" "--lootrooms" "--shipkeys" "--shipfights" "--divership" "--crew" "--puffer" "--hermit" "--mimic" "--cleaner" "--rocks" "--wallprobe" "--tridentseek" "--playtest44" "--skills" "--treeshots" "--hookbot" "--emotes" "--eelbot" "--chefbot" "--krakenbot" "--pinballbot" "--rocketbot" "--moveposes"; do
             name=$(echo "$flags" | tr -d '-' | tr ' ' '_')
             log="$PWD/build/test_$name.log"
-            timeout -k 15 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
+            # Most tests finish well inside 5 min; --shipkeys walks a bot to all six keys in real time (about 5.5 min).
+            limit=300; [ "$flags" = "--shipkeys" ] && limit=600
+            timeout -k 15 $limit build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
             # A crash or a failed check gets one more try, after showing what went wrong, so a flaky test or an
             # intermittent engine crash doesn't block a release. A real bug fails both times.
             if ! grep -q "\[autotest\] done" "$log" || grep -qE "ERROR|\[autotest\] FAIL" "$log"; then
               echo "::warning::test $flags failed or crashed once; what went wrong, then one more try:"
               grep -E "ERROR|FAIL" "$log" | head -10; tail -15 "$log"; tail -15 "$log.out"
-              timeout -k 15 300 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
+              timeout -k 15 $limit build/linux/RiskOfCopyright.x86_64 --headless --log-file "$log" -- --autotest $flags > "$log.out" 2>&1 || true
             fi
             if ! grep -q "\[autotest\] done" "$log" || grep -qE "ERROR|\[autotest\] FAIL" "$log"; then
               echo "::error::test $flags failed"; grep -E "ERROR|FAIL" "$log" | head -20; failed=1

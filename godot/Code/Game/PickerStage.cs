@@ -181,15 +181,15 @@ public partial class PickerTank : Node3D
 	List<MeshInstance3D> meshes;
 	readonly List<Mesh> baseMeshes = new();
 	readonly List<Node> gear = new();
-	string dressedAs;
+	RobotLooks.Look? dressedAs;
 
-	/// <summary> Dresses the robot in a look (RobotLooks): head or ear antennas, and its costume's hat and outfit. Captain-Bot always wears its uniform. </summary>
-	public void Dress( string look )
+	/// <summary> Dresses the robot in a look (RobotLooks): its hat, costume and antenna as picked. Captain-Bot always wears its uniform. </summary>
+	public void Dress( RobotLooks.Look look )
 	{
 		if ( look == dressedAs || meshes is null ) return;
 		dressedAs = look;
-		var ears = RobotLooks.EarAntennas( robot.Id, look );
-		for ( var i = 0; i < meshes.Count; i++ ) meshes[i].Mesh = ears ? RobotAntenna.Trimmed( baseMeshes[i] ) : baseMeshes[i];
+		var top = look.Antenna == RobotLooks.Antenna.Top;
+		for ( var i = 0; i < meshes.Count; i++ ) meshes[i].Mesh = top ? baseMeshes[i] : RobotAntenna.Trimmed( baseMeshes[i] );
 		PlayerRig.PaintRobot( meshes, robot.Paint ?? CharacterSkins.Current );
 		eyes.Clear();
 		foreach ( var mesh in meshes )
@@ -203,8 +203,9 @@ public partial class PickerTank : Node3D
 		var k = rigFrame.AffineInverse() * model.Transform * (model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform);
 		Node3D On( string bone, Vector3 offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, gear );
 		if ( robot.Paint == "Captain" ) PlayerRig.DressCaptain( On );
-		if ( RobotLooks.Dressed( robot.Id, look ) ) PlayerRig.DressHat( robot.Id, On );
-		if ( ears ) RobotAntenna.Ears( meshes, On );
+		if ( look.Costume ) RobotOutfits.Dress( robot.Id, On );
+		if ( look.Hat ) PlayerRig.DressHat( robot.Id, On );
+		RobotAntenna.Ears( meshes, On, look.Antenna );
 	}
 
 	public PickerTank( RobotClass robot, int index )

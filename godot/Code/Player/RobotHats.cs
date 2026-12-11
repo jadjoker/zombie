@@ -1,10 +1,10 @@
 using Godot;
 
 /// <summary>
-/// Every robot's own hat (user's ask 12/11), part of its costume look (RobotLooks.cs; Classic wears none): Rocket-Bot an aviator cap with goggles and a
+/// Every robot's own hat (user's ask 12/11), its Hat slot (RobotLooks.cs, off until picked): Rocket-Bot an aviator cap with goggles and a
 /// rocket fin, Vac-Bot a backwards trucker cap, Trident-Bot a crested Greek helmet, Hook-Bot a pirate tricorn, Eel-Bot a hard hat
-/// with a lightning bolt, Chef-Bot a toque, Pinball-Bot a propeller beanie, Kraken-Bot a little octopus. Rocket, Hook and
-/// Trident wear outfits to match (RobotOutfits.cs); Captain-Bot's cap comes with its uniform (PlayerRigCaptain.cs).
+/// with a lightning bolt, Chef-Bot a toque, Pinball-Bot a propeller beanie, Kraken-Bot a little octopus. Each has a
+/// costume to match, a slot of its own (RobotOutfits.cs); Captain-Bot's cap comes with its uniform (PlayerRigCaptain.cs).
 /// Built in character inches (X ahead, Y left, Z up) on the bones, on the third person rig and the robot picker's tank
 /// alike. Keyed by robot, so every machine draws the same hat on every player.
 /// The head is about 6 in round where the hats sit (12.6 in up the head bone), 7.7 in at the ear pods below, and its top
@@ -15,26 +15,28 @@ public partial class PlayerRig
 {
 	readonly List<Node> hatAttachments = new();
 	string hatFor;
-	bool hatOn;
+	bool hatOn, costumeOn;
 
-	/// <summary> Puts this robot's hat (and outfit) on when its costume is worn (RobotLooks), and takes the last one off. </summary>
-	void SetHat( string robot, bool dressed )
+	/// <summary> Puts this robot's hat and costume on as picked (RobotLooks), and takes the last ones off. </summary>
+	void SetHat( string robot, bool hat, bool costume )
 	{
-		if ( (robot == hatFor && dressed == hatOn) || skeleton is null ) return;
+		if ( (robot == hatFor && hat == hatOn && costume == costumeOn) || skeleton is null ) return;
 		hatFor = robot;
-		hatOn = dressed;
+		hatOn = hat;
+		costumeOn = costume;
 		foreach ( var a in hatAttachments ) if ( IsInstanceValid( a ) ) a.QueueFree();
 		hatAttachments.Clear();
-		if ( dressed ) DressHat( robot, ( bone, offset ) => OnBone( bone, offset, hatAttachments ) );
+		Node3D On( string bone, Vector3 offset ) => OnBone( bone, offset, hatAttachments );
+		if ( costume ) RobotOutfits.Dress( robot, On );
+		if ( hat ) DressHat( robot, On );
 	}
 
 	static readonly Basis Upright = new( Vector3.Right, MathF.PI * 0.5f );   // a mesh's Y (Godot) turned to Z up
 	static readonly Basis FacingAhead = new( new Vector3( 0f, 0f, 1f ), -MathF.PI * 0.5f );   // a mesh's Y turned to X ahead
 
-	/// <summary> Builds the robot's hat and outfit, `on( bone, offset )` giving a node on that bone in character inches. </summary>
+	/// <summary> Builds the robot's hat, `on( bone, offset )` giving a node on that bone in character inches. </summary>
 	public static void DressHat( string robot, Func<string, Vector3, Node3D> on )
 	{
-		RobotOutfits.Dress( robot, on );
 		if ( robot == RobotClass.CaptainBot.Id ) return;   // the captain's cap comes with the uniform
 		if ( on( "head", new Vector3( 0.3f, 0f, 12.6f ) ) is not { } headAt ) return;
 		var hat = new Node3D { Name = $"Hat {robot}", Basis = new Basis( Vector3.Left, MathX.Rad( 4f ) ) };

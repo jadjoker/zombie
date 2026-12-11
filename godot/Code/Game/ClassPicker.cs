@@ -5,7 +5,9 @@ using Godot;
 /// on the dock. A turntable of charging tanks (PickerStage), one robot in each; the one in front wakes up and dances
 /// (user's ask 12/3). Few words: its name, tagline and three chips (its weapons and move), arrows, a dot per robot and
 /// Play. Left and right (arrows, keys, stick, wheel) turn the table; 1 to 9 and 0 turn to a robot, the same key again
-/// picks it; up and down (or the Look button) swap its look, Classic or its costume (RobotLooks). The game waits behind it. The pick is saved and the player's weapons swapped (RobotClass.Pick).
+/// picks it. The Customize panel in the bottom right (user's ask 12/11) picks the front robot's hat, costume and antenna
+/// (RobotLooks): click its arrows, or up and down to pick a row and then left and right to change it (back off the end of
+/// the rows and left and right turn the table again). The game waits behind it. The pick is saved and the player's weapons swapped (RobotClass.Pick).
 /// </summary>
 public partial class ClassPicker : CanvasLayer
 {
@@ -17,7 +19,11 @@ public partial class ClassPicker : CanvasLayer
 	PickerStage stage;
 	Label nameLabel, tagline;
 	HBoxContainer chips;
-	Button play, lookButton;
+	Button play;
+	PanelContainer customize;
+	VBoxContainer slotRows;
+	readonly List<(RobotLooks.Slot Slot, Label Name, Label Value)> rows = new();
+	int row = -1;   // the Customize row up and down picked (-1: none, left and right turn the table)
 	readonly List<Button> dots = new();
 	readonly List<(StyleBoxFlat Off, StyleBoxFlat On)> dotLooks = new();
 
@@ -72,13 +78,6 @@ public partial class ClassPicker : CanvasLayer
 		chips = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		chips.AddThemeConstantOverride( "separation", 12 );
 		info.AddChild( chips );
-		// The robot's look (RobotLooks): Classic or its costume, swapped here (or up and down).
-		var lookRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-		info.AddChild( lookRow );
-		lookButton = new Button { Name = "Look", CustomMinimumSize = new Vector2( 300, 40 ), FocusMode = Control.FocusModeEnum.None };
-		lookButton.AddThemeFontSizeOverride( "font_size", 20 );
-		lookButton.Pressed += () => CycleLook( 1 );
-		lookRow.AddChild( lookButton );
 		var dotRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		dotRow.AddThemeConstantOverride( "separation", 12 );
 		info.AddChild( dotRow );
@@ -107,6 +106,23 @@ public partial class ClassPicker : CanvasLayer
 		play.AddThemeFontSizeOverride( "font_size", 30 );
 		play.Pressed += () => Choose( Showing );
 		playRow.AddChild( play );
+
+		// The Customize panel (RobotLooks), bottom right.
+		customize = new PanelContainer { Name = "Customize" };
+		customize.AddThemeStyleboxOverride( "panel", UiStyle.Frame( 1f, new Color( 0.02f, 0.05f, 0.09f, 0.8f ) ) );
+		customize.SetAnchorsPreset( Control.LayoutPreset.BottomRight );
+		customize.GrowHorizontal = Control.GrowDirection.Begin;
+		customize.GrowVertical = Control.GrowDirection.Begin;
+		customize.OffsetLeft = customize.OffsetRight = -28;
+		customize.OffsetTop = customize.OffsetBottom = -24;
+		window.AddChild( customize );
+		var box = new VBoxContainer();
+		box.AddThemeConstantOverride( "separation", 6 );
+		customize.AddChild( box );
+		UiStyle.Tag( box, 20, UiStyle.Gold, HorizontalAlignment.Left ).Text = "Customize";
+		slotRows = new VBoxContainer();
+		slotRows.AddThemeConstantOverride( "separation", 4 );
+		box.AddChild( slotRows );
 
 		var bottom = BottomRow();
 		bottom.SetAnchorsPreset( Control.LayoutPreset.BottomLeft );
@@ -138,6 +154,7 @@ public partial class ClassPicker : CanvasLayer
 		ShowNetStatus();
 		Net.StatusChanged += ShowNetStatus;
 		Controls.Changed += ButtonsChanged;
+		RobotLooks.Changed += LooksChanged;
 		return row;
 	}
 
@@ -179,6 +196,7 @@ public partial class ClassPicker : CanvasLayer
 		foreach ( var c in chips.GetChildren() ) c.QueueFree();
 		foreach ( var weapon in robot.Weapons.Split( ',' ) ) Chip( weapon.Trim(), robot.Tint );
 		Chip( robot.Movement.Split( ':' )[0].Trim(), UiStyle.Gold );
+		BuildRows();
 		ShowLook();
 		for ( var i = 0; i < dots.Count; i++ )
 		{
@@ -193,28 +211,68 @@ public partial class ClassPicker : CanvasLayer
 		}
 	}
 
-	/// <summary> Swaps the front robot's look to the next (or last) one, saved for that robot. </summary>
-	public void CycleLook( int step )
+	/// <summary> Steps one of the front robot's Customize slots to its next (or last) option, saved for that robot. </summary>
+	public void CycleSlot( RobotLooks.Slot slot, int step )
 	{
 		var robot = Showing;
-		var looks = RobotLooks.Names( robot.Id );
-		if ( looks.Length < 2 ) return;
-		var at = Array.IndexOf( looks, RobotLooks.Chosen( robot.Id ) );
-		var look = looks[(((at + step) % looks.Length) + looks.Length) % looks.Length];
-		RobotLooks.Choose( robot.Id, look );
+		RobotLooks.Choose( robot.Id, RobotLooks.Step( robot.Id, RobotLooks.Chosen( robot.Id ), slot, step ) );
 		Sfx.Play2D( "ui_click", 0.5f, 1.2f );
 		ShowLook();
 	}
 
-	/// <summary> The Look button names the front robot's look, and its tank wears it. </summary>
+	/// <summary> Builds the Customize rows for the front robot (its slots, a row each). </summary>
+	void BuildRows()
+	{
+		foreach ( var c in slotRows.GetChildren() ) c.QueueFree();
+		rows.Clear();
+		row = -1;
+		foreach ( var slot in RobotLooks.Slots( Showing.Id ) )
+		{
+			var s = slot;
+			var line = new HBoxContainer { Name = $"Slot {slot}" };
+			line.AddThemeConstantOverride( "separation", 6 );
+			slotRows.AddChild( line );
+			var name = UiStyle.Tag( line, 18, UiStyle.Readout, HorizontalAlignment.Left );
+			name.Text = slot.ToString();
+			name.CustomMinimumSize = new Vector2( 100, 0 );
+			name.VerticalAlignment = VerticalAlignment.Center;
+			Button Arrow( string text, int step )
+			{
+				var b = new Button { Text = text, Name = step < 0 ? "Back" : "On", CustomMinimumSize = new Vector2( 36, 36 ), FocusMode = Control.FocusModeEnum.None };
+				b.Pressed += () => CycleSlot( s, step );
+				line.AddChild( b );
+				return b;
+			}
+			Arrow( "<", -1 );
+			var value = UiStyle.Text( line, 20, Colors.White );
+			value.CustomMinimumSize = new Vector2( 190, 0 );
+			value.VerticalAlignment = VerticalAlignment.Center;
+			Arrow( ">", 1 );
+			rows.Add( (slot, name, value) );
+		}
+	}
+
+	/// <summary> The Customize rows name the front robot's picks, the picked row lit, and its tank wears them. </summary>
 	void ShowLook()
 	{
 		var robot = Showing;
-		var looks = RobotLooks.Names( robot.Id );
 		var look = RobotLooks.Chosen( robot.Id );
-		lookButton.Visible = looks.Length > 1;
-		lookButton.Text = $"<  Look: {look}  >";
+		for ( var i = 0; i < rows.Count; i++ )
+		{
+			rows[i].Value.Text = RobotLooks.Showing( robot.Id, look, rows[i].Slot );
+			rows[i].Name.AddThemeColorOverride( "font_color", i == row ? UiStyle.Gold : UiStyle.Readout );
+			rows[i].Value.AddThemeColorOverride( "font_color", i == row ? UiStyle.Gold : Colors.White );
+		}
 		stage.Tank( stage.Selected )?.Dress( look );
+	}
+
+	/// <summary> Up and down: the next (or last) Customize row, or none (left and right turn the table again). </summary>
+	void PickRow( int step )
+	{
+		var n = rows.Count + 1;
+		row = ((row + 1 + step) % n + n) % n - 1;
+		Sfx.Play2D( "ui_click", 0.4f, 1.4f );
+		ShowLook();
 	}
 
 	/// <summary> A small rounded tag with one of the robot's things on it. </summary>
@@ -229,6 +287,8 @@ public partial class ClassPicker : CanvasLayer
 		label.Text = text;
 		chips.AddChild( panel );
 	}
+
+	void LooksChanged() { if ( open ) ShowLook(); }
 
 	void ButtonsChanged( Scheme scheme ) { if ( open ) Input.MouseMode = Controls.MenuMouse; }
 
@@ -257,11 +317,18 @@ public partial class ClassPicker : CanvasLayer
 			}
 		}
 		// Left and right (keys, d-pad, stick) and the wheel turn the table.
+		// With a Customize row picked, left and right change it.
+		if ( row >= 0 && row < rows.Count && (e.IsActionPressed( "ui_left", true ) || e.IsActionPressed( "ui_right", true )) )
+		{
+			GetViewport().SetInputAsHandled();
+			CycleSlot( rows[row].Slot, e.IsActionPressed( "ui_left", true ) ? -1 : 1 );
+			return;
+		}
 		if ( e.IsActionPressed( "ui_left", true ) || e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } ) { GetViewport().SetInputAsHandled(); Turn( -1 ); return; }
 		if ( e.IsActionPressed( "ui_right", true ) || e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } ) { GetViewport().SetInputAsHandled(); Turn( 1 ); return; }
-		// Up and down swap the front robot's look.
-		if ( e.IsActionPressed( "ui_up", true ) ) { GetViewport().SetInputAsHandled(); CycleLook( -1 ); return; }
-		if ( e.IsActionPressed( "ui_down", true ) ) { GetViewport().SetInputAsHandled(); CycleLook( 1 ); return; }
+		// Up and down pick a Customize row.
+		if ( e.IsActionPressed( "ui_up", true ) ) { GetViewport().SetInputAsHandled(); PickRow( -1 ); return; }
+		if ( e.IsActionPressed( "ui_down", true ) ) { GetViewport().SetInputAsHandled(); PickRow( 1 ); return; }
 		// Esc does nothing here: a robot has to be picked (the pause menu waits).
 		if ( e.IsActionPressed( "pause" ) ) GetViewport().SetInputAsHandled();
 	}
@@ -285,6 +352,7 @@ public partial class ClassPicker : CanvasLayer
 	{
 		Net.StatusChanged -= ShowNetStatus;
 		Controls.Changed -= ButtonsChanged;
+		RobotLooks.Changed -= LooksChanged;
 		if ( open ) { open = false; GetTree().Paused = false; GetTree().Root.Disable3D = false; }
 	}
 }

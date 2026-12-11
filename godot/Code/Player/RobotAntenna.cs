@@ -1,7 +1,8 @@
 using Godot;
 
 /// <summary>
-/// The robot's antenna moved off the top of its head to its ear pods (user's ask 12/11: it poked through the hats).
+/// The robot's antenna slot (RobotLooks): Top is the model's own; One side and Both sides move it off the top of the head
+/// to the ear pods (user's ask 12/11: it poked through the hats; one side or both, or none, picked in the robot picker).
 /// `Trimmed` folds the model's own antenna (stalk, collar and glowing ball, a small column on the head's top) down inside the
 /// head; `Ears` builds new ones on the head bone, out of the ear pods, angled up and back, in the robot's metal and glow
 /// paint, springing a little as the head moves. Rig and picker alike.
@@ -15,6 +16,7 @@ public static class RobotAntenna
 	static readonly Vector3 Tucked = new( -0.036f, -0.01f, 0.68f );   // inside the head
 
 	static readonly Dictionary<Mesh, Mesh> made = new();
+	static readonly float[] OneEar = { 1f }, BothEars = { 1f, -1f };
 
 	/// <summary> The robot mesh with its antenna folded away (the same mesh again for a mesh that is no robot). </summary>
 	public static Mesh Trimmed( Mesh source )
@@ -52,12 +54,13 @@ public static class RobotAntenna
 		return null;
 	}
 
-	/// <summary> Builds the ear antennas, `on( bone, offset )` giving a node on that bone in character inches. </summary>
-	public static void Ears( IEnumerable<MeshInstance3D> meshes, Func<string, Vector3, Node3D> on )
+	/// <summary> Builds the ear antennas picked (RobotLooks: one on the left ear, both, or none), `on( bone, offset )` giving a node on that bone in character inches. </summary>
+	public static void Ears( IEnumerable<MeshInstance3D> meshes, Func<string, Vector3, Node3D> on, RobotLooks.Antenna antenna )
 	{
+		if ( antenna is not (RobotLooks.Antenna.OneSide or RobotLooks.Antenna.BothSides) ) return;
 		var metal = Slot( meshes, "metal" ) ?? GunKit.Paint( new Color( 0.6f, 0.62f, 0.66f ), 0.35f, 0.6f );
 		var glow = Slot( meshes, "glow" ) ?? GunKit.Paint( Colors.White, 0.3f, 0f, 2f );
-		foreach ( var s in new[] { 1f, -1f } )
+		foreach ( var s in antenna == RobotLooks.Antenna.OneSide ? OneEar : BothEars )
 		{
 			// The ear pod is a metal disc 7.4 in out to the side, 9.2 in up the head bone.
 			if ( on( "head", new Vector3( 0f, s * 7.4f, 9.2f ) ) is not { } ear ) continue;

@@ -119,9 +119,9 @@ public partial class PlayerController : CharacterBody3D
 	RobotClass remoteRobot;
 	public void SetRemoteRobot( RobotClass robot ) => remoteRobot = robot;
 	/// <summary> The look this player's robot wears (RobotLooks: the local pick, or what a remote player picked). </summary>
-	public string Look => IsRemote ? remoteLook : RobotLooks.Chosen( Robot.Id );
-	string remoteLook = RobotLooks.Classic;
-	public void SetRemoteLook( string look ) => remoteLook = look ?? RobotLooks.Classic;
+	public RobotLooks.Look Look => IsRemote ? RobotLooks.Fix( Robot.Id, remoteLook ) : RobotLooks.Chosen( Robot.Id );
+	RobotLooks.Look remoteLook;
+	public void SetRemoteLook( RobotLooks.Look look ) => remoteLook = look;
 	/// <summary> The body, gun and effects are seen from outside: third person, or someone else's robot. </summary>
 	public bool SeenFromOutside => ThirdPerson || IsRemote || (Emote != global::Emote.None && !IsRemote);
 

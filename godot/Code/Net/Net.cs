@@ -249,7 +249,7 @@ public partial class Net : Node
 		if ( Online ) Rpc( MethodName.RobotPicked, RobotLooks.Tag( RobotClass.Current.Id ) );
 	}
 
-	/// <summary> A robot's look picked (RobotLooks): sent as "robotid/Look", the robot and its kit unchanged. </summary>
+	/// <summary> A robot's look picked (RobotLooks): sent as "robotid/112" (hat, costume, antenna), the robot and its kit unchanged. </summary>
 	void OnLocalLookChanged()
 	{
 		if ( Online ) Rpc( MethodName.LookPicked, RobotLooks.Tag( RobotClass.Current.Id ) );

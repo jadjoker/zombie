@@ -912,20 +912,23 @@ line here with every change.
   heal, 35 s cooldown less 5 a rank). Core: Bottom Feeder (replaced Anchored) sticks a sucker on every enemy near a vault
   landing. Heals only on the owner's machine; drains are hits, so online they go through `NetCreatures.Intercept`.
   Tests: `--krakenbot` siphon section, `--netrobots` "siphon" step.
-- Robot looks (user's ask 12/11: the hats are cosmetics to swap to, the base robots stay as they were;
-  `Player/RobotLooks.cs`): every robot has its Classic look (no hat or outfit, the model's own head antenna) and one costume
-  (its hat, its outfit if any, and the antennas on its ears): Aviator, Trucker Cap, Hoplite, Pirate, Hard Hat, Toque,
-  Propeller Beanie, Octopus Hat. Captain-Bot has only Classic (its uniform and cap are its base, ear antennas under the cap).
-  Rocket, Hook and Trident keep their new paints in both looks (user's ask: the base colours match the new hats). Picked in
-  the robot picker: the "< Look: ... >" button under the chips, or up and down; the tank re-dresses (`PickerTank.Dress`).
-  Saved per robot (`GameSettings.RobotLooks`, "rambot=Aviator;..."), Classic by default. The rig reads `controller.Look`
-  (`ApplySkin`: `SetHat( robot, dressed )`, swaps the meshes between the untrimmed and `RobotAntenna.Trimmed` copies, both
-  pinned and cached). Online the robot is sent tagged with its look ("rambot/Aviator": Hello, Joined, RobotPicked;
-  `RobotClass.Find` drops the tag) and a look change alone goes by `Net.LookPicked` (the kit untouched).
-  Tests: `--hats` (Classic wears nothing and has the head antenna; the costume wears exactly its hat, ear antennas and
-  outfit; back to Classic takes it off; shots `classic_<id>` and `hat_<id>`), `--pickershots` (swaps each look on the
-  tank, `picker_<id>_costume`).
-- Robot hats (user's ask 12/11, `Player/RobotHats.cs`): each robot's costume hat (RobotLooks), keyed by
+- Robot looks, the Customize panel (user's asks 12/11: cosmetics to swap to, the base robots stay as they were; then a
+  panel in the picker's bottom right with hat, costume and antenna; hats don't mix across robots; no boots, every robot
+  keeps its own feet; `Player/RobotLooks.cs`): a `Look` is three slots picked on their own: Hat (its own hat or None),
+  Costume (its own outfit or None) and Antenna (Top, the model's own; One side, the left ear; Both sides; None). Top pokes
+  through hats, so a hat moves it to both ears and Top is skipped while a hat is on (`Fix`, `Step`). Default: nothing worn,
+  Top (Captain-Bot: Both sides, and only the Antenna row, its cap and uniform are its base). Rocket, Hook and Trident keep
+  their new paints whatever is worn (user's ask: base colours match the hats). `ClassPicker`'s Customize panel: a row per
+  slot with < and > (`CycleSlot`); up and down pick a row (off the end, none), left and right then change it, otherwise they
+  turn the table; the tank re-dresses (`PickerTank.Dress( Look )`, also on `RobotLooks.Changed`). Saved per robot
+  (`GameSettings.RobotLooks`, "rambot=112;..." for hat, costume, antenna; old "Aviator" style saves read as all on). The rig
+  reads `controller.Look` (`ApplySkin`: `SetHat( robot, hat, costume )`, meshes swap between the untrimmed and
+  `RobotAntenna.Trimmed` copies only between Top and the rest, `Ears( ..., antenna )` builds 0, 1 or 2). Online the robot
+  is sent tagged with its look ("rambot/112": Hello, Joined, RobotPicked; `RobotClass.Find` drops the tag) and a change
+  alone goes by `Net.LookPicked`. Tests: `--hats` (default wears nothing; each antenna option has its ear count; hat alone,
+  costume alone, both; shots `classic_`, `onear_`, `hat_`, `outfit_<id>_front/back`), `--pickershots` (hat and costume on
+  through the panel, `picker_<id>_costume`), `--netrobots`.
+- Robot hats (user's ask 12/11, `Player/RobotHats.cs`): each robot's Hat slot (RobotLooks), keyed by
   robot id (`PlayerRig.SetHat`, from `ApplySkin`; `PlayerRig.DressHat` on the picker tanks too), so online every machine
   draws the same ones. Rocket-Bot a leather aviator cap with fleece rim, ear flaps outside the ear pods, goggles and a red
   rocket fin; Vac-Bot a lime trucker cap worn backwards (bill and white badge behind; it faced front for a while, user went back); Trident-Bot a bronze Greek helmet with a red
@@ -936,17 +939,23 @@ line here with every change.
   The head there is about 6 in round (7.7 at the ear pods lower down), its top 3.9 in higher: domes are open half spheres
   (`Dome`) from the rim up, about 7 in round; whole balls cut back into the head under the rim and showed it through (user's
   note). No two surfaces flush (the barrel lesson).
-  Antennas (`Player/RobotAntenna.cs`, costume looks only): the model's antenna on top of the head poked through the hats, so `Trimmed` folds its
+  Antennas (`Player/RobotAntenna.cs`, the Antenna slot): the model's antenna on top of the head poked through the hats, so `Trimmed` folds its
   vertices (the metal stalk, frame collar and glow ball in a small column over the head) down inside the head, rig and
-  picker, and `Ears` builds two (user's pick over one) out of the ear pods, angled up and back, in the paint's metal and glow,
+  picker, and `Ears` builds one (left) or two out of the ear pods, angled up and back, in the paint's metal and glow,
   each on an `AntennaSpring` that lags the head and springs back.
-  Outfits (`Player/RobotOutfits.cs`, user's ask: like Captain-Bot's; costume looks only) with new base paints to match the hats: Rocket-Bot
+  Outfits (`Player/RobotOutfits.cs`, user's ask: like Captain-Bot's; the Costume slot) with new base paints to match the hats: Rocket-Bot
   (Paint "Rocket", its first own paint, so the dev menu skins no longer show on it) a brown leather flight jacket: fleece
   collar, white scarf with tails streaming back, zip, red rocket patch, gold wings, belt, fleece cuffs. Hook-Bot (Paint
   "Hook", was an orange buoy suit) a pirate: crimson coat, jabot, baldric, gold buttons, black belt, orange sash, big gold
-  edged cuffs, black boot tops. Trident-Bot (Paint "Trident", was teal and yellow) a Greek hoplite: bronze cuirass with chest
+  edged cuffs (its boot tops removed 12/11). Trident-Bot (Paint "Trident", was teal and yellow) a Greek hoplite: bronze cuirass with chest
   muscles, red frame, teal shoulders, a red cape of five folded panels round the backpack, a skirt of 16 leather strips
-  (pteruges), leather bracers, bronze greaves. Measured body: chest front 6.8 in ahead of the spine bone, waist 5.2 round,
+  (pteruges), leather bracers (greaves removed 12/11). The other five (12/11, user's ask): Vac-Bot a red flannel work vest
+  (plaid bands, denim placket, snaps, chest pockets, work belt with a tape measure), Eel-Bot an orange hi-vis vest (silver
+  bands and straps, badge, tool belt with pouches, hammer and screwdriver), Chef-Bot a white apron (bib, neck strap, waist
+  ties knotted behind, spoon in the pocket, skirt panels, red hem) and red neckerchief, Pinball-Bot red suspenders crossing
+  behind with gold clips, a pink bow tie and token buttons, Kraken-Bot a yellow rain slicker (high collar, storm flap with
+  toggles, patch pockets, a 12 panel skirt, wide cuffs). Vests are `Shell`s, open cones `ShellGrow` 0.7 in outside the
+  torso (closer sank inside it), their front details on a `Front` node pushed out to the shell's face. Measured body: chest front 6.8 in ahead of the spine bone, waist 5.2 round,
   hips 8, backpack out to 10 behind, shins about 4.8, forearms 3. Test: `--hats` (each robot wears exactly its hat, both ear
   antennas, the three outfits; `--shots` takes head close-ups and outfit front and back shots; `--front` for straight on).
 - Captain-Bot (robot 11, id `captainbot`, 12/11, user's ask: split from Kraken-Bot; 225 health, `Paint` "Captain": navy

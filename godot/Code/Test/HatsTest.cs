@@ -2,12 +2,15 @@ using System.Linq;
 using Godot;
 
 /// <summary>
-/// --hats (user's ask 12/11): every robot in its Classic look wears nothing and keeps its head antenna; swapped to its
-/// costume (RobotLooks) it wears its hat (and outfit) with the antennas on its ears, one hat at a time as the robot changes,
-/// and swapping back takes it all off. Captain-Bot always wears its cap. With --shots a close-up of each head in both looks.
+/// --hats (user's asks 12/11): every robot's Customize slots (RobotLooks) on the third person rig. By default it wears
+/// nothing and keeps its head antenna (Captain-Bot its cap and ear antennas); its hat and costume go on and off on their own,
+/// one hat at a time; each antenna option shows that many ear antennas, and a hat moves a Top antenna to both ears. With
+/// --shots a close-up of each head bare and dressed, and the whole costume from the front and behind.
 /// </summary>
 public partial class AutoTest
 {
+	int Live( string name ) => player.FindChildren( name, "", true, false ).Count( h => !h.IsQueuedForDeletion() );
+
 	async Task HatsTest()
 	{
 		foreach ( var robot in RobotClass.All )
@@ -17,53 +20,67 @@ public partial class AutoTest
 			player.GlobalPosition = spot + Vector3.Up * 0.1f;
 			player.ThirdPerson = true;
 			await Wait( 0.5f );
+			var id = robot.Id;
 			var captain = robot == RobotClass.CaptainBot;
-			// Classic: the base robot, nothing worn.
-			RobotLooks.Choose( robot.Id, RobotLooks.Classic );
+			// Its default: the base robot, nothing worn.
+			RobotLooks.Choose( id, RobotLooks.Default( id ) );
 			await Wait( 0.3f );
-			var worn = player.FindChildren( "Hat *", "", true, false ).Count( h => !h.IsQueuedForDeletion() );
-			Check( worn == 0, $"{robot.Name} wears {worn} hats in its Classic look" );
-			Check( player.FindChild( $"Outfit {robot.Id}", true, false ) is not { } o || o.IsQueuedForDeletion(), $"{robot.Name} wears its outfit in its Classic look" );
-			var earsOn = player.FindChildren( "Ear Antenna L", "", true, false ).Any( h => !h.IsQueuedForDeletion() );
-			Check( earsOn == captain, $"{robot.Name}'s antennas are {(earsOn ? "on its ears" : "on its head")} in its Classic look" );
-			Check( RobotLooks.Names( robot.Id ).Length == (captain ? 1 : 2), $"{robot.Name} has {RobotLooks.Names( robot.Id ).Length} looks" );
-			if ( shots is not null && !captain ) await HeadShot( $"classic_{robot.Id}" );
-			if ( !captain ) RobotLooks.Choose( robot.Id, RobotLooks.Names( robot.Id )[1] );
-			await Wait( 0.3f );
-			var name = robot == RobotClass.CaptainBot ? "Captain Cap" : $"Hat {robot.Id}";
-			Check( player.FindChild( name, true, false ) is not null, $"{robot.Name} is not wearing its hat" );
-			var hats = player.FindChildren( "Hat *", "", true, false ).Where( h => !h.IsQueuedForDeletion() ).Count();
-			Check( hats == (robot == RobotClass.CaptainBot ? 0 : 1), $"{robot.Name} wears {hats} hats" );
-			Check( player.FindChild( "Ear Antenna L", true, false ) is not null && player.FindChild( "Ear Antenna R", true, false ) is not null, $"{robot.Name} has no ear antennas" );
-			var dressed = robot == RobotClass.RamBot || robot == RobotClass.HookBot || robot == RobotClass.TridentBot;
-			if ( dressed ) Check( player.FindChild( $"Outfit {robot.Id}", true, false ) is not null, $"{robot.Name} is not wearing its outfit" );
+			Check( Live( "Hat *" ) == 0, $"{robot.Name} wears {Live( "Hat *" )} hats by default" );
+			Check( Live( $"Outfit {id}" ) == 0, $"{robot.Name} wears its costume by default" );
+			Check( Live( "Ear Antenna *" ) == (captain ? 2 : 0), $"{robot.Name} has {Live( "Ear Antenna *" )} ear antennas by default" );
+			Check( RobotLooks.Slots( id ).Count() == (captain ? 1 : 3), $"{robot.Name} has {RobotLooks.Slots( id ).Count()} Customize slots" );
+			if ( shots is not null && !captain ) await HeadShot( $"classic_{id}" );
+			// Each antenna option.
+			foreach ( var (antenna, ears) in new[] { (RobotLooks.Antenna.Top, 0), (RobotLooks.Antenna.OneSide, 1), (RobotLooks.Antenna.BothSides, 2), (RobotLooks.Antenna.None, 0) } )
+			{
+				RobotLooks.Choose( id, RobotLooks.Default( id ) with { Antenna = antenna } );
+				await Wait( 0.2f );
+				var want = captain && antenna == RobotLooks.Antenna.Top ? 2 : ears;   // (no Top under the captain's cap)
+				Check( Live( "Ear Antenna *" ) == want, $"{robot.Name} has {Live( "Ear Antenna *" )} ear antennas on {antenna}, not {want}" );
+				if ( shots is not null && !captain && antenna == RobotLooks.Antenna.OneSide ) await HeadShot( $"onear_{id}" );
+			}
+			if ( !captain )
+			{
+				// The hat alone: a Top antenna moves to both ears.
+				RobotLooks.Choose( id, new RobotLooks.Look( true, false, RobotLooks.Antenna.Top ) );
+				await Wait( 0.3f );
+				Check( Live( $"Hat {id}" ) == 1 && Live( "Hat *" ) == 1, $"{robot.Name} wears {Live( "Hat *" )} hats with its hat on" );
+				Check( Live( $"Outfit {id}" ) == 0, $"{robot.Name} wears its costume with only its hat on" );
+				Check( Live( "Ear Antenna *" ) == 2, $"{robot.Name}'s antenna didn't move to its ears under the hat" );
+				// The costume alone.
+				RobotLooks.Choose( id, new RobotLooks.Look( false, true, RobotLooks.Antenna.Top ) );
+				await Wait( 0.3f );
+				Check( Live( "Hat *" ) == 0, $"{robot.Name} wears a hat with only its costume on" );
+				Check( Live( $"Outfit {id}" ) == 1, $"{robot.Name} is not wearing its costume" );
+				// Both on.
+				RobotLooks.Choose( id, new RobotLooks.Look( true, true, RobotLooks.Antenna.BothSides ) );
+				await Wait( 0.3f );
+				Check( Live( $"Hat {id}" ) == 1 && Live( $"Outfit {id}" ) == 1, $"{robot.Name} lost its hat or costume with both on" );
+			}
+			else Check( player.FindChild( "Captain Cap", true, false ) is not null, $"{robot.Name} is not wearing its cap" );
 			if ( shots is not null )
 			{
-				await HeadShot( $"hat_{robot.Id}" );
+				await HeadShot( $"hat_{id}" );
 				var hidden = GetTree().Root.FindChildren( "*", "", true, false ).OfType<CanvasLayer>().Where( c => c.Visible ).ToList();
 				foreach ( var cl in hidden ) cl.Visible = false;
 				var face = new Angles( 0f, player.EyeAngles.Yaw, 0f ).Forward;
-				if ( dressed )
+				// The whole costume, from the front and from behind.
+				var body = player.GlobalPosition + Vector3.Up * 1.05f;
+				foreach ( var (tag, dir) in new[] { ("front", face + face.Cross( Vector3.Up ) * 0.45f), ("back", -face + face.Cross( Vector3.Up ) * 0.45f) } )
 				{
-					// The whole outfit, from the front and from behind.
-					var body = player.GlobalPosition + Vector3.Up * 1.05f;
-					foreach ( var (tag, dir) in new[] { ("front", face + face.Cross( Vector3.Up ) * 0.45f), ("back", -face + face.Cross( Vector3.Up ) * 0.45f) } )
-					{
-						var eye = body + dir.Normalized() * 2.6f + Vector3.Up * 0.35f;
-						var view = new Transform3D( Basis.LookingAt( (body - eye).Normalized(), Vector3.Up ), eye );
-						player.CameraOverride = _ => view;
-						await Wait( 0.3f );
-						await Shot( $"outfit_{robot.Id}_{tag}" );
-					}
+					var eye = body + dir.Normalized() * 2.6f + Vector3.Up * 0.35f;
+					var view = new Transform3D( Basis.LookingAt( (body - eye).Normalized(), Vector3.Up ), eye );
+					player.CameraOverride = _ => view;
+					await Wait( 0.3f );
+					await Shot( $"outfit_{id}_{tag}" );
 				}
 				player.CameraOverride = null;
 				foreach ( var cl in hidden ) cl.Visible = true;
 			}
-			// Back to Classic: the hat comes off again.
-			RobotLooks.Choose( robot.Id, RobotLooks.Classic );
+			// Back to its default: everything comes off again.
+			RobotLooks.Choose( id, RobotLooks.Default( id ) );
 			await Wait( 0.3f );
-			worn = player.FindChildren( "Hat *", "", true, false ).Count( h => !h.IsQueuedForDeletion() );
-			Check( worn == 0, $"{robot.Name} still wears {worn} hats back in its Classic look" );
+			Check( Live( "Hat *" ) == 0 && Live( $"Outfit {id}" ) == 0, $"{robot.Name} still wears its hat or costume back on its default" );
 			player.ThirdPerson = false;
 			await Wait( 0.2f );
 		}

@@ -589,33 +589,32 @@ public partial class PlayerRig : Node
 
 	readonly List<Node> earAttachments = new();
 	readonly List<Mesh> baseMeshes = new();
-	bool? appliedEars;
+	RobotLooks.Antenna? appliedAntenna;
 
 	static bool PaintedSlot( Material m ) => m?.ResourceName is "frame" or "body" or "accent" or "metal";
 
 	void ApplySkin()
 	{
-		// The robot's look (RobotLooks): Classic is its own paint and head antenna; its costume adds the hat (and an outfit)
-		// and moves the antennas to the ears. A robot with its own paint wears it whatever skin is picked.
+		// The robot's look (RobotLooks): its hat, its costume and its antenna, each picked on its own; Top is the model's own
+		// head antenna, the others fold it away and put antennas on the ear pods. A robot with its own paint wears it
+		// whatever skin is picked.
 		var robot = controller.Robot;
 		var look = controller.Look;
-		SetHat( robot.Id, RobotLooks.Dressed( robot.Id, look ) );
+		SetHat( robot.Id, look.Hat, look.Costume );
 		var wanted = robot.Paint ?? CharacterSkins.Current;
-		var ears = RobotLooks.EarAntennas( robot.Id, look );
-		if ( appliedSkin == wanted && appliedEars == ears ) return;
+		if ( appliedSkin == wanted && appliedAntenna == look.Antenna ) return;
 		appliedSkin = wanted;
-		if ( appliedEars != ears )
-		{
-			appliedEars = ears;
+		var top = look.Antenna == RobotLooks.Antenna.Top;
+		if ( (appliedAntenna == RobotLooks.Antenna.Top) != top || appliedAntenna is null )
 			for ( var i = 0; i < meshes.Count && i < baseMeshes.Count; i++ )
-				meshes[i].Mesh = PaintUv.Pinned( ears ? RobotAntenna.Trimmed( baseMeshes[i] ) : baseMeshes[i], PaintedSlot );
-		}
+				meshes[i].Mesh = PaintUv.Pinned( top ? baseMeshes[i] : RobotAntenna.Trimmed( baseMeshes[i] ), PaintedSlot );
+		appliedAntenna = look.Antenna;
 		PaintRobot( meshes, appliedSkin );
 		SetCaptainGear( appliedSkin == "Captain" );
 		// The ear antennas, in this paint's metal and glow (RobotAntenna.cs).
 		foreach ( var a in earAttachments ) if ( IsInstanceValid( a ) ) a.QueueFree();
 		earAttachments.Clear();
-		if ( ears ) RobotAntenna.Ears( meshes, ( bone, offset ) => OnBone( bone, offset, earAttachments ) );
+		RobotAntenna.Ears( meshes, ( bone, offset ) => OnBone( bone, offset, earAttachments ), look.Antenna );
 	}
 
 	/// <summary> Paints the robot model's meshes in a skin (its frame, body, accent and metal slots, camo and glow). The rig and the robot picker's tanks. </summary>

@@ -666,8 +666,8 @@ public static class ChefModels
 		// Round gauges facing the driver, and the steering wheel on its column: `Steer` turns about its own axis
 		// (JetpackDash turns it with the steering), the driver's hands ride on it in first person.
 		foreach ( var x in new[] { -0.32f, 0.32f } ) GunKit.Dial( n, new Vector3( x, 1.3f, -0.77f ), Vector3.Back, 0.09f, chrome, x < 0f ? 20f : -40f );
-		GunKit.Rod( n, new Vector3( 0f, 1.05f, -0.86f ), new Vector3( 0f, 1.3f, -0.6f ), 0.035f, dark, 8 );
-		var column = new Node3D { Name = "Wheel Column", Position = new Vector3( 0f, 1.32f, -0.58f ), Basis = new Basis( Vector3.Right, MathX.Rad( 55f ) ) };
+		GunKit.Rod( n, new Vector3( 0f, 1.2f, -0.86f ), new Vector3( 0f, 1.45f, -0.62f ), 0.035f, dark, 8 );
+		var column = new Node3D { Name = "Wheel Column", Position = new Vector3( 0f, 1.47f, -0.6f ), Basis = new Basis( Vector3.Right, MathX.Rad( 55f ) ) };
 		n.AddChild( column );
 		var steer = new Node3D { Name = "Steer" };
 		column.AddChild( steer );

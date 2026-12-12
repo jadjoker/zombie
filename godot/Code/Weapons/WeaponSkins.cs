@@ -115,6 +115,35 @@ public static class WeaponSkins
 		return m;
 	}
 
+	static readonly Dictionary<(string, string), StandardMaterial3D> armCache = new();
+
+	/// <summary>
+	/// Paints the first person robot arms and hands (the "plate", "joint" and "trim" slots) in the robot's own paint (12/12,
+	/// user's ask: every robot had the same grey hands): plates in its body colour, joints in its frame, trim in its accent.
+	/// </summary>
+	public static void PaintArms( Node model, string paint )
+	{
+		if ( PlayerRig.PaintColours( paint ) is not { } c ) return;
+		foreach ( var mesh in model.FindChildren( "*", "MeshInstance3D", true, false ).OfType<MeshInstance3D>() )
+			for ( var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++ )
+			{
+				var slot = mesh.Mesh.SurfaceGetMaterial( i )?.ResourceName ?? "";
+				var colour = slot switch { "plate" => c[1], "joint" => c[0], "trim" => c[2], _ => (Color?)null };
+				if ( colour is not { } col ) continue;
+				if ( !armCache.TryGetValue( (paint, slot), out var m ) )
+				{
+					var shiny = slot == "trim" && paint is "Hook" or "Kraken" or "Captain" or "Rocket";
+					m = new StandardMaterial3D
+					{
+						AlbedoColor = col, Metallic = slot == "joint" ? 0.1f : shiny ? 0.7f : 0.25f, Roughness = slot == "plate" ? 0.5f : 0.6f, ResourceName = slot,
+						RimEnabled = true, Rim = 0.3f, RimTint = 0.6f, RoughnessTexture = Wear, RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Red,
+					};
+					armCache[(paint, slot)] = m;
+				}
+				mesh.SetSurfaceOverrideMaterial( i, m );
+			}
+	}
+
 	/// <summary> Puts a skin on every mesh under a model by matching surface material names to slots. </summary>
 	public static void Apply( Node model, string skin )
 	{

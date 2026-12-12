@@ -233,12 +233,50 @@ public partial class AutoTest
 		Check( ChefFx.TruckHits >= 1 && hp - Hp( road ) > ChefFx.TruckDamage * 0.8f, "the food truck did not hit the crab" );
 		Check( HazardTrail.Hits > trailHits, "Grease Trail did not hurt the crab" );
 		Clear( a );
+		// The truck from outside, for a look (shots only): one parked across the view, three-quarter on.
+		if ( shots is not null && GetTree().CurrentScene is Node3D stage )
+		{
+			var parked = ChefModels.Cart( stage );
+			var spot = a.Spot + a.Ahead * 8f;
+			parked.GlobalPosition = new Vector3( spot.X, SeaTerrain.HeightAt( spot.X, spot.Z ), spot.Z );
+			parked.GlobalBasis = Shapes.LookAt( (a.Side + a.Ahead * 0.6f).SafeNormal() );
+			await Face( a, parked.GlobalPosition + Vector3.Up * 1.2f );
+			await Wait( 0.3f );
+			await Shot( "chef_truck_outside" );
+			parked.GlobalBasis = Shapes.LookAt( (-a.Side + a.Ahead * 0.6f).SafeNormal() );
+			await Wait( 0.2f );
+			await Shot( "chef_truck_outside2" );
+			parked.QueueFree();
+		}
+
+		// ---- The hot oil tube (right click): 40 ammo, a blast that hurts, sizzles and cooks everything splashed ----
+		{
+			inventory.Select( fryer, force: true );
+			fryer.InfiniteAmmo = false;
+			await Wait( 0.5f );
+			var hit = Crab( a, a.Spot + a.Ahead * 8f, 800f );
+			var splashed = Crab( a, a.Spot + a.Ahead * 8f + a.Side * 2f, 800f );
+			await Wait( 0.8f );
+			await Face( a, CrabBody( hit ) );
+			var (hpA, hpB, ammo, blasts) = (Hp( hit ), Hp( splashed ), fryer.Ammo, ChefFx.OilBlasts);
+			var fired = fryer.FireOilBomb();
+			for ( var t = 0f; t < 3f && ChefFx.OilBlasts == blasts; t += 0.05f ) await Wait( 0.05f );
+			if ( shots is not null ) await Shot( "chef_oil_bomb" );
+			await Wait( 0.6f );
+			var burning = IsInstanceValid( hit ) && hit.GetNodeOrNull( "Burning" ) is not null && IsInstanceValid( splashed ) && splashed.GetNodeOrNull( "Burning" ) is not null;
+			GD.Print( $"[autotest] chefbot: oil bomb fired {fired}, ammo {ammo} to {fryer.Ammo}, blasts {ChefFx.OilBlasts - blasts}, the crabs lost {hpA - Hp( hit ):0} and {hpB - Hp( splashed ):0}, both burning {burning}" );
+			Check( fired && ammo - fryer.Ammo == ChefFx.OilBombCost, "the hot oil tube did not take 40 ammo" );
+			Check( ChefFx.OilBlasts == blasts + 1 && hpA - Hp( hit ) > ChefFx.OilBombDamage * 0.5f && hpB - Hp( splashed ) > ChefFx.OilBombDamage * 0.3f, "the hot oil blast did not hurt both crabs" );
+			Check( burning, "the hot oil blast did not set the splashed crabs sizzling" );
+			fryer.InfiniteAmmo = true;
+			Clear( a );
+		}
 
 		BalanceLine( fryer );
 		BalanceLine( mallet );
 		var dps = ChefFx.FryDamage / ChefFx.TickTime;
 		GD.Print( $"[autotest] balance: chefbot fryer {dps:0}/s to every enemy in a {ChefFx.FryReach:0} m cone, {dps * (1f + ChefFx.StageBonus[3]):0}/s Well Done (in {ChefFx.CookMax / (ChefFx.CookPerTick / ChefFx.TickTime):0.0} s); mallet {ChefFx.MalletDamage / ChefFx.MalletCooldown:0}/s, {ChefFx.MalletDamage * (1f + ChefFx.StageBonus[3]) / ChefFx.MalletCooldown:0}/s Well Done" );
-		SoundsPlayed( "chefbot", "fry_start", "fry_sizzle", "cook_ding", "flambe", "mallet_swing", "mallet_smash", "spatula_flip", "meal_drop", "meal_eat", "truck_horn", "truck_hit", "grease_burn" );
+		SoundsPlayed( "chefbot", "fry_start", "fry_sizzle", "cook_ding", "flambe", "mallet_swing", "mallet_smash", "spatula_flip", "meal_drop", "meal_eat", "truck_horn", "truck_hit", "grease_burn", "oil_tube", "oil_burst" );
 		Done();
 	}
 }

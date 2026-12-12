@@ -33,11 +33,15 @@ public static class ChefFx
 	public const float DriveThruPer = 0.1f, RushHourPer = 0.12f, RoadRagePer = 15f, TipJarPer = 3f;
 	public static float GreaseTrailTime( int n ) => 2f + n;
 	public static float GreaseTrailDps( int n ) => 15f + 10f * n;
+	// The Fish Fryer's right click (12/12, user's ask): a hot oil "noob tube" jar for `OilBombCost` ammo (ChefOilBomb.cs).
+	public const int OilBombCost = 40;
+	public const float OilBombSpeed = 22f, OilBombLoft = 3f, OilBombGravity = 9f, OilBombFuse = 3f, OilBombCooldown = 0.8f;
+	public const float OilBombDamage = 110f, OilBombRadius = 4f, OilBombCook = 50f, OilBombBurn = 15f, OilBombBurnTime = 4f;
 
 	public static readonly Color Oil = new( 1f, 0.62f, 0.15f ), Flame = new( 1f, 0.38f, 0.08f ), Steel = new( 0.82f, 0.84f, 0.88f ), Apron = new( 0.95f, 0.95f, 0.92f ), Check = new( 0.8f, 0.12f, 0.14f ), Wood = new( 0.62f, 0.42f, 0.22f );
 
 	/// <summary> Tests: how often each thing happened. </summary>
-	public static int Ticks, Fried, WellDone, Flambes, Smashes, Flips, MalletHits, Meals, Eaten, Trucks, TruckHits;
+	public static int Ticks, Fried, WellDone, Flambes, Smashes, Flips, MalletHits, Meals, Eaten, Trucks, TruckHits, OilBombs, OilBlasts, OilBombHits;
 }
 
 /// <summary>
@@ -194,7 +198,7 @@ public partial class PlayerWeapon
 
 	void UpdateChef( float dt, bool free )
 	{
-		if ( Fryer ) UpdateFryer( dt, free );
+		if ( Fryer ) { UpdateFryer( dt, free ); UpdateOilBomb( dt, free ); }
 		else UpdateMallet( dt, free );
 	}
 
@@ -610,22 +614,130 @@ public static class ChefModels
 		parent.AddChild( light );
 	}
 
-	/// <summary> The serving cart the robot rides on the Food Truck charge: a steel cart with a striped awning. </summary>
+	/// <summary>
+	/// The Food Truck the robot drives on its charge (12/12, user's ask: a real retro food truck, chef themed): a rounded
+	/// two-tone step van, cherry red below a chrome belt line and cream above, a round-nosed hood with a chrome grille,
+	/// round headlights and a bumper, whitewall wheels, an open cab (the robot is the driver, seen through the windscreen),
+	/// a kitchen box behind with a serving hatch, its striped awning propped up, a counter and a menu board, a chimney, a
+	/// giant cheesesteak sign on the roof, a chef's toque over the cab and cheesesteak badges on both sides. Metres, the
+	/// robot's feet at the origin, facing -Z. Roof, sign and awning are named so first person can hide them.
+	/// </summary>
 	public static Node3D Cart( Node3D parent )
 	{
 		var n = new Node3D { Name = "Food Truck" };
 		parent.AddChild( n );
-		var steel = GunKit.Paint( ChefFx.Steel, 0.3f, 0.85f );
-		var red = GunKit.Paint( ChefFx.Check, 0.5f );
-		var white = GunKit.Paint( ChefFx.Apron, 0.5f );
-		var tyre = GunKit.Paint( new Color( 0.1f, 0.1f, 0.12f ), 0.8f );
-		Sculpt.Blob( n, new Vector3( 0f, 0.35f, 0f ), new Vector3( 1.3f, 0.35f, 1.7f ), steel, null, "Cart" );
-		for ( var i = 0; i < 4; i++ ) Sculpt.Blob( n, new Vector3( -0.6f + i * 0.4f, 1.6f, -0.5f ), new Vector3( 0.4f, 0.08f, 0.9f ), i % 2 == 0 ? red : white, null, "Awning" );
-		Sculpt.Limb( n, new Vector3( -0.6f, 0.6f, -0.85f ), new Vector3( -0.6f, 1.6f, -0.85f ), 0.03f, 0.03f, steel, "Pole" );
-		Sculpt.Limb( n, new Vector3( 0.6f, 0.6f, -0.85f ), new Vector3( 0.6f, 1.6f, -0.85f ), 0.03f, 0.03f, steel, "Pole" );
-		foreach ( var (x, z) in new[] { (-0.6f, -0.7f), (0.6f, -0.7f), (-0.6f, 0.7f), (0.6f, 0.7f) } )
-			Sculpt.Blob( n, new Vector3( x, 0.15f, z ), new Vector3( 0.12f, 0.3f, 0.3f ), tyre, null, "Wheel" );
+		var red = GunKit.Paint( new Color( 0.78f, 0.1f, 0.12f ), 0.35f );
+		var cream = GunKit.Paint( new Color( 0.97f, 0.92f, 0.78f ), 0.45f );
+		var chrome = GunKit.Paint( new Color( 0.9f, 0.92f, 0.95f ), 0.15f, 0.95f );
+		var white = GunKit.Paint( ChefFx.Apron, 0.6f );
+		var tyre = GunKit.Paint( new Color( 0.08f, 0.08f, 0.09f ), 0.85f );
+		var dark = GunKit.Paint( new Color( 0.12f, 0.1f, 0.1f ), 0.7f );
+		var board = GunKit.Paint( new Color( 0.1f, 0.16f, 0.12f ), 0.8f );
+		var glass = new StandardMaterial3D { AlbedoColor = new Color( 0.75f, 0.9f, 1f, 0.12f ), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+		MeshInstance3D Box( string name, Vector3 at, Vector3 size, Material m, float bevel = -1f, Basis? turn = null )
+		{
+			var b = GunKit.Part( n, GunKit.RoundBox( size, bevel < 0f ? MathF.Min( MathF.Min( size.X, size.Y ), size.Z ) * 0.17f : bevel ), m, at, turn, name );
+			return b;
+		}
+		// The lower body, red, the whole length; the kitchen box above it, cream, from just behind the driver.
+		Box( "Body", new Vector3( 0f, 0.78f, 0.45f ), new Vector3( 2.1f, 0.9f, 3.9f ), red, 0.22f );
+		Box( "Kitchen", new Vector3( 0f, 1.8f, 1.42f ), new Vector3( 2.1f, 1.2f, 1.96f ), cream, 0.25f );
+		// The round nose: a hood sloping down to the grille.
+		Box( "Hood", new Vector3( 0f, 1.02f, -1.38f ), new Vector3( 1.94f, 0.5f, 0.75f ), red, 0.24f, new Basis( Vector3.Right, MathX.Rad( -10f ) ) );
+		// The chrome belt line all round, and a cream stripe sweeping down the side.
+		foreach ( var s in new[] { 1f, -1f } )
+		{
+			Box( "Trim", new Vector3( s * 1.06f, 1.22f, 0.45f ), new Vector3( 0.04f, 0.07f, 3.8f ), chrome, 0.02f );
+			Box( "Stripe", new Vector3( s * 1.055f, 0.7f, 0.6f ), new Vector3( 0.03f, 0.12f, 3f ), cream, 0.02f );
+		}
+		// The open cab: corner pillars, the roof over the driver, a faint windscreen, a dashboard and a big steering wheel.
+		foreach ( var s in new[] { 1f, -1f } )
+		{
+			GunKit.Rod( n, new Vector3( s * 0.98f, 1.2f, -0.95f ), new Vector3( s * 0.95f, 2.3f, -0.62f ), 0.05f, cream, 8 );
+			GunKit.Rod( n, new Vector3( s * 0.98f, 1.2f, 0.42f ), new Vector3( s * 0.98f, 2.3f, 0.42f ), 0.05f, cream, 8 );
+		}
+		Box( "Roof", new Vector3( 0f, 2.36f, -0.12f ), new Vector3( 2.1f, 0.12f, 1.2f ), cream, 0.05f );
+		GunKit.Part( n, new BoxMesh { Size = new Vector3( 1.9f, 1f, 0.02f ) }, glass, new Vector3( 0f, 1.78f, -0.8f ), new Basis( Vector3.Right, MathX.Rad( -18f ) ), "Windscreen" );
+		Box( "Dash", new Vector3( 0f, 1.25f, -0.88f ), new Vector3( 1.9f, 0.14f, 0.2f ), dark, 0.05f );
+		GunKit.Part( n, new TorusMesh { InnerRadius = 0.16f, OuterRadius = 0.2f, Rings = 20, RingSegments = 6 }, dark, new Vector3( 0f, 1.3f, -0.62f ), new Basis( Vector3.Right, MathX.Rad( 60f ) ), "Wheel" );
+		// The grille: chrome bars in a rounded chrome surround; round headlights in chrome rings; a fat bumper.
+		Box( "Grille", new Vector3( 0f, 0.92f, -1.78f ), new Vector3( 0.9f, 0.42f, 0.06f ), chrome, 0.06f );
+		for ( var i = -3; i <= 3; i++ ) Box( "Bar", new Vector3( i * 0.11f, 0.92f, -1.81f ), new Vector3( 0.03f, 0.36f, 0.03f ), dark, 0.01f );
+		foreach ( var s in new[] { 1f, -1f } )
+		{
+			GunKit.Cap( n, new Vector3( s * 0.7f, 0.98f, -1.74f ), Vector3.Forward, 0.17f, 0.05f, chrome );
+			GunKit.Lamp( n, new Vector3( s * 0.7f, 0.98f, -1.78f ), Vector3.Forward, 0.13f, new Color( 1f, 0.95f, 0.7f ) );
+			// Tail lights round the back.
+			GunKit.Lamp( n, new Vector3( s * 0.85f, 0.9f, 2.41f ), Vector3.Back, 0.09f, new Color( 1f, 0.15f, 0.1f ) );
+		}
+		GunKit.Rod( n, new Vector3( -1.05f, 0.45f, -1.86f ), new Vector3( 1.05f, 0.45f, -1.86f ), 0.08f, chrome, 12 );
+		GunKit.Rod( n, new Vector3( -1.05f, 0.45f, 2.48f ), new Vector3( 1.05f, 0.45f, 2.48f ), 0.07f, chrome, 12 );
+		// The back doors: a seam and chrome handles.
+		Box( "Door", new Vector3( 0f, 1.5f, 2.41f ), new Vector3( 0.03f, 1.6f, 0.02f ), dark, 0.01f );
+		foreach ( var s in new[] { 1f, -1f } ) Box( "Handle", new Vector3( s * 0.12f, 1.5f, 2.44f ), new Vector3( 0.04f, 0.2f, 0.04f ), chrome, 0.015f );
+		// Whitewall wheels under rounded dark arches.
+		foreach ( var (x, z) in new[] { (-1f, -1.0f), (1f, -1.0f), (-1f, 1.75f), (1f, 1.75f) } )
+		{
+			GunKit.Part( n, new CylinderMesh { TopRadius = 0.42f, BottomRadius = 0.42f, Height = 0.06f, RadialSegments = 20 }, dark, new Vector3( x * 1.02f, 0.4f, z ), new Basis( Vector3.Back, MathF.PI * 0.5f ), "Arch" );
+			GunKit.AlongX( n, new Vector3( x * 1.0f, 0.36f, z ), 0.36f, 0.26f, tyre, -1f, 20 );
+			GunKit.AlongX( n, new Vector3( x * 1.0f, 0.36f, z ), 0.24f, 0.28f, white, -1f, 20 );
+			GunKit.AlongX( n, new Vector3( x * 1.0f, 0.36f, z ), 0.14f, 0.3f, chrome, -1f, 16 );
+		}
+		// The serving hatch on the right: a dark opening, a steel counter, the striped awning propped up over it on struts.
+		Box( "Hatch", new Vector3( 1.06f, 1.82f, 1.4f ), new Vector3( 0.03f, 0.62f, 1.3f ), dark, 0.02f );
+		Box( "Counter", new Vector3( 1.2f, 1.47f, 1.4f ), new Vector3( 0.3f, 0.05f, 1.36f ), chrome, 0.02f );
+		var tilt = new Basis( Vector3.Back, MathX.Rad( -22f ) );
+		for ( var i = 0; i < 6; i++ )
+			Box( "Awning", new Vector3( 1.36f, 2.25f, 0.82f + i * 0.232f ), new Vector3( 0.62f, 0.03f, 0.232f ), i % 2 == 0 ? red : white, 0.01f, tilt );
+		foreach ( var z in new[] { 0.78f, 2.02f } ) GunKit.Rod( n, new Vector3( 1.06f, 1.6f, z ), new Vector3( 1.62f, 2.14f, z ), 0.02f, chrome, 6 );
+		// The menu board by the hatch: chalk lines.
+		Box( "Menu", new Vector3( 1.07f, 1.78f, 0.62f ), new Vector3( 0.03f, 0.56f, 0.36f ), board, 0.02f );
+		for ( var k = 0; k < 4; k++ ) Box( "Chalk", new Vector3( 1.09f, 1.95f - k * 0.11f, 0.62f ), new Vector3( 0.01f, 0.025f, 0.26f - (k % 2) * 0.08f ), white, 0.005f );
+		// Cheesesteak badges on both sides of the kitchen, the big sign on the roof, and the chef's toque over the cab.
+		Badge( n, new Vector3( -1.07f, 1.82f, 1.42f ), -1f, red, cream );
+		Badge( n, new Vector3( 1.07f, 0.8f, 0.5f ), 1f, red, cream );
+		var sign = new Node3D { Name = "Roof Sign", Position = new Vector3( 0f, 2.72f, 1.42f ), Scale = Vector3.One * 2.6f };
+		n.AddChild( sign );
+		GunKit.Rod( n, new Vector3( 0f, 2.4f, 1.42f ), new Vector3( 0f, 2.6f, 1.42f ), 0.04f, chrome, 6 );
+		Cheesesteak( sign );
+		var toque = new Node3D { Name = "Roof Toque", Position = new Vector3( 0f, 2.42f, -0.2f ) };
+		n.AddChild( toque );
+		GunKit.Part( toque, new CylinderMesh { TopRadius = 0.32f, BottomRadius = 0.3f, Height = 0.26f, RadialSegments = 20 }, white, new Vector3( 0f, 0.13f, 0f ) );
+		foreach ( var (x, z) in new[] { (0f, 0f), (0.18f, 0.1f), (-0.18f, 0.1f), (0.12f, -0.16f), (-0.12f, -0.16f) } )
+			GunKit.Ball( toque, new Vector3( x, 0.42f, z ), 0.24f, white );
+		// The chimney off the kitchen with a chrome cap.
+		GunKit.Rod( n, new Vector3( -0.6f, 2.35f, 2.1f ), new Vector3( -0.6f, 2.75f, 2.1f ), 0.07f, chrome, 10 );
+		GunKit.Cap( n, new Vector3( -0.6f, 2.75f, 2.1f ), Vector3.Up, 0.12f, 0.04f, chrome );
 		return n;
+	}
+
+	/// <summary> A round cheesesteak badge on the truck's side (`side` +1 right, -1 left): cream disc, red rim, the sandwich. </summary>
+	static void Badge( Node3D n, Vector3 at, float side, Material rim, Material face )
+	{
+		var normal = new Vector3( side, 0f, 0f );
+		GunKit.Cap( n, at, normal, 0.42f, 0.03f, rim );
+		GunKit.Cap( n, at + normal * 0.02f, normal, 0.36f, 0.03f, face );
+		var b = new Node3D { Name = "Badge", Position = at + normal * 0.07f, Basis = new Basis( Vector3.Back, side * MathF.PI * 0.5f ), Scale = Vector3.One * 1.1f };
+		n.AddChild( b );
+		Cheesesteak( b );
+	}
+
+	/// <summary> A cheesesteak along Z, about 0.6 long: a split roll, chopped steak piled in it, melted cheese running over. </summary>
+	public static void Cheesesteak( Node3D at )
+	{
+		var roll = GunKit.Paint( new Color( 0.85f, 0.6f, 0.3f ), 0.6f );
+		var crumb = GunKit.Paint( new Color( 0.97f, 0.9f, 0.72f ), 0.8f );
+		var steak = GunKit.Paint( new Color( 0.42f, 0.2f, 0.1f ), 0.7f );
+		var cheese = GunKit.Paint( new Color( 1f, 0.8f, 0.15f ), 0.35f, 0f, 0.3f );
+		var onion = GunKit.Paint( new Color( 0.95f, 0.88f, 0.6f ), 0.5f );
+		PlayerRig.Ellipsoid( at, new Vector3( 0f, -0.02f, 0f ), 0.1f, new Vector3( 1.1f, 0.65f, 3.2f ), roll );
+		PlayerRig.Ellipsoid( at, new Vector3( 0f, 0.02f, 0f ), 0.09f, new Vector3( 0.8f, 0.35f, 3f ), crumb );
+		for ( var i = 0; i < 6; i++ )
+			PlayerRig.Ellipsoid( at, new Vector3( (i % 2 == 0 ? 0.03f : -0.03f), 0.07f, -0.22f + i * 0.088f ), 0.06f, new Vector3( 1.2f, 0.7f, 1f ), steak );
+		PlayerRig.Ellipsoid( at, new Vector3( 0f, 0.1f, 0f ), 0.08f, new Vector3( 1.15f, 0.35f, 3.2f ), cheese );
+		foreach ( var (x, z) in new[] { (0.08f, -0.15f), (-0.08f, 0.02f), (0.08f, 0.17f) } )
+			GunKit.Ball( at, new Vector3( x, 0.03f, z ), 0.035f, cheese );   // drips over the edge
+		foreach ( var z in new[] { -0.1f, 0.08f } ) PlayerRig.Ellipsoid( at, new Vector3( 0.02f, 0.13f, z ), 0.03f, new Vector3( 1.5f, 0.5f, 0.6f ), onion );
 	}
 }
 

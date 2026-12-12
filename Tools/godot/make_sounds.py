@@ -658,6 +658,12 @@ def build():
     s["hook_lunge"] = reverb(mix((spectral(whoosh(0.26, 120, 600, 0.45, 0.7), hi=1000), 0, 1.3), (thump(0.14, 110, 55, 0.07), 0.12, 0.55),
                                  *[(blub(200 + 70 * i, 480 + 90 * i, 0.05), 0.16 + 0.04 * i, 0.12) for i in range(2)]), room=0.25, wet=0.15)
     s["hook_yank"] = reverb(mix((thump(0.18, 150, 55, 0.08), 0, 1.0), (spectral(squelch(0.3, 180, 900, 1.2), hi=1500), 0.01, 0.9), (spectral(whoosh(0.3, 600, 150, 0.4, 0.6), hi=1000), 0.05, 0.8)), room=0.15, wet=0.12)
+    # Chef-Bot's hot oil tube (12/12): a hollow "thoonk" of the jar leaving the tube, and the burst: a glass pop, a
+    # whoomp of oil catching and a long spitting sizzle.
+    s["oil_tube"] = reverb(mix((thump(0.22, 180, 70, 0.1), 0, 1.2), (spectral(noise(0.18), lo=150, hi=1800) * env(int(SR * 0.18), 0.002, 0.07), 0, 0.6),
+                               (tone(0.16, 320, 190) * env(int(SR * 0.16), 0.002, 0.08), 0.01, 0.35), (blub(260, 620, 0.07), 0.08, 0.2)), room=0.3, wet=0.2)
+    s["oil_burst"] = reverb(mix((click(3000, 0.04, 0.03), 0, 0.7), (thump(0.5, 110, 40, 0.25), 0, 1.3), (whoosh(0.6, 200, 1600, 0.25, 0.6), 0.01, 0.9),
+                                (spectral(noise(1.4), lo=2500, hi=9000) * env(int(SR * 1.4), 0.02, 0.9) * (0.6 + 0.4 * np.abs(spectral(noise(1.4), hi=30))), 0.05, 0.5)), room=0.6, wet=0.3)
     # Kraken-Bot's Siphon Gun (12/12, user's ask: the old long kraken_suck was harsh): a soft pneumatic "thwup" of a
     # dart leaving the tube, and a wet suction-cup "schlup" when one sticks.
     s["siphon_shoot"] = reverb(mix((thump(0.1, 260, 110, 0.05), 0, 0.9), (spectral(noise(0.12), lo=200, hi=1400) * env(int(SR * 0.12), 0.002, 0.05), 0, 0.6),

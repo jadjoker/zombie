@@ -62,7 +62,7 @@ public partial class Jetpack
 		cart = ChefModels.Cart( controller );
 		cart.Scale = Vector3.One * 0.8f;
 		if ( !controller.SeenFromOutside )
-			foreach ( var n in cart.GetChildren().OfType<Node3D>() ) if ( n.Name.ToString().StartsWith( "Awning" ) || n.Name.ToString().StartsWith( "Pole" ) ) n.Visible = false;
+			foreach ( var n in cart.GetChildren().OfType<Node3D>() ) if ( n.Name.ToString() is var nm && (nm.StartsWith( "Awning" ) || nm.StartsWith( "Roof" ) || nm.StartsWith( "Windscreen" )) ) n.Visible = false;
 		Sfx.Play( "truck_horn", controller.GlobalPosition, 0.8f, Rng.Float( 0.97f, 1.03f ) );
 		Sfx.Play( "dash", controller.GlobalPosition, 0.7f, 0.8f );
 		Juice?.Shake( 0.25f );

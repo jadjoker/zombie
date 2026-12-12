@@ -33,7 +33,9 @@ line here with every change.
   shells either side dome round, so bends never open a gap; the shells are rigid on their bone, and only the ribbed
   waist and neck bellows blend between two bones (`BLEND`, `skin_parts`). Hands are loose fists (palm, armoured
   back, knuckle bar, two-link fingers, thumb) where the old mitten was; POV forearms are a slim shell lapped by a
-  wider gauntlet. First person arms keep to the plate, joint and trim slots (the third person gun hides those).
+  wider gauntlet. First person arms keep to the plate, joint and trim slots (the third person gun hides those). 12/12 (user's
+  ask: every robot had the same grey hands): `WeaponSkins.PaintArms` paints them in the robot's own paint (plates its body colour,
+  joints its frame, trim its accent; `PlayerRig.PaintColours`), so each robot's hands match it.
   Rebuild everything: `blender -b --factory-startup --python Tools/blender/player_char.py`, then `fps_rifle.py`
   for each `RIFLE_VARIANT` (classic, blaster, carbine, marksman, with `RIFLE_OUT`), `fps_shotgun.py`
   (`SHOTGUN_OUT`) and `fps_axe.py` (`AXE_OUT`) into `godot/assets/models/weapons/<name>`; delete the .vmdl files
@@ -834,7 +836,11 @@ line here with every change.
   turns the whole holder, arm and all) and third person (`PlayerRig` turns the gun about the chest). The hitbox follows
   the head: 3.2 m reach, 0.5 m radius, a 16 degree yaw fan and a pitch fan (`StrikeWith` pitchUp 36, pitchDown 10); one
   hit per mob per blow, the crosshair trace tried first (`FanYaw`, `FanPitch`) so it lands where aimed, not on a leg. `--chefbot` checks a crab 3 m out is hit. Ranks (12/4): Heavy Mallet +10% (to +50%), Quick Hands -5% (to -25%), Pancake +0.1 s, Wide Swing +4% reach (to +20%); Quick Cook +10% (to +50%). Mouse 4 is the Food Truck: a charge along the ground on a
-  serving cart (`ChefModels.Cart`), 70 to each enemy it bowls aside. Capstones: Flambé (turning Well Done bursts into
+  food truck (`ChefModels.Cart`; 12/12, user's ask: a real retro food truck, chef themed: a rounded two-tone step van, cherry red under a chrome belt line and cream above, round nose, chrome grille, round headlights, bumpers, whitewall wheels, an open cab with the robot driving, a kitchen box with a serving hatch, striped awning, counter and menu board, a chimney, a giant cheesesteak sign on the roof (`ChefModels.Cheesesteak`), a chef's toque over the cab and cheesesteak badges on the sides; first person hides the roof, sign, toque, awning and windscreen; third person pulls the camera back and up while driving, `PlayerRig.TruckPullBack`), 70 to each enemy it bowls aside.
+  Right click on the Fish Fryer (12/12, user's ask: a hot oil noob tube, `Weapons/ChefOilBomb.cs`): lobs a glass jar of boiling oil for 40 ammo
+  (`OilBombCost`, 0.8 s cooldown, 22 m/s with a 3 m/s loft, gravity 9) that bursts on the first thing it meets: 110 (scaled by upgrades
+  and Hot Oil, half at the 4 m edge, more on cooked enemies), +50 cook and a 15/s Burn for 4 s on everything splashed. Sounds
+  `oil_tube`, `oil_burst`. Tested in `--chefbot` (ammo, both crabs hit and burning; shots `chef_oil_bomb`, `chef_truck_outside`). Capstones: Flambé (turning Well Done bursts into
   flame), Chef's Kiss (a Well Done kill by the local chef drops a `ChefMeal`, sent to every machine by `Net.SendMeal`;
   each robot eats its own by walking over it; `Creature.AnyKilled`), Grease Trail. Online: each machine runs its own
   charge and cook, damage goes through `SkillFx.HitPart` like the other robots. Guns built with `GunKit` (`EelModels`,
@@ -939,8 +945,8 @@ line here with every change.
   rocket fin; Vac-Bot a lime trucker cap worn backwards (bill and white badge behind; it faced front for a while, user went back); Trident-Bot a bronze Greek helmet with a red
   half-disc crest and cheek guards; Hook-Bot a pirate tricorn with gold trim and an orange feather; Eel-Bot a deep navy
   hard hat (its hide's colour) with an electric stripe and a glowing bolt; Chef-Bot a toque; Pinball-Bot a propeller beanie
-  (`HatSpinner`, faster as the robot moves); Kraken-Bot a little octopus, its skirt over the crown and eight tentacles,
-  four at the sides (user's ask: moving them all behind looked like they were gone) and four behind, off the visor and antennas; Captain-Bot's cap is in its uniform. On the head bone at (0.3, 0, 12.6) in.
+  (`HatSpinner`, faster as the robot moves); Kraken-Bot a little octopus, its skirt over the crown and six tentacles,
+  four at the sides (user's ask: moving them all behind looked like they were gone) and two behind (four until 12/12, user's ask), off the visor and antennas; Captain-Bot's cap is its Hat slot and its uniform its Costume slot (12/12, user's ask; both on by default, `DressCaptain( on, hat, costume )`). On the head bone at (0.3, 0, 12.6) in.
   The head there is about 6 in round (7.7 at the ear pods lower down), its top 3.9 in higher: domes are open half spheres
   (`Dome`) from the rim up, about 7 in round; whole balls cut back into the head under the rim and showed it through (user's
   note). No two surfaces flush (the barrel lesson).
@@ -952,7 +958,9 @@ line here with every change.
   (Paint "Rocket", its first own paint, so the dev menu skins no longer show on it) a brown leather flight jacket: fleece
   collar, white scarf with tails streaming back, zip, red rocket patch, gold wings, belt, fleece cuffs. Hook-Bot (Paint
   "Hook", was an orange buoy suit) a pirate: crimson coat, jabot, baldric, gold buttons, black belt, orange sash, big gold
-  edged cuffs (its boot tops removed 12/11). Trident-Bot (Paint "Trident", was teal and yellow) a Greek hoplite: bronze cuirass with chest
+  edged cuffs (its boot tops removed 12/11). 12/12 (user's ask: the coat never showed, the crimson was only the body paint): a real
+  black frock coat, a `Shell` worn open over the crimson body (`Shell(..., open: 32)`, everything but the front 32 degrees either side),
+  gold piping down the front edges, turned-back lapels, a stand collar and knee-length skirts in panels with a gold hem. Trident-Bot (Paint "Trident", was teal and yellow) a Greek hoplite: bronze cuirass with chest
   muscles, red frame, teal shoulders, a red cape of five folded panels round the backpack, a skirt of 16 leather strips
   (pteruges), leather bracers (greaves removed 12/11). The other five (12/11, user's ask): Vac-Bot a red flannel work vest
   (plaid bands, denim placket, snaps, chest pockets, work belt with a tape measure), Eel-Bot an orange hi-vis vest (silver

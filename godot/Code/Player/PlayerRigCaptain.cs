@@ -8,21 +8,11 @@ using Godot;
 /// </summary>
 public partial class PlayerRig
 {
-	readonly List<Node> captainAttachments = new();
-	bool captainDressed;
-
-	/// <summary> Puts the uniform on (true) or takes it off. </summary>
-	void SetCaptainGear( bool on )
-	{
-		if ( on == captainDressed || skeleton is null ) return;
-		captainDressed = on;
-		foreach ( var a in captainAttachments ) if ( IsInstanceValid( a ) ) a.QueueFree();
-		captainAttachments.Clear();
-		if ( on ) DressCaptain( ( bone, offset ) => OnBone( bone, offset, captainAttachments ) );
-	}
-
-	/// <summary> Builds the uniform, `on( bone, offset )` giving a node on that bone in character inches. </summary>
-	public static void DressCaptain( Func<string, Vector3, Node3D> on )
+	/// <summary>
+	/// Builds the cap (`hat`) and the uniform (`costume`), `on( bone, offset )` giving a node on that bone in character
+	/// inches. Captain-Bot's Hat and Costume slots (12/12, user's ask: options like the other robots; both on by default).
+	/// </summary>
+	public static void DressCaptain( Func<string, Vector3, Node3D> on, bool hat = true, bool costume = true )
 	{
 		var navy = GunKit.Paint( CaptainFx.Navy, 0.55f );
 		var white = GunKit.Paint( CaptainFx.White, 0.5f );
@@ -31,7 +21,7 @@ public partial class PlayerRig
 
 		// ---- The cap, sitting on the top of the head, tipped back a touch. ----
 		// Snug down over the crown (user's ask: it sat high and big): 2.6 in lower, 8% smaller.
-		if ( on( "head", new Vector3( 0.3f, 0f, 12.6f ) ) is { } headAt )
+		if ( hat && on( "head", new Vector3( 0.3f, 0f, 12.6f ) ) is { } headAt )
 		{
 			var cap = new Node3D { Name = "Captain Cap", Basis = new Basis( Vector3.Left, MathX.Rad( 6f ) ).Scaled( Vector3.One * 0.92f ) };
 			headAt.AddChild( cap );
@@ -60,6 +50,7 @@ public partial class PlayerRig
 			Anchor( cap, new Vector3( 7.6f, 0f, 2.5f ), 1f, gold );
 		}
 
+		if ( !costume ) return;
 		// ---- Epaulettes: gold boards on the shoulders with a fringe hanging off the outer end. ----
 		foreach ( var (bone, side) in new[] { ("upper_L", 1f), ("upper_R", -1f) } )
 		{
@@ -77,6 +68,7 @@ public partial class PlayerRig
 		// ---- The coat front: a white shirt V with a navy tie, two rows of gold buttons, a gold aiguillette. ----
 		if ( on( "spine", new Vector3( 0f, 0f, 0f ) ) is { } chest )
 		{
+			chest.Name = "Outfit captainbot";
 			const float front = 6.5f;
 			GunKit.Block( chest, new Vector3( front - 0.2f, 0f, 11.2f ), new Vector3( 0.8f, 4.4f, 3.4f ), white, 0f, 0.3f );
 			GunKit.Block( chest, new Vector3( front - 0.2f, 0f, 9.4f ), new Vector3( 0.8f, 2.4f, 1.6f ), white, 0f, 0.3f );

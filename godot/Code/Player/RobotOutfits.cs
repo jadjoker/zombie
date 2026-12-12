@@ -23,6 +23,7 @@ public static class RobotOutfits
 		else if ( robot == RobotClass.ChefBot.Id ) Apron( on );
 		else if ( robot == RobotClass.PinballBot.Id ) Suspenders( on );
 		else if ( robot == RobotClass.KrakenBot.Id ) Slicker( on );
+		else if ( robot == RobotClass.CaptainBot.Id ) PlayerRig.DressCaptain( on, false, true );
 	}
 
 	// The torso, measured off the model (12/11, user's asks: a round tube stuck out at the waist and sank into the chest's
@@ -95,17 +96,18 @@ public static class RobotOutfits
 	/// Cloth wrapped round the torso from `low` to `high` inches up the spine bone, following its measured shape `off` past
 	/// it: all the way round, or only the front `arc` degrees either side (a bib). Character inches on the spine bone.
 	/// </summary>
-	static MeshInstance3D Shell( Node3D spine, float low, float high, Material material, float off = 0f, float arc = 180f, string name = "Shell" )
+	static MeshInstance3D Shell( Node3D spine, float low, float high, Material material, float off = 0f, float arc = 180f, string name = "Shell", float open = 0f )
 	{
 		var st = new SurfaceTool();
 		st.Begin( Mesh.PrimitiveType.Triangles );
 		var rings = Math.Max( 2, (int)MathF.Ceiling( (high - low) / 0.8f ) + 1 );
-		var full = arc >= 180f;
-		var seg = full ? 40 : Math.Max( 6, (int)(arc / 6f) );
+		var full = arc >= 180f && open <= 0f;
+		var seg = full || open > 0f ? 40 : Math.Max( 6, (int)(arc / 6f) );
 		Vector3 At( int r, int k, out Vector3 normal )
 		{
 			var z = MathX.Lerp( low, high, r / (float)(rings - 1) );
-			var a = full ? k / (float)seg * MathF.Tau : MathX.Rad( MathX.Lerp( -arc, arc, k / (float)seg ) );
+			// `open`: everything but the front `open` degrees either side (a coat worn open).
+			var a = full ? k / (float)seg * MathF.Tau : open > 0f ? MathX.Rad( MathX.Lerp( open, 360f - open, k / (float)seg ) ) : MathX.Rad( MathX.Lerp( -arc, arc, k / (float)seg ) );
 			var deg = MathX.Deg( a );
 			if ( deg > 180f ) deg -= 360f;
 			// Normal from the surface's slope round and up.
@@ -372,10 +374,27 @@ public static class RobotOutfits
 		var black = GunKit.Paint( new Color( 0.07f, 0.06f, 0.06f ), 0.5f );
 		var gold = GunKit.Paint( new Color( 0.95f, 0.75f, 0.25f ), 0.3f, 0.85f );
 		var sash = GunKit.Paint( new Color( 1f, 0.55f, 0.18f ), 0.85f );
-		var coat = GunKit.Paint( new Color( 0.55f, 0.09f, 0.1f ), 0.6f );
+		var coat = GunKit.Paint( new Color( 0.09f, 0.07f, 0.08f ), 0.55f );   // black (12/12: crimson on the crimson body never showed)
 		if ( on( "spine", Vector3.Zero ) is { } spine )
 		{
 			spine.Name = "Outfit hookbot";
+			// The coat itself (12/12, user's ask: the body paint alone never read as a coat): a long black frock coat worn
+			// open over the crimson body, gold piping down its front edges, wide turned-back lapels at the chest.
+			Shell( spine, -1.5f, 16.8f, coat, 0.25f, 180f, "Coat", 32f );
+			foreach ( var s in new[] { 1f, -1f } )
+			{
+				var edge = new List<Vector3>();
+				for ( var z = 16.8f; z >= -1.6f; z -= 2.3f ) edge.Add( Round( z, s * 32f, 0.4f ) );
+				GunKit.Pipe( spine, edge.ToArray(), 0.35f, gold );
+				// The lapel: a wedge folded back from the collar to mid chest.
+				var top = Round( 16.2f, s * 30f, 0.6f );
+				var low = Round( 10.5f, s * 33f, 0.6f );
+				var outer = Round( 14.5f, s * 58f, 0.6f );
+				GunKit.Pipe( spine, new[] { top, outer, low }, 0.9f, coat );
+				GunKit.Pipe( spine, new[] { top + new Vector3( 0.3f, 0f, 0f ), outer + new Vector3( 0.3f, 0f, 0f ), low + new Vector3( 0.3f, 0f, 0f ) }, 0.3f, gold );
+			}
+			// A stand collar round the back of the neck.
+			GunKit.Part( spine, new CylinderMesh { BottomRadius = 5.8f, TopRadius = 6.2f, Height = 2.4f, RadialSegments = 28, CapTop = false, CapBottom = false }, TwoSided( coat ), new Vector3( -0.6f, 0f, 17.8f ), Upright );
 			// A white jabot: three frills down the chest.
 			for ( var k = 0; k < 3; k++ )
 				HatlessRig.Frill( spine, new Vector3( 7f - k * 0.1f, 0f, 13f - k * 1.7f ), 1.9f - k * 0.25f, white );
@@ -392,6 +411,16 @@ public static class RobotOutfits
 			GunKit.Pipe( spine, new[] { new Vector3( 4.4f, 5.6f, -1.6f ), new Vector3( 5.2f, 8f, -5f ), new Vector3( 4.8f, 9f, -10f ) }, 0.7f, sash );
 			GunKit.Pipe( spine, new[] { new Vector3( 4f, 5.4f, -1.8f ), new Vector3( 3.4f, 8.2f, -4.6f ), new Vector3( 2.6f, 9.2f, -9f ) }, 0.6f, sash );
 		}
+		// The coat's skirts down to the knees, open at the front, in panels so the legs swing through; gold along the hem.
+		if ( on( "pelvis", Vector3.Zero ) is { } hips )
+			for ( var i = 0; i < 10; i++ )
+			{
+				var a = MathX.Rad( 40f + (i + 0.5f) / 10f * 280f );
+				var d = new Vector3( MathF.Cos( a ) * 7.4f, MathF.Sin( a ) * 8.8f, 0f );
+				var turn = new Basis( new Vector3( 0f, 0f, 1f ), MathF.Atan2( d.Y, d.X ) ) * new Basis( new Vector3( 0f, 1f, 0f ), MathX.Rad( 7f ) );
+				PlayerRig.Slab( hips, d + new Vector3( 0f, 0f, -7f ), new Vector3( 0.4f, 5.6f, 16f ), turn, coat );
+				PlayerRig.Slab( hips, d + new Vector3( MathF.Cos( a ) * 1f, MathF.Sin( a ) * 1f, -14.6f ), new Vector3( 0.45f, 5.6f, 0.8f ), turn, gold );
+			}
 		// Big turned-back cuffs, gold edged.
 		foreach ( var bone in new[] { "hand_L", "hand_R" } )
 			if ( on( bone, new Vector3( 0f, 0f, 3.6f ) ) is { } wrist )

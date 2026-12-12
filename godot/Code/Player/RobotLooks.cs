@@ -5,7 +5,7 @@ using Godot;
 /// bottom right). Each robot has three slots, picked on their own: its Hat (RobotHats.cs, its own hat only, hats don't mix
 /// across robots), its Costume (RobotOutfits.cs, no boots: the robots keep their own feet) and its Antenna: Top (the model's
 /// own, on the head), One side or Both sides (on the ear pods, RobotAntenna.cs) or None. Top pokes through a hat, so with a
-/// hat on (and on Captain-Bot, whose cap and uniform are its base) Top isn't offered and the antennas go to the ears.
+/// hat on (Captain-Bot's cap included) Top isn't offered and the antennas go to the ears.
 /// Rocket, Hook and Trident were repainted to match their costumes for good (user's ask 12/11): the paint never changes.
 /// Saved per robot as three characters (hat 0/1, costume 0/1, antenna 0-3), sent online with the robot as "robotid/112"
 /// so every machine dresses each player the same (Net.cs).
@@ -29,6 +29,7 @@ public static class RobotLooks
 		["chefbot"] = ("Toque", "Apron"),
 		["pinballbot"] = ("Propeller Beanie", "Suspenders"),
 		["krakenbot"] = ("Octopus Hat", "Rain Slicker"),
+		["captainbot"] = ("Captain's Cap", "Uniform"),
 	};
 
 	static Dictionary<string, Look> chosen;
@@ -42,10 +43,10 @@ public static class RobotLooks
 	public static string CostumeName( string robot ) => Names.TryGetValue( robot, out var n ) ? n.Costume : "";
 
 	/// <summary> Whether the model's own head antenna can be worn: not under a hat or the captain's cap. </summary>
-	public static bool TopAllowed( string robot, Look look ) => !look.Hat && robot != RobotClass.CaptainBot.Id;
+	public static bool TopAllowed( string robot, Look look ) => !look.Hat;
 
-	/// <summary> A robot's look before anything is picked: as it was built (Captain-Bot's antennas on its ears). </summary>
-	public static Look Default( string robot ) => new( false, false, robot == RobotClass.CaptainBot.Id ? Antenna.BothSides : Antenna.Top );
+	/// <summary> A robot's look before anything is picked: as it was built (Captain-Bot in its cap and uniform, antennas on its ears). </summary>
+	public static Look Default( string robot ) => robot == RobotClass.CaptainBot.Id ? new( true, true, Antenna.BothSides ) : new( false, false, Antenna.Top );
 
 	/// <summary> The look made wearable on this robot (no hat it hasn't got, no Top antenna under a hat). </summary>
 	public static Look Fix( string robot, Look look )

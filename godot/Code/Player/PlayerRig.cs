@@ -18,6 +18,9 @@ public partial class PlayerRig : Node
 	public Vector3 AimShoulderOffset = new( 55f, 22f, 2f );
 	public Vector3 ExtraPullBack = new( 25f, 0f, 4f );
 	public Vector3 FlyingPullBack = new( 55f, 4f, 14f );
+	/// <summary> The extra pull back and up while driving the Food Truck (12/12: the camera sat inside its kitchen). </summary>
+	public Vector3 TruckPullBack = new( 170f, -20f, 50f );
+	float truckCam;
 
 	PlayerController controller;
 	PlayerSurvivor survivor;
@@ -359,10 +362,14 @@ public partial class PlayerRig : Node
 		var aim = Held?.AimAmount ?? 0f;
 		var flying = (movement?.IsFloating ?? false) || (jet is not null && (jet.Thrusting || jet.Surging || jet.Charging)) || (!controller.IsOnGround && (water?.Swimming ?? 0f) > 0.5f);
 		flyingCam = MathX.Lerp( flyingCam, flying ? 1f : 0f, 1f - MathF.Exp( -2.5f * dt ) );
-		var pull = (ExtraPullBack + FlyingPullBack * flyingCam) * (1f - aim);
+		truckCam = MathX.Lerp( truckCam, jet is { Trucking: true } ? 1f : 0f, 1f - MathF.Exp( -6f * dt ) );
+		var pull = (ExtraPullBack + FlyingPullBack * flyingCam + TruckPullBack * truckCam) * (1f - aim);
 		var offset = ShoulderOffset.Lerp( AimShoulderOffset, aim ) + pull;
 		controller.CameraOffset = offset * U.In;
 	}
+
+	/// <summary> A robot paint's colours (frame, body, accent, metal), or null. </summary>
+	public static Color[] PaintColours( string paint ) => paint is not null && Paint.TryGetValue( paint, out var c ) ? c : null;
 
 	static readonly Dictionary<string, Color[]> Paint = new()
 	{
@@ -664,7 +671,6 @@ public partial class PlayerRig : Node
 				meshes[i].Mesh = PaintUv.Pinned( top ? baseMeshes[i] : RobotAntenna.Trimmed( baseMeshes[i] ), PaintedSlot );
 		appliedAntenna = look.Antenna;
 		PaintRobot( meshes, appliedSkin );
-		SetCaptainGear( appliedSkin == "Captain" );
 		// The ear antennas, in this paint's metal and glow (RobotAntenna.cs).
 		foreach ( var a in earAttachments ) if ( IsInstanceValid( a ) ) a.QueueFree();
 		earAttachments.Clear();

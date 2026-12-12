@@ -3,7 +3,7 @@ using Godot;
 
 /// <summary>
 /// --hats (user's asks 12/11): every robot's Customize slots (RobotLooks) on the third person rig. By default it wears
-/// nothing and keeps its head antenna (Captain-Bot its cap and ear antennas); its hat and costume go on and off on their own,
+/// nothing and keeps its head antenna (Captain-Bot its cap, uniform and ear antennas); its hat and costume go on and off on their own,
 /// one hat at a time; each antenna option shows that many ear antennas, and a hat moves a Top antenna to both ears. With
 /// --shots a close-up of each head bare and dressed, and the whole costume from the front and behind.
 /// </summary>
@@ -22,13 +22,16 @@ public partial class AutoTest
 			await Wait( 0.5f );
 			var id = robot.Id;
 			var captain = robot == RobotClass.CaptainBot;
-			// Its default: the base robot, nothing worn.
+			// Captain-Bot's cap and uniform are its Hat and Costume slots too (12/12), both on by default.
+			var hatNode = captain ? "Captain Cap" : $"Hat {id}";
+			var worn = captain ? 1 : 0;
+			// Its default: the base robot, nothing worn (Captain-Bot in its cap and uniform).
 			RobotLooks.Choose( id, RobotLooks.Default( id ) );
 			await Wait( 0.3f );
-			Check( Live( "Hat *" ) == 0, $"{robot.Name} wears {Live( "Hat *" )} hats by default" );
-			Check( Live( $"Outfit {id}" ) == 0, $"{robot.Name} wears its costume by default" );
+			Check( Live( "Hat *" ) == 0 && Live( hatNode ) == worn, $"{robot.Name} wears {Live( "Hat *" ) + Live( hatNode )} hats by default" );
+			Check( Live( $"Outfit {id}" ) == worn, $"{robot.Name} wears {Live( $"Outfit {id}" )} costumes by default" );
 			Check( Live( "Ear Antenna *" ) == (captain ? 2 : 0), $"{robot.Name} has {Live( "Ear Antenna *" )} ear antennas by default" );
-			Check( RobotLooks.Slots( id ).Count() == (captain ? 1 : 3), $"{robot.Name} has {RobotLooks.Slots( id ).Count()} Customize slots" );
+			Check( RobotLooks.Slots( id ).Count() == 3, $"{robot.Name} has {RobotLooks.Slots( id ).Count()} Customize slots" );
 			if ( shots is not null && !captain ) await HeadShot( $"classic_{id}" );
 			// Each antenna option.
 			foreach ( var (antenna, ears) in new[] { (RobotLooks.Antenna.Top, 0), (RobotLooks.Antenna.OneSide, 1), (RobotLooks.Antenna.BothSides, 2), (RobotLooks.Antenna.None, 0) } )
@@ -39,25 +42,23 @@ public partial class AutoTest
 				Check( Live( "Ear Antenna *" ) == want, $"{robot.Name} has {Live( "Ear Antenna *" )} ear antennas on {antenna}, not {want}" );
 				if ( shots is not null && !captain && antenna == RobotLooks.Antenna.OneSide ) await HeadShot( $"onear_{id}" );
 			}
-			if ( !captain )
 			{
 				// The hat alone: a Top antenna moves to both ears.
 				RobotLooks.Choose( id, new RobotLooks.Look( true, false, RobotLooks.Antenna.Top ) );
 				await Wait( 0.3f );
-				Check( Live( $"Hat {id}" ) == 1 && Live( "Hat *" ) == 1, $"{robot.Name} wears {Live( "Hat *" )} hats with its hat on" );
+				Check( Live( hatNode ) == 1 && Live( "Hat *" ) == (captain ? 0 : 1), $"{robot.Name} wears {Live( hatNode )} hats with its hat on" );
 				Check( Live( $"Outfit {id}" ) == 0, $"{robot.Name} wears its costume with only its hat on" );
 				Check( Live( "Ear Antenna *" ) == 2, $"{robot.Name}'s antenna didn't move to its ears under the hat" );
 				// The costume alone.
 				RobotLooks.Choose( id, new RobotLooks.Look( false, true, RobotLooks.Antenna.Top ) );
 				await Wait( 0.3f );
-				Check( Live( "Hat *" ) == 0, $"{robot.Name} wears a hat with only its costume on" );
+				Check( Live( "Hat *" ) == 0 && Live( hatNode ) == 0, $"{robot.Name} wears a hat with only its costume on" );
 				Check( Live( $"Outfit {id}" ) == 1, $"{robot.Name} is not wearing its costume" );
 				// Both on.
 				RobotLooks.Choose( id, new RobotLooks.Look( true, true, RobotLooks.Antenna.BothSides ) );
 				await Wait( 0.3f );
-				Check( Live( $"Hat {id}" ) == 1 && Live( $"Outfit {id}" ) == 1, $"{robot.Name} lost its hat or costume with both on" );
+				Check( Live( hatNode ) == 1 && Live( $"Outfit {id}" ) == 1, $"{robot.Name} lost its hat or costume with both on" );
 			}
-			else Check( player.FindChild( "Captain Cap", true, false ) is not null, $"{robot.Name} is not wearing its cap" );
 			if ( shots is not null )
 			{
 				await HeadShot( $"hat_{id}" );
@@ -82,7 +83,7 @@ public partial class AutoTest
 			// Back to its default: everything comes off again.
 			RobotLooks.Choose( id, RobotLooks.Default( id ) );
 			await Wait( 0.3f );
-			Check( Live( "Hat *" ) == 0 && Live( $"Outfit {id}" ) == 0, $"{robot.Name} still wears its hat or costume back on its default" );
+			Check( Live( "Hat *" ) == 0 && Live( hatNode ) == worn && Live( $"Outfit {id}" ) == worn, $"{robot.Name} is not back to its default look" );
 			player.ThirdPerson = false;
 			await Wait( 0.2f );
 		}

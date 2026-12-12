@@ -202,7 +202,6 @@ public partial class PickerTank : Node3D
 		var rigFrame = new Transform3D( model.Basis * (new Basis( Vector3.Up, MathF.PI ) * Basis.FromScale( Vector3.One * 2.54f )).Inverse(), model.Position );
 		var k = rigFrame.AffineInverse() * model.Transform * (model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform);
 		Node3D On( string bone, Vector3 offset ) => PlayerRig.GearOn( skeleton, k, bone, offset, gear );
-		if ( robot.Paint == "Captain" ) PlayerRig.DressCaptain( On );
 		if ( robot == RobotClass.HookBot ) HookHand.OnArm( skeleton, k, gear );   // his left hand is a hook (HookWrist folds the hand)
 		if ( look.Costume ) RobotOutfits.Dress( robot.Id, On );
 		if ( look.Hat ) PlayerRig.DressHat( robot.Id, On );

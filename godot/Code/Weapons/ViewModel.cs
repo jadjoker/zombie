@@ -25,7 +25,7 @@ public partial class ViewModel : Node3D
 	float bobTime;
 	Angles lastEyeAngles;
 	Vector2 inertia;
-	string appliedSkin;
+	string appliedSkin, appliedArms;
 	bool shellReloading;
 
 	/// <summary> Render layer 2: the first person gun and arms. </summary>
@@ -106,10 +106,13 @@ public partial class ViewModel : Node3D
 	{
 		if ( controller is null || !IsVisibleInTree() ) return;
 		var dt = (float)delta;
-		if ( appliedSkin != WeaponSkins.Current )
+		var armPaint = controller.Robot?.Paint ?? CharacterSkins.Current;
+		if ( appliedSkin != WeaponSkins.Current || appliedArms != armPaint )
 		{
 			appliedSkin = WeaponSkins.Current;
+			appliedArms = armPaint;
 			WeaponSkins.Apply( model, appliedSkin );
+			WeaponSkins.PaintArms( model, armPaint );   // the arms and hands in the robot's own paint
 		}
 
 		var eye = controller.EyeAngles;

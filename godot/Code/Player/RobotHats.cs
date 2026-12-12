@@ -4,7 +4,7 @@ using Godot;
 /// Every robot's own hat (user's ask 12/11), its Hat slot (RobotLooks.cs, off until picked): Rocket-Bot an aviator cap with goggles and a
 /// rocket fin, Vac-Bot a backwards trucker cap, Trident-Bot a crested Greek helmet, Hook-Bot a pirate tricorn, Eel-Bot a hard hat
 /// with a lightning bolt, Chef-Bot a toque, Pinball-Bot a propeller beanie, Kraken-Bot a little octopus. Each has a
-/// costume to match, a slot of its own (RobotOutfits.cs); Captain-Bot's cap comes with its uniform (PlayerRigCaptain.cs).
+/// costume to match, a slot of its own (RobotOutfits.cs); Captain-Bot's cap and uniform are its slots too (PlayerRigCaptain.cs).
 /// Built in character inches (X ahead, Y left, Z up) on the bones, on the third person rig and the robot picker's tank
 /// alike. Keyed by robot, so every machine draws the same hat on every player.
 /// The head is about 6 in round where the hats sit (12.6 in up the head bone), 7.7 in at the ear pods below, and its top
@@ -37,7 +37,7 @@ public partial class PlayerRig
 	/// <summary> Builds the robot's hat, `on( bone, offset )` giving a node on that bone in character inches. </summary>
 	public static void DressHat( string robot, Func<string, Vector3, Node3D> on )
 	{
-		if ( robot == RobotClass.CaptainBot.Id ) return;   // the captain's cap comes with the uniform
+		if ( robot == RobotClass.CaptainBot.Id ) { DressCaptain( on, true, false ); return; }   // the captain's peaked cap (PlayerRigCaptain.cs)
 		if ( on( "head", new Vector3( 0.3f, 0f, 12.6f ) ) is not { } headAt ) return;
 		var hat = new Node3D { Name = $"Hat {robot}", Basis = new Basis( Vector3.Left, MathX.Rad( 4f ) ) };
 		headAt.AddChild( hat );
@@ -236,7 +236,7 @@ public partial class PlayerRig
 			GunKit.Ball( hat, new Vector3( 4.8f, s * 1.9f, 5.7f ), 0.7f, black );
 			GunKit.Ball( hat, new Vector3( 5.3f, s * 1.75f, 6f ), 0.22f, white );   // a glint
 		}
-		foreach ( var deg in new[] { 55f, 125f, 150f, 170f, 190f, 210f, 235f, 305f } )   // 8 arms: 4 at the sides (user's ask), 4 behind
+		foreach ( var deg in new[] { 55f, 125f, 160f, 200f, 235f, 305f } )   // 6 arms: 4 at the sides (user's ask), 2 behind (two fewer, user's ask 12/12)
 		{
 			var a = MathX.Rad( deg );
 			var d = new Vector3( MathF.Cos( a ), MathF.Sin( a ), 0f );

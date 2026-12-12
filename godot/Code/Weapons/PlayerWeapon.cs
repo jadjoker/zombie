@@ -295,7 +295,7 @@ public partial class PlayerWeapon : Node
 		SyncSkills();
 		if ( !Active ) return;
 		// Dead (issue #34), or carrying a downed teammate: no gun on screen, no aiming, no firing or reloading.
-		if ( controller.HandsFull || controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) is { Health: not null, IsAlive: false } )
+		if ( controller.HandsFull || controller.Driving || controller.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" ) is { Health: not null, IsAlive: false } )
 		{
 			if ( ViewModel is not null ) ViewModel.Visible = false;
 			AimAmount = ScopeAmount = 0f;

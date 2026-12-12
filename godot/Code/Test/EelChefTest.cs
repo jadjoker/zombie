@@ -227,11 +227,16 @@ public partial class AutoTest
 		jet.TestTruck();
 		await Wait( 0.4f );
 		if ( shots is not null ) await Shot( "chef_truck" );
-		await Wait( 1.4f );
+		Check( player.Driving, "the robot is not at the wheel during the truck" );
+		await Wait( ChefFx.TruckTime + 0.2f );
 		GD.Print( $"[autotest] chefbot: trucks {ChefFx.Trucks}, truck hits {ChefFx.TruckHits}; moved {(player.GlobalPosition - from).Flat().Length():0.0} m, the crab lost {hp - Hp( road ):0}, trail hits {HazardTrail.Hits - trailHits}" );
 		Check( ChefFx.Trucks == 1 && (player.GlobalPosition - from).Flat().Length() > 6f, "the food truck did not carry the robot" );
 		Check( ChefFx.TruckHits >= 1 && hp - Hp( road ) > ChefFx.TruckDamage * 0.8f, "the food truck did not hit the crab" );
 		Check( HazardTrail.Hits > trailHits, "Grease Trail did not hurt the crab" );
+		// Once per full bar: straight after a drive there is not enough power for another.
+		Check( !player.Driving, "the robot stayed at the wheel after the truck" );
+		jet.TestTruck();
+		Check( ChefFx.Trucks == 1, "the food truck could be used again straight away" );
 		Clear( a );
 		// The truck from outside, for a look (shots only): one parked across the view, three-quarter on.
 		if ( shots is not null && GetTree().CurrentScene is Node3D stage )

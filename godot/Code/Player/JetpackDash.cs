@@ -13,6 +13,7 @@ public partial class Jetpack
 	float dashSpeed, dashLeft, trailDrop;
 	readonly HashSet<Creature> dashHit = new();
 	Node3D cart;
+	float steerAngle;
 	HazardTrail trail;
 
 	/// <summary> Riding the current (the third person rig flies it superman style, like the splat). </summary>
@@ -61,6 +62,9 @@ public partial class Jetpack
 		Trucks++;
 		cart = ChefModels.Cart( controller );
 		cart.Scale = Vector3.One * 0.8f;
+		controller.Driving = true;
+		steerAngle = 0f;
+		if ( !controller.SeenFromOutside && !controller.IsRemote ) ChefModels.DriverHands( cart, controller.Robot?.Paint ?? CharacterSkins.Current );
 		if ( !controller.SeenFromOutside )
 			foreach ( var n in cart.GetChildren().OfType<Node3D>() ) if ( n.Name.ToString() is var nm && (nm.StartsWith( "Awning" ) || nm.StartsWith( "Roof" ) || nm.StartsWith( "Windscreen" )) ) n.Visible = false;
 		Sfx.Play( "truck_horn", controller.GlobalPosition, 0.8f, Rng.Float( 0.97f, 1.03f ) );
@@ -88,6 +92,7 @@ public partial class Jetpack
 		controller.Velocity = dashDir * (dashRide ? 4f : 3f) + Vector3.Up * MathF.Min( 0f, controller.Velocity.Y );
 		if ( cart is not null && IsInstanceValid( cart ) ) cart.QueueFree();
 		cart = null;
+		controller.Driving = false;
 	}
 
 	/// <summary> One physics tick of a dash (true while one runs: the rest of the pack waits). </summary>
@@ -104,6 +109,16 @@ public partial class Jetpack
 		}
 		else
 		{
+			// Steered left and right (12/12, user's ask); the view turns with the truck, the wheel with the steering.
+			var steer = controller.In.GetVector( "left", "right", "backward", "forward" ).X;
+			if ( MathF.Abs( steer ) > 0.1f )
+			{
+				var turn = -steer * MathX.Rad( ChefFx.TruckTurn ) * dt;
+				dashDir = dashDir.Rotated( Vector3.Up, turn ).Flat().SafeNormal();
+				if ( !controller.IsRemote ) controller.EyeAngles += new Angles( 0f, MathX.Deg( turn ), 0f );
+			}
+			steerAngle = MathX.Lerp( steerAngle, steer * 1.6f, 1f - MathF.Exp( -10f * dt ) );
+			if ( cart is not null && IsInstanceValid( cart ) && cart.FindChild( "Steer", true, false ) is Node3D wheel ) wheel.Rotation = new Vector3( 0f, -steerAngle, 0f );
 			controller.Velocity = dashDir * dashSpeed + Vector3.Up * MathF.Min( controller.Velocity.Y, 0f );
 			if ( cart is not null && IsInstanceValid( cart ) ) cart.GlobalBasis = Shapes.LookAt( dashDir.Flat().SafeNormal() == Vector3.Zero ? Vector3.Forward : dashDir.Flat().SafeNormal() );
 		}

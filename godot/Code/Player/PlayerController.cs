@@ -87,6 +87,8 @@ public partial class PlayerController : CharacterBody3D
 	public const float CrawlSpeed = 0.9f, DownedEyeDrop = 1.05f;
 	/// <summary> Carrying a downed teammate (`PlayerSurvivor.Carrying`, every machine): guns and melee put away. </summary>
 	public bool HandsFull;
+	/// <summary> Driving Chef-Bot's Food Truck: both hands on the wheel, guns and melee put away. </summary>
+	public bool Driving;
 	/// <summary> Seconds the robot can't steer or jump (an Eel teammate's zap, `TeamPlay.Zap`). </summary>
 	public float StunLeft;
 	float downDrop;

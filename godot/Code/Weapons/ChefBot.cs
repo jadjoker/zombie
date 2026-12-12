@@ -29,7 +29,10 @@ public static class ChefFx
 	public static float MealHeal( int n ) => 15f + 10f * n;
 	public const float MealLife = 10f, MealReach = 1.6f;
 	// The Food Truck (mouse 4): a charge along the ground on a serving cart.
-	public const float TruckCost = 45f, TruckTime = 1f, TruckSpeed = 15f, TruckDamage = 70f, TruckWidth = 1.5f, TruckShove = 2.5f, TruckStun = 0.6f;
+	// 12/12 (user's ask): once per full bar (it cost 45 and could be used three times running), 2.8 s long, steered with
+	// left and right at `TruckTurn` degrees a second.
+	public const float TruckTurn = 100f;
+	public const float TruckCost = 100f, TruckTime = 2.8f, TruckSpeed = 15f, TruckDamage = 70f, TruckWidth = 1.5f, TruckShove = 2.5f, TruckStun = 0.6f;
 	public const float DriveThruPer = 0.1f, RushHourPer = 0.12f, RoadRagePer = 15f, TipJarPer = 3f;
 	public static float GreaseTrailTime( int n ) => 2f + n;
 	public static float GreaseTrailDps( int n ) => 15f + 10f * n;
@@ -659,7 +662,19 @@ public static class ChefModels
 		Box( "Roof", new Vector3( 0f, 2.36f, -0.12f ), new Vector3( 2.1f, 0.12f, 1.2f ), cream, 0.05f );
 		GunKit.Part( n, new BoxMesh { Size = new Vector3( 1.9f, 1f, 0.02f ) }, glass, new Vector3( 0f, 1.78f, -0.8f ), new Basis( Vector3.Right, MathX.Rad( -18f ) ), "Windscreen" );
 		Box( "Dash", new Vector3( 0f, 1.25f, -0.88f ), new Vector3( 1.9f, 0.14f, 0.2f ), dark, 0.05f );
-		GunKit.Part( n, new TorusMesh { InnerRadius = 0.16f, OuterRadius = 0.2f, Rings = 20, RingSegments = 6 }, dark, new Vector3( 0f, 1.3f, -0.62f ), new Basis( Vector3.Right, MathX.Rad( 60f ) ), "Wheel" );
+		Box( "Dash", new Vector3( 0f, 1.12f, -0.8f ), new Vector3( 1.9f, 0.2f, 0.12f ), cream, 0.04f );
+		// Round gauges facing the driver, and the steering wheel on its column: `Steer` turns about its own axis
+		// (JetpackDash turns it with the steering), the driver's hands ride on it in first person.
+		foreach ( var x in new[] { -0.32f, 0.32f } ) GunKit.Dial( n, new Vector3( x, 1.3f, -0.77f ), Vector3.Back, 0.09f, chrome, x < 0f ? 20f : -40f );
+		GunKit.Rod( n, new Vector3( 0f, 1.05f, -0.86f ), new Vector3( 0f, 1.3f, -0.6f ), 0.035f, dark, 8 );
+		var column = new Node3D { Name = "Wheel Column", Position = new Vector3( 0f, 1.32f, -0.58f ), Basis = new Basis( Vector3.Right, MathX.Rad( 55f ) ) };
+		n.AddChild( column );
+		var steer = new Node3D { Name = "Steer" };
+		column.AddChild( steer );
+		GunKit.Part( steer, new TorusMesh { InnerRadius = 0.17f, OuterRadius = 0.21f, Rings = 24, RingSegments = 8 }, dark, Vector3.Zero, null, "Wheel" );
+		GunKit.Ball( steer, Vector3.Zero, 0.05f, chrome );
+		foreach ( var a in new[] { 90f, 210f, 330f } )
+			GunKit.Rod( steer, Vector3.Zero, new Vector3( MathF.Cos( MathX.Rad( a ) ) * 0.18f, 0f, MathF.Sin( MathX.Rad( a ) ) * 0.18f ), 0.018f, chrome, 6 );
 		// The grille: chrome bars in a rounded chrome surround; round headlights in chrome rings; a fat bumper.
 		Box( "Grille", new Vector3( 0f, 0.92f, -1.78f ), new Vector3( 0.9f, 0.42f, 0.06f ), chrome, 0.06f );
 		for ( var i = -3; i <= 3; i++ ) Box( "Bar", new Vector3( i * 0.11f, 0.92f, -1.81f ), new Vector3( 0.03f, 0.36f, 0.03f ), dark, 0.01f );
@@ -709,6 +724,27 @@ public static class ChefModels
 		GunKit.Rod( n, new Vector3( -0.6f, 2.35f, 2.1f ), new Vector3( -0.6f, 2.75f, 2.1f ), 0.07f, chrome, 10 );
 		GunKit.Cap( n, new Vector3( -0.6f, 2.75f, 2.1f ), Vector3.Up, 0.12f, 0.04f, chrome );
 		return n;
+	}
+
+	/// <summary> The driver's robot hands on the wheel (first person), in the robot's paint: at ten and two, turning with it. </summary>
+	public static void DriverHands( Node3D truck, string paint )
+	{
+		if ( truck.FindChild( "Steer", true, false ) is not Node3D steer ) return;
+		var c = PlayerRig.PaintColours( paint ) ?? new[] { new Color( 0.07f, 0.075f, 0.08f ), new Color( 0.72f, 0.75f, 0.78f ), new Color( 0.95f, 0.5f, 0.12f ), new Color( 0.7f, 0.7f, 0.7f ) };
+		var plate = GunKit.Paint( c[1], 0.5f, 0.25f );
+		var joint = GunKit.Paint( c[0], 0.6f, 0.1f );
+		var trim = GunKit.Paint( c[2], 0.5f, 0.3f );
+		foreach ( var s in new[] { 1f, -1f } )
+		{
+			var a = MathX.Rad( s > 0f ? -30f : 210f );   // ten and two
+			var on = new Vector3( MathF.Cos( a ) * 0.19f, 0.02f, MathF.Sin( a ) * 0.19f );
+			var hand = new Node3D { Name = "Driver Hand", Position = on };
+			steer.AddChild( hand );
+			PlayerRig.Ellipsoid( hand, new Vector3( 0f, 0.03f, 0f ), 0.06f, new Vector3( 1f, 0.8f, 1.2f ), plate );   // the fist round the rim
+			for ( var k = 0; k < 3; k++ ) GunKit.Ball( hand, new Vector3( (k - 1) * 0.035f, -0.03f, 0.03f ), 0.022f, joint );   // finger links under it
+			GunKit.Rod( hand, new Vector3( 0f, 0.06f, 0f ), new Vector3( s * 0.12f, 0.45f, 0.15f ), 0.032f, plate, 10 );   // the forearm back toward the driver
+			GunKit.Band( hand, new Vector3( 0f, 0.07f, 0f ), 0.04f, 0.03f, trim );
+		}
 	}
 
 	/// <summary> A round cheesesteak badge on the truck's side (`side` +1 right, -1 left): cream disc, red rim, the sandwich. </summary>

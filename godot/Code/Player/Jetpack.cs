@@ -145,7 +145,7 @@ public partial class Jetpack : Node
 			Power = MathF.Max( 0f, Power - ThrustDrain * dt );
 			if ( Power <= 0f ) { Stalled = true; TimeSinceRefused = 0f; }
 		}
-		else if ( timeSinceThrust > (DockedTo is not null ? 0.1f : RechargeDelay) && !Surging && !Charging )
+		else if ( timeSinceThrust > (DockedTo is not null ? 0.1f : RechargeDelay) && !Surging && !Charging && !Trucking )
 		{
 			var rate = Recharge * (controller.IsOnGround ? GroundRechargeBoost : 1f) * (DockedTo is not null ? DockRechargeBoost : 1f) * (1f + SkillFx.RechargePer * Skill( SkillId.QuickCharge )) * (controller.Robot?.RechargeScale ?? 1f);
 			Power = MathF.Min( MaxPower, Power + rate * dt );

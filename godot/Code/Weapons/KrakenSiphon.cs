@@ -67,7 +67,7 @@ public partial class PlayerWeapon
 		Name = "SiphonGun", DisplayName = "Siphon Gun", Slot = slot, ModelName = "siphon", Siphon = true,
 		Damage = SiphonFx.DartDamage, FireRate = SiphonFx.FireRate, Range = 40f, SpreadDegrees = 0f, Recoil = 0.8f,
 		MagazineSize = SiphonFx.Drum, StartingReserve = SiphonFx.Reserve, ReloadTime = SiphonFx.ReloadTime, Automatic = false,
-		MuzzleFlashScale = 0f, ShakePerShot = 0.08f, FovKickPerShot = 0.6f, ShootSound = "kraken_suck",
+		MuzzleFlashScale = 0f, ShakePerShot = 0.08f, FovKickPerShot = 0.6f, ShootSound = "siphon_shoot",
 	};
 
 	void UpdateSiphon( float dt, bool free )
@@ -88,7 +88,7 @@ public partial class PlayerWeapon
 	/// <summary> Fires a sucker dart as if clicked (and the testing hook). </summary>
 	public bool FireDart()
 	{
-		if ( !BotShot( 0.7f, Rng.Float( 1.1f, 1.3f ) ) ) return false;
+		if ( !BotShot( 0.85f, Rng.Float( 0.95f, 1.08f ) ) ) return false;
 		SiphonFx.Darts++;
 		SiphonTurn += MathF.Tau / SiphonFx.Drum + 0.4f;
 		var aim = Aim;
@@ -178,7 +178,7 @@ public partial class SuckerDart : Node3D
 		d.GlobalPosition = from;
 		d.exclude = new Godot.Collections.Array<Rid> { owner.GetRid() };
 		shaft ??= new CylinderMesh { TopRadius = 0.012f, BottomRadius = 0.02f, Height = 0.3f, RadialSegments = 6, Rings = 1 };
-		cup ??= new SphereMesh { Radius = 0.045f, Height = 0.06f, RadialSegments = 10, Rings = 4 };
+		cup ??= new SphereMesh { Radius = 0.07f, Height = 0.09f, RadialSegments = 12, Rings = 4 };
 		var look = new Node3D { Name = "Look" };
 		d.AddChild( look );
 		look.AddChild( new MeshInstance3D { Mesh = shaft, MaterialOverride = KrakenModels.Hide, Rotation = new Vector3( MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
@@ -216,7 +216,7 @@ public partial class SuckerDart : Node3D
 			var shootable = Shootables.Find( tr.Node );
 			if ( shootable is not null && !shootable.IsDead ) shootable.ReceiveShot( SiphonFx.DartDamage * (IsInstanceValid( weapon ) ? weapon.UpgradeScale : 1f), tr.Node, dir, tr.HitPosition, owner.GlobalPosition, owner, true );
 			if ( IsInstanceValid( c ) && !c.IsDead ) Sucker.Stick( owner, c, part, tr.HitPosition, -dir );
-			Sfx.Play( "kraken_suck", tr.HitPosition, 0.6f, Rng.Float( 1.3f, 1.5f ) );
+			Sfx.Play( "siphon_stick", tr.HitPosition, 0.8f, Rng.Float( 0.92f, 1.1f ) );
 		}
 		else
 		{
@@ -237,8 +237,10 @@ public partial class Sucker : Node3D
 	PlayerController owner;
 	float age, tick;
 	MeshInstance3D pulse;
+	Node3D cup;
 	static CylinderMesh stalk;
 	static SphereMesh cupMesh, pulseMesh;
+	static TorusMesh rimMesh;
 	static StandardMaterial3D bloodGlow;
 
 	public static readonly List<Sucker> All = new();
@@ -296,15 +298,21 @@ public partial class Sucker : Node3D
 
 	void Build()
 	{
-		stalk ??= new CylinderMesh { TopRadius = 0.025f, BottomRadius = 0.04f, Height = 0.22f, RadialSegments = 8, Rings = 1 };
-		cupMesh ??= new SphereMesh { Radius = 0.07f, Height = 0.07f, RadialSegments = 12, Rings = 4, IsHemisphere = true };
-		pulseMesh ??= new SphereMesh { Radius = 0.03f, Height = 0.06f, RadialSegments = 8, Rings = 4 };
+		// Big enough to read from across a fight (12/12, user's ask): a wide pale cup with a thick rim, a fat stalk.
+		stalk ??= new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.065f, Height = 0.3f, RadialSegments = 8, Rings = 1 };
+		cupMesh ??= new SphereMesh { Radius = 0.14f, Height = 0.12f, RadialSegments = 14, Rings = 4, IsHemisphere = true };
+		rimMesh ??= new TorusMesh { InnerRadius = 0.1f, OuterRadius = 0.17f, Rings = 16, RingSegments = 8 };
+		pulseMesh ??= new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 8, Rings = 4 };
 		bloodGlow ??= new StandardMaterial3D { AlbedoColor = SiphonFx.Blood, EmissionEnabled = true, Emission = SiphonFx.Blood, EmissionEnergyMultiplier = 2.5f, Roughness = 0.4f };
 		// Forward (-Z) is into the body: the cup sits on the skin, the stalk sticks out behind it.
-		AddChild( new MeshInstance3D { Mesh = cupMesh, MaterialOverride = KrakenModels.Pale, Rotation = new Vector3( -MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
-		AddChild( new MeshInstance3D { Mesh = stalk, MaterialOverride = KrakenModels.Hide, Position = new Vector3( 0f, 0f, 0.12f ), Rotation = new Vector3( MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
-		pulse = new MeshInstance3D { Mesh = pulseMesh, MaterialOverride = bloodGlow, Position = new Vector3( 0f, 0f, 0.05f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-		AddChild( pulse );
+		// The cup squeezes with each drain tick and pops in when it lands (`cup`'s scale, in _Process).
+		cup = new Node3D { Name = "Cup", Scale = Vector3.One * 0.01f };
+		AddChild( cup );
+		cup.AddChild( new MeshInstance3D { Mesh = cupMesh, MaterialOverride = KrakenModels.Pale, Rotation = new Vector3( -MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+		cup.AddChild( new MeshInstance3D { Mesh = rimMesh, MaterialOverride = KrakenModels.Pale, Position = new Vector3( 0f, 0f, -0.01f ), Rotation = new Vector3( MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+		cup.AddChild( new MeshInstance3D { Mesh = stalk, MaterialOverride = KrakenModels.Hide, Position = new Vector3( 0f, 0f, 0.2f ), Rotation = new Vector3( MathF.PI * 0.5f, 0f, 0f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } );
+		pulse = new MeshInstance3D { Mesh = pulseMesh, MaterialOverride = bloodGlow, Position = new Vector3( 0f, 0f, 0.08f ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		cup.AddChild( pulse );
 	}
 
 	public override void _Process( double delta )
@@ -318,7 +326,14 @@ public partial class Sucker : Node3D
 		if ( IsQueuedForDeletion() ) return;
 		// The pulse runs from the body up the stalk, once a tick.
 		var k = 1f - tick / SiphonFx.DrainTick;
-		if ( pulse is not null ) pulse.Position = new Vector3( 0f, 0f, 0.02f + 0.2f * MathX.Clamp( k, 0f, 1f ) );
+		if ( pulse is not null ) pulse.Position = new Vector3( 0f, 0f, 0.04f + 0.3f * MathX.Clamp( k, 0f, 1f ) );
+		// Pops in over 0.12 s, then squeezes flat and wide as each tick pulls.
+		if ( cup is not null )
+		{
+			var squeeze = MathF.Sin( MathX.Clamp( k, 0f, 1f ) * MathF.PI ) * 0.2f;
+			var grow = MathF.Min( 1f, age / 0.12f );
+			cup.Scale = new Vector3( 1f + squeeze, 1f + squeeze, 1f - squeeze ) * grow;
+		}
 		tick -= dt;
 		if ( tick > 0f ) return;
 		tick += SiphonFx.DrainTick;
@@ -434,6 +449,16 @@ public static class SiphonModels
 		GunKit.Cap( gun, new Vector3( 10.25f, 0f, 4.4f ), Vector3.Right, 0.9f, 0.4f, KrakenModels.Brass );
 		GunKit.Strut( gun, new Vector3( 6.5f, 0f, 3.7f ), new Vector3( 6.5f, 0f, 3.1f ), 0.25f, KrakenModels.Brass );
 		GunKit.Strut( gun, new Vector3( 9.5f, 0f, 3.7f ), new Vector3( 9.5f, 0f, 3.1f ), 0.25f, KrakenModels.Brass );
+		// Suction cups down the other side, big at the back and small toward the mouth (12/12, user's ask).
+		var throat = GunKit.Paint( new Color( 0.35f, 0.12f, 0.16f ), 0.6f );
+		for ( var i = 0; i < 6; i++ )
+		{
+			var x = -0.5f + 2f * i;
+			var r = i < 3 ? 2.15f - 0.05f * i : 2.0f - 0.2f * (i - 2);
+			var size = 0.55f - 0.06f * i;
+			GunKit.Cap( gun, new Vector3( x, r - 0.05f, 2.4f ), Vector3.Up, size, 0.18f, KrakenModels.Pale );
+			GunKit.Cap( gun, new Vector3( x, r + 0.1f, 2.4f ), Vector3.Up, size * 0.5f, 0.06f, throat );
+		}
 		// A tentacle curled along the side.
 		for ( var i = 0; i < 6; i++ )
 		{

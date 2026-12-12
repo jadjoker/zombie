@@ -909,7 +909,8 @@ line here with every change.
   (`PoseidonVortex`), not a Kraken move.
 - Siphon Gun (Kraken-Bot slot 2, 12/11, `Weapons/KrakenSiphon.cs`, numbers `SiphonFx`, model `SiphonModels`): left click fires
   sucker darts (8 each, 4 a drum, 3/s, 1.6 s reload); a dart that hits sticks a `Sucker` (up to 3 of yours a mob) that drains
-  8/s for 8 s, half of it healing you, at most `HealCap` 20/s from all suckers (so crowds can't make it unkillable). Suckers are
+  8/s for 8 s (big enough to see, 12/12 user's ask: a 0.14 m pale cup with a rim and a fat stalk that pops in and squeezes
+  each drain tick; the gun has a row of suction cups down its side), half of it healing you, at most `HealCap` 20/s from all suckers (so crowds can't make it unkillable). Suckers are
   top level and follow their part (`Anchor`, `Follow`): when the part is shot off they move to the nearest part left, or drop.
   Right click Rip: every sucker comes out for 35 each and pulls the mob toward you. Leech tree: Deep Suckers, Big Drum,
   Bloodthirst, Barbed Suckers, Spreading Suckers (a dying mob's sucker jumps on), Yank, Feeding Frenzy (rip 6+ at once: full
@@ -968,7 +969,7 @@ line here with every change.
   with gold pinstripes, `PinstripeTexture`; uniform in `Player/PlayerRigCaptain.cs`: peaked cap (sits down over the crown,
   2.6 in lower and 8% smaller after the first look), epaulettes, shirt and tie, gold buttons, aiguillette, cuffs; the picker
   dance is a hornpipe). Numbers in `CaptainFx` (`Weapons/CaptainBot.cs`). Chain Shot Cannon (slot 1): two spinning iron balls
-  on a chain (`ChainShot`, 40 a ball, 4 a load, 1.25/s, 2 s reload) home on the enemy nearest the crosshair; after the first
+  on a chain (`ChainShot`, 64 a ball (+24, user's ask 12/12), 4 a load, 1.25/s, 2 s reload) home on the enemy nearest the crosshair; after the first
   hit the chain swings the second ball into the nearest other enemy in `TetherReach` (or round the same one again for half).
   Chain Shot tree: Heavy Shot, Powder Monkey, Long Tether, Hog-Tied (holds the pair it joins), Powder Keg (each ball explodes),
   Skip Shot (skips on to more, 70% a skip), Cannonade (every few shots a fan of three). Anchor Flail (slot 2) and the whole
@@ -1568,7 +1569,7 @@ line here with every change.
   skipped unless named; `finish` eases the ends on a cosine (straight cuts clicked). The sound review (user's ask) dropped the dead
   Magnet-Bot and Plunger-Bot sounds and the old plain footstep, and softened `deny` (it was two raw square waves, the loudest sound). Round 2 (user's ask: weapons that borrowed another thing's sound): the harpoon shotgun (`harpoon_shotgun`, was the harpoon
   twang plus a pitched-up shotgun), `harpoon_unhook`, the grapple, the Lantern Lure, the pinball plunger, the trident shooter, energy shields (was glass), Full Choke's
-  slug (the Gore Vac keeps its original sounds, user's ask: `gorevac_*` are the files from before the review, no recipe); the hook hand's `hook_swish`, `hook_lunge`, `hook_yank` (12/11). The Hook-Bot
+  slug (the Gore Vac keeps its original sounds, user's ask: `gorevac_*` are the files from before the review, no recipe); the hook hand's `hook_swish`, `hook_lunge`, `hook_yank` (12/11; redone 12/12, user's ask: no cutlass whoosh or steel tink, now a soft low water push, all under ~1.5 kHz). The Siphon Gun's `siphon_shoot` (a soft pneumatic thwup) and `siphon_stick` (a wet suction-cup schlup) replaced the long `kraken_suck` on its shots and hits (12/12, user's ask). The Hook-Bot
   and Pinball-Bot tests check theirs played. Round 3 (user's ask: fix ones that still sound off): booms that were
   nearly all sub bass were silent on laptop, phone and Deck speakers (the Leviathan's moan had nothing over 300 Hz), so `presence`
   adds harmonics in the mids and trims the deepest sub (the list at the end of `build`); `land`, `low_health`, `jet_thrust`,

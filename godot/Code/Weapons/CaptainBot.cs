@@ -8,7 +8,7 @@ public static class CaptainFx
 {
 	// ---- Chain Shot Cannon: two iron balls on a chain, spinning as they fly at the enemy nearest the crosshair. The first
 	// ball hits it, then the chain swings the second ball into the nearest other enemy (or round the same one again). ----
-	public const float BallDamage = 40f, FireRate = 1.25f, ReloadTime = 2f, ShotSpeed = 30f, ShotGravity = 2.5f, SpinRate = 16f;
+	public const float BallDamage = 64f, FireRate = 1.25f, ReloadTime = 2f, ShotSpeed = 30f, ShotGravity = 2.5f, SpinRate = 16f;
 	public const int Magazine = 4, Reserve = 40;
 	public const float ChainHalf = 0.55f, BallRadius = 0.15f, ShotLife = 3f, HomeCone = 10f, HomeRange = 45f, HomeTurn = 5f;
 	public const float SwingTime = 0.2f, WrapShare = 0.5f;

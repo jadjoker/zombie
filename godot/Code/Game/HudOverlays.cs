@@ -458,7 +458,7 @@ public partial class HudOverlays : Control
 			DrawPolygon( new[] { new Vector2( Size.X - edge, 0f ), new Vector2( Size.X, 0f ), Size, new Vector2( Size.X - edge, Size.Y ) }, new[] { clear, grey, grey, clear } );
 		}
 
-		// Downed (co-op): bleeding out, and a teammate's revive as it comes.
+		// Downed (co-op): waiting to be carried to the rebuild station, and its rebuild as it comes (#98).
 		if ( PlayerSurvivor.Local is { Downed: true } downed )
 		{
 			var edge = UiStyle.S( 160f );
@@ -470,33 +470,33 @@ public partial class HudOverlays : Control
 			DrawPolygon( new[] { new Vector2( Size.X - edge, 0f ), new Vector2( Size.X, 0f ), Size, new Vector2( Size.X - edge, Size.Y ) }, new[] { none, red, red, none } );
 			var downY = Size.Y * 0.3f;
 			UiStyle.DrawBig( this, new Vector2( 0f, downY ), "DOWNED", (int)UiStyle.S( 48f ), new Color( "ff5a5a" ), HorizontalAlignment.Center, Size.X );
-			var being = downed.BeingRevived;
-			if ( being > 0f )
+			if ( downed.RebuildProgress > 0f )
 			{
-				UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), "BEING REVIVED", 20, new Color( "5cff6e" ), HorizontalAlignment.Center, Size.X );
-				ReviveBar( downY + UiStyle.S( 62f ), being );
+				UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), "BEING REBUILT", 20, new Color( "5cd6ff" ), HorizontalAlignment.Center, Size.X );
+				ReviveBar( downY + UiStyle.S( 62f ), downed.RebuildProgress );
 			}
-			else UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), $"BLEEDING OUT  {MathF.Ceiling( downed.BleedLeft ):0}   A TEAMMATE CAN REVIVE YOU", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
-			if ( downed.CarriedBy is { Controller: { } carrier } )
-				UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 86f ) ), $"CARRIED BY {(carrier.IsRemote ? Net.PlayerName( carrier.PeerId ) : "TEAMMATE").ToUpperInvariant()}", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			else if ( downed.CarriedBy is { Controller: { } carrier } )
+				UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), $"{(carrier.IsRemote ? Net.PlayerName( carrier.PeerId ) : "TEAMMATE").ToUpperInvariant()} IS CARRYING YOU TO THE REBUILD STATION", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			else UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), "WAIT FOR A TEAMMATE TO CARRY YOU TO THE REBUILD STATION", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			StationPin();
 		}
-		// Carrying a downed teammate: throw or put down.
+		// Carrying a downed teammate: take them to the station, throw or put down.
 		else if ( PlayerSurvivor.Local is { IsAlive: true, Carrying: { } carried } )
 		{
 			var who = carried.Controller is { IsRemote: true } pc ? Net.PlayerName( pc.PeerId ) : "TEAMMATE";
 			var carryY = Size.Y * 0.62f;
 			UiStyle.DrawBig( this, new Vector2( 0f, carryY ), $"CARRYING {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), UiStyle.Gold, HorizontalAlignment.Center, Size.X );
-			UiStyle.DrawTag( this, new Vector2( 0f, carryY + UiStyle.S( 30f ) ), $"{Controls.Label( "attack1" )} THROW   {Controls.Label( "use" )} PUT DOWN", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			UiStyle.DrawTag( this, new Vector2( 0f, carryY + UiStyle.S( 30f ) ), $"TAKE THEM TO THE REBUILD STATION   {Controls.Label( "attack1" )} THROW   {Controls.Label( "use" )} PUT DOWN", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			StationPin();
 		}
-		// Beside a downed teammate: hold use to bring them back.
-		else if ( PlayerSurvivor.Local is { IsAlive: true, ReviveTarget: { } patient } reviver )
+		// Beside a downed teammate: pick them up.
+		else if ( PlayerSurvivor.Local is { IsAlive: true, PickUpTarget: { } patient } )
 		{
-			var reviveY = Size.Y * 0.62f;
 			var who = patient.Controller is { IsRemote: true } pc ? Net.PlayerName( pc.PeerId ) : "TEAMMATE";
-			UiStyle.DrawBig( this, new Vector2( 0f, reviveY ), reviver.ReviveProgress > 0f ? $"REVIVING {who.ToUpperInvariant()}" : $"HOLD {Controls.Label( "use" )} TO REVIVE {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), new Color( "5cff6e" ), HorizontalAlignment.Center, Size.X );
-			if ( reviver.ReviveProgress > 0f ) ReviveBar( reviveY + UiStyle.S( 26f ), reviver.ReviveProgress );
-			else if ( patient.CarriedBy is null ) UiStyle.DrawTag( this, new Vector2( 0f, reviveY + UiStyle.S( 30f ) ), $"TAP {Controls.Label( "use" )} TO PICK UP", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), $"{Controls.Label( "use" )} TO PICK UP {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
+		// Someone is down: show where the station is.
+		else if ( PlayerSurvivor.Local is { IsAlive: true } && AnyTeammateDown() ) StationPin();
 
 		// Held by a mimic octopus: any melee strike cuts the arm off.
 		CutPromptShown = MimicOctopus.HoldingLocal is not null && !PlayerSurvivor.LocalDead;
@@ -554,7 +554,32 @@ public partial class HudOverlays : Control
 		}
 	}
 
-	/// <summary> The revive's progress, a green bar across the middle. </summary>
+	static bool AnyTeammateDown()
+	{
+		foreach ( var p in PlayerSurvivor.All ) if ( p is { Downed: true } && p != PlayerSurvivor.Local ) return true;
+		return false;
+	}
+
+	/// <summary> A pin on the rebuild station (or an arrow at the screen's edge toward it) with how far it is. </summary>
+	void StationPin()
+	{
+		if ( RebuildStation.At is not { } at || GetViewport()?.GetCamera3D() is not { } camera ) return;
+		var top = at + Vector3.Up * 3.6f;
+		var metres = camera.GlobalPosition.DistanceTo( at );
+		var behind = camera.IsPositionBehind( top );
+		var p = camera.UnprojectPosition( top );
+		if ( behind ) p = Size - p;
+		var margin = UiStyle.S( 40f );
+		var inside = !behind && p.X > margin && p.X < Size.X - margin && p.Y > margin && p.Y < Size.Y - margin;
+		p = new Vector2( MathX.Clamp( p.X, margin, Size.X - margin ), MathX.Clamp( p.Y, margin, Size.Y - margin ) );
+		var cyan = new Color( "5cd6ff" );
+		var r = UiStyle.S( inside ? 12f : 16f );
+		DrawCircle( p, r + 3f, new Color( 0f, 0f, 0f, 0.6f ) );
+		DrawCircle( p, r, cyan );
+		UiStyle.DrawTag( this, p + new Vector2( -UiStyle.S( 100f ), r + UiStyle.S( 20f ) ), $"REBUILD  {metres:0} m", 15, cyan, HorizontalAlignment.Center, UiStyle.S( 200f ) );
+	}
+
+	/// <summary> The rebuild's progress, a bar across the middle. </summary>
 	void ReviveBar( float y, float progress )
 	{
 		var width = UiStyle.S( 340f );

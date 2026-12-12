@@ -732,6 +732,7 @@ public partial class WaveDirector : Node3D
 		Current = this;
 		nextWaveAt = FirstWaveDelay;
 		if ( !Net.IsClient ) CallDeferred( MethodName.DrawBosses );   // (after the level's settings are applied)
+		RebuildStation.Ensure( this );   // shown online only (#98)
 	}
 
 	public override void _ExitTree()
@@ -1137,8 +1138,11 @@ public partial class WaveDirector : Node3D
 	}
 
 	/// <summary> Where the Nth survivor comes back: around the director's spot, 90 units apart. </summary>
-	Vector3 RespawnPosition( int index ) =>
-		(SeaTerrain.Area == SeaTerrain.Globe ? Atlantis.Arrival : SeaTerrain.Area == SeaTerrain.Caves ? Abyss.Arrival : GlobalPosition) + new Vector3( (index % 4) * 90f, 0f, (index / 4) * 90f ) * U.In;   // the map's middle is the temple there
+	Vector3 RespawnPosition( int index ) => RespawnBase() + new Vector3( (index % 4) * 90f, 0f, (index / 4) * 90f ) * U.In;
+
+	/// <summary> Where this area's respawns gather (the rebuild station stands beside it). </summary>
+	public Vector3 RespawnBase() =>
+		SeaTerrain.Area == SeaTerrain.Globe ? Atlantis.Arrival : SeaTerrain.Area == SeaTerrain.Caves ? Abyss.Arrival : GlobalPosition;   // the map's middle is the temple there
 
 	/// <summary> Where the teleporter out of this area zaps in: by the dive's landing spot, or on the wreck site's old basin. </summary>
 	Vector3 TeleporterNear()

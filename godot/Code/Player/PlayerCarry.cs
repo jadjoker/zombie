@@ -2,22 +2,21 @@ using Godot;
 
 /// <summary>
 /// Carry and throw a downed teammate (co-op, user's ask 12/11, issue #79). A downed robot goes floppy (`PlayerRig` gives
-/// it a `RobotRagdoll` tied to where it is). A teammate beside it taps use (E, Y) to pick it up (holding use still
-/// revives): it dangles in front of their chest and their guns are put away (`PlayerController.HandsFull`). Left click
+/// it a `RobotRagdoll` tied to where it is). A teammate beside it presses use (E, Y) to pick it up and takes it to the
+/// `RebuildStation` (#98): it dangles in front of their chest and their guns are put away (`PlayerController.HandsFull`). Left click
 /// throws it along the aim, use puts it down. Each machine moves its own robot: the carrier's machine says who it carries
 /// and the throw (`Net.SendCarry`, `SendThrow`, to every machine), the downed robot's owner hangs it on the carrier and
 /// flies the throw (`CarryMove`), and every other machine hangs its copy on the carrier too, so it never lags behind.
 /// </summary>
 public partial class PlayerSurvivor
 {
-	public const float TapTime = 0.25f, ThrowSpeed = 11f, ThrowUp = 5f, CarryAhead = 0.6f, CarryDrop = 0.5f;
+	public const float ThrowSpeed = 11f, ThrowUp = 5f, CarryAhead = 0.6f, CarryDrop = 0.5f;
 	/// <summary> On a downed robot: the teammate carrying it. </summary>
 	public PlayerSurvivor CarriedBy { get; private set; }
 	/// <summary> On a robot that is up: the downed teammate it carries. </summary>
 	public PlayerSurvivor Carrying { get; private set; }
 	/// <summary> Tests: pick-ups, throws, put-downs, and throws that have landed. </summary>
 	public static int Pickups, Throws, PutDowns, Landings;
-	double usePressedAt = -9;
 	bool flying;
 	float flyTime;
 	/// <summary> Tests: carry this teammate / throw / put down, without the keys. </summary>
@@ -81,6 +80,7 @@ public partial class PlayerSurvivor
 		if ( c is null || c.IsRemote || CarriedBy is not null ) return;
 		if ( Downed )
 		{
+			Helped();
 			flying = true;
 			flyTime = 0f;
 			c.Velocity = velocity;
@@ -123,12 +123,12 @@ public partial class PlayerSurvivor
 		return true;
 	}
 
-	/// <summary> The local robot each frame, before reviving: tap use beside a downed teammate to pick it up; while carrying, click throws, use puts down. True while it carries. </summary>
+	/// <summary> The local robot each frame: use beside a downed teammate picks it up; while carrying, click throws, use puts down. True while it carries. </summary>
 	bool CarryStep( float dt )
 	{
 		if ( Carrying is { } held )
 		{
-			// It got up (revived by someone else), bled out, or we went down: let go.
+			// It got up (rebuilt, a cleared wave), died, or we went down: let go.
 			if ( !IsInstanceValid( held ) || !held.Downed || held.IsDead || !IsAlive ) { if ( IsInstanceValid( held ) ) LetGo( held, Vector3.Zero ); else Carried( null ); return false; }
 			var keys = Controller.UseInputControls && !PauseMenu.IsOpen && !DevMenu.IsOpen;
 			if ( TestThrow || (keys && Controller.In.JustPressed( "attack1" )) )
@@ -142,17 +142,14 @@ public partial class PlayerSurvivor
 			else if ( TestPutDown || (keys && Controller.In.JustPressed( "use" )) )
 			{
 				TestPutDown = false;
-				usePressedAt = -9;   // this press doesn't start a revive
 				LetGo( held, Vector3.Zero );
 				PutDowns++;
 			}
 			return true;
 		}
 		if ( !IsAlive ) return false;
-		var use = Controller.UseInputControls && !PauseMenu.IsOpen && !DevMenu.IsOpen;
-		if ( use && Controller.In.JustPressed( "use" ) ) usePressedAt = Clock.Real;
-		var tapped = use && Controller.In.JustReleased( "use" ) && Clock.Real - usePressedAt < TapTime;
-		var target = TestPickUp ?? (tapped ? ReviveTarget : null);
+		var use = Controller.UseInputControls && !PauseMenu.IsOpen && !DevMenu.IsOpen && Controller.In.JustPressed( "use" );
+		var target = TestPickUp ?? (use ? PickUpTarget : null);
 		TestPickUp = null;
 		if ( target is { Downed: true, IsDead: false, CarriedBy: null } )
 		{

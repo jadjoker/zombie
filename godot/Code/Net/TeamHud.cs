@@ -65,9 +65,9 @@ public partial class TeamHud : Control
 			if ( s.IsAlive ) DrawRect( new Rect2( bar.Position, new Vector2( barW * f, barH ) ), colour );
 			else if ( s.Downed )
 			{
-				// Downed: seen from anywhere, pulsing, with the revive's progress when someone is at it.
+				// Downed: seen from anywhere, pulsing, so a teammate comes to carry them to the rebuild station.
 				var pulse = 0.65f + 0.35f * MathF.Sin( (float)Clock.Real * 6f );
-				Centered( "DOWNED: REVIVE!", at + new Vector2( 0f, 22f * scale ), (int)(16 * MathF.Max( scale, 0.8f )), new Color( 1f, 0.75f, 0.2f, pulse ) );
+				Centered( "DOWNED: CARRY TO REBUILD!", at + new Vector2( 0f, 22f * scale ), (int)(16 * MathF.Max( scale, 0.8f )), new Color( 1f, 0.75f, 0.2f, pulse ) );
 				Centered( $"{distance:0} m", at + new Vector2( 0f, 40f * scale ), (int)(12 * MathF.Max( scale, 0.8f )), new Color( 1f, 1f, 1f, 0.8f ) );
 			}
 			else Centered( "DEAD", at + new Vector2( 0f, 22f * scale ), (int)(14 * scale), new Color( 1f, 0.35f, 0.3f ) );

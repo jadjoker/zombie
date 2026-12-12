@@ -689,15 +689,6 @@ public partial class Net : Node
 		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.Revive( share );
 	}
 
-	/// <summary> How far a teammate's revive on this peer's robot has got (a few times a second while they hold). </summary>
-	public void SendReviving( long peer, float progress ) { if ( Connected ) RpcId( peer, MethodName.Reviving, progress ); }
-
-	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = 7 )]
-	void Reviving( float progress )
-	{
-		if ( local is not null && IsInstanceValid( local ) ) local.GetNodeOrNull<PlayerSurvivor>( "PlayerSurvivor" )?.RevivingSeen( progress );
-	}
-
 	/// <summary> Every machine: `carrier` picked up the downed robot of `downed` (0: let go). </summary>
 	public void SendCarry( long downed, long carrier ) { if ( Connected ) Rpc( MethodName.CarryOf, downed, carrier ); }
 

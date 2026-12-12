@@ -537,8 +537,8 @@ line here with every change.
   Lantern (a hip lantern carried everywhere, twice as far), Kraken Ink Sac (under 25% health an `InkCloud` decoy for 3 s, once a wave),
   Hermit's Shell (still 1 s: 30% less until you move, `Jetpack.StillFor`), Pufferfish Spine (an enemy that hits you within 4 m takes 15
   and is shoved), Shark Tooth Necklace (+25% on enemies under 30%), Eel's Spark (every 10th shot zaps 2 near it, `SparkDamage`); online
-  only: Lighthouse Lens (a ping from you marks the enemy 5 s, sent with the ping; teammates do +10% to it) and Lifebuoy (revive twice as
-  fast, they get up with 60%). Hits dealt go through `Relics.OnHit` at the top of `NetCreatures.Intercept`/`InterceptHealth` (the local
+  only: Lighthouse Lens (a ping from you marks the enemy 5 s, sent with the ping; teammates do +10% to it) and Lifebuoy (station rebuilds
+  take half the time, they get up with 60%; `RebuildSpeed`, `RebuildShare`). Hits dealt go through `Relics.OnHit` at the top of `NetCreatures.Intercept`/`InterceptHealth` (the local
   robot's only, before it is sent), hits taken through `Relics.Absorb` in PlayerPerks. Relics are each player's own (never shared online:
   each machine rolls and keeps its own robot's), at most 2; with two held the chest asks: tap use to pick which to give up, hold to
   swap (the one given up stays on the chest). A new run clears them. Test: `--lootrooms` (shots need a window).
@@ -1038,27 +1038,37 @@ line here with every change.
   so Davey's sunk joiner never saw its prompt). A creature that leaves the tree dead sends `Net.SendCreatureDied` (bosses
   free themselves on death, so no snapshot carried it); hits for a copy built that frame wait for its Setup
   (`NetCreatures.Later`). Davey's locker return is the host's call alone.
-  Downed and revived (user's ask; `Player/PlayerDowned.cs`): online, a robot whose health runs out while a teammate is
+  Downed and rebuilt (user's ask; `Player/PlayerDowned.cs`): online, a robot whose health runs out while a teammate is
   still up goes down instead (`Health.OnDamage` asks `PlayerSurvivor.TryGoDown`): on its back (`PlayerRigMoves` downBlend,
   one arm up), crawling at `PlayerController.CrawlSpeed` with the view near the sand, no gun, melee or emotes; `IsAlive` is
   false (enemies leave it be, a game over comes when nobody is up) but `IsDead` is not (no ragdoll, no 20 s respawn). Hits
-  don't land. It bleeds out in `BleedOutTime` (30 s; paused while being revived; at once if nobody is up) unless a teammate
-  holds use beside it (`ReviveRange`) for `ReviveTime` (3 s): it gets up with `ReviveShare` (35%) of its health and the
-  reviver gets 100 points. A cleared wave gets the downed up at full health. Not offline, not while held (`Scripted`), not in
-  Davey's locker. Each machine downs and raises its own robot (state flag 16); the reviver's machine runs the hold
-  (`Net.SendReviving`, `SendRevive`). HUD: DOWNED with the bleed-out and the revive bar, HOLD E TO REVIVE, and DOWNED:
-  REVIVE! over teammates (`TeamHud`). Test: `--revive` (host and joiner; CI runs it).
+  don't land. No bleed-out: it waits until a teammate carries it to the rebuild station, a cleared wave gets it up at full
+  health, or nobody is left up (`GiveUp`, it dies). Not offline, not while held (`Scripted`), not in Davey's locker. Each
+  machine downs and raises its own robot (state flag 16; `Net.SendRevive` for the wave clear).
+  Rebuild station (friendslop, user's ask 12/11, issue #98; `Player/RebuildStation.cs`, replaced hold-E revive): one per
+  stage, made by `WaveDirector._Ready` (`Ensure`), online only (`TestShow` offline). `Place` (every 2 s) puts it in the
+  first open spot (`SpaceFree`: no world or plant collider where the pad and posts go, so not on a shop machine) in rings
+  around `WaveDirector.RespawnBase` (shore spawn, wreck, `Abyss.Arrival`, `Atlantis.Arrival`), `Offset` 4.5 m out, snapped
+  with `Nav.Closest`; it moves with the team to the next area. A steel pad (`Radius` 1.9 m) with a gold rim and glowing
+  ring, two posts, a crossbar with a REBUILD sign, two hanging welding arms, an 18 m cyan beam and a light. A downed robot
+  on the pad that was carried, thrown or shoved in the last `HelpWindow` (4 s; crawling there alone doesn't count) is
+  rebuilt in `RebuildTime` (1.2 s) and gets up with `RebuildShare` (50%); the downed robot's own machine decides. Every
+  machine swings the arms and sparks while someone downed is on the pad, and plays `rebuild_ding` (ratchet clicks, a slide,
+  a chime), REBUILT! and sparks when they get up. HUD (`HudOverlays`): DOWNED with BEING REBUILT and its bar, X IS CARRYING
+  YOU TO THE REBUILD STATION, or WAIT FOR A TEAMMATE; `StationPin` shows REBUILD N m (an edge arrow off screen) while you
+  are down, carrying, or a teammate is down; DOWNED: CARRY TO REBUILD! over teammates (`TeamHud`). Test: `--revive` (host
+  and joiner; CI runs it): carry, throw, carry onto the station; the host carried there by the joiner; alone on the pad
+  stays down; nobody up, both die (with `--shots` on the host, `carry_*` and `rebuild_working`/`rebuild_done`).
   Floppy, carried and thrown (user's ask 12/11, issue #79; `Player/PlayerCarry.cs`): a downed robot goes floppy
   (`RobotRagdoll.Floppy`: bodies on the rig's own skeleton, so hat, costume and hook stay on; the pelvis on a critically
   damped spring, `AnchorStiffness` 16, to the robot's feet + `FloppyLift` 0.35 m; `PlayerRig` skips `Pose` and hides the
-  world gun; bled out, the death ragdoll takes over from that pose). A teammate taps use (under `TapTime` 0.25 s; holding
-  still revives) beside it to pick it up: it hangs at `HoldPoint` (`CarryAhead` 0.6 m ahead, `CarryDrop` 0.5 m below the
-  eye), `PlayerController.HandsFull` puts guns and melee away, the bleed-out pauses. Left click throws it (`ThrowSpeed` 11
+  world gun; dead, the death ragdoll takes over from that pose). A teammate presses use beside it (`PickUpRange` 2.4 m,
+  `PickUpTarget`) to pick it up: it hangs at `HoldPoint` (`CarryAhead` 0.6 m ahead, `CarryDrop` 0.5 m below the
+  eye), `PlayerController.HandsFull` puts guns and melee away. Left click throws it (`ThrowSpeed` 11
   along the aim, `ThrowUp` 5, plus the carrier's speed), use puts it down. Online the carrier's machine tells every machine
   (`Net.SendCarry`, `SendThrow`); the owner hangs its robot on the carrier or flies the throw (`CarryMove`, a
-  `MoveOverride`), other machines hang their copy on the carrier (`NetPlayer.Follow`). HUD: TAP E TO PICK UP, CARRYING
-  with CLICK THROW / E PUT DOWN, CARRIED BY on the downed screen. `--revive` carries, throws and checks it (with `--shots`
-  on the host, `carry_*` shots; windowed, the slow host can let the joiner bleed out).
+  `MoveOverride`), other machines hang their copy on the carrier (`NetPlayer.Follow`). HUD: E TO PICK UP, CARRYING
+  with TAKE THEM TO THE REBUILD STATION / CLICK THROW / E PUT DOWN. `--revive` carries and throws it.
   Teammate horseplay (friendslop patch, user's ask 12/11, issue #97; `Player/TeamPlay.cs`): tools shove, yank, fling,
   squash and zap teammates, never hurting them. The tool owner's machine decides (`TeamPlay.Runs`: its own shot hit the
   teammate's copy) and `Send`s a `Kind` to every machine (`Net.SendTeam`, channel 3); `Do` plays the sound and look on

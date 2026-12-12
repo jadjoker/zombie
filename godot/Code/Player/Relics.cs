@@ -36,7 +36,7 @@ public static class Relics
 		new( RelicId.SharkTooth, "Shark Tooth Necklace", "+25% damage to enemies under 30% health", new Color( 0.92f, 0.92f, 0.85f ) ),
 		new( RelicId.EelsSpark, "Eel's Spark", "Every 10th hit zaps 2 enemies near it", new Color( 0.4f, 0.85f, 1f ) ),
 		new( RelicId.LighthouseLens, "Lighthouse Lens", "Pinged enemies take 10% more from teammates for 5 s", new Color( 1f, 0.95f, 0.6f ), true ),
-		new( RelicId.Lifebuoy, "Lifebuoy", "Revive twice as fast; they get up with 60%", new Color( 1f, 0.4f, 0.3f ), true ),
+		new( RelicId.Lifebuoy, "Lifebuoy", "Rebuilds take half the time; they get up with 60%", new Color( 1f, 0.4f, 0.3f ), true ),
 	};
 
 	public static Def Of( RelicId id ) => All[(int)id];
@@ -193,8 +193,8 @@ public static class Relics
 
 	// ---- The Lifebuoy ----
 
-	public static float ReviveSpeed( PlayerController me ) => me is { IsRemote: false } && Has( RelicId.Lifebuoy ) ? BuoyReviveSpeed : 1f;
-	public static float ReviveShare( PlayerController me, float share ) => me is { IsRemote: false } && Has( RelicId.Lifebuoy ) ? BuoyShare : share;
+	public static float RebuildSpeed() => Has( RelicId.Lifebuoy ) ? BuoyReviveSpeed : 1f;
+	public static float RebuildShare( float share ) => Has( RelicId.Lifebuoy ) ? BuoyShare : share;
 }
 
 /// <summary>

@@ -1080,6 +1080,9 @@ def build():
     x = np.arange(n) / SR
     buzz = np.sign(np.sin(2 * np.pi * np.cumsum(110 * (1 + 0.25 * np.sin(2 * np.pi * 23 * x))) / SR))
     s["team_zap"] = mix((spectral(buzz, lo=200, hi=2600) * env(n, 0.002, 0.25) * 0.45, 0, 1.0), (zap(0.08, 2400, 900, 0.5), 0, 0.3))
+    # Rebuild station: a ratchet of clicks while the arms work, a rising whirr and a cheerful ding (friendslop, #98).
+    clicks = mix(*[(click(1800 + 300 * (k % 3), 0.03, 0.01), 0.06 * k, 0.35) for k in range(8)])
+    s["rebuild_ding"] = reverb(mix((clicks, 0, 1.0), (slide(0.45, 300, 1200, 0.02), 0.05, 0.3), (chime([1568, 2093], step=0.07, ring=0.6), 0.5, 0.45)), room=0.18, wet=0.18)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

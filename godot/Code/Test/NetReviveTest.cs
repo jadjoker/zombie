@@ -1,9 +1,10 @@
 using Godot;
 
 /// <summary>
-/// --revive: downed and revived online. Run one copy with `--host` and one with `--join 127.0.0.1`. The joiner goes
-/// down and the host revives it (enemies must leave a downed robot be); then the host goes down and the joiner revives
-/// it; then the joiner goes down again and nobody comes, so it bleeds out.
+/// --revive: downed and rebuilt online (#98). Run one copy with `--host` and one with `--join 127.0.0.1`. The joiner goes
+/// down (enemies must leave a downed robot be); the host carries and throws it, then carries it onto the rebuild station.
+/// Then the host goes down and the joiner carries it to the station. Then the joiner goes down and crawls onto the pad
+/// alone (no rebuild without a teammate), and the host goes down too: nobody is left up, so both die.
 /// </summary>
 public partial class AutoTest
 {
@@ -46,6 +47,15 @@ public partial class AutoTest
 			player.GlobalPosition = to;
 			player.Velocity = Vector3.Zero;
 		}
+		// Walk (teleport) onto the rebuild station so what we carry hangs over its pad.
+		async Task OnStation()
+		{
+			var at = RebuildStation.At!.Value;
+			var ahead = new Angles( 0f, player.EyeAngles.Yaw, 0f ).Forward;
+			player.GlobalPosition = at - ahead * PlayerSurvivor.CarryAhead + Vector3.Up * 0.1f;
+			player.Velocity = Vector3.Zero;
+			await Wait( 0.1f );
+		}
 		// With --shots: a still from beside, at this point, looking at `at`.
 		async Task Look( string name, Vector3 at, Vector3 side )
 		{
@@ -76,7 +86,7 @@ public partial class AutoTest
 			// Carry and throw (user's ask 12/11): pick it up, walk off with it, throw it, then go and revive it.
 			me.TestPickUp = them;
 			var carried = await Until( () => me.Carrying == them && them.CarriedBy == me, 3f );
-			Check( carried && player.HandsFull, "tapping use beside the downed joiner never picked it up" );
+			Check( carried && player.HandsFull, "use beside the downed joiner never picked it up" );
 			for ( var i = 0; i < 20; i++ ) { player.GlobalPosition += new Vector3( 0.15f, 0f, 0f ); await Wait( 0.05f ); }
 			await Wait( 0.6f );
 			var held = other.GlobalPosition.DistanceTo( me.HoldPoint() );
@@ -94,28 +104,45 @@ public partial class AutoTest
 			Check( PlayerSurvivor.Throws > 0 && !player.HandsFull && me.Carrying is null, "the throw didn't let go of the joiner" );
 			Check( flew > 3f, $"the thrown joiner only went {flew:0.0} m" );
 			Check( them.Downed, "a thrown robot should still be down" );
+			// Pick it up again and carry it onto the rebuild station.
+			var station = await Until( () => RebuildStation.At is not null, 10f );
+			Check( station, "the rebuild station never showed online" );
 			await Beside( other );
-			me.TestHoldUse = true;
+			me.TestPickUp = them;
+			await Until( () => me.Carrying == them, 3f );
+			var rebuilt = RebuildStation.Rebuilt;
 			var started = Clock.Real;
+			await OnStation();
+			if ( shots is not null ) { await Wait( 0.15f ); await Look( "rebuild_working", RebuildStation.At!.Value + Vector3.Up * 1.2f, new Vector3( 3.5f, 0f, 3f ) ); }
 			var up = await Until( () => !them.Downed, 8f );
-			me.TestHoldUse = false;
-			GD.Print( $"[autotest] revive: host revived the joiner {up} in {Clock.Real - started:0.0} s" );
-			Check( up, "holding use beside the downed joiner never revived it" );
-			// B: the host goes down; the joiner comes over.
+			await Wait( 0.3f );
+			GD.Print( $"[autotest] rebuild: host carried the joiner onto the station, up {up} in {Clock.Real - started:0.0} s, dings {RebuildStation.Rebuilt - rebuilt}" );
+			Check( up, "carrying the downed joiner onto the rebuild station never rebuilt it" );
+			Check( RebuildStation.Rebuilt > rebuilt, "the host never saw the station rebuild the joiner" );
+			Check( !player.HandsFull && me.Carrying is null, "the host still holds the rebuilt joiner" );
+			if ( shots is not null ) await Look( "rebuild_done", them.Controller.GlobalPosition + Vector3.Up * 0.9f, new Vector3( 2.5f, 0f, 2.5f ) );
+			// B: the host goes down away from the station; the joiner carries it there.
 			await Wait( 2f );
-			player.GlobalPosition += new Vector3( 4f, 0f, 0f );
+			player.GlobalPosition = Nav.Closest( player, RebuildStation.At!.Value + new Vector3( 8f, 0f, 0f ) ) + Vector3.Up * 0.1f;
+			await Wait( 1f );
 			Fall();
 			GD.Print( $"[autotest] revive: host down {me.Downed}, dead {me.IsDead}" );
 			Check( me.Downed && !me.IsDead, "the host's robot died instead of going down with a teammate up" );
 			var raised = await Until( () => !me.Downed, 20f );
 			GD.Print( $"[autotest] revive: host back up {raised} at {me.Health.Current:0} of {me.Health.MaxHealth:0}" );
-			Check( raised && me.IsAlive, "the joiner never revived the host" );
-			// C: the joiner goes down again and nobody comes.
-			player.GlobalPosition += new Vector3( 15f, 0f, 0f );
+			Check( raised && me.IsAlive, "the joiner never carried the host to the station" );
+			Check( MathF.Abs( me.Health.Current - me.Health.MaxHealth * RebuildStation.RebuildShare ) < 2f, "a rebuilt robot should get up with the station's share of health" );
+			// C: the joiner goes down on the pad by itself: no rebuild. Then the host goes down too: nobody is up, both die.
+			player.GlobalPosition = Nav.Closest( player, RebuildStation.At!.Value + new Vector3( -8f, 0f, 0f ) ) + Vector3.Up * 0.1f;
 			var downAgain = await Until( () => them.Downed, 20f );
-			var dead = await Until( () => them.IsDead, PlayerSurvivor.BleedOutTime + 8f );
-			GD.Print( $"[autotest] revive: the joiner down again {downAgain}, bled out {dead}" );
-			Check( downAgain && dead, "the joiner left alone never bled out" );
+			await Wait( 4f );
+			var stillDown = them.Downed;
+			GD.Print( $"[autotest] rebuild: the joiner alone on the pad still down {stillDown}" );
+			Check( downAgain && stillDown, "a robot that crawled onto the pad alone was rebuilt" );
+			Fall();
+			var bothDead = await Until( () => them.IsDead && me.IsDead, 8f );
+			GD.Print( $"[autotest] rebuild: nobody left up, both dead {bothDead} (host dead {me.IsDead}, joiner dead {them.IsDead})" );
+			Check( bothDead, "with nobody left up, the downed robots should die" );
 		}
 		else
 		{
@@ -132,8 +159,7 @@ public partial class AutoTest
 			for ( var t = 0f; t < 35f && !raised; t += 0.05f )
 			{
 				await Wait( 0.05f );
-				helped |= me.BeingRevived > 0f;
-				if ( !raised && !me.Downed ) GD.Print( $"[autotest] carry: joiner raised with {me.BleedLeft:0.0} s of bleed-out left" );
+				helped |= me.RebuildProgress > 0f;
 				raised = !me.Downed;
 				if ( me.CarriedBy is { } c ) { if ( wasCarried ) maxCarryGap = MathF.Max( maxCarryGap, player.GlobalPosition.DistanceTo( c.HoldPoint() ) ); wasCarried = true; }
 				farthest = MathF.Max( farthest, player.GlobalPosition.Flat().DistanceTo( downAt.Flat() ) );
@@ -141,24 +167,33 @@ public partial class AutoTest
 			GD.Print( $"[autotest] carry: joiner carried {wasCarried} (off the hold point by up to {maxCarryGap:0.00} m), went {farthest:0.0} m, landings {PlayerSurvivor.Landings}" );
 			Check( wasCarried && maxCarryGap < 0.6f, $"the joiner was never carried here, or hung {maxCarryGap:0.00} m off the host's hold point" );
 			Check( PlayerSurvivor.Landings > 0 && farthest > 4f, $"the joiner's throw never landed it away ({farthest:0.0} m, landings {PlayerSurvivor.Landings})" );
-			GD.Print( $"[autotest] revive: joiner back up {raised} at {me.Health.Current:0} of {me.Health.MaxHealth:0}, saw the revive coming {helped}" );
-			Check( raised && me.IsAlive, "the host never revived the joiner" );
-			Check( helped, "the joiner never saw the host's revive progress" );
-			Check( MathF.Abs( me.Health.Current - me.Health.MaxHealth * PlayerSurvivor.ReviveShare ) < 2f, "a revived robot should get up with its revive share of health" );
-			// B: the host goes down; go and get it up.
+			GD.Print( $"[autotest] rebuild: joiner back up {raised} at {me.Health.Current:0} of {me.Health.MaxHealth:0}, saw the rebuild coming {helped}" );
+			Check( raised && me.IsAlive, "the host never got the joiner rebuilt" );
+			Check( helped, "the joiner never saw its rebuild progress" );
+			Check( MathF.Abs( me.Health.Current - me.Health.MaxHealth * RebuildStation.RebuildShare ) < 2f, "a rebuilt robot should get up with the station's share of health" );
+			// B: the host goes down; carry it onto the station.
 			var down = await Until( () => them.Downed, 20f );
 			Check( down, "the host's robot never showed as downed here" );
 			await Beside( other );
-			me.TestHoldUse = true;
+			me.TestPickUp = them;
+			var picked = await Until( () => me.Carrying == them, 3f );
+			Check( picked, "the joiner never picked up the downed host" );
+			var rebuilt = RebuildStation.Rebuilt;
+			await OnStation();
 			var up = await Until( () => !them.Downed, 8f );
-			me.TestHoldUse = false;
-			Check( up, "holding use beside the downed host never revived it" );
-			// C: down again, alone.
+			await Wait( 0.3f );
+			GD.Print( $"[autotest] rebuild: joiner carried the host onto the station, up {up}, dings {RebuildStation.Rebuilt - rebuilt}" );
+			Check( up && RebuildStation.Rebuilt > rebuilt, "carrying the downed host onto the station never rebuilt it" );
+			// C: down again, then crawl onto the pad alone: it must not rebuild. Then wait to die with the host.
 			await Wait( 2f );
 			Fall();
-			var dead = await Until( () => me.IsDead, PlayerSurvivor.BleedOutTime + 5f );
-			GD.Print( $"[autotest] revive: joiner bled out {dead} (bleed-outs {PlayerSurvivor.BleedOuts})" );
-			Check( dead && PlayerSurvivor.BleedOuts > 0, "a downed robot nobody came for never bled out" );
+			await Wait( 0.5f );
+			player.GlobalPosition = RebuildStation.At!.Value + Vector3.Up * 0.3f;
+			await Wait( 3f );
+			Check( me.Downed && me.RebuildProgress == 0f, "a robot alone on the pad started to rebuild" );
+			var dead = await Until( () => me.IsDead, 20f );
+			GD.Print( $"[autotest] rebuild: joiner died with nobody up {dead}" );
+			Check( dead, "a downed robot with nobody left up never died" );
 		}
 		await Wait( 2f );
 		Finish();

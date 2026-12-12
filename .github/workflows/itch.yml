@@ -133,7 +133,7 @@ jobs:
           done
           echo "::error::robots test failed"; exit 1
 
-      - name: Online revive test (down, revived both ways, bled out)
+      - name: Online rebuild test (down, carried to the rebuild station both ways, nobody up)
         run: |
           host="$PWD/build/test_revive_host.log"; join="$PWD/build/test_revive_join.log"
           for attempt in 1 2; do
@@ -141,8 +141,8 @@ jobs:
             sleep 8
             timeout -k 15 190 build/linux/RiskOfCopyright.x86_64 --headless --log-file "$join" -- --autotest --revive --join 127.0.0.1 > "$join.out" 2>&1 || true
             wait || true
-            if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "revive test passed"; grep "revive:" "$host" "$join"; exit 0; fi
-            echo "::warning::revive test attempt $attempt failed"; grep -E "revive:|down:|FAIL|ERROR" "$host" "$join" | head -40
+            if grep -q "net: PASS" "$host" && grep -q "net: PASS" "$join"; then echo "revive test passed"; grep -E "revive:|rebuild:" "$host" "$join"; exit 0; fi
+            echo "::warning::revive test attempt $attempt failed"; grep -E "revive:|rebuild:|down:|FAIL|ERROR" "$host" "$join" | head -40
           done
           echo "::error::revive test failed"; exit 1
 

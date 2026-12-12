@@ -708,6 +708,25 @@ public partial class Net : Node
 	}
 
 	/// <summary> Every machine: a teammate's tool did `kind` to `peer`'s robot (`TeamPlay.Do`; its own machine moves it). </summary>
+	// ---- Proximity voice (VoiceChat, #101) ----
+
+	public void SendVoice( byte[] data ) { if ( Connected ) Rpc( MethodName.Voice, data ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = 5 )]
+	void Voice( byte[] data ) => VoiceChat.Heard( Multiplayer.GetRemoteSenderId(), data );
+
+	// ---- Duo emotes and the run's awards (DuoEmotes, RunAwards, #100) ----
+
+	public void SendDuo( long a, long b, int kind ) { if ( Connected ) Rpc( MethodName.DuoNow, a, b, kind ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void DuoNow( long a, long b, int kind ) => DuoEmotes.Do( PlayerSurvivor.OfPeer( a ), PlayerSurvivor.OfPeer( b ), (Emote)kind );
+
+	public void SendRunStats( int[] stats ) { if ( Connected ) Rpc( MethodName.RunStats, stats ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void RunStats( int[] stats ) => RunAwards.Got( Multiplayer.GetRemoteSenderId(), stats );
+
 	// ---- The ghost drone (GhostDrone, #99): where it is, and its beeps ----
 
 	public void SendDrone( Vector3 at, float yaw ) { if ( Connected ) Rpc( MethodName.DroneAt, at, yaw ); }

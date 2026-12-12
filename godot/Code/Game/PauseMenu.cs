@@ -93,6 +93,13 @@ public partial class PauseMenu : CanvasLayer
 		calibrate.AddThemeFontSizeOverride( "font_size", 20 );
 		calibrate.Pressed += () => { Controls.CalibrateGyro(); calibrate.Text = "Calibrating... keep it still"; GetTree().CreateTimer( 1.4, true, false, true ).Timeout += () => calibrate.Text = "Calibrate gyro (put the controller down first)"; };
 		column.AddChild( calibrate );
+		// Proximity voice (#101): off, push to talk, or open mic, and how loud teammates are.
+		string VoiceText() => $"Voice chat: {(GameSettings.VoiceMode switch { 0 => "Off", 1 => "Push to talk (B)", _ => "Open mic" })}";
+		var voiceMode = new Button { Name = "Voice", CustomMinimumSize = new Vector2( 0, 40 ), Text = VoiceText() };
+		voiceMode.AddThemeFontSizeOverride( "font_size", 20 );
+		voiceMode.Pressed += () => { GameSettings.VoiceMode = (GameSettings.VoiceMode + 1) % 3; GameSettings.Save(); voiceMode.Text = VoiceText(); };
+		column.AddChild( voiceMode );
+		column.AddChild( Slider( "Voice volume", 0f, 2f, 0.05f, () => GameSettings.VoiceVolume, v => GameSettings.VoiceVolume = v, v => $"{v * 100f:0}%" ) );
 		column.AddChild( Slider( "Music volume", 0f, GameSettings.MusicMax, 0.05f, () => GameSettings.MusicVolume, v => GameSettings.MusicVolume = MathF.Min( v, GameSettings.MusicMax ), v => $"{v * 100f:0}%" ) );
 		column.AddChild( Slider( "Volume", 0f, 1f, 0.05f, () => GameSettings.Volume, v => GameSettings.Volume = v, v => $"{v * 100f:0}%" ) );
 		column.AddChild( Slider( "Field of view", GameSettings.MinFov, GameSettings.MaxFov, 1f, () => GameSettings.Fov, v => GameSettings.Fov = v, v => $"{v:0}" ) );

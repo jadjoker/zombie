@@ -1097,6 +1097,12 @@ def build():
     s["drone_beep_2"] = chirp([(1600, 700), (700, 500)], each=0.12, vib=0.3)                      # sad droop
     s["drone_beep_3"] = chirp([(800, 800), (1200, 1200), (800, 800), (1500, 2200)], each=0.06)    # "over here!"
     s["drone_beep_4"] = chirp([(600, 2400)], each=0.18, shape="sine", vib=0.25)                   # curious whistle up
+    # Duo emotes (friendslop, #100): a crisp high five slap, and a fist bump knock with a "pshh" as the fingers blow up.
+    slap = spectral(noise(0.09), lo=900, hi=5200) * env(int(SR * 0.09), 0.0008, 0.03)
+    s["high_five"] = reverb(mix((slap, 0, 1.0), (tone(0.05, 260, 180) * env(int(SR * 0.05), 0.001, 0.03), 0, 0.4)), room=0.2, wet=0.25)
+    knock = tone(0.08, 150, 90) * env(int(SR * 0.08), 0.001, 0.05)
+    pshh = spectral(noise(0.45), lo=1500, hi=9000) * env(int(SR * 0.45), 0.05, 0.25)
+    s["fist_bump"] = reverb(mix((knock, 0, 0.9), (click(2200, 0.03, 0.01), 0, 0.4), (pshh, 0.12, 0.35)), room=0.18, wet=0.2)
     # Round 3: booms that were nearly all sub bass get harmonics a small speaker can play (`presence`).
     for name, amount in {"kraken_slam": 0.96, "kraken_burst": 0.8, "cannon_fire": 0.96, "eel_mine_blast": 0.8, "hermit_slam": 0.96,
                          "warden_clap": 0.8, "mother_roar": 0.64, "spot_shark": 1, "spot_angler": 0.64,

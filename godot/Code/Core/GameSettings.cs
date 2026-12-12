@@ -17,6 +17,9 @@ public static class GameSettings
 	public static float Volume = 1f;
 	/// <summary> The radio's music, 0 to `MusicMax` (the slider's 50%; 100% was too loud, user's ask 12/4), on top of the master volume. </summary>
 	public static float MusicVolume = 0.35f;
+	/// <summary> Proximity voice (`VoiceChat`): 0 off, 1 push to talk (B), 2 open mic; and how loud teammates are. </summary>
+	public static int VoiceMode = 1;
+	public static float VoiceVolume = 1f;
 	public const float MusicMax = 0.5f;
 	/// <summary> Horizontal field of view in degrees. </summary>
 	public static float Fov = 90f;
@@ -81,6 +84,8 @@ public static class GameSettings
 		Sensitivity = MathX.Clamp( (float)file.GetValue( "controls", "sensitivity", 1f ), MinSensitivity, MaxSensitivity );
 		Volume = MathX.Clamp( (float)file.GetValue( "audio", "volume", 1f ), 0f, 1f );
 		MusicVolume = MathX.Clamp( (float)file.GetValue( "audio", "music", 0.35f ), 0f, MusicMax );
+		VoiceMode = Math.Clamp( (int)file.GetValue( "audio", "voice_mode", 1 ), 0, 2 );
+		VoiceVolume = MathX.Clamp( (float)file.GetValue( "audio", "voice_volume", 1f ), 0f, 2f );
 		Fov = MathX.Clamp( (float)file.GetValue( "video", "fov", 90f ), MinFov, MaxFov );
 		Fullscreen = (bool)file.GetValue( "video", "fullscreen", Handheld );
 		FullGraphics = (bool)file.GetValue( "video", "full_graphics", !Handheld );
@@ -109,6 +114,8 @@ public static class GameSettings
 		file.SetValue( "controls", "sensitivity", Sensitivity );
 		file.SetValue( "audio", "volume", Volume );
 		file.SetValue( "audio", "music", MusicVolume );
+		file.SetValue( "audio", "voice_mode", VoiceMode );
+		file.SetValue( "audio", "voice_volume", VoiceVolume );
 		file.SetValue( "video", "fov", Fov );
 		file.SetValue( "video", "fullscreen", Fullscreen );
 		file.SetValue( "video", "full_graphics", FullGraphics );

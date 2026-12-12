@@ -730,6 +730,8 @@ public partial class WaveDirector : Node3D
 	{
 		Name = "WaveDirector";
 		Current = this;
+		RunAwards.Reset();
+		VoiceChat.Ensure( this );
 		nextWaveAt = FirstWaveDelay;
 		if ( !Net.IsClient ) CallDeferred( MethodName.DrawBosses );   // (after the level's settings are applied)
 		RebuildStation.Ensure( this );   // shown online only (#98)

@@ -142,6 +142,7 @@ public partial class GhostDrone : Node3D
 		if ( which == lastBeep ) which = (which + 1) % BeepNames.Length;
 		lastBeep = which;
 		Beeps++;
+		RunAwards.Mine.Beeps++;
 		PlayBeep( which );
 		Net.Instance?.SendDroneBeep( which );
 	}

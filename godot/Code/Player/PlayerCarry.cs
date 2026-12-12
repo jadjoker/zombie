@@ -15,6 +15,9 @@ public partial class PlayerSurvivor
 	public PlayerSurvivor CarriedBy { get; private set; }
 	/// <summary> On a robot that is up: the downed teammate it carries. </summary>
 	public PlayerSurvivor Carrying { get; private set; }
+	/// <summary> The run's awards: who this robot last picked up, and when (`RebuildStation.Done`). </summary>
+	public PlayerSurvivor LastCarried;
+	public double LastCarriedAt;
 	/// <summary> Tests: pick-ups, throws, put-downs, and throws that have landed. </summary>
 	public static int Pickups, Throws, PutDowns, Landings;
 	bool flying;
@@ -53,6 +56,7 @@ public partial class PlayerSurvivor
 	{
 		Carrying = downed;
 		Controller.HandsFull = downed is not null;
+		if ( downed is not null ) { LastCarried = downed; LastCarriedAt = Clock.Now; }
 	}
 
 	/// <summary> Every machine: the carrier let go of this robot with this velocity (a throw, or zero to put it down). </summary>
@@ -137,6 +141,7 @@ public partial class PlayerSurvivor
 				var aim = -Controller.EyeTransform.Basis.Z;
 				LetGo( held, aim * ThrowSpeed + Vector3.Up * ThrowUp + Controller.Velocity.Flat() );
 				Throws++;
+				RunAwards.Mine.Throws++;
 				if ( AutoTest.Requested ) GD.Print( $"[autotest] carry: {Controller.Name} threw {held.Controller.Name}" );
 			}
 			else if ( TestPutDown || (keys && Controller.In.JustPressed( "use" )) )

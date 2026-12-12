@@ -39,6 +39,7 @@ public partial class PlayerSurvivor
 		DropCarry();
 		Downed = true;
 		Downs++;
+		RunAwards.Mine.Downs++;
 		RebuildProgress = 0f;
 		helpedAt = -99;
 		Health.Current = 0f;
@@ -110,6 +111,7 @@ public partial class PlayerSurvivor
 			return;
 		}
 		PickUpTarget = null;
+		DuoEmotes.LocalStep( this );
 		if ( !IsAlive ) return;
 		// A downed teammate in reach, to pick up.
 		var best = PickUpRange;

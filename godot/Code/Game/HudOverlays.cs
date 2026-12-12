@@ -497,6 +497,14 @@ public partial class HudOverlays : Control
 			var who = patient.Controller is { IsRemote: true } pc ? Net.PlayerName( pc.PeerId ) : "TEAMMATE";
 			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), $"{Controls.Label( "use" )} TO PICK UP {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 		}
+		// A teammate holding out a high five or fist bump (#100): meet it.
+		else if ( PlayerSurvivor.Local is { IsAlive: true } && DuoEmotes.Partner is { Controller: { } offer } )
+		{
+			var who = offer.IsRemote ? Net.PlayerName( offer.PeerId ) : "TEAMMATE";
+			var what = offer.Emote == Emote.HighFive ? "HIGH FIVE" : "FIST BUMP";
+			UiStyle.DrawBig( this, new Vector2( 0f, Size.Y * 0.62f ), $"{Controls.Label( "use" )} TO {what} {who.ToUpperInvariant()}", (int)UiStyle.S( 34f ), UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			if ( AnyTeammateDown() ) StationPin();
+		}
 		// Someone is down: show where the station is.
 		else if ( PlayerSurvivor.Local is { IsAlive: true } && AnyTeammateDown() ) StationPin();
 

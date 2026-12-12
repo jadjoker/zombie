@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary> The emotes (T, or hold the pad's D-pad down): what each is called and how long it plays. </summary>
-public enum Emote { None, Griddy, Wave, Wank }
+public enum Emote { None, Griddy, Wave, Wank, HighFive, FistBump, HighFiveHit, FistBumpHit }
 
 public static class Emotes
 {
@@ -10,9 +10,22 @@ public static class Emotes
 		(Emote.Griddy, "The Griddy", 5f),
 		(Emote.Wave, "Wave hi", 2.4f),
 		(Emote.Wank, "Wanker", 3f),
+		(Emote.HighFive, "High five", DuoEmotes.OfferTime),   // duo emotes (#100): held out for a teammate (`DuoEmotes`)
+		(Emote.FistBump, "Fist bump", DuoEmotes.OfferTime),
+	};
+	/// <summary> Played when a duo emote is met, not on the wheel. </summary>
+	static readonly (Emote Id, string Name, float Seconds)[] Hidden =
+	{
+		(Emote.HighFiveHit, "High five!", 1.3f),
+		(Emote.FistBumpHit, "Fist bump!", 1.3f),
 	};
 
-	public static float Length( Emote e ) { foreach ( var x in All ) if ( x.Id == e ) return x.Seconds; return 0f; }
+	public static float Length( Emote e )
+	{
+		foreach ( var x in All ) if ( x.Id == e ) return x.Seconds;
+		foreach ( var x in Hidden ) if ( x.Id == e ) return x.Seconds;
+		return 0f;
+	}
 	public static string Name( Emote e ) { foreach ( var x in All ) if ( x.Id == e ) return x.Name; return ""; }
 }
 
@@ -90,6 +103,8 @@ public partial class PlayerRig
 			Emote.Griddy => SAng( (-4f - 14f * Griddy( t ).step + MathF.Sin( t * 4.8f * MathF.PI ) * 4f) * emoteBlend, Griddy( t ).wave * 10f * Griddy( t ).step * emoteBlend, 0f ) * head,
 			Emote.Wave => SAng( -5f * emoteBlend, 0f, MathF.Sin( t * 6f ) * 6f * emoteBlend ) * head,
 			Emote.Wank => SAng( 0f, 0f, 10f * emoteBlend ) * head,   // a cocky tilt
+			Emote.HighFive or Emote.FistBump => SAng( -6f * emoteBlend, 0f, MathF.Sin( t * 3f ) * 8f * emoteBlend ) * head,   // eager, waiting
+			Emote.HighFiveHit or Emote.FistBumpHit => SAng( -10f * emoteBlend, 0f, 0f ) * head,
 			_ => head,
 		};
 	}
@@ -128,6 +143,35 @@ public partial class PlayerRig
 				{
 					var sway = MathF.Sin( t * 9f );
 					To( shoulder + new Vector3( 2f, side * (3f + 4f * sway), reach * 0.8f ), new Vector3( 0f, side, -0.6f ) );
+				}
+				break;
+			case Emote.HighFive:
+				// Held up high, palm out, bouncing a little: come on...
+				if ( s == "R" ) To( shoulder + new Vector3( reach * 0.3f, -side * 1f, reach * 0.85f + MathF.Abs( MathF.Sin( t * 5f ) ) * 1.5f ), new Vector3( 0f, side, -0.6f ) );
+				break;
+			case Emote.FistBump:
+				// A fist held out at chest height.
+				if ( s == "R" ) To( shoulder + new Vector3( reach * 0.75f, -side * 4f, -reach * 0.15f + MathF.Sin( t * 5f ) * 0.8f ), new Vector3( -0.4f, side, -0.6f ) );
+				break;
+			case Emote.HighFiveHit:
+				if ( s == "R" )
+				{
+					// Up, then swung forward to the middle to meet the other hand, held, and the arm drops.
+					var up = shoulder + new Vector3( reach * 0.3f, -side * 1f, reach * 0.85f );
+					var slap = shoulder + new Vector3( reach * 0.85f, -side * 6f, reach * 0.4f );
+					To( up.Lerp( slap, Ease( MathX.Clamp( t / DuoEmotes.MeetTime, 0f, 1f ) ) ), new Vector3( 0f, side, -0.6f ) );
+				}
+				break;
+			case Emote.FistBumpHit:
+				if ( s == "R" )
+				{
+					// Punched forward to the knock, then the fingers blow up: the hand flies up and out.
+					var held = shoulder + new Vector3( reach * 0.6f, -side * 4f, -reach * 0.15f );
+					var knock = shoulder + new Vector3( reach * 0.9f, -side * 5f, -reach * 0.1f );
+					var boom = shoulder + new Vector3( reach * 0.45f, side * reach * 0.5f, reach * 0.35f );
+					var hit = Ease( MathX.Clamp( t / DuoEmotes.MeetTime, 0f, 1f ) );
+					var blow = Ease( MathX.Clamp( (t - DuoEmotes.MeetTime - 0.05f) / 0.3f, 0f, 1f ) );
+					To( held.Lerp( knock, hit ).Lerp( boom, blow ), new Vector3( -0.4f, side, -0.6f ) );
 				}
 				break;
 			case Emote.Wank:

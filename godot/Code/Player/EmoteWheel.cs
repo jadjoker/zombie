@@ -1,8 +1,8 @@
 using Godot;
 
 /// <summary>
-/// Picking an emote: T (or hold the pad's D-pad down) opens a small row of the emotes; 1 to 3, a click, or the pad's
-/// D-pad left, up and right plays one; T, Esc or B closes it. The game doesn't stop behind it.
+/// Picking an emote: T (or hold the pad's D-pad down) opens a small row of the emotes; 1 to 5, a click, or the pad's
+/// D-pad left, up and right, X and Y plays one (4 and 5 are the duo emotes, `DuoEmotes`); T, Esc or B closes it. The game doesn't stop behind it.
 /// </summary>
 public partial class EmoteWheel : Control
 {
@@ -15,7 +15,7 @@ public partial class EmoteWheel : Control
 	{
 		var w = new EmoteWheel { Name = "EmoteWheel", me = player, Visible = false, Theme = UiStyle.Menu };
 		w.SetAnchorsPreset( LayoutPreset.CenterBottom );
-		w.OffsetTop = -260; w.OffsetBottom = -150; w.OffsetLeft = -330; w.OffsetRight = 330;
+		w.OffsetTop = -260; w.OffsetBottom = -150; w.OffsetLeft = -540; w.OffsetRight = 540;
 		var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		row.SetAnchorsPreset( LayoutPreset.FullRect );
 		row.AddThemeConstantOverride( "separation", 14 );
@@ -23,7 +23,7 @@ public partial class EmoteWheel : Control
 		for ( var i = 0; i < Emotes.All.Length; i++ )
 		{
 			var (id, name, _) = Emotes.All[i];
-			var b = new Button { Text = $"{i + 1}  {name}", CustomMinimumSize = new Vector2( 200, 64 ), FocusMode = FocusModeEnum.None, Name = id.ToString() };
+			var b = new Button { Text = $"{i + 1}  {name}", CustomMinimumSize = new Vector2( 190, 64 ), FocusMode = FocusModeEnum.None, Name = id.ToString() };
 			b.AddThemeFontSizeOverride( "font_size", 22 );
 			b.Pressed += () => w.Play( id );
 			row.AddChild( b );
@@ -63,7 +63,7 @@ public partial class EmoteWheel : Control
 		}
 		if ( e is InputEventJoypadButton { Pressed: true } pad )
 		{
-			var pick = pad.ButtonIndex switch { JoyButton.DpadLeft => 0, JoyButton.DpadUp => 1, JoyButton.DpadRight => 2, _ => -1 };
+			var pick = pad.ButtonIndex switch { JoyButton.DpadLeft => 0, JoyButton.DpadUp => 1, JoyButton.DpadRight => 2, JoyButton.X => 3, JoyButton.Y => 4, _ => -1 };
 			if ( pick >= 0 && pick < Emotes.All.Length ) { Play( Emotes.All[pick].Id ); GetViewport().SetInputAsHandled(); }
 		}
 	}

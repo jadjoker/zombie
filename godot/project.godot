@@ -10,6 +10,10 @@ run/main_scene="res://scenes/water_level.tscn"
 run/flush_stdout_on_print=true
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
+[audio]
+
+driver/enable_input=true
+
 [autoload]
 
 Clock="*res://Code/Core/Clock.cs"

@@ -13,7 +13,7 @@ public partial class GameHud : Control
 	PlayerSurvivor player;
 	WaveDirector Director => WaveDirector.Current;
 
-	Label wave, status, bannerBig, bannerSmall, kills, killsCaption, points, gain, healthCaption, gameOverTitle, gameOverDetail;
+	Label wave, status, bannerBig, bannerSmall, kills, killsCaption, points, gain, healthCaption, gameOverTitle, gameOverDetail, gameOverAwards;
 	Control banner, gameOver, dive;
 	Label diveCount, diveHelp, depthNum, depthSpeed;
 	float lagHealth = 100f;
@@ -138,6 +138,7 @@ public partial class GameHud : Control
 		gameOverTitle = Big( goBox, S( 120 ), UiStyle.Red );
 		gameOverTitle.Show( "YOU DIED" );
 		gameOverDetail = UiStyle.Sub( goBox, S( 26 ), Colors.White );
+		gameOverAwards = UiStyle.Sub( goBox, S( 22 ), UiStyle.Gold );   // online: the run's awards (`RunAwards`, #100)
 	}
 
 	static string DiveHelp => $"{Controls.Label( "move" )} tilt to glide   {Controls.Label( "duck" )} tuck   {Controls.Label( "jump" )} spread out";
@@ -199,6 +200,7 @@ public partial class GameHud : Control
 			depthSpeed.Show( $"{DockHouse.DiveVelocity.Length() / U.PerMetre * 3.6f:0} km/h" );
 		}
 		gameOver.Visible = d?.State == WaveState.GameOver;
+		if ( gameOver.Visible ) { RunAwards.Announce(); gameOverAwards.Show( RunAwards.Text ); }
 		// Dead: nothing on screen but the body and the You Died screen (issues #34 and #40).
 		var gone = PlayerSurvivor.LocalDead ? new Color( 1, 1, 1, 0 ) : Colors.White;
 		if ( gone != lastGone )

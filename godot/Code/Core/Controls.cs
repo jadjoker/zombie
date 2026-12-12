@@ -58,6 +58,7 @@ public partial class Controls : Node
 		["scoreboard"] = ("Tab", "View", "Share"),
 		["emote"] = ("T", "Hold D-pad down", "Hold D-pad down"),
 		["blast"] = ("G", "RB", "R1"),
+		["voice"] = ("B", "", ""),
 		["move"] = ("WASD", "Left stick", "Left stick"),
 		["view"] = ("C", "D-pad up", "D-pad up"),
 		["command"] = ("Z", "D-pad down", "D-pad down"),
@@ -114,6 +115,8 @@ public partial class Controls : Node
 		Action( "emote", 0.5f );
 		InputMap.ActionAddEvent( "emote", new InputEventKey { PhysicalKeycode = Key.T } );
 		Action( "ping", 0.5f );
+		Action( "voice", 0.5f );   // push to talk (VoiceChat)
+		InputMap.ActionAddEvent( "voice", new InputEventKey { PhysicalKeycode = Key.B } );
 		InputMap.ActionAddEvent( "ping", new InputEventMouseButton { ButtonIndex = MouseButton.Middle } );
 
 		void Axis( string action, JoyAxis axis, float value ) => InputMap.ActionAddEvent( action, new InputEventJoypadMotion { Axis = axis, AxisValue = value } );

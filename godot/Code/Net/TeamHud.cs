@@ -31,6 +31,7 @@ public partial class TeamHud : Control
 		if ( camera is null ) return;
 		DrawTags( camera );
 		Pings.Draw( this, camera );
+		if ( VoiceChat.Talking ) Centered( "<)) TALKING", new Vector2( Size.X * 0.5f, Size.Y - 120f ), 18, new Color( 0.4f, 1f, 0.55f ) );   // your mic is open (#101)
 		if ( Spectate.Watching is { } watched && IsInstanceValid( watched ) )
 			Centered( $"WATCHING  {Net.PlayerName( watched.PeerId ).ToUpperInvariant()}   ·   {Controls.Label( "attack1" )} to switch", new Vector2( Size.X * 0.5f, Size.Y - 70f ), 20, UiStyle.Gold );
 		if ( Input.IsActionPressed( "scoreboard" ) && !PauseMenu.IsOpen && !ClassPicker.IsOpen ) DrawBoard();
@@ -51,6 +52,7 @@ public partial class TeamHud : Control
 			var font = UiStyle.LabelBold;
 			var size = (int)(18 * scale);
 			var name = Net.PlayerName( c.PeerId );
+			if ( VoiceChat.IsTalking( c.PeerId ) ) name = "<)) " + name;   // talking (#101)
 			var width = font.GetStringSize( name, HorizontalAlignment.Left, -1, size ).X;
 			var tint = c.Robot.Tint;
 			DrawString( font, at + new Vector2( -width * 0.5f + 1f, 1f ), name, HorizontalAlignment.Left, -1, size, new Color( 0f, 0f, 0f, 0.7f ) );

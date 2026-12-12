@@ -1015,8 +1015,33 @@ line here with every change.
   The co-op HUD is `Net/TeamHud.cs`: names and health over teammates, `Pings` (middle mouse, pad left stick click),
   the Tab (pad View) scoreboard, `Spectate` (dead online: watch a teammate, click to switch). Names come from the
   main menu's Name box (`GameSettings.PlayerName`). Emotes (`Player/PlayerRigEmotes.cs`, `EmoteWheel`; T or hold the pad's
-  D-pad down): the Griddy, Wave hi, Wanker, rig poses in the move-pose style with a camera in front; moving or firing
-  ends one; online the others see it (`Net.EmoteNow`). Test: `--emotes` (shots need a window).
+  D-pad down): the Griddy, Wave hi, Wanker, High five, Fist bump (1 to 5; pad D-pad left, up, right, X, Y), rig poses in
+  the move-pose style with a camera in front; moving or firing ends one; online the others see it (`Net.EmoteNow`).
+  Test: `--emotes` (shots need a window).
+  Proximity voice (friendslop, issues #78 and #101; `Net/VoiceChat.cs`, made by `WaveDirector._Ready`): Godot only, no
+  packages (`audio/driver/enable_input` in project.godot). The mic (`AudioStreamMicrophone` on a muted `VoiceMic` bus with
+  an `AudioEffectCapture`) is box-filtered to `Rate` 12 kHz mono, 8-bit mu-law, sent in 40 ms packets (`Net.SendVoice`,
+  unreliable, channel 5; about 12 KB/s while talking). Each teammate's voice plays from their robot's head (an
+  `AudioStreamPlayer3D` named Voice with an `AudioStreamGenerator`, `Hear` 30 m, full volume to `FullUntil` 4 m) through
+  the `Voice` bus: high-pass 300 Hz, low-pass 3400 Hz and a little clip, a helmet radio (underwater the Master muffle
+  adds to it). Pause menu: Voice chat Off / Push to talk (B, the default) / Open mic (noise gate `Gate`, held
+  `GateHold` 0.4 s), Voice volume (`GameSettings.VoiceMode`, `VoiceVolume`). HUD: <)) TALKING while you send, <)) before
+  a talking teammate's name (`TeamHud`). `--revive`: the joiner talks a test tone (`TestTalk`), the host hears it from
+  the joiner's robot.
+  Duo emotes (friendslop, user's ask 12/11, issue #100; `Player/DuoEmotes.cs`): High five (hand up high, bouncing) and
+  Fist bump (fist out) are held for `OfferTime` 6 s. A teammate in `Reach` 2.4 m meets it with use (HUD: E TO HIGH FIVE
+  NAME) or by picking the same one (if both hold one out, the lower peer id goes): both step in to `Gap` 1.05 m, face
+  each other and play `HighFiveHit` (swung to the middle, the hands meet) or `FistBumpHit` (the knock, then the fingers
+  blow up), `MeetTime` 0.22 s in: `high_five` (a slap) or `fist_bump` (a knock and a pshh), gold sparks, HIGH FIVE! or
+  BOOM!. Nobody comes: LEFT HANGING and a sad low beep. The one who meets it sends `Net.SendDuo`; each owner moves and
+  turns its own robot. `--revive` checks a met high five (facing, the hit pose, `duo_high_five` shot) and a fist bump
+  left hanging on both machines.
+  Run awards (friendslop, issue #100; `Game/RunAwards.cs`): online, the game over screen lists up to 6 awards under the
+  detail line (`GameHud`): TOP GUN (kills), AMBULANCE (teammates carried to the rebuild station, `LastCarried`),
+  CHIEF TROLL (teammate pranks, `TeamPlay.Send`, and throws), PROFESSIONAL NAPPER (downs), CHATTY GHOST (drone beeps),
+  BEST BUDS (high fives and fist bumps), LEFT HANGING. Each machine counts its own robot (`RunAwards.Mine`, reset in
+  `WaveDirector._Ready`) and sends it at the game over (`Net.SendRunStats`); ties go to the lower peer id. `--revive`
+  checks both runs arrive and the awards name the carrying, the high five and the downs (`run_awards` shot).
   Enemy attacks online: a creature's `NetWrite`/`NetRead` add its attack state (move, timer, aim, a shot counter) to each
   snapshot so a joiner's puppet draws it; puppet projectiles (mermaid arrows, Squilien ink, Kraken ink, Poseidon's
   tridents, Davey's cannons) are harmless copies (damage 0). Done for the angler, MC-51, crab, spider, Bloober, Rocky

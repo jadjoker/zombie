@@ -87,6 +87,7 @@ public static class TeamPlay
 	{
 		if ( s?.Controller is null ) return;
 		Sent++;
+		RunAwards.Mine.Pranks++;
 		Do( s, kind, a, b, f );
 		Net.Instance?.SendTeam( s.Controller.NetPeer, (int)kind, a, b, f );
 	}

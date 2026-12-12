@@ -106,6 +106,8 @@ public partial class RebuildStation : Node3D
 	void Done( PlayerSurvivor s )
 	{
 		Rebuilt++;
+		// The run's awards: this machine's robot brought them in.
+		if ( PlayerSurvivor.Local is { } me && me != s && me.LastCarried == s && Clock.Now - me.LastCarriedAt < 30.0 ) RunAwards.Mine.Rebuilds++;
 		var at = s.Controller.GlobalPosition + Vector3.Up * 0.9f;
 		Sfx.Play( "rebuild_ding", at, 1f );
 		PinballPopup.Show( at + Vector3.Up * 0.6f, "REBUILT!", Gold, 1f );

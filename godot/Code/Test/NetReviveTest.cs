@@ -40,6 +40,16 @@ public partial class AutoTest
 			for ( var t = 0f; t < seconds; t += 0.05f ) { if ( done() ) return true; await Wait( 0.05f ); }
 			return done();
 		}
+		// The run's awards (#100): both runs counted, and the carrying and the high five win something.
+		async Task Awards()
+		{
+			var both = await Until( () => RunAwards.Count >= 2, 20f );
+			var text = RunAwards.Text;
+			GD.Print( $"[autotest] awards: both runs in {both}: {text.Replace( "\n", " | " )}" );
+			Check( both, "the teammate's run stats never arrived for the awards" );
+			if ( shots is not null ) { await Wait( 0.5f ); await Shot( "run_awards" ); }
+			Check( text.Contains( "AMBULANCE" ) && text.Contains( "BEST BUDS" ) && text.Contains( "PROFESSIONAL NAPPER" ), "the awards are missing the carrying, the high five or the downs" );
+		}
 		async Task Beside( PlayerController who )
 		{
 			await Wait( 1f );   // its copy here has caught up with where it went down
@@ -138,6 +148,26 @@ public partial class AutoTest
 			GD.Print( $"[autotest] revive: host back up {raised} at {me.Health.Current:0} of {me.Health.MaxHealth:0}" );
 			Check( raised && me.IsAlive, "the joiner never carried the host to the station" );
 			Check( MathF.Abs( me.Health.Current - me.Health.MaxHealth * RebuildStation.RebuildShare ) < 2f, "a rebuilt robot should get up with the station's share of health" );
+			// D (#100): the host holds out a high five beside the joiner and the joiner meets it; then the joiner's fist bump
+			// is left hanging.
+			await Beside( other );
+			await Wait( 0.5f );
+			player.PlayEmote( Emote.HighFive );
+			var met = await Until( () => DuoEmotes.Met > 0, 12f );
+			var hitPose = player.Emote == Emote.HighFiveHit;
+			if ( shots is not null ) { await Wait( 0.1f ); await Look( "duo_high_five", (player.GlobalPosition + other.GlobalPosition) * 0.5f + Vector3.Up * 1.4f, new Vector3( 2.6f, 0f, 0.3f ) ); }
+			var facing = (other.GlobalPosition - player.GlobalPosition).Flat().Normalized().Dot( new Angles( 0f, player.EyeAngles.Yaw, 0f ).Forward.Flat().Normalized() );
+			GD.Print( $"[autotest] duo: high five met {met}, the host in the hit pose {hitPose}, facing the joiner {facing:0.00}, {player.GlobalPosition.Flat().DistanceTo( other.GlobalPosition.Flat() ):0.00} m apart" );
+			Check( met && hitPose, "the joiner never met the host's high five" );
+			Check( facing > 0.9f, "the high fivers didn't face each other" );
+			// Proximity voice (#101): the joiner talks (a test tone); it plays here from the joiner's robot.
+			var heard = await Until( () => VoiceChat.FramesPlayed > 0 && VoiceChat.IsTalking( them.Controller.PeerId ), 15f );
+			var voice = them.Controller.GetNodeOrNull<AudioStreamPlayer3D>( "Voice" );
+			GD.Print( $"[autotest] voice: heard the joiner {heard}, packets {VoiceChat.Received}, frames played {VoiceChat.FramesPlayed}, from its robot {voice is not null}" );
+			Check( heard && voice is not null, "the joiner's voice never played from its robot here" );
+			var hung = await Until( () => DuoEmotes.Hanging > 0, 30f );
+			Check( hung, "the host never saw the joiner left hanging" );
+			if ( shots is not null ) await Look( "duo_left_hanging", other.GlobalPosition + Vector3.Up * 1.2f, new Vector3( 1.5f, 0f, 2.5f ) );
 			// C: the joiner goes down on the pad by itself: no rebuild. Then the host goes down too: nobody is up, both die.
 			player.GlobalPosition = Nav.Closest( player, RebuildStation.At!.Value + new Vector3( -8f, 0f, 0f ) ) + Vector3.Up * 0.1f;
 			var downAgain = await Until( () => them.Downed, 20f );
@@ -149,6 +179,7 @@ public partial class AutoTest
 			var bothDead = await Until( () => them.IsDead && me.IsDead, 8f );
 			GD.Print( $"[autotest] rebuild: nobody left up, both dead {bothDead} (host dead {me.IsDead}, joiner dead {them.IsDead})" );
 			Check( bothDead, "with nobody left up, the downed robots should die" );
+			await Awards();
 		}
 		else
 		{
@@ -206,6 +237,23 @@ public partial class AutoTest
 			await Wait( 0.3f );
 			GD.Print( $"[autotest] rebuild: joiner carried the host onto the station, up {up}, dings {RebuildStation.Rebuilt - rebuilt}" );
 			Check( up && RebuildStation.Rebuilt > rebuilt, "carrying the downed host onto the station never rebuilt it" );
+			// D (#100): meet the host's high five, then hold out a fist bump nobody meets.
+			var offered = await Until( () => DuoEmotes.Partner == them && them.Controller.Emote == Emote.HighFive, 15f );
+			Check( offered, "the host's high five never showed in reach here" );
+			DuoEmotes.TestMeet = true;
+			var met = await Until( () => DuoEmotes.Met > 0, 3f );
+			GD.Print( $"[autotest] duo: met the host's high five {met}, in the hit pose {player.Emote == Emote.HighFiveHit}" );
+			Check( met && player.Emote == Emote.HighFiveHit, "meeting the host's high five didn't play it here" );
+			VoiceChat.TestTalk = true;
+			await Wait( 1.5f );
+			VoiceChat.TestTalk = false;
+			GD.Print( $"[autotest] voice: the joiner sent {VoiceChat.Sent} packets" );
+			Check( VoiceChat.Sent > 0, "talking never sent any voice" );
+			await Wait( 0.5f );
+			player.PlayEmote( Emote.FistBump );
+			var hung = await Until( () => DuoEmotes.Hanging > 0, 10f );
+			GD.Print( $"[autotest] duo: the fist bump was left hanging {hung}" );
+			Check( hung, "a fist bump nobody met was never left hanging" );
 			// C: down again, then crawl onto the pad alone: it must not rebuild. Then wait to die with the host.
 			await Wait( 2f );
 			Fall();
@@ -213,9 +261,10 @@ public partial class AutoTest
 			player.GlobalPosition = RebuildStation.At!.Value + Vector3.Up * 0.3f;
 			await Wait( 3f );
 			Check( me.Downed && me.RebuildProgress == 0f, "a robot alone on the pad started to rebuild" );
-			var dead = await Until( () => me.IsDead, 20f );
+			var dead = await Until( () => me.IsDead, 45f );
 			GD.Print( $"[autotest] rebuild: joiner died with nobody up {dead}" );
 			Check( dead, "a downed robot with nobody left up never died" );
+			await Awards();
 		}
 		await Wait( 2f );
 		Finish();

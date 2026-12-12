@@ -708,6 +708,18 @@ public partial class Net : Node
 	}
 
 	/// <summary> Every machine: a teammate's tool did `kind` to `peer`'s robot (`TeamPlay.Do`; its own machine moves it). </summary>
+	// ---- The ghost drone (GhostDrone, #99): where it is, and its beeps ----
+
+	public void SendDrone( Vector3 at, float yaw ) { if ( Connected ) Rpc( MethodName.DroneAt, at, yaw ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = 1 )]
+	void DroneAt( Vector3 at, float yaw ) => GhostDrone.HeardAt( PlayerSurvivor.OfPeer( Multiplayer.GetRemoteSenderId() ), at, yaw );
+
+	public void SendDroneBeep( int which ) { if ( Connected ) Rpc( MethodName.DroneBeep, which ); }
+
+	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]
+	void DroneBeep( int which ) => GhostDrone.HeardBeep( PlayerSurvivor.OfPeer( Multiplayer.GetRemoteSenderId() ), which );
+
 	public void SendTeam( long peer, int kind, Vector3 a, Vector3 b, float f ) { if ( Connected ) Rpc( MethodName.TeamOf, peer, kind, a, b, f ); }
 
 	[Rpc( MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable, TransferChannel = 3 )]

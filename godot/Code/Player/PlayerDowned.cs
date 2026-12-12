@@ -89,6 +89,7 @@ public partial class PlayerSurvivor
 	void DownedStep( float dt )
 	{
 		if ( Controller.IsRemote ) return;
+		GhostDrone.LocalStep( this, dt );
 		if ( Downed )
 		{
 			PickUpTarget = null;

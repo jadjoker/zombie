@@ -82,6 +82,12 @@ public partial class AutoTest
 			Check( PlayerSurvivor.FindNearestAlive( them.RealPosition ) != them, "enemies would still go for a downed robot" );
 			await Beside( other );
 			await Wait( 1f );
+			var droneSeen = await Until( () => GhostDrone.Of( them ) is { Flying: true }, 4f );
+			if ( droneSeen && shots is not null ) { await Wait( 1.2f ); await Look( "ghost_drone", GhostDrone.Of( them )!.GlobalPosition, new Vector3( 1.2f, 0f, 1.8f ) ); }
+			await Until( () => GhostDrone.BeepsHeard > 0, 3f );
+			GD.Print( $"[autotest] drone: the host saw the joiner's ghost drone {droneSeen}, positions heard {GhostDrone.Heard}, beeps heard {GhostDrone.BeepsHeard}" );
+			Check( droneSeen && GhostDrone.Heard > 0, "the host never saw the downed joiner's ghost drone" );
+			Check( GhostDrone.BeepsHeard > 0, "the host never heard the ghost drone beep" );
 			await Look( "carry_floppy", other.GlobalPosition + Vector3.Up * 0.3f, new Vector3( 0f, 0f, 2.6f ) );
 			// Carry and throw (user's ask 12/11): pick it up, walk off with it, throw it, then go and revive it.
 			me.TestPickUp = them;
@@ -156,14 +162,30 @@ public partial class AutoTest
 			var downAt = player.GlobalPosition;
 			var maxCarryGap = 0f;
 			var farthest = 0f;
-			for ( var t = 0f; t < 35f && !raised; t += 0.05f )
+			// The ghost drone (#99): pops out, flies off ahead and up, beeps, the camera rides it.
+			var droneFlew = 0f;
+			var cameraOnDrone = false;
+			for ( var t = 0f; t < 60f && !raised; t += 0.05f )
 			{
 				await Wait( 0.05f );
+				if ( GhostDrone.Of( me ) is { Flying: true } drone )
+				{
+					if ( droneFlew == 0f ) { GhostDrone.TestFly = new Vector3( 0f, 0.5f, 1f ); GhostDrone.TestBeep = true; }
+					if ( droneFlew > 3f ) GhostDrone.TestFly = null;
+					droneFlew = MathF.Max( droneFlew, MathF.Max( 0.01f, drone.GlobalPosition.DistanceTo( player.GlobalPosition ) ) );
+					cameraOnDrone |= player.Camera.GlobalPosition.DistanceTo( drone.GlobalPosition ) < 0.2f;
+				}
 				helped |= me.RebuildProgress > 0f;
 				raised = !me.Downed;
 				if ( me.CarriedBy is { } c ) { if ( wasCarried ) maxCarryGap = MathF.Max( maxCarryGap, player.GlobalPosition.DistanceTo( c.HoldPoint() ) ); wasCarried = true; }
 				farthest = MathF.Max( farthest, player.GlobalPosition.Flat().DistanceTo( downAt.Flat() ) );
 			}
+			GhostDrone.TestFly = null;
+			GD.Print( $"[autotest] drone: flew up to {droneFlew:0.0} m from the body, camera on it {cameraOnDrone}, beeps {GhostDrone.Beeps}, back in after the rebuild {GhostDrone.Of( me ) is not { Flying: true } && player.DroneView is null}" );
+			Check( droneFlew > 2f && droneFlew <= GhostDrone.Leash + 1f, $"the downed joiner's ghost drone never flew off ({droneFlew:0.0} m)" );
+			Check( cameraOnDrone, "the downed joiner's camera never rode its ghost drone" );
+			Check( GhostDrone.Beeps > 0, "the ghost drone never beeped" );
+			Check( GhostDrone.Of( me ) is not { Flying: true } && player.DroneView is null, "the ghost drone stayed out after the rebuild" );
 			GD.Print( $"[autotest] carry: joiner carried {wasCarried} (off the hold point by up to {maxCarryGap:0.00} m), went {farthest:0.0} m, landings {PlayerSurvivor.Landings}" );
 			Check( wasCarried && maxCarryGap < 0.6f, $"the joiner was never carried here, or hung {maxCarryGap:0.00} m off the host's hold point" );
 			Check( PlayerSurvivor.Landings > 0 && farthest > 4f, $"the joiner's throw never landed it away ({farthest:0.0} m, landings {PlayerSurvivor.Landings})" );

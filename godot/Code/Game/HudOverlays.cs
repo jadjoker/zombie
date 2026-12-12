@@ -478,6 +478,8 @@ public partial class HudOverlays : Control
 			else if ( downed.CarriedBy is { Controller: { } carrier } )
 				UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), $"{(carrier.IsRemote ? Net.PlayerName( carrier.PeerId ) : "TEAMMATE").ToUpperInvariant()} IS CARRYING YOU TO THE REBUILD STATION", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
 			else UiStyle.DrawTag( this, new Vector2( 0f, downY + UiStyle.S( 38f ) ), "WAIT FOR A TEAMMATE TO CARRY YOU TO THE REBUILD STATION", 18, UiStyle.Gold, HorizontalAlignment.Center, Size.X );
+			if ( GhostDrone.Of( downed ) is { Flying: true } )
+				UiStyle.DrawTag( this, new Vector2( 0f, Size.Y - UiStyle.S( 120f ) ), $"GHOST DRONE   {Controls.Label( "attack1" )} PING   {Controls.Label( "attack2" )} BEEP   {Controls.Label( "jump" )} / {Controls.Label( "duck" )} UP AND DOWN", 18, new Color( "5cd6ff" ), HorizontalAlignment.Center, Size.X );
 			StationPin();
 		}
 		// Carrying a downed teammate: take them to the station, throw or put down.

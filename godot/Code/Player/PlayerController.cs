@@ -108,6 +108,8 @@ public partial class PlayerController : CharacterBody3D
 	public Func<Vector3?> GroundOverride;
 	/// <summary> When this gives a transform the camera goes there instead of to the eye (the death camera). </summary>
 	public Func<float, Transform3D?> CameraOverride;
+	/// <summary> Downed, looking out of the ghost drone (`GhostDrone`): the camera sits there and the body lies still. </summary>
+	public Transform3D? DroneView;
 
 	// ---- Online (Net) ----
 	/// <summary> Another player's robot in an online game: moved by what its owner sends, not by this machine's keys. </summary>
@@ -127,7 +129,7 @@ public partial class PlayerController : CharacterBody3D
 	RobotLooks.Look remoteLook;
 	public void SetRemoteLook( RobotLooks.Look look ) => remoteLook = look;
 	/// <summary> The body, gun and effects are seen from outside: third person, or someone else's robot. </summary>
-	public bool SeenFromOutside => ThirdPerson || IsRemote || (Emote != global::Emote.None && !IsRemote);
+	public bool SeenFromOutside => ThirdPerson || IsRemote || DroneView is not null || (Emote != global::Emote.None && !IsRemote);
 
 	// ---- Emotes (PlayerRigEmotes) ----
 	/// <summary> The emote playing (the view goes to third person for the local player while it does). </summary>
@@ -340,7 +342,7 @@ public partial class PlayerController : CharacterBody3D
 		// Wish velocity from the movement keys (yaw only), or the active ground move's velocity.
 		var padMove = !IsRemote && Controls.IsController;
 		StunLeft = MathF.Max( 0f, StunLeft - dt );
-		var input = !UseInputControls || StunLeft > 0f ? Vector2.Zero : padMove ? PadStick() : In.GetVector( "left", "right", "backward", "forward" );
+		var input = !UseInputControls || StunLeft > 0f || DroneView is not null ? Vector2.Zero : padMove ? PadStick() : In.GetVector( "left", "right", "backward", "forward" );
 		var yaw = new Angles( 0f, EyeAngles.Yaw, 0f );
 		var direction = (yaw.Forward * input.Y + yaw.Right * input.X).ClampLength( 1f );
 		var run = UseInputControls && In.Pressed( "run" ) && !Downed;
@@ -351,7 +353,7 @@ public partial class PlayerController : CharacterBody3D
 		var ground = GroundOverride?.Invoke();
 		if ( ground is { } g ) WishVelocity = g.Flat();
 
-		UpdateDuck( UseInputControls && In.Pressed( "duck" ), dt );
+		UpdateDuck( UseInputControls && In.Pressed( "duck" ) && DroneView is null, dt );
 		if ( UseInputControls && In.JustPressed( "jump" ) && !Downed && StunLeft <= 0f ) jumpRequested = true;
 
 		var v = Velocity;
@@ -600,7 +602,7 @@ public partial class PlayerController : CharacterBody3D
 			eye += cameraDelta.SafeNormal() * cameraDistance;
 		}
 
-		Camera.GlobalTransform = CameraOverride?.Invoke( dt ) ?? new Transform3D( basis, eye );
+		Camera.GlobalTransform = CameraOverride?.Invoke( dt ) ?? DroneView ?? new Transform3D( basis, eye );
 		Camera.Fov = FieldOfView;
 
 		if ( IsRemote ) return;   // a remote player's camera only carries its aim: no shake, sway or underwater wobble

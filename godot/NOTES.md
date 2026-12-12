@@ -1059,6 +1059,17 @@ line here with every change.
   are down, carrying, or a teammate is down; DOWNED: CARRY TO REBUILD! over teammates (`TeamHud`). Test: `--revive` (host
   and joiner; CI runs it): carry, throw, carry onto the station; the host carried there by the joiner; alone on the pad
   stays down; nobody up, both die (with `--shots` on the host, `carry_*` and `rebuild_working`/`rebuild_done`).
+  Ghost drone (friendslop, user's ask 12/11, issue #99; `Player/GhostDrone.cs`): `LaunchDelay` (0.8 s) after going down
+  the view pops out of the body as a little drone (a pale see-through ball, one glowing eye, a spinning rotor, an antenna,
+  a wispy tail; your own is hidden, you look out of it through `PlayerController.DroneView`, and the body shows as seen
+  from outside and stops crawling). Move keys fly it along the view, jump/duck up and down, `Speed` 6, on a `Leash` of
+  25 m to the body (it follows a carried body), and it bumps off walls and floor (`Trace.Sphere`, `Size` 0.25). Left click
+  pings from it (`Pings.Place`), right click beeps (`drone_beep_1..4`: soft chirps, hello, sad droop, over here, curious
+  whistle; `BeepCooldown` 0.9 s, never the same twice running; the eye flashes gold and it wobbles). Back up (or dead) it
+  pops back in. Its machine sends where it is (`Net.SendDrone`, unreliable, 12 a second) and its beeps (`SendDroneBeep`);
+  other machines show it with the owner's name and hide it when it goes quiet 1.5 s or they're up. HUD: GHOST DRONE
+  with the keys under DOWNED. `--revive` checks the joiner's drone flies off, the camera rides it, it beeps and goes back
+  in, and that the host sees and hears it (`ghost_drone` shot with `--shots`).
   Floppy, carried and thrown (user's ask 12/11, issue #79; `Player/PlayerCarry.cs`): a downed robot goes floppy
   (`RobotRagdoll.Floppy`: bodies on the rig's own skeleton, so hat, costume and hook stay on; the pelvis on a critically
   damped spring, `AnchorStiffness` 16, to the robot's feet + `FloppyLift` 0.35 m; `PlayerRig` skips `Pose` and hides the

@@ -956,13 +956,13 @@ line here with every change.
   each on an `AntennaSpring` that lags the head and springs back.
   Outfits (`Player/RobotOutfits.cs`, user's ask: like Captain-Bot's; the Costume slot) with new base paints to match the hats: Rocket-Bot
   (Paint "Rocket", its first own paint, so the dev menu skins no longer show on it) a brown leather flight jacket: fleece
-  collar, white scarf with tails streaming back, zip, red rocket patch, gold wings, belt, fleece cuffs. Hook-Bot (Paint
+  collar, white scarf with tails streaming back, zip, red rocket patch, gold wings, belt, fleece cuffs. 12/12 (user's note: costumes sitting inside the body): a real mid brown leather `Shell` "Jacket" with a knitted waistband; the zip, patch and wings sit on its face (`Face`). Hook-Bot (Paint
   "Hook", was an orange buoy suit) a pirate: crimson coat, jabot, baldric, gold buttons, black belt, orange sash, big gold
   edged cuffs (its boot tops removed 12/11). 12/12 (user's ask: the coat never showed, the crimson was only the body paint): a real
   black frock coat, a `Shell` worn open over the crimson body (`Shell(..., open: 32)`, everything but the front 32 degrees either side),
   gold piping down the front edges, turned-back lapels, a stand collar and knee-length skirts in panels with a gold hem. Trident-Bot (Paint "Trident", was teal and yellow) a Greek hoplite: bronze cuirass with chest
   muscles, red frame, teal shoulders, a red cape of five folded panels round the backpack, a skirt of 16 leather strips
-  (pteruges), leather bracers (greaves removed 12/11). The other five (12/11, user's ask): Vac-Bot a red flannel work vest
+  (pteruges), leather bracers (greaves removed 12/11). 12/12 (user's note: the armor sat mostly inside the body): the cuirass is a bronze `Shell` "Cuirass" all round the torso, rimmed at neck and waist, chest and stomach muscles on its face; a brighter, less metallic bronze (full metal read black in the dark water). The other five (12/11, user's ask): Vac-Bot a red flannel work vest
   (plaid bands, denim placket, snaps, chest pockets, work belt with a tape measure), Eel-Bot an orange hi-vis vest (silver
   bands and straps, badge, tool belt with pouches, hammer and screwdriver), Chef-Bot a white apron (bib, neck strap, waist
   ties knotted behind, spoon in the pocket, skirt panels, red hem) and red neckerchief, Pinball-Bot red suspenders crossing

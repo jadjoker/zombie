@@ -350,14 +350,20 @@ public static class RobotOutfits
 			GunKit.Part( spine, new TorusMesh { InnerRadius = 3.4f, OuterRadius = 4.8f, Rings = 24, RingSegments = 8 }, scarf, new Vector3( 0.6f, 0f, 18.6f ), Upright );
 			GunKit.Pipe( spine, new[] { new Vector3( -3.6f, 1.6f, 18.4f ), new Vector3( -8f, 2.6f, 16f ), new Vector3( -11.6f, 3.8f, 11.5f ), new Vector3( -13.4f, 3.2f, 6.5f ) }, 0.9f, scarf );
 			GunKit.Pipe( spine, new[] { new Vector3( -3.6f, -0.4f, 18f ), new Vector3( -8.4f, 0.4f, 15f ), new Vector3( -11.8f, 1.2f, 10f ), new Vector3( -12.6f, 0.4f, 4.4f ) }, 0.8f, scarf );
-			// The zip down the front and its pull, a red rocket patch on the left of the chest, gold wings on the right.
-			GunKit.Pipe( spine, new[] { new Vector3( 6.9f, 0f, 14f ), new Vector3( 6.95f, 0f, 9f ), new Vector3( 6f, 0f, 4f ), new Vector3( 5f, 0f, 0.5f ) }, 0.2f, steel );
-			GunKit.Block( spine, new Vector3( 7.1f, 0.25f, 10.5f ), new Vector3( 0.3f, 0.6f, 1.2f ), steel, 0f, 0.1f );
-			GunKit.Cap( spine, new Vector3( 6.95f, 3.6f, 11f ), new Vector3( 1f, 0f, 0f ), 1.7f, 0.25f, red );
-			GunKit.Rod( spine, new Vector3( 7.2f, 3.6f, 10.1f ), new Vector3( 7.2f, 3.6f, 11.7f ), 0.32f, fleece, 8 );
-			GunKit.Part( spine, new CylinderMesh { BottomRadius = 0.32f, TopRadius = 0f, Height = 0.6f, RadialSegments = 8 }, red, new Vector3( 7.2f, 3.6f, 12f ), Upright );
-			GunKit.Block( spine, new Vector3( 6.95f, -3.6f, 11.2f ), new Vector3( 0.3f, 3.8f, 0.55f ), gold, 0f, 0.1f );
-			GunKit.Ball( spine, new Vector3( 7.05f, -3.6f, 11.2f ), 0.55f, gold );
+			// The jacket itself (12/12, user's note: like the pirate coat, paint alone sat inside the body): a mid brown
+			// leather shell round the torso, knitted bands at the waist, then the zip, a red rocket patch on the left of the
+			// chest and gold wings on the right, all on the jacket's face.
+			var hide = GunKit.Paint( new Color( 0.46f, 0.27f, 0.13f ), 0.65f );
+			Shell( spine, -0.6f, 16.4f, hide, 0.3f, 180f, "Jacket" );
+			Band( spine, 0f, 1.6f, leather, 0.55f );
+			GunKit.Pipe( spine, new[] { new Vector3( Face( 14f, 0.45f ), 0f, 14f ), new Vector3( Face( 9f, 0.45f ), 0f, 9f ), new Vector3( Face( 4f, 0.45f ), 0f, 4f ), new Vector3( Face( 0.5f, 0.45f ), 0f, 0.5f ) }, 0.2f, steel );
+			GunKit.Block( spine, new Vector3( Face( 10.5f, 0.7f, 0.25f ), 0.25f, 10.5f ), new Vector3( 0.3f, 0.6f, 1.2f ), steel, 0f, 0.1f );
+			GunKit.Cap( spine, new Vector3( Face( 11f, 0.4f, 3.6f ), 3.6f, 11f ), new Vector3( 1f, 0f, 0f ), 1.7f, 0.25f, red );
+			var patch = Face( 11f, 0.7f, 3.6f );
+			GunKit.Rod( spine, new Vector3( patch, 3.6f, 10.1f ), new Vector3( patch, 3.6f, 11.7f ), 0.32f, fleece, 8 );
+			GunKit.Part( spine, new CylinderMesh { BottomRadius = 0.32f, TopRadius = 0f, Height = 0.6f, RadialSegments = 8 }, red, new Vector3( patch, 3.6f, 12f ), Upright );
+			OnFace( spine, -3.6f, 11.2f, new Vector3( 0.3f, 3.8f, 0.55f ), gold, 0.4f );
+			GunKit.Ball( spine, new Vector3( Face( 11.2f, 0.6f, -3.6f ), -3.6f, 11.2f ), 0.55f, gold );
 			Belt( spine, 1f, leather, steel );
 		}
 		// Fleece cuffs.
@@ -440,9 +446,21 @@ public static class RobotOutfits
 		if ( on( "spine", Vector3.Zero ) is { } spine )
 		{
 			spine.Name = "Outfit tridentbot";
-			// The cuirass: sculpted bronze chest muscles, a teal and bronze belt.
+			// The cuirass (12/12, user's note: the old chest muscles sat mostly inside the body): a bronze shell all round the
+			// torso, rolled rims at the neck and waist, sculpted chest and stomach muscles standing proud of it, a teal belt.
+			var plate = GunKit.Paint( new Color( 0.95f, 0.72f, 0.36f ), 0.4f, 0.3f );   // brighter and less mirror-like than the trim: full metal read black in the dark water
+			Shell( spine, 0.4f, 16.6f, plate, 0.45f, 180f, "Cuirass" );
+			Band( spine, 16.3f, 0.9f, bronze, 0.75f );
+			Band( spine, 0.8f, 0.9f, bronze, 0.75f );
 			foreach ( var s in new[] { 1f, -1f } )
-				PlayerRig.Ellipsoid( spine, new Vector3( 6.5f, s * 3.1f, 11.4f ), 3.2f, new Vector3( 0.42f, 1f, 0.72f ), bronze );
+			{
+				PlayerRig.Ellipsoid( spine, new Vector3( Face( 11.6f, 0.2f, s * 3f ), s * 3f, 11.6f ), 3f, new Vector3( 0.3f, 1f, 0.68f ), plate );
+				for ( var k = 0; k < 3; k++ )
+				{
+					var z = 7.4f - k * 2.1f;
+					PlayerRig.Ellipsoid( spine, new Vector3( Face( z, 0.25f, s * 1.5f ), s * 1.5f, z ), 1.3f, new Vector3( 0.32f, 1f, 0.75f ), plate );
+				}
+			}
 			Belt( spine, 1.4f, teal, bronze );
 			// The red cape from the shoulders down the back, outside the backpack, clasped with bronze discs in front.
 			// Five panels in an arc round the backpack, each angled and set a little in or out, so it hangs in folds; it
